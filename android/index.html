@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenGlucose for Android</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font: 100%/1.55 system-ui, sans-serif;
+        background: #e8f4ed;
+        color: #152823;
+      }
+      body { margin: 0; padding: 0 1rem; }
+      main {
+        box-sizing: border-box;
+        max-width: 33rem;
+        margin: clamp(1rem, 9vh, 6rem) auto;
+        padding: clamp(1.25rem, 6vw, 3rem);
+        background: white;
+        border-radius: 1.25rem;
+      }
+      h1 { margin: 0 0 0.75rem; line-height: 1.15; }
+      h2 { margin: 1.75rem 0 0.5rem; font-size: 1.2rem; }
+      p { margin: 0 0 0.75rem; }
+      #download {
+        display: inline-block;
+        padding: 0.625rem 1rem;
+        background: #17634c;
+        color: white;
+        font-weight: 600;
+        border-radius: 0.5rem;
+      }
+      ol { margin: 0; padding-left: 1.4rem; }
+      li + li { margin-top: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>OpenGlucose for Android</h1>
+      <p>An APK is the file that installs the app on your Android device.</p>
+      <p id="download-status" role="status">Checking for the latest APK…</p>
+      <a id="download" href="https://github.com/shroominic/OpenGlucose/releases/latest">Open the latest release</a>
+      <noscript><p>On the release page, open <strong>Assets</strong> and tap the APK.</p></noscript>
+
+      <h2>How to install</h2>
+      <ol>
+        <li>If your browser asks to confirm the download, tap <strong>Download</strong>.</li>
+        <li>Open the APK from the download notification or your <strong>Downloads</strong> folder.</li>
+        <li>If Android asks, tap <strong>Settings</strong> and turn on <strong>Allow from this source</strong>. Go back and tap <strong>Install</strong>.</li>
+      </ol>
+    </main>
+    <script>
+      const statusMessage = document.getElementById("download-status");
+      const download = document.getElementById("download");
+      const repo = "shroominic/OpenGlucose";
+
+      async function startDownload() {
+        let apkUrl;
+        try {
+          const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
+          if (!response.ok) throw new Error("Release information unavailable");
+          const release = await response.json();
+          const tag = release.tag_name;
+          if (typeof tag !== "string" || !/^v[0-9]+\.[0-9]+\.[0-9]+$/.test(tag) ||
+              release.draft || release.prerelease) {
+            throw new Error("Expected a stable release");
+          }
+
+          const prefix = `openglucose-${tag.slice(1)}+`;
+          const apks = release.assets.filter(asset => asset.state === "uploaded" &&
+            asset.name.startsWith(prefix) && /^[0-9]+\.apk$/.test(asset.name.slice(prefix.length)));
+          if (apks.length !== 1) throw new Error("Expected one APK");
+          apkUrl = `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(apks[0].name)}`;
+        } catch {
+          statusMessage.textContent = "The download couldn’t start. Open the latest release and tap the APK under Assets.";
+          return;
+        }
+
+        download.href = apkUrl;
+        download.textContent = "Download APK";
+        statusMessage.textContent = "Your download should start automatically. If it doesn’t, tap Download APK.";
+        window.location.assign(apkUrl);
+      }
+
+      startDownload();
+    </script>
+  </body>
+</html>
