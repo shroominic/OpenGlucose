@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenGlucose for iPhone</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font: 100%/1.5 system-ui, sans-serif;
+        background: #e8f4ed;
+        color: #152823;
+      }
+      main {
+        box-sizing: border-box;
+        max-width: 33rem;
+        margin: clamp(2rem, 12vh, 8rem) auto;
+        padding: clamp(1.5rem, 6vw, 3rem);
+        background: white;
+        border-radius: 1.25rem;
+      }
+      body { padding: 0 1rem; }
+      h1 { margin: 0 0 1rem; line-height: 1.15; }
+      p { margin: 0; }
+      #join { display: inline-block; margin-top: 1rem; color: #17634c; }
+      #join[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>OpenGlucose for iPhone</h1>
+      <p id="status" role="status">Checking for a TestFlight invite…</p>
+      <a id="join" hidden>Open TestFlight invite</a>
+      <noscript><p>Enable JavaScript to check for an OpenGlucose TestFlight invite.</p></noscript>
+    </main>
+    <script>
+      const statusMessage = document.getElementById("status");
+      const join = document.getElementById("join");
+
+      async function openInvite() {
+        // A maintainer can publish an invite by putting its public TestFlight URL
+        // on the first line of invite.txt on the gh-pages branch.
+        let invite;
+        try {
+          const response = await fetch("./invite.txt", { cache: "no-store" });
+          if (!response.ok) throw new Error("Invite configuration unavailable");
+          invite = (await response.text()).trim();
+        } catch {
+          statusMessage.textContent = "We couldn’t check for an invite. Please try again later.";
+          return;
+        }
+
+        if (!/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(invite)) {
+          statusMessage.textContent = "The OpenGlucose TestFlight invite isn’t available yet. Check back here later.";
+          return;
+        }
+
+        statusMessage.textContent = "Opening the OpenGlucose TestFlight invite…";
+        join.href = invite;
+        join.hidden = false;
+        window.location.replace(invite);
+      }
+
+      openInvite();
+    </script>
+  </body>
+</html>
