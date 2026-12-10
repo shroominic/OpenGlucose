@@ -1519,9 +1519,7 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
               : preferences.unit.convertFromMgdl(fallbackValue));
       bigValue = displayedValue == null
           ? '--'
-          : displayedValue.toStringAsFixed(
-              preferences.unit == GlucoseUnit.mgdl ? 0 : 1,
-            );
+          : preferences.formatDisplayValue(displayedValue);
       unitLabel = preferences.unit.label;
       subtitle = context.l10n.latestReadingAt(
         readingTimeText(latest, language: context.appLanguage),

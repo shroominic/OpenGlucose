@@ -43,7 +43,9 @@ Hooks are fast local feedback; `make check` and CI remain authoritative.
 
 On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
 open the desktop preview. Choose **Explore sample data** on first launch to
-try the dashboard without a sensor. See the [macOS preview guide](docs/macos-preview.md).
+try the dashboard without a sensor. The menu-bar item opens the app and shows
+a fresh sensor reading when available. Use `make package-macos` to create a
+reviewer DMG. See the [macOS preview guide](docs/macos-preview.md).
 
 Useful focused commands include:
 

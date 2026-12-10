@@ -4,18 +4,160 @@ import 'dart:convert';
 import 'package:cgm_aidex/cgm_aidex.dart';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/main.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/demo_driver.dart';
+import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/messaging/message_context_builder.dart';
+import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test(
+    'macOS menu bar follows only the current real session and display unit',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const channel = MethodChannel('com.openglucose.app/macos_status');
+      final calls = <MethodCall>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final sensor = _testSensor();
+      final recordedAt = DateTime.now().subtract(const Duration(minutes: 1));
+      final ready = _testSnapshot(
+        sensor,
+        stage: CgmSyncStage.ready,
+        history: [
+          _reading(valueMgdl: 107, sensorMinute: 120, recordedAt: recordedAt),
+        ],
+      );
+      final session = _ControlledSession(ready);
+      final driver = _ControlledDriver([session]);
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await controller.initialize();
+      expect(calls.single.arguments, isNull);
+      await controller.connect(sensor);
+      await _drainEventQueue();
+      final expiry = recordedAt.add(const Duration(minutes: 10));
+      expect(calls.last.arguments, {
+        'text': '107 mg/dL',
+        'expiresAtMs': expiry.millisecondsSinceEpoch,
+      });
+      controller.updateDisplayPreferences(
+        const DisplayPreferences(unit: GlucoseUnit.mmolL),
+      );
+      await _drainEventQueue();
+      expect(calls.last.arguments, {
+        'text': '5.9 mmol/L',
+        'expiresAtMs': expiry.millisecondsSinceEpoch,
+      });
+      controller.updateDisplayPreferences(
+        const DisplayPreferences(
+          unit: GlucoseUnit.mmolL,
+          calibrationScale: 1.1,
+        ),
+      );
+      await _drainEventQueue();
+      expect(calls.last.arguments, {
+        'text': '6.5 mmol/L · Adjusted',
+        'expiresAtMs': expiry.millisecondsSinceEpoch,
+      });
+      await controller.updateAppLanguage(AppLanguage.simplifiedChinese);
+      await _drainEventQueue();
+      expect(calls.last.arguments, {
+        'text': '6.5 mmol/L · 已调整',
+        'expiresAtMs': expiry.millisecondsSinceEpoch,
+      });
+      session.emit(
+        ready.copyWith(stage: CgmSyncStage.error, lastError: 'test'),
+      );
+      await _drainEventQueue();
+      expect(calls.last.arguments, isNull);
+      session.emit(ready);
+      await _drainEventQueue();
+      expect(calls.last.arguments, isNotNull);
+      final other = DiscoveredSensor(
+        driverId: sensor.driverId,
+        deviceId: 'other-fixture',
+        displayName: sensor.displayName,
+        storageKey: sensor.storageKey,
+        rssi: sensor.rssi,
+        capabilities: sensor.capabilities,
+      );
+      session.emit(ready.copyWith(sensor: other));
+      await _drainEventQueue();
+      expect(calls.last.arguments, isNull);
+      session.emit(ready);
+      await _drainEventQueue();
+      final teardown = controller.disconnect();
+      // Clear before awaiting Bluetooth or archive teardown.
+      await _drainEventQueue();
+      expect(calls.last.arguments, isNull);
+      await teardown;
+      controller.dispose();
+      await driver.close();
+
+      calls.clear();
+      final pendingConnect = Completer<void>();
+      final delayedDriver = _ControlledDriver(
+        [_ControlledSession(ready)],
+        waitForConnection: pendingConnect.future,
+      );
+      final delayed = CgmAppController(
+        preferences: preferences,
+        driver: delayedDriver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await delayed.initialize();
+      final connecting = delayed.connect(sensor);
+      await _drainEventQueue();
+      expect(delayedDriver.connectedSensors, hasLength(1));
+      await delayed.disconnect();
+      pendingConnect.complete();
+      await connecting;
+      await _drainEventQueue();
+      expect(calls.map((call) => call.arguments), everyElement(isNull));
+      await delayed.disconnect();
+      delayed.dispose();
+      await delayedDriver.close();
+
+      calls.clear();
+      final demo = CgmAppController(
+        preferences: preferences,
+        driver: DemoCgmDriver(),
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await demo.initialize();
+      await demo.connect(MockScenarioCatalog.sensor);
+      await _drainEventQueue();
+      expect(demo.snapshot?.latestReading, isNotNull);
+      expect(calls.map((call) => call.arguments), everyElement(isNull));
+      expect(calls.map((call) => call.method), everyElement('setReading'));
+      await demo.disconnect();
+      demo.dispose();
+    },
+  );
+
   test(
     'live-notification glucose consent stays explicit and reversible',
     () async {
@@ -1833,9 +1975,10 @@ Future<void> _drainEventQueue() async {
 }
 
 class _ControlledDriver implements CgmDriver {
-  _ControlledDriver(this._sessions);
+  _ControlledDriver(this._sessions, {this.waitForConnection});
 
   final List<_ControlledSession> _sessions;
+  final Future<void>? waitForConnection;
   final List<DiscoveredSensor> connectedSensors = <DiscoveredSensor>[];
   int _nextSession = 0;
 
@@ -1851,6 +1994,7 @@ class _ControlledDriver implements CgmDriver {
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
     connectedSensors.add(sensor);
+    if (waitForConnection != null) await waitForConnection;
     return _sessions[_nextSession++];
   }
 

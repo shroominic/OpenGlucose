@@ -1573,6 +1573,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macosWelcomeContinue => 'Continue to OpenGlucose';
 
   @override
+  String get macosMenuBarAdjusted => 'Adjusted';
+
+  @override
   String get macosWelcomeSaveFailed =>
       'Couldn’t save your choice. Please try again.';
 

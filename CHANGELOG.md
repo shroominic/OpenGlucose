@@ -14,6 +14,9 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 - Apple Silicon Mac users can build and open the reviewer preview with
   `make run-macos` and explore sample data directly from the welcome screen.
+- The Mac menu-bar item displays a fresh sensor reading and reopens the app
+  window. `make package-macos` creates a drag-to-Applications reviewer DMG
+  and a checksum for the image.
 
 ## [0.1.6] - 2026-08-31
 

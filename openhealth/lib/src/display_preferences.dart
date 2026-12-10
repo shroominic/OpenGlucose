@@ -32,6 +32,9 @@ class DisplayPreferences {
     return (valueMgdl * calibrationScale) + calibrationOffset;
   }
 
+  String formatDisplayValue(double displayValue) =>
+      displayValue.toStringAsFixed(unit == GlucoseUnit.mgdl ? 0 : 1);
+
   DisplayPreferences copyWith({
     GlucoseUnit? unit,
     ChartStyle? chartStyle,

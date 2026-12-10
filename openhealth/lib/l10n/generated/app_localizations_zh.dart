@@ -1360,6 +1360,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macosWelcomeContinue => '继续使用 OpenGlucose';
 
   @override
+  String get macosMenuBarAdjusted => '已调整';
+
+  @override
   String get macosWelcomeSaveFailed => '无法保存你的选择，请重试。';
 
   @override

@@ -13,6 +13,7 @@ import 'display_preferences.dart';
 import 'health_state_store.dart';
 import 'ios_live_activity_bridge.dart';
 import 'live_activity_payload.dart';
+import 'macos_menu_bar.dart';
 import 'mock_scenarios.dart';
 import 'sensor_archive.dart';
 import 'session_presentation.dart';
@@ -45,7 +46,13 @@ class CgmAppController extends ChangeNotifier {
        _appLanguage = initialAppLanguage,
        _liveActivityPrivacySetter = liveActivityPrivacySetter,
        _liveActivityPrivacyRefresh = liveActivityPrivacyRefresh,
-       _driver = driver;
+       _driver = driver {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
+      _macosMenuBar = MacosMenuBar();
+      addListener(_updateMacosMenuBar);
+      _updateMacosMenuBar();
+    }
+  }
 
   static const _displayPreferencesKey = 'openHealth.displayPreferences';
   static const _lastSensorKey = 'openHealth.lastSensor';
@@ -66,6 +73,7 @@ class CgmAppController extends ChangeNotifier {
   final HealthStateStore _healthStateStore;
   final Duration _reconnectDelay;
   final CgmDriver _driver;
+  MacosMenuBar? _macosMenuBar;
   final LiveActivityPrivacySetter? _liveActivityPrivacySetter;
   final Future<void> Function()? _liveActivityPrivacyRefresh;
   final Map<String, DiscoveredSensor> _sensorsById =
@@ -151,6 +159,7 @@ class CgmAppController extends ChangeNotifier {
     if (_disposed) {
       return;
     }
+    _updateMacosMenuBar();
     _startPlatformTask(
       _pushLiveActivity(),
       'Updating private lock-screen state',
@@ -1058,6 +1067,7 @@ class CgmAppController extends ChangeNotifier {
     _logSubscription = null;
     final session = _session;
     _session = null;
+    _updateMacosMenuBar();
 
     Object? teardownError;
     for (final operation in <Future<void> Function()>[
@@ -1170,6 +1180,10 @@ class CgmAppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (_macosMenuBar != null) {
+      removeListener(_updateMacosMenuBar);
+      unawaited(_macosMenuBar!.setReading(null));
+    }
     _invalidateScan();
     _historyPersistTimer?.cancel();
     _historyPersistTimer = null;
@@ -1626,6 +1640,46 @@ class CgmAppController extends ChangeNotifier {
             .toList(growable: false),
       ),
     );
+  }
+
+  void _updateMacosMenuBar() {
+    final menuBar = _macosMenuBar;
+    if (menuBar == null) return;
+    final session = _session;
+    final live = session?.currentSnapshot;
+    final current = _snapshot;
+    final available =
+        !isMockDriver &&
+        session != null &&
+        live != null &&
+        current != null &&
+        current.stage == CgmSyncStage.ready &&
+        _isSelectedSensor(session.sensor) &&
+        _isSelectedSensor(live.sensor) &&
+        _isSelectedSensor(current.sensor) &&
+        _lastError == null;
+    // Read the driver's own snapshot. The UI snapshot can fall back to
+    // persisted history even before a live session has supplied a value.
+    final reading = available
+        ? currentMacosMenuBarReading(
+            snapshot: live,
+            preferences: _displayPreferences,
+            language: _appLanguage,
+            restoredThroughMinute: int.tryParse(
+              session.sensor.metadata[_resumeOffsetMetadataKey] ?? '',
+            ),
+            now: DateTime.now(),
+          )
+        : null;
+    unawaited(menuBar.setReading(reading));
+  }
+
+  bool _isSelectedSensor(DiscoveredSensor sensor) {
+    final selected = _selectedSensor;
+    return selected != null &&
+        selected.driverId == sensor.driverId &&
+        selected.storageKey == sensor.storageKey &&
+        selected.deviceId == sensor.deviceId;
   }
 
   Future<void> _pushLiveActivity() async {

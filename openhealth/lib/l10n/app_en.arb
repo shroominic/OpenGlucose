@@ -808,6 +808,7 @@
   "macosWelcomeTitle": "OpenGlucose for Mac",
   "macosWelcomeBody": "Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.",
   "macosWelcomeContinue": "Continue to OpenGlucose",
+  "macosMenuBarAdjusted": "Adjusted",
   "macosWelcomeSaveFailed": "Couldn’t save your choice. Please try again.",
   "macosPreviewLimitations": "macOS preview limitations",
   "macosTransportPreview": "macOS transport preview",

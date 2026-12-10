@@ -2527,6 +2527,12 @@ abstract class AppLocalizations {
   /// **'Continue to OpenGlucose'**
   String get macosWelcomeContinue;
 
+  /// No description provided for @macosMenuBarAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get macosMenuBarAdjusted;
+
   /// No description provided for @macosWelcomeSaveFailed.
   ///
   /// In en, this message translates to:

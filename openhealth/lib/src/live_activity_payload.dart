@@ -5,6 +5,7 @@ import 'display_preferences.dart';
 import 'session_presentation.dart';
 
 const liveSurfaceBrandName = 'OpenGlucose';
+const liveReadingFreshness = Duration(minutes: 10);
 
 class LiveActivityPayload {
   const LiveActivityPayload({
@@ -133,9 +134,7 @@ LiveActivityPayload buildLiveActivityPayload({
           : preferences.unit.convertFromMgdl(fallbackValue));
   final valueText = displayedValue == null
       ? '--'
-      : displayedValue.toStringAsFixed(
-          preferences.unit == GlucoseUnit.mgdl ? 0 : 1,
-        );
+      : preferences.formatDisplayValue(displayedValue);
   final readingTime = readingTimeText(
     latestReading,
     now: effectiveNow,
@@ -147,7 +146,7 @@ LiveActivityPayload buildLiveActivityPayload({
   );
   final isStale =
       displayRecordedAt == null ||
-      effectiveNow.difference(displayRecordedAt) > const Duration(minutes: 10);
+      effectiveNow.difference(displayRecordedAt) > liveReadingFreshness;
   final trend = glucoseTrendSummary(snapshot.history, preferences);
   final stageCode = stageCodeForSnapshot(snapshot);
   final stageLabel = stageLabelForSnapshot(snapshot, language: language);
