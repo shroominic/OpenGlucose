@@ -65,15 +65,30 @@ secure-storage plugin. Do not paste an API key into the preview. A future
 signed Mac target must add and runtime-test that capability before enabling the
 pane.
 
-## Build and verify
+## Build, launch and verify
 
 From a clean checkout on the pinned macOS toolchain:
 
 ```sh
 make bootstrap
-make build-macos
+make run-macos
 make test-macos-native
 ```
+
+`make run-macos` opens the release bundle at
+`openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app`.
+Use `make build-macos` for a build without opening the app.
+
+On first launch, choose **Explore sample data** to open the in-memory sample
+dashboard. Go back to return to the welcome screen. **Continue to OpenGlucose**
+completes setup and opens the app. Subsequent launches use the usual home screen.
+
+![OpenGlucose for Mac welcome screen with the two first-run actions](images/macos-welcome.png)
+
+Both the native test command and Xcode’s **Product > Test** launch a release-mode
+test app and wait for the welcome screen’s **Continue to OpenGlucose** button.
+The test app has its own bundle identifier and sandbox, so it cannot read the
+installed preview’s preferences or sensor history.
 
 The `macOS Preview` workflow builds and packages pull requests but uploads a
 downloadable workflow artifact only after a manual run against an existing

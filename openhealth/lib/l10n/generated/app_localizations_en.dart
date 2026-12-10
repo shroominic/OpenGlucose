@@ -1563,6 +1563,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Apple Health writes are disabled for this mode.';
 
   @override
+  String get macosWelcomeTitle => 'OpenGlucose for Mac';
+
+  @override
+  String get macosWelcomeBody =>
+      'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.';
+
+  @override
+  String get macosWelcomeContinue => 'Continue to OpenGlucose';
+
+  @override
+  String get macosWelcomeSaveFailed =>
+      'Couldn’t save your choice. Please try again.';
+
+  @override
   String get macosPreviewLimitations => 'macOS preview limitations';
 
   @override

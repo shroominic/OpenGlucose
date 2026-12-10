@@ -91,4 +91,36 @@ void main() {
     expect(find.textContaining('尚未在 Mac 硬件上验证'), findsOneWidget);
     expect(find.textContaining('无法移除系统蓝牙绑定'), findsOneWidget);
   });
+
+  testWidgets('Mac welcome actions remain reachable at large text sizes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 340);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var samplesOpened = 0;
+    var timesContinued = 0;
+    await tester.pumpWidget(
+      _localizedApp(
+        MacosPreviewWelcome(
+          onExploreSample: () => samplesOpened++,
+          onContinue: () => timesContinued++,
+        ),
+        locale: const Locale('zh'),
+      ),
+    );
+    expect(find.text('Mac 版 OpenGlucose'), findsOneWidget);
+    final sample = find.text('查看示例数据');
+    await tester.ensureVisible(sample);
+    await tester.tap(sample);
+    final proceed = find.text('继续使用 OpenGlucose');
+    await tester.ensureVisible(proceed);
+    await tester.tap(proceed);
+    expect(samplesOpened, 1);
+    expect(timesContinued, 1);
+    expect(tester.takeException(), isNull);
+  });
 }

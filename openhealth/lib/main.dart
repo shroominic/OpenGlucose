@@ -473,11 +473,47 @@ class _OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<_OnboardingGate> {
   late bool _showOnboarding = !widget.store.isCompleted;
+  bool _saving = false;
+
+  Future<void> _continueOnMac() async {
+    if (_saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.store.complete();
+      if (mounted) {
+        setState(() => _showOnboarding = false);
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.macosWelcomeSaveFailed)),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!_showOnboarding) {
       return widget.home;
+    }
+    if (shouldShowMacosPreviewNotice(
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+    )) {
+      return MacosPreviewWelcome(
+        onExploreSample: _saving
+            ? null
+            : () => _openSampleDashboard(
+                context,
+                widget.controller.displayPreferences,
+              ),
+        onContinue: _saving ? null : _continueOnMac,
+      );
     }
     return OnboardingFlow(
       store: widget.store,
@@ -495,6 +531,17 @@ class _OnboardingGateState extends State<_OnboardingGate> {
   }
 }
 // --- end TASK-007 onboarding gate ---
+
+Future<void> _openSampleDashboard(
+  BuildContext context,
+  DisplayPreferences preferences,
+) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => SampleDashboardScreen(preferences: preferences),
+    ),
+  );
+}
 
 class CgmHomePage extends StatefulWidget {
   const CgmHomePage({
@@ -672,12 +719,9 @@ class _ScanView extends StatelessWidget {
                             key: const ValueKey<String>(
                               'sampleDashboardButton',
                             ),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => SampleDashboardScreen(
-                                  preferences: controller.displayPreferences,
-                                ),
-                              ),
+                            onPressed: () => _openSampleDashboard(
+                              context,
+                              controller.displayPreferences,
                             ),
                             icon: const Icon(Icons.visibility_outlined),
                             label: Text(l10n.exploreSampleData),

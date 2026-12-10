@@ -2509,6 +2509,30 @@ abstract class AppLocalizations {
   /// **'Apple Health writes are disabled for this mode.'**
   String get appleHealthWritesDisabled;
 
+  /// No description provided for @macosWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose for Mac'**
+  String get macosWelcomeTitle;
+
+  /// No description provided for @macosWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.'**
+  String get macosWelcomeBody;
+
+  /// No description provided for @macosWelcomeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to OpenGlucose'**
+  String get macosWelcomeContinue;
+
+  /// No description provided for @macosWelcomeSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your choice. Please try again.'**
+  String get macosWelcomeSaveFailed;
+
   /// No description provided for @macosPreviewLimitations.
   ///
   /// In en, this message translates to:
