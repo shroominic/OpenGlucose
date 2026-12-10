@@ -5,7 +5,7 @@ SHELL := /bin/sh
 .PHONY: help bootstrap tooling-bootstrap tooling-check hooks format \
 	format-check lint typecheck test-unit test-integration test-e2e test \
 	build build-android build-web build-ios build-macos test-ios-native \
-	run-macos test-macos-native \
+	run-macos package-macos test-macos-native \
 	verify-android-release-signing check
 
 platform_checks :=
@@ -68,6 +68,15 @@ build-macos: ## Build the ad-hoc-signed, non-notarized macOS preview.
 
 run-macos: build-macos ## Build and open the macOS preview on this Mac.
 	@open "openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app"
+
+package-macos: build-macos ## Package the committed preview as a DMG and ZIP.
+	@set -eu; \
+	commit=$$(git rev-parse HEAD); \
+	version=$$(sed -n 's/^version: //p' openhealth/pubspec.yaml); \
+	output=$$(mktemp -d openhealth/build/macos/reviewer.XXXXXX); \
+	./scripts/package-macos-preview.sh \
+	  "openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app" \
+	  "$$output" "$$version" "$$commit" "local:$$commit"
 
 test-ios-native: ## Run RunnerTests on the pinned iOS simulator destination.
 	@./scripts/flutter-workspace.sh test-ios-native

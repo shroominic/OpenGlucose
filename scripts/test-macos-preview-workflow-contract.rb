@@ -76,6 +76,12 @@ assert(
   "artifact upload must select the exact checksum"
 )
 assert(!workflow.include?("dist/macos/*.zip"), "upload cannot use a broad ZIP glob")
+assert(
+  workflow.include?("${{ steps.package.outputs.dmg }}") &&
+    workflow.include?("${{ steps.package.outputs.dmg_checksum }}"),
+  "manual artifact must include the verified DMG and its exact checksum"
+)
+assert(!workflow.include?("dist/macos/*.dmg"), "upload cannot use a broad DMG glob")
 assert(workflow.include?("git diff --exit-code"), "build must preserve reviewed source")
 assert(
   workflow.include?("/Applications/Xcode_26.6.app/Contents/Developer"),
@@ -126,6 +132,16 @@ assert(packager.include?("NOTICES.Z"), "dependency notices must be required")
 assert(packager.include?("Source commit: $source_commit"), "source commit must be packaged")
 assert(packager.include?("Source ref: $source_ref"), "source ref must be packaged")
 assert(packager.include?("shasum -a 256"), "archive must have a SHA-256 checksum")
+assert(
+  packager.include?('ln -s /Applications "$stage/Applications"') &&
+    packager.include?('readlink "$mount_point/Applications"'),
+  "the mounted DMG must have a drag-to-Applications shortcut"
+)
+assert(
+  packager.include?("hdiutil attach -quiet -readonly") &&
+    packager.include?('codesign --verify --deep --strict "$mounted_app"'),
+  "verify the app from the read-only mounted disk image"
+)
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
 
 assert(

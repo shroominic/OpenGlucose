@@ -30,9 +30,12 @@ repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 
 require_tool codesign
 require_tool ditto
+require_tool diskutil
 require_tool file
 require_tool git
 require_tool grep
+require_tool hdiutil
+require_tool link
 require_tool lipo
 require_tool shasum
 
@@ -43,13 +46,13 @@ printf '%s\n' "$source_commit" | grep -Eq '^[0-9a-f]{40}$' ||
   die "source commit must be a full lowercase SHA-1: $source_commit"
 
 case "$source_ref" in
-  "ci:$source_commit") ;;
+  "local:$source_commit"|"ci:$source_commit") ;;
   refs/tags/v*)
     app_version=${version_record%%+*}
     [ "$source_ref" = "refs/tags/v$app_version" ] ||
       die "source tag does not match app version: $source_ref"
     ;;
-  *) die "source ref is not an exact CI commit or strict version tag: $source_ref" ;;
+  *) die "source ref must identify the exact checkout commit or a strict version tag" ;;
 esac
 
 actual_source_commit=$(git -C "$repo_root" rev-parse HEAD)
@@ -92,10 +95,38 @@ archs=$(lipo -archs "$executable")
   die "preview executable must be arm64-only; found: $archs"
 
 temporary_root=$(mktemp -d "${TMPDIR:-/tmp}/openglucose-macos-preview.XXXXXX")
+mount_point="$temporary_root/mounted"
+pending=
+published=false
 cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if [ -d "$mount_point" ] &&
+    [ "$(stat -f %d "$mount_point")" != "$(stat -f %d "$temporary_root")" ]; then
+    # Only detach the image at this invocation's private mount point.
+    if ! hdiutil detach "$mount_point" || [ -d "$mount_point/OpenGlucose Preview.app" ]; then
+      hdiutil detach -force "$mount_point" || {
+        printf 'Could not detach reviewer image at %s\n' "$mount_point" >&2
+        exit 1
+      }
+    fi
+  fi
+  if [ -n "$pending" ]; then
+    if [ "$published" = false ]; then
+      for name in "$archive_name" "$archive_name.sha256" "$dmg_name" "$dmg_name.sha256"; do
+        # Roll back only hard links this invocation created.
+        if [ "$pending/$name" -ef "$output_dir/$name" ]; then
+          rm -f -- "$output_dir/$name"
+        fi
+      done
+    fi
+    rm -rf -- "$pending"
+  fi
   rm -rf -- "$temporary_root"
+  exit "$status"
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 macho_failures="$temporary_root/macho-architecture-failures.txt"
 : >"$macho_failures"
@@ -154,10 +185,13 @@ mkdir -p "$output_input"
 output_dir=$(CDPATH='' cd -- "$output_input" && pwd)
 safe_version=$(printf '%s' "$version_record" | tr '+' '-')
 archive_name="openglucose-$safe_version-macos-arm64-preview.zip"
-archive_path="$output_dir/$archive_name"
-checksum_path="$archive_path.sha256"
-[ ! -e "$archive_path" ] || die "refusing to replace existing output: $archive_path"
-[ ! -e "$checksum_path" ] || die "refusing to replace existing output: $checksum_path"
+dmg_name="${archive_name%.zip}.dmg"
+for name in "$archive_name" "$archive_name.sha256" "$dmg_name" "$dmg_name.sha256"; do
+  if [ -e "$output_dir/$name" ] || [ -L "$output_dir/$name" ]; then
+    die "refusing to replace existing output: $output_dir/$name"
+  fi
+done
+pending=$(mktemp -d "$output_dir/.openglucose-package.XXXXXX")
 
 stage="$temporary_root/OpenGlucose-macOS-Preview"
 mkdir "$stage"
@@ -165,6 +199,8 @@ ditto "$app_path" "$stage/OpenGlucose Preview.app"
 cp "$repo_root/LICENSE" "$stage/LICENSE"
 cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS-PREVIEW.md"
+mkdir "$stage/images"
+cp "$repo_root/docs/images/macos-welcome.png" "$stage/images/"
 cat >"$stage/BUILD-INFO.txt" <<EOF
 OpenGlucose macOS preview
 App version: $version_record
@@ -183,16 +219,56 @@ forbidden_files=$(find "$stage" -type f \( \
 [ -z "$forbidden_files" ] || die 'staged preview contains signing or credential material'
 codesign --verify --deep --strict "$stage/OpenGlucose Preview.app"
 
-ditto -c -k --keepParent --sequesterRsrc "$stage" "$archive_path"
-archive_sha256=$(shasum -a 256 "$archive_path" | awk '{print $1}')
-printf '%s  %s\n' "$archive_sha256" "$archive_name" >"$checksum_path"
+# Keep the existing ZIP layout. Finder's installation shortcut belongs to the DMG.
+ditto -c -k --keepParent --sequesterRsrc "$stage" "$pending/$archive_name"
+ln -s /Applications "$stage/Applications"
+hdiutil create -quiet -format UDZO -fs HFS+ -volname 'OpenGlucose Preview' \
+  -srcfolder "$stage" "$pending/$dmg_name"
+hdiutil verify -quiet "$pending/$dmg_name"
+mkdir "$mount_point"
+hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount_point" \
+  "$pending/$dmg_name"
+diskutil info -plist "$mount_point" >"$temporary_root/mounted.plist"
+[ "$(/usr/libexec/PlistBuddy -c 'Print :WritableVolume' "$temporary_root/mounted.plist")" = false ] ||
+  die 'reviewer disk image must mount read-only'
+[ "$(readlink "$mount_point/Applications")" = /Applications ] ||
+  die 'reviewer disk image must include the Applications shortcut'
+for name in LICENSE NOTICE.md README-macOS-PREVIEW.md BUILD-INFO.txt images/macos-welcome.png; do
+  cmp "$stage/$name" "$mount_point/$name" || die "reviewer disk image changed $name"
+done
+mounted_app="$mount_point/OpenGlucose Preview.app"
+codesign --verify --deep --strict "$mounted_app"
+source_hash=$(printf '%s\n' "$signature_details" | sed -n 's/^CDHash=//p')
+mounted_signature=$(codesign -dv --verbose=4 "$mounted_app" 2>&1)
+mounted_hash=$(printf '%s\n' "$mounted_signature" | sed -n 's/^CDHash=//p')
+[ -n "$source_hash" ] && [ "$source_hash" = "$mounted_hash" ] ||
+  die 'reviewer disk image must contain the verified app signature'
+hdiutil detach -quiet "$mount_point"
+
+(
+  cd "$pending"
+  for name in "$archive_name" "$dmg_name"; do
+    shasum -a 256 "$name" >"$name.sha256"
+  done
+)
+archive_sha256=$(awk '{print $1}' "$pending/$archive_name.sha256")
+dmg_sha256=$(awk '{print $1}' "$pending/$dmg_name.sha256")
+# Publish completed files without replacing concurrent or pre-existing output.
+for name in "$archive_name" "$archive_name.sha256" "$dmg_name" "$dmg_name.sha256"; do
+  link "$pending/$name" "$output_dir/$name"
+done
 
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   {
-    printf 'archive=%s\n' "$archive_path"
-    printf 'checksum=%s\n' "$checksum_path"
+    printf 'archive=%s\n' "$output_dir/$archive_name"
+    printf 'checksum=%s\n' "$output_dir/$archive_name.sha256"
     printf 'sha256=%s\n' "$archive_sha256"
+    printf 'dmg=%s\n' "$output_dir/$dmg_name"
+    printf 'dmg_checksum=%s\n' "$output_dir/$dmg_name.sha256"
+    printf 'dmg_sha256=%s\n' "$dmg_sha256"
   } >>"$GITHUB_OUTPUT"
 fi
 
-printf 'Created %s\nSHA-256 %s\n' "$archive_path" "$archive_sha256"
+published=true
+printf 'Created %s\nSHA-256 %s\n' "$output_dir/$archive_name" "$archive_sha256"
+printf 'Created %s\nSHA-256 %s\n' "$output_dir/$dmg_name" "$dmg_sha256"

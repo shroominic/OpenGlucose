@@ -140,6 +140,7 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.record }}
           PACKAGE_SHA256: ${{ steps.package.outputs.sha256 }}
+          DMG_SHA256: ${{ steps.package.outputs.dmg_sha256 }}
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
           SOURCE_REF: ${{ steps.source.outputs.ref }}
         run: |
@@ -148,7 +149,8 @@ jobs:
             printf -- "- Source commit: %s\n" "$SOURCE_COMMIT"
             printf -- "- Source ref: %s\n" "$SOURCE_REF"
             printf -- "- Application version: %s\n" "$APP_VERSION"
-            printf -- "- SHA-256: %s\n" "$PACKAGE_SHA256"
+            printf -- "- ZIP SHA-256: %s\n" "$PACKAGE_SHA256"
+            printf -- "- DMG SHA-256: %s\n" "$DMG_SHA256"
             printf -- '- Signing: ad-hoc; not notarized\n'
             printf -- '- Physical AiDEX verification: required before a support claim\n'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -164,5 +166,7 @@ jobs:
           path: |
             ${{ steps.package.outputs.archive }}
             ${{ steps.package.outputs.checksum }}
+            ${{ steps.package.outputs.dmg }}
+            ${{ steps.package.outputs.dmg_checksum }}
           if-no-files-found: error
           retention-days: 14
