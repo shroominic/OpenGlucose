@@ -473,11 +473,47 @@ class _OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<_OnboardingGate> {
   late bool _showOnboarding = !widget.store.isCompleted;
+  bool _saving = false;
+
+  Future<void> _continueOnMac() async {
+    if (_saving) {
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.store.complete();
+      if (mounted) {
+        setState(() => _showOnboarding = false);
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.macosWelcomeSaveFailed)),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!_showOnboarding) {
       return widget.home;
+    }
+    if (shouldShowMacosPreviewNotice(
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+    )) {
+      return MacosPreviewWelcome(
+        onExploreSample: _saving
+            ? null
+            : () => _openSampleDashboard(
+                context,
+                widget.controller.displayPreferences,
+              ),
+        onContinue: _saving ? null : _continueOnMac,
+      );
     }
     return OnboardingFlow(
       store: widget.store,
@@ -495,6 +531,17 @@ class _OnboardingGateState extends State<_OnboardingGate> {
   }
 }
 // --- end TASK-007 onboarding gate ---
+
+Future<void> _openSampleDashboard(
+  BuildContext context,
+  DisplayPreferences preferences,
+) {
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => SampleDashboardScreen(preferences: preferences),
+    ),
+  );
+}
 
 class CgmHomePage extends StatefulWidget {
   const CgmHomePage({
@@ -672,12 +719,9 @@ class _ScanView extends StatelessWidget {
                             key: const ValueKey<String>(
                               'sampleDashboardButton',
                             ),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => SampleDashboardScreen(
-                                  preferences: controller.displayPreferences,
-                                ),
-                              ),
+                            onPressed: () => _openSampleDashboard(
+                              context,
+                              controller.displayPreferences,
                             ),
                             icon: const Icon(Icons.visibility_outlined),
                             label: Text(l10n.exploreSampleData),
@@ -1317,14 +1361,25 @@ class _DashboardView extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        SizedBox(
-                          height: 336,
-                          child: CgmDashboardChart(
-                            readings: history,
-                            preferences: preferences,
-                            historySync: snapshot.historySync,
+                        if (history.isNotEmpty)
+                          SizedBox(
+                            height: 336,
+                            child: CgmDashboardChart(
+                              readings: history,
+                              preferences: preferences,
+                              historySync: snapshot.historySync,
+                            ),
+                          )
+                        else if (snapshot.historySync.inProgress &&
+                            snapshot.stage != CgmSyncStage.error &&
+                            snapshot.stage != CgmSyncStage.disconnected) ...[
+                          const ExcludeSemantics(
+                            child: LinearProgressIndicator(),
                           ),
-                        ),
+                          const SizedBox(height: 8),
+                          Text(l10n.syncingSensorHistory),
+                        ] else
+                          Text(l10n.noPostWarmupHistory),
                       ],
                     ),
                   ),
@@ -1446,8 +1501,20 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
     final theme = Theme.of(context);
     final preferences = widget.controller.displayPreferences;
     final snapshot = widget.snapshot;
-    final latest = widget.controller.displayLatestReading;
+    bool isDisplayReading(CgmReading reading) =>
+        !reading.isDisplayProvisional &&
+        reading.source != CgmRecordSource.raw &&
+        reading.source != CgmRecordSource.calibration &&
+        reading.displayValue(preferences).isFinite;
+    final candidate = widget.controller.displayLatestReading;
+    final latest = candidate == null || isDisplayReading(candidate)
+        ? candidate
+        : widget.controller.visibleHistory.reversed
+              .where(isDisplayReading)
+              .firstOrNull;
     final warmup = computeWarmupStatus(snapshot, latestReading: latest);
+    final showWarmupStage =
+        warmup != null && snapshot.stage == CgmSyncStage.ready;
     final primaryError = primaryErrorTextForSnapshot(
       snapshot,
       language: context.appLanguage,
@@ -1460,32 +1527,26 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
     final String bigValue;
     final String unitLabel;
     final String subtitle;
-    final String stageLabel;
-    if (warmup != null) {
+    final stageLabel = showWarmupStage
+        ? warmupStageLabel(warmup, language: context.appLanguage)
+        : stageLabelForSnapshot(snapshot, language: context.appLanguage);
+    if (warmup != null &&
+        (showWarmupStage || warmup.phase == WarmupPhase.warming)) {
       bigValue = warmupBigValueText(warmup);
       unitLabel = warmupUnitText(warmup, language: context.appLanguage);
       subtitle = warmupSubtext(warmup, language: context.appLanguage);
-      stageLabel = warmupStageLabel(warmup, language: context.appLanguage);
-    } else {
-      final fallbackValue = snapshot.lastAdvertisement?.displayValueMgdl;
-      final displayedValue =
-          latest?.displayValue(preferences) ??
-          (fallbackValue == null
-              ? null
-              : preferences.unit.convertFromMgdl(fallbackValue));
-      bigValue = displayedValue == null
-          ? '--'
-          : displayedValue.toStringAsFixed(
-              preferences.unit == GlucoseUnit.mgdl ? 0 : 1,
-            );
+    } else if (latest != null && warmup == null) {
+      bigValue = preferences.formatDisplayValue(
+        latest.displayValue(preferences),
+      );
       unitLabel = preferences.unit.label;
       subtitle = context.l10n.latestReadingAt(
         readingTimeText(latest, language: context.appLanguage),
       );
-      stageLabel = stageLabelForSnapshot(
-        snapshot,
-        language: context.appLanguage,
-      );
+    } else {
+      bigValue = '--';
+      unitLabel = '';
+      subtitle = context.l10n.glucoseUnavailable;
     }
 
     return Padding(
@@ -1536,7 +1597,7 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
                     padding: const EdgeInsets.only(top: 4),
                     child: _StagePill(
                       label: stageLabel,
-                      stageCode: warmup != null
+                      stageCode: showWarmupStage
                           ? 'progress'
                           : stageCodeForSnapshot(snapshot),
                     ),

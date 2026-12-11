@@ -163,6 +163,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get history => 'History';
 
   @override
+  String get noPostWarmupHistory => 'No readings after warmup yet.';
+
+  @override
+  String get syncingSensorHistory => 'Syncing sensor history…';
+
+  @override
   String get patterns => 'Patterns';
 
   @override
@@ -477,11 +483,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorDisconnected =>
-      'The sensor disconnected. Keep the phone close and try again.';
+      'The sensor disconnected. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupTimedOut =>
-      'Bluetooth setup timed out. Keep the phone close and try again.';
+      'Bluetooth setup timed out. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupFailed =>
@@ -1561,6 +1567,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appleHealthWritesDisabled =>
       'Apple Health writes are disabled for this mode.';
+
+  @override
+  String get macosWelcomeTitle => 'OpenGlucose for Mac';
+
+  @override
+  String get macosWelcomeBody =>
+      'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.';
+
+  @override
+  String get macosWelcomeContinue => 'Continue to OpenGlucose';
+
+  @override
+  String get macosMenuBarAdjusted => 'Adjusted';
+
+  @override
+  String get macosWelcomeSaveFailed =>
+      'Couldn’t save your choice. Please try again.';
 
   @override
   String get macosPreviewLimitations => 'macOS preview limitations';

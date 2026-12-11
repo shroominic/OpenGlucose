@@ -65,15 +65,66 @@ secure-storage plugin. Do not paste an API key into the preview. A future
 signed Mac target must add and runtime-test that capability before enabling the
 pane.
 
-## Build and verify
+## Build, launch and verify
 
 From a clean checkout on the pinned macOS toolchain:
 
 ```sh
 make bootstrap
-make build-macos
+make run-macos
 make test-macos-native
 ```
+
+`make run-macos` opens the release bundle at
+`openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app`.
+Use `make build-macos` for a build without opening the app.
+
+On first launch, choose **Explore sample data** to open the in-memory sample
+dashboard. Go back to return to the welcome screen. **Continue to OpenGlucose**
+completes setup and opens the app. Subsequent launches use the usual home screen.
+
+![OpenGlucose for Mac welcome screen with the two first-run actions](images/macos-welcome.png)
+
+### Use the menu bar
+
+While OpenGlucose runs, click its menu-bar item to bring the window back,
+including after closing or minimizing it. Choose **OpenGlucose Preview > Quit
+OpenGlucose Preview** or press **Command-Q** to quit.
+
+The item shows a current sensor reading in the selected unit on your unlocked
+desktop. Anyone viewing that display or a screen share can see it. The number
+is labeled **Adjusted** when a display calibration is applied. A dash replaces
+the number when there is no eligible reading, including during warmup, after a
+disconnect, or ten minutes after the last reading. The sample dashboard cannot
+populate the menu bar.
+
+Both the native test command and Xcode’s **Product > Test** launch **OpenGlucose
+Launch Tests** and wait for the welcome screen’s **Continue to OpenGlucose**
+button. This test app runs only under XCTest and uses its own sandbox. For
+sensor sessions, open **OpenGlucose Preview** from Applications.
+
+### Reconnect after time away
+
+Leave the preview open and bring the saved sensor back within Bluetooth range
+of the Mac. The app retries a lost connection to that sensor. After the link
+returns, check that a fresh reading appears and that **History** fills the gap
+with records the sensor retained. These are separate checks. A menu-bar dash
+can remain until the app receives an eligible current reading.
+
+If the app shows a Bluetooth permission error, allow OpenGlucose Preview in
+**System Settings > Privacy & Security > Bluetooth**, then use **Try again**.
+For a routine reconnect, keep the existing sensor selection and pairing.
+
+### Install a locally built disk image
+
+From a clean, committed checkout, run `make package-macos`. The command prints
+the paths to the DMG, ZIP and their checksums under `openhealth/build/macos/`.
+Open the DMG, drag **OpenGlucose Preview** to **Applications**, and eject the
+disk image. The packager verifies the app signature and checks the contents of
+the read-only mounted image. The app and disk image include
+`THIRD-PARTY-NOTICES.txt`. It contains the FlutterBluePlus license, which has
+separate terms for commercial use, and the notices for the bundled components.
+These reviewer packages use ad-hoc signing.
 
 The `macOS Preview` workflow builds and packages pull requests but uploads a
 downloadable workflow artifact only after a manual run against an existing

@@ -392,6 +392,18 @@ abstract class AppLocalizations {
   /// **'History'**
   String get history;
 
+  /// No description provided for @noPostWarmupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No readings after warmup yet.'**
+  String get noPostWarmupHistory;
+
+  /// No description provided for @syncingSensorHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing sensor history…'**
+  String get syncingSensorHistory;
+
   /// No description provided for @patterns.
   ///
   /// In en, this message translates to:
@@ -887,13 +899,13 @@ abstract class AppLocalizations {
   /// No description provided for @sensorDisconnected.
   ///
   /// In en, this message translates to:
-  /// **'The sensor disconnected. Keep the phone close and try again.'**
+  /// **'The sensor disconnected. Bring this device within Bluetooth range.'**
   String get sensorDisconnected;
 
   /// No description provided for @bluetoothSetupTimedOut.
   ///
   /// In en, this message translates to:
-  /// **'Bluetooth setup timed out. Keep the phone close and try again.'**
+  /// **'Bluetooth setup timed out. Bring this device within Bluetooth range.'**
   String get bluetoothSetupTimedOut;
 
   /// No description provided for @bluetoothSetupFailed.
@@ -2508,6 +2520,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apple Health writes are disabled for this mode.'**
   String get appleHealthWritesDisabled;
+
+  /// No description provided for @macosWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose for Mac'**
+  String get macosWelcomeTitle;
+
+  /// No description provided for @macosWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.'**
+  String get macosWelcomeBody;
+
+  /// No description provided for @macosWelcomeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to OpenGlucose'**
+  String get macosWelcomeContinue;
+
+  /// No description provided for @macosMenuBarAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get macosMenuBarAdjusted;
+
+  /// No description provided for @macosWelcomeSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your choice. Please try again.'**
+  String get macosWelcomeSaveFailed;
 
   /// No description provided for @macosPreviewLimitations.
   ///

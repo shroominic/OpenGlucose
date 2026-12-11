@@ -160,6 +160,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get history => '历史读数';
 
   @override
+  String get noPostWarmupHistory => '暂无预热结束后的读数。';
+
+  @override
+  String get syncingSensorHistory => '正在同步传感器历史记录…';
+
+  @override
   String get patterns => '趋势';
 
   @override
@@ -429,10 +435,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '传感器在设置过程中变得不可用。它可能超出范围，或已与另一部手机绑定或连接。请将手机靠近传感器，如有需要请停止另一部手机上的连接后再试。请勿重置正在使用的传感器。';
 
   @override
-  String get sensorDisconnected => '传感器已断开连接。请将手机靠近传感器，然后重试。';
+  String get sensorDisconnected => '传感器已断开连接。请将此设备移到传感器的蓝牙范围内。';
 
   @override
-  String get bluetoothSetupTimedOut => '蓝牙设置超时。请将手机靠近传感器，然后重试。';
+  String get bluetoothSetupTimedOut => '蓝牙连接超时。请将此设备移到传感器的蓝牙范围内。';
 
   @override
   String get bluetoothSetupFailed => '无法完成蓝牙设置。请重启蓝牙后再试。';
@@ -1348,6 +1354,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appleHealthWritesDisabled => '此模式下已禁用 Apple 健康写入。';
+
+  @override
+  String get macosWelcomeTitle => 'Mac 版 OpenGlucose';
+
+  @override
+  String get macosWelcomeBody =>
+      '使用示例读数查看血糖趋势。无需连接传感器即可体验示例仪表盘。传感器配对和实时读数功能尚未在 Mac 上验证。';
+
+  @override
+  String get macosWelcomeContinue => '继续使用 OpenGlucose';
+
+  @override
+  String get macosMenuBarAdjusted => '已调整';
+
+  @override
+  String get macosWelcomeSaveFailed => '无法保存你的选择，请重试。';
 
   @override
   String get macosPreviewLimitations => 'macOS 预览版限制';

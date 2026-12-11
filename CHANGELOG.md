@@ -10,6 +10,25 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Added
+
+- Apple Silicon Mac users can build and open the reviewer preview with
+  `make run-macos` and explore sample data directly from the welcome screen.
+- The Mac menu-bar item displays a fresh sensor reading and reopens the app
+  window. `make package-macos` creates a drag-to-Applications reviewer DMG
+  and a checksum for the image.
+
+### Fixed
+
+- On macOS, the preview can find the saved sensor again after a restart or
+  time out of range. It retries the connection and fills gaps in History
+  from records the sensor still has, even if a live reading arrives first.
+- When an AiDEX sensor reports an empty history after warmup, automatic
+  catch-up waits for the next poll. A new reading can still arrive immediately.
+- While waiting for a first reading, the dashboard shows the connection state
+  and explains an empty history. On macOS the Xcode test app has a distinct
+  name and can only start under XCTest.
+
 ## [0.1.6] - 2026-08-31
 
 ### Added

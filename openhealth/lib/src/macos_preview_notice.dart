@@ -16,6 +16,81 @@ bool shouldDisableMacosSecureStorage({
   return !isWeb && platform == TargetPlatform.macOS;
 }
 
+/// First-run entry point for the Mac preview and its sensor-free dashboard.
+class MacosPreviewWelcome extends StatelessWidget {
+  const MacosPreviewWelcome({
+    super.key,
+    required this.onExploreSample,
+    required this.onContinue,
+  });
+
+  final VoidCallback? onExploreSample;
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Image.asset(
+                    'assets/icon/logo.png',
+                    width: 64,
+                    height: 64,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(height: 20),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      l10n.macosWelcomeTitle,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l10n.macosWelcomeBody, style: theme.textTheme.bodyLarge),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.wellnessDisclaimer,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 24),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        key: const ValueKey('sampleDashboardButton'),
+                        onPressed: onExploreSample,
+                        child: Text(l10n.exploreSampleData),
+                      ),
+                      OutlinedButton(
+                        key: const ValueKey('macosContinueButton'),
+                        onPressed: onContinue,
+                        child: Text(l10n.macosWelcomeContinue),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Makes the unverified hardware boundary visible inside the macOS build.
 class MacosPreviewNotice extends StatelessWidget {
   const MacosPreviewNotice({super.key});

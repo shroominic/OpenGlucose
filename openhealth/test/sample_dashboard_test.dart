@@ -9,6 +9,67 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
+    'Mac first-run sample returns to welcome and continue persists only completion',
+    (tester) async {
+      const displayKey = 'openHealth.displayPreferences';
+      const completedKey = 'openHealth.onboarding.completed';
+      const savedDisplay = '{"targetLowMgdl":82,"targetHighMgdl":158}';
+      SharedPreferences.setMockInitialValues({displayKey: savedDisplay});
+      final preferences = await SharedPreferences.getInstance();
+      final healthStore = _RecordingHealthStateStore();
+      final driver = _NoSensorDriver();
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: healthStore,
+      );
+      await controller.initialize();
+      final app = OpenGlucoseApp(
+        controller: controller,
+        healthExport: HealthExportController(
+          preferences: preferences,
+          healthStateStore: healthStore,
+          writesAllowed: false,
+        )..initialize(),
+        preferences: preferences,
+      );
+      final restrictedBefore = healthStore.snapshot;
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(find.text('OpenGlucose for Mac'), findsOneWidget);
+      expect(find.textContaining('unverified on Mac'), findsOneWidget);
+      expect(find.textContaining('not a medical device'), findsOneWidget);
+      expect(find.text('Find my sensor'), findsNothing);
+
+      await tester.tap(find.text('Explore sample data'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sample data — not from a sensor'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('OpenGlucose for Mac'), findsOneWidget);
+      expect(preferences.getBool(completedKey), isNull);
+
+      await tester.tap(find.text('Continue to OpenGlucose'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CgmHomePage), findsOneWidget);
+      expect(preferences.getBool(completedKey), isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(app);
+      await tester.pumpAndSettle();
+      expect(find.byType(CgmHomePage), findsOneWidget);
+      expect(find.text('OpenGlucose for Mac'), findsNothing);
+      expect(preferences.getString(displayKey), savedDisplay);
+      expect(controller.displayPreferences.targetLowMgdl, 82);
+      expect(controller.displayPreferences.targetHighMgdl, 158);
+      expect(healthStore.snapshot, restrictedBefore);
+      expect(driver.scanCount, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
     'sample dashboard is explicit and leaves production state untouched',
     (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
@@ -89,6 +150,8 @@ void main() {
 }
 
 class _NoSensorDriver implements CgmDriver {
+  int scanCount = 0;
+
   @override
   String get driverId => 'production-test';
 
@@ -96,7 +159,9 @@ class _NoSensorDriver implements CgmDriver {
   Stream<DiscoveredSensor> scan({
     Duration? timeout,
     bool allowDuplicates = true,
-  }) async* {}
+  }) async* {
+    scanCount++;
+  }
 
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) {

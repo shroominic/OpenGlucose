@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 
+import 'macos_peripheral_lookup.dart';
+
 class FlutterBluePlusTransport implements BleTransport {
   const FlutterBluePlusTransport({
     this.androidUsesFineLocation = true,
@@ -26,6 +28,7 @@ class FlutterBluePlusTransport implements BleTransport {
   final bool restoreState;
 
   static Future<void>? _setOptionsFuture;
+  static final _macosLookup = MacosPeripheralLookup();
 
   @override
   Stream<BleScanResult> scan({
@@ -35,6 +38,10 @@ class FlutterBluePlusTransport implements BleTransport {
   }) {
     final controller = StreamController<BleScanResult>();
     final seen = <String, String>{};
+    final isMac = !kIsWeb && Platform.isMacOS;
+    final owner = Object();
+    final lookupFinished = isMac ? _macosLookup.beginDiscovery(owner) : null;
+    final startupFinished = Completer<void>();
 
     StreamSubscription<List<fbp.ScanResult>>? resultsSubscription;
     StreamSubscription<bool>? scanningSubscription;
@@ -46,12 +53,20 @@ class FlutterBluePlusTransport implements BleTransport {
         return;
       }
       closed = true;
-      await resultsSubscription?.cancel();
-      await scanningSubscription?.cancel();
-      if (stopScan && fbp.FlutterBluePlus.isScanningNow) {
-        await fbp.FlutterBluePlus.stopScan();
+      try {
+        await startupFinished.future;
+        await resultsSubscription?.cancel();
+        await scanningSubscription?.cancel();
+        if (stopScan &&
+            startedScan &&
+            (!isMac || _macosLookup.ownsDiscovery(owner)) &&
+            fbp.FlutterBluePlus.isScanningNow) {
+          await fbp.FlutterBluePlus.stopScan();
+        }
+      } finally {
+        if (isMac) _macosLookup.endDiscovery(owner);
+        unawaited(controller.close());
       }
-      await controller.close();
     }
 
     String signatureOf(BleScanResult result) {
@@ -64,6 +79,7 @@ class FlutterBluePlusTransport implements BleTransport {
 
     void emitScanResult(fbp.ScanResult value) {
       final mapped = _mapScanResult(value);
+      if (isMac) _macosLookup.observedAdvertisement(mapped.deviceId);
       if (!allowDuplicates) {
         final signature = signatureOf(mapped);
         if (seen[mapped.deviceId] == signature) {
@@ -80,7 +96,13 @@ class FlutterBluePlusTransport implements BleTransport {
 
     unawaited(() async {
       try {
+        if (lookupFinished != null) await lookupFinished;
+        if (closed) return;
         await _ensureAdapterReady();
+        if (closed || (isMac && !_macosLookup.ownsDiscovery(owner))) {
+          unawaited(closeStream(stopScan: false));
+          return;
+        }
         resultsSubscription = fbp.FlutterBluePlus.onScanResults.listen(
           (results) {
             for (final result in results) {
@@ -124,12 +146,19 @@ class FlutterBluePlusTransport implements BleTransport {
           androidCheckLocationServices: androidCheckLocationServices,
         );
         startedScan = true;
+        if (!fbp.FlutterBluePlus.isScanningNow) {
+          unawaited(closeStream(stopScan: false));
+        }
       } catch (error, stackTrace) {
-        controller.addError(
-          classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
-          stackTrace,
-        );
-        await closeStream(stopScan: false);
+        if (!closed) {
+          controller.addError(
+            classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
+            stackTrace,
+          );
+          unawaited(closeStream(stopScan: false));
+        }
+      } finally {
+        startupFinished.complete();
       }
     }());
 
@@ -143,23 +172,43 @@ class FlutterBluePlusTransport implements BleTransport {
   }) async {
     try {
       await _ensureAdapterReady();
-      final device = await connectWithScanStoppedRetry<fbp.BluetoothDevice>(
-        stopScan: fbp.FlutterBluePlus.stopScan,
-        connect: () async {
-          final device = fbp.BluetoothDevice.fromId(deviceId);
-          await device.connect(
-            // Keep compatibility with the app's locked flutter_blue_plus 2.2.x.
-            // ignore: deprecated_member_use
-            license: fbp.License.free,
-            timeout: timeout,
-            mtu: null,
-          );
-          return device;
-        },
-        shouldRetry: _shouldRetryAndroidConnect,
-        waitBeforeRetry: () =>
-            Future<void>.delayed(const Duration(milliseconds: 800)),
+      final isMac = !kIsWeb && Platform.isMacOS;
+      // CoreBluetooth returns uppercase UUIDs. The Darwin plugin compares its
+      // UUIDString to the supplied remote ID with a case-sensitive comparison.
+      final device = fbp.BluetoothDevice.fromId(
+        isMac ? deviceId.toUpperCase() : deviceId,
       );
+      Future<void> directConnect() => device.connect(
+        // Keep compatibility with the app's locked flutter_blue_plus 2.2.x.
+        // ignore: deprecated_member_use
+        license: fbp.License.free,
+        timeout: timeout,
+        mtu: null,
+      );
+      if (isMac) {
+        await _macosLookup.connect(
+          deviceId: device.remoteId.str,
+          timeout: timeout,
+          directConnect: directConnect,
+          isScanning: () => fbp.FlutterBluePlus.isScanningNow,
+          advertisements: () => fbp.FlutterBluePlus.onScanResults.expand(
+            (batch) => batch.map((result) => result.device.remoteId.str),
+          ),
+          startScan: (id) => fbp.FlutterBluePlus.startScan(
+            withRemoteIds: [id],
+            oneByOne: true,
+          ),
+          stopScan: fbp.FlutterBluePlus.stopScan,
+        );
+      } else {
+        await connectWithScanStoppedRetry<void>(
+          stopScan: fbp.FlutterBluePlus.stopScan,
+          connect: directConnect,
+          shouldRetry: _shouldRetryAndroidConnect,
+          waitBeforeRetry: () =>
+              Future<void>.delayed(const Duration(milliseconds: 800)),
+        );
+      }
       return _FlutterBluePlusConnection(
         device,
         operationTimeout: operationTimeout,
