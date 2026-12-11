@@ -3,6 +3,21 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  #if OPENGLUCOSE_XCTEST_HOST
+  static func main() {
+    // XCTest injects its framework before main. Refuse standalone launches
+    // before AppKit can load the nib, create Flutter, or register BLE plugins.
+    let environment = ProcessInfo.processInfo.environment
+    let hasTestConfiguration = environment["XCTestBundlePath"]?.hasSuffix(".xctest") == true
+      || environment["XCTestConfigurationFilePath"]?.hasSuffix(".xctestconfiguration") == true
+    guard hasTestConfiguration && NSClassFromString("XCTestCase") != nil else {
+      fputs("OpenGlucose Launch Tests can only run through Xcode's Test action.\n", stderr)
+      exit(EX_USAGE)
+    }
+    exit(NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv))
+  }
+  #endif
+
   // Flutter's nib outlet is weak. Keep the window and its engine while the
   // preview is running in the menu bar, including after its last window closes.
   private var retainedWindow: MainFlutterWindow?

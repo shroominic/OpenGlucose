@@ -160,6 +160,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get history => '历史读数';
 
   @override
+  String get noPostWarmupHistory => '暂无预热结束后的读数。';
+
+  @override
+  String get syncingSensorHistory => '正在同步传感器历史记录…';
+
+  @override
   String get patterns => '趋势';
 
   @override

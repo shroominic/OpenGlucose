@@ -272,6 +272,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<void>? _initializationFuture;
   Timer? _liveRefreshTimer;
   Timer? _historyResumeTimer;
+  DateTime? _lastHistorySyncWithoutProgress;
   bool _liveCatchUpQueued = false;
   bool _disconnecting = false;
   bool _discoveryRecoveryUsed = false;
@@ -1903,6 +1904,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return;
     }
     final shouldPreserveReadyStage = _snapshot.stage == CgmSyncStage.ready;
+    _lastHistorySyncWithoutProgress = null;
     _setSnapshot(
       _snapshot.copyWith(
         stage: shouldPreserveReadyStage
@@ -1938,10 +1940,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (range == null || range.status != 0x01) {
       throw StateError('Could not parse Aidex history range.');
     }
+    final previousOffset = _latestStoredOffset();
     final plan = planVendorHistorySync(
       range: range,
       storedCount: _historyByMinute.length,
-      latestStoredOffset: _latestStoredOffset(),
+      latestStoredOffset: previousOffset,
       requestedStartOffset: requestedStartOffset,
     );
     if (plan.shouldResetCache) {
@@ -2021,9 +2024,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         requestedStartOffset: requestedStartOffset,
       );
     }
-    final latest = _historyByMinute.isEmpty
-        ? null
-        : _historyByMinute[_historyByMinute.keys.reduce(math.max)];
+    final latestOffset = _latestStoredOffset();
+    final latest = range.count == 0
+        ? _snapshot.latestReading
+        : _historyByMinute[latestOffset];
+    final completedAt = _clock();
+    if (latestOffset == previousOffset) {
+      _lastHistorySyncWithoutProgress = completedAt;
+    }
     _setSnapshot(
       _snapshot.copyWith(
         stage: CgmSyncStage.ready,
@@ -2036,8 +2044,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           inProgress: false,
           storedCount: _historyByMinute.length,
           totalAvailable: plan.totalAvailable,
-          latestStoredOffset: _latestStoredOffset(),
-          lastSyncAt: _clock(),
+          latestStoredOffset: latestOffset,
+          lastSyncAt: completedAt,
         ),
         metadata: <String, String>{
           ..._snapshot.metadata,
@@ -2097,7 +2105,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       requestedStartOffset ?? range.lowIndex,
       range.lowIndex,
     );
-    final targetIndex = range.lowIndex + math.max(0, range.count - 1);
+    final targetIndex = range.lowIndex + range.count - 1;
     var nextIndex = startIndex;
     while (nextIndex <= targetIndex) {
       final pageResponse = await _sendVendorCommand(
@@ -2593,6 +2601,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         delay: _warmupResumeDelay(warmupRemaining),
       );
       return;
+    }
+    // An empty or unchanged history pass immediately polls the broadcast.
+    // If that also has no new data, wait for the regular live refresh before
+    // requesting history again. Explicit sync and live notifications still work.
+    final lastAttempt = _lastHistorySyncWithoutProgress;
+    if (lastAttempt != null) {
+      final elapsed = _clock().difference(lastAttempt);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) {
+        return;
+      }
     }
     final latestStoredOffset = _latestStoredOffset();
     final effectiveStartOffset =

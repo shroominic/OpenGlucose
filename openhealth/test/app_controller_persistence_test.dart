@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/main.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/app_language_controller.dart';
+import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/health_state_store.dart';
@@ -637,6 +638,132 @@ void main() {
     controller.dispose();
     await driver.close();
   });
+
+  testWidgets(
+    'dashboard follows connection and history while waiting for a reading',
+    (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'openHealth.onboarding.completed': true,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final sensor = _testSensor();
+      final waiting =
+          _testSnapshot(
+            sensor,
+            stage: CgmSyncStage.ready,
+            sessionInfo: const CgmSessionInfo(elapsedMinutes: 80),
+          ).copyWith(
+            lastAdvertisement: const CgmAdvertisement(
+              payloadHex: '',
+              displayValueMgdl: 231,
+            ),
+          );
+      final session = _ControlledSession(waiting);
+      final driver = _ControlledDriver([session]);
+      final store = _ControllableHealthStateStore();
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+        reconnectDelay: const Duration(days: 1),
+      );
+      await controller.initialize();
+      await controller.connect(sensor);
+      await tester.pumpWidget(
+        OpenGlucoseApp(
+          controller: controller,
+          healthExport: HealthExportController(
+            preferences: preferences,
+            writesAllowed: false,
+            healthStateStore: store,
+          )..initialize(),
+          preferences: preferences,
+        ),
+      );
+      await tester.pump();
+      final history = find.byKey(
+        const ValueKey<String>('dashboardHistorySection'),
+      );
+      final chart = find.descendant(
+        of: history,
+        matching: find.byType(CgmDashboardChart),
+      );
+      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.text('Warmup complete'), findsOneWidget);
+      expect(find.text('No readings after warmup yet.'), findsOneWidget);
+      expect(chart, findsNothing);
+
+      session.emit(
+        waiting.copyWith(
+          historySync: const CgmHistorySyncState(inProgress: true),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Syncing sensor history…'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: history,
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(chart, findsNothing);
+
+      for (final (stage, label) in [
+        (CgmSyncStage.connecting, 'Connecting'),
+        (CgmSyncStage.error, 'Error'),
+        (CgmSyncStage.disconnected, 'Disconnected'),
+      ]) {
+        session.emit(waiting.copyWith(stage: stage));
+        await tester.pump();
+        expect(find.text(label), findsOneWidget);
+        expect(find.text('Glucose unavailable'), findsOneWidget);
+        expect(find.text('Warmup complete'), findsNothing);
+        expect(find.text('Waiting'), findsNothing);
+      }
+
+      session.emit(waiting.copyWith(sessionInfo: const CgmSessionInfo()));
+      await tester.pump();
+      expect(find.text('231'), findsNothing);
+      expect(find.text('Glucose unavailable'), findsOneWidget);
+      final provisional = CgmReading(
+        valueMgdl: 198,
+        source: CgmRecordSource.vendor,
+        isDisplayProvisional: true,
+        sensorMinute: 81,
+        recordedAt: DateTime.now(),
+      );
+      session.emit(waiting.copyWith(latestReading: provisional));
+      await tester.pump();
+      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.text('198'), findsNothing);
+
+      final reading = _reading(
+        valueMgdl: 104,
+        sensorMinute: 82,
+        recordedAt: DateTime.now(),
+      );
+      session.emit(
+        waiting.copyWith(latestReading: reading, history: [reading]),
+      );
+      await tester.pump();
+      expect(find.text('104'), findsOneWidget);
+      expect(find.text('Connected'), findsOneWidget);
+      expect(chart, findsOneWidget);
+      expect(find.text('No readings after warmup yet.'), findsNothing);
+      session.emit(
+        waiting.copyWith(latestReading: provisional, history: [reading]),
+      );
+      await tester.pump();
+      expect(find.text('104'), findsOneWidget);
+      expect(find.text('198'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await driver.close();
+    },
+  );
 
   test('promotes a ready sensor to the durable selection', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

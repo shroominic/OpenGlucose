@@ -63,6 +63,8 @@
   "aboutSubtitle": "Version, purpose, and open-source project",
   "advancedSubtitle": "Diagnostics and developer tools",
   "history": "History",
+  "noPostWarmupHistory": "No readings after warmup yet.",
+  "syncingSensorHistory": "Syncing sensor history…",
   "patterns": "Patterns",
   "weeklyRecap": "Weekly recap",
   "viewWeeklyRecap": "View weekly recap",

@@ -98,10 +98,10 @@ the number when there is no eligible reading, including during warmup, after a
 disconnect, or ten minutes after the last reading. The sample dashboard cannot
 populate the menu bar.
 
-Both the native test command and Xcode’s **Product > Test** launch a release-mode
-test app and wait for the welcome screen’s **Continue to OpenGlucose** button.
-The test app has its own bundle identifier and sandbox, so it cannot read the
-installed preview’s preferences or sensor history.
+Both the native test command and Xcode’s **Product > Test** launch **OpenGlucose
+Launch Tests** and wait for the welcome screen’s **Continue to OpenGlucose**
+button. This test app runs only under XCTest and uses its own sandbox. For
+sensor sessions, open **OpenGlucose Preview** from Applications.
 
 ### Install a locally built disk image
 
@@ -109,7 +109,10 @@ From a clean, committed checkout, run `make package-macos`. The command prints
 the paths to the DMG, ZIP and their checksums under `openhealth/build/macos/`.
 Open the DMG, drag **OpenGlucose Preview** to **Applications**, and eject the
 disk image. The packager verifies the app signature and checks the contents of
-the read-only mounted image. These reviewer packages use ad-hoc signing.
+the read-only mounted image. The app and disk image include
+`THIRD-PARTY-NOTICES.txt`. It contains the FlutterBluePlus license, which has
+separate terms for commercial use, and the notices for the bundled components.
+These reviewer packages use ad-hoc signing.
 
 The `macOS Preview` workflow builds and packages pull requests but uploads a
 downloadable workflow artifact only after a manual run against an existing

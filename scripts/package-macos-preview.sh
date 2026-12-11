@@ -74,6 +74,9 @@ ble_framework="$app_path/Contents/Frameworks/flutter_blue_plus_darwin.framework"
 require_file "$info_plist"
 require_file "$executable"
 require_file "$notices"
+supplement="$app_path/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+cmp "$repo_root/openhealth/macos/Runner/THIRD-PARTY-NOTICES.txt" "$supplement" ||
+  die 'bundled third-party notices differ from the reviewed inventory'
 require_directory "$ble_framework"
 
 plist_read() {
@@ -198,6 +201,7 @@ mkdir "$stage"
 ditto "$app_path" "$stage/OpenGlucose Preview.app"
 cp "$repo_root/LICENSE" "$stage/LICENSE"
 cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
+cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS-PREVIEW.md"
 mkdir "$stage/images"
 cp "$repo_root/docs/images/macos-welcome.png" "$stage/images/"
@@ -233,7 +237,7 @@ diskutil info -plist "$mount_point" >"$temporary_root/mounted.plist"
   die 'reviewer disk image must mount read-only'
 [ "$(readlink "$mount_point/Applications")" = /Applications ] ||
   die 'reviewer disk image must include the Applications shortcut'
-for name in LICENSE NOTICE.md README-macOS-PREVIEW.md BUILD-INFO.txt images/macos-welcome.png; do
+for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS-PREVIEW.md BUILD-INFO.txt images/macos-welcome.png; do
   cmp "$stage/$name" "$mount_point/$name" || die "reviewer disk image changed $name"
 done
 mounted_app="$mount_point/OpenGlucose Preview.app"

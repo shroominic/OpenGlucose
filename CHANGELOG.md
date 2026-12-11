@@ -18,6 +18,14 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   window. `make package-macos` creates a drag-to-Applications reviewer DMG
   and a checksum for the image.
 
+### Fixed
+
+- When an AiDEX sensor reports an empty history after warmup, automatic
+  catch-up waits for the next poll. A new reading can still arrive immediately.
+- While waiting for a first reading, the dashboard shows the connection state
+  and explains an empty history. On macOS the Xcode test app has a distinct
+  name and can only start under XCTest.
+
 ## [0.1.6] - 2026-08-31
 
 ### Added

@@ -158,6 +158,107 @@ void main() {
   );
 
   test(
+    'empty history waits one live interval and recovers new history',
+    () async {
+      var now = DateTime.utc(2026, 4, 2, 6);
+      final range = <int>[1, 85, 0, 85, 0, 0, 0];
+      final transport = _FakeBleTransport(
+        initialSessionStart: now.subtract(const Duration(minutes: 85)),
+        initialElapsedMinutes: 85,
+        historyRangePayload: range,
+      );
+      final driver = _activationTestDriver(transport, clock: () => now);
+      final session =
+          await driver.connect(_activationTestSensor()) as AidexSession;
+      addTearDown(session.disconnect);
+      final initialSync = session.snapshots.firstWhere(
+        (snapshot) => snapshot.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initialSync;
+
+      final connection = transport.lastConnection;
+      now = now.add(const Duration(seconds: 59));
+      await session.refreshLiveData();
+      await session.refreshLiveData();
+      expect(connection.requestedHistoryRangeCount, 1);
+      expect(connection.requestedHistoryIndices, isEmpty);
+      expect(session.currentSnapshot.latestReading, isNull);
+
+      range[5] = 1;
+      now = now.add(const Duration(seconds: 1));
+      final recovered = session.snapshots.firstWhere(
+        (snapshot) =>
+            snapshot.latestReading?.sensorMinute == 85 &&
+            !snapshot.historySync.inProgress,
+      );
+      await session.refreshLiveData();
+      await recovered.timeout(const Duration(seconds: 1));
+      expect(connection.requestedHistoryRangeCount, 2);
+      expect(connection.requestedHistoryIndices, [85]);
+    },
+  );
+
+  test('unchanged nonempty history also paces stale catch-up', () async {
+    final transport = _FakeBleTransport();
+    final driver = _activationTestDriver(transport);
+    final session =
+        await driver.connect(_activationTestSensor()) as AidexSession;
+    addTearDown(session.disconnect);
+    final caughtUp = session.snapshots.firstWhere(
+      (snapshot) =>
+          !snapshot.historySync.inProgress &&
+          snapshot.historySync.startIndex == 4,
+    );
+    await session.initialize();
+    await caughtUp.timeout(const Duration(seconds: 1));
+
+    await session.refreshLiveData();
+    await session.refreshLiveData();
+    expect(transport.lastConnection.requestedHistoryRangeCount, 2);
+    expect(transport.lastConnection.requestedHistoryIndices, [1, 3]);
+    expect(session.currentSnapshot.historySync.latestStoredOffset, 3);
+  });
+
+  test(
+    'empty range keeps live readings and explicit history sync available',
+    () async {
+      final transport = _FakeBleTransport(
+        historyRangePayload: const [1, 1, 0, 1, 0, 0, 0],
+      );
+      final driver = _activationTestDriver(transport);
+      final session =
+          await driver.connect(_activationTestSensor()) as AidexSession;
+      addTearDown(session.disconnect);
+      final initialSync = session.snapshots.firstWhere(
+        (snapshot) => snapshot.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initialSync;
+
+      final connection = transport.lastConnection;
+      final receivedLive = session.snapshots.firstWhere(
+        (snapshot) => snapshot.latestReading?.sensorMinute == 70,
+      );
+      for (var minute = 61; minute <= 67; minute++) {
+        connection.emitMeasurementMinute(minute);
+      }
+      // This reading is ahead of the contiguous cache until history fills the gap.
+      connection.emitMeasurementMinute(70);
+      await receivedLive.timeout(const Duration(seconds: 1));
+      await session.syncHistory(includeRawHistory: true);
+
+      expect(connection.requestedHistoryRangeCount, 3);
+      expect(connection.requestedHistoryIndices, isEmpty);
+      expect(connection.requestedRawHistoryIndices, isEmpty);
+      expect(session.currentSnapshot.latestReading?.sensorMinute, 70);
+      expect(session.currentSnapshot.history.length, 7);
+      expect(session.currentSnapshot.historySync.latestStoredOffset, 67);
+      expect(session.currentSnapshot.rawHistory, isEmpty);
+    },
+  );
+
+  test(
     'automatic post-warmup history failures become safe session errors',
     () async {
       final warmupEndsAt = DateTime.parse('2026-04-02T04:28:10Z');
@@ -2577,10 +2678,13 @@ void main() {
   });
 }
 
-AidexSensorDriver _activationTestDriver(_FakeBleTransport transport) {
+AidexSensorDriver _activationTestDriver(
+  _FakeBleTransport transport, {
+  DateTime Function()? clock,
+}) {
   return AidexSensorDriver(
     transport,
-    clock: () => DateTime.parse('2026-04-02T04:28:10Z'),
+    clock: clock ?? () => DateTime.parse('2026-04-02T04:28:10Z'),
     timingProfile: const AidexTimingProfile(
       gattGap: Duration.zero,
       discoveryRecoveryCloseGap: Duration.zero,
@@ -3061,6 +3165,7 @@ class _FakeBleConnection implements BleConnection {
   bool? bondManagementWriteWithoutResponse;
   int requestedHistoryRangeCount = 0;
   final List<int> requestedHistoryIndices = <int>[];
+  final List<int> requestedRawHistoryIndices = <int>[];
   final List<String> operations = <String>[];
 
   int get activeNotificationListenerCount => _notifications.values
@@ -3336,6 +3441,9 @@ class _FakeBleConnection implements BleConnection {
     }
     if (opcode == AidexVendorOpcode.getHistories && requestIndex != null) {
       requestedHistoryIndices.add(requestIndex);
+    }
+    if (opcode == AidexVendorOpcode.getRawHistories && requestIndex != null) {
+      requestedRawHistoryIndices.add(requestIndex);
     }
     if (opcode == AidexVendorOpcode.getHistoryRange) {
       requestedHistoryRangeCount += 1;

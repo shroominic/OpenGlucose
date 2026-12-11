@@ -63,6 +63,8 @@
   "aboutSubtitle": "版本、用途和开源项目",
   "advancedSubtitle": "诊断和开发者工具",
   "history": "历史读数",
+  "noPostWarmupHistory": "暂无预热结束后的读数。",
+  "syncingSensorHistory": "正在同步传感器历史记录…",
   "patterns": "趋势",
   "weeklyRecap": "每周回顾",
   "viewWeeklyRecap": "查看每周回顾",

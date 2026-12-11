@@ -657,9 +657,12 @@ AidexVendorHistorySyncPlan planVendorHistorySync({
   int? requestedStartOffset,
 }) {
   final totalAvailable = range.count;
-  final shouldResetCache = storedCount > totalAvailable + 5;
+  // An empty range can precede the first vendor record even when the session
+  // already has live or restored readings.
+  final shouldResetCache =
+      totalAvailable > 0 && storedCount > totalAvailable + 5;
   final effectiveStoredCount = shouldResetCache ? 0 : storedCount;
-  final latestAvailableIndex = range.lowIndex + math.max(0, totalAvailable - 1);
+  final latestAvailableIndex = range.lowIndex + totalAvailable - 1;
   final baseStart = switch ((
     requestedStartOffset,
     effectiveStoredCount > 0,

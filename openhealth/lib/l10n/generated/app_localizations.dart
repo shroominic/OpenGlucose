@@ -392,6 +392,18 @@ abstract class AppLocalizations {
   /// **'History'**
   String get history;
 
+  /// No description provided for @noPostWarmupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No readings after warmup yet.'**
+  String get noPostWarmupHistory;
+
+  /// No description provided for @syncingSensorHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing sensor history…'**
+  String get syncingSensorHistory;
+
   /// No description provided for @patterns.
   ///
   /// In en, this message translates to:

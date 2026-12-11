@@ -163,6 +163,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get history => 'History';
 
   @override
+  String get noPostWarmupHistory => 'No readings after warmup yet.';
+
+  @override
+  String get syncingSensorHistory => 'Syncing sensor history…';
+
+  @override
   String get patterns => 'Patterns';
 
   @override

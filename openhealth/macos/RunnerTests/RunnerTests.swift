@@ -5,11 +5,12 @@ import XCTest
 
 class RunnerTests: XCTestCase {
 
-  func testRunnerIdentifiesItselfAsPreview() {
+  func testHostHasItsOwnProductAndSandbox() {
     // The package check verifies the exact release identity. The native tests
     // must run in their own sandbox so startup cannot restore a user's sensor.
-    XCTAssertEqual(Bundle.main.bundleIdentifier, "com.openglucose.app.macos.preview.launch-tests")
-    XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String, "OpenGlucose Preview")
+    XCTAssertEqual(Bundle.main.bundleIdentifier, "com.openglucose.app.macos.preview.xctest-host")
+    XCTAssertEqual(Bundle.main.bundleURL.lastPathComponent, "OpenGlucose Launch Tests.app")
+    XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String, "OpenGlucose Launch Tests")
     XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String, "OpenGlucose Launch Tests")
   }
 
