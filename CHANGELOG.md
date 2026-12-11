@@ -20,6 +20,9 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- On macOS, the preview can find the saved sensor again after a restart or
+  time out of range. It retries the connection and fills gaps in History
+  from records the sensor still has, even if a live reading arrives first.
 - When an AiDEX sensor reports an empty history after warmup, automatic
   catch-up waits for the next poll. A new reading can still arrive immediately.
 - While waiting for a first reading, the dashboard shows the connection state

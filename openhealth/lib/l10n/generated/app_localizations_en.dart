@@ -483,11 +483,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorDisconnected =>
-      'The sensor disconnected. Keep the phone close and try again.';
+      'The sensor disconnected. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupTimedOut =>
-      'Bluetooth setup timed out. Keep the phone close and try again.';
+      'Bluetooth setup timed out. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupFailed =>

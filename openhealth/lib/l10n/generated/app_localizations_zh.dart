@@ -435,10 +435,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '传感器在设置过程中变得不可用。它可能超出范围，或已与另一部手机绑定或连接。请将手机靠近传感器，如有需要请停止另一部手机上的连接后再试。请勿重置正在使用的传感器。';
 
   @override
-  String get sensorDisconnected => '传感器已断开连接。请将手机靠近传感器，然后重试。';
+  String get sensorDisconnected => '传感器已断开连接。请将此设备移到传感器的蓝牙范围内。';
 
   @override
-  String get bluetoothSetupTimedOut => '蓝牙设置超时。请将手机靠近传感器，然后重试。';
+  String get bluetoothSetupTimedOut => '蓝牙连接超时。请将此设备移到传感器的蓝牙范围内。';
 
   @override
   String get bluetoothSetupFailed => '无法完成蓝牙设置。请重启蓝牙后再试。';

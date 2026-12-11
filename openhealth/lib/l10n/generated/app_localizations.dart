@@ -899,13 +899,13 @@ abstract class AppLocalizations {
   /// No description provided for @sensorDisconnected.
   ///
   /// In en, this message translates to:
-  /// **'The sensor disconnected. Keep the phone close and try again.'**
+  /// **'The sensor disconnected. Bring this device within Bluetooth range.'**
   String get sensorDisconnected;
 
   /// No description provided for @bluetoothSetupTimedOut.
   ///
   /// In en, this message translates to:
-  /// **'Bluetooth setup timed out. Keep the phone close and try again.'**
+  /// **'Bluetooth setup timed out. Bring this device within Bluetooth range.'**
   String get bluetoothSetupTimedOut;
 
   /// No description provided for @bluetoothSetupFailed.

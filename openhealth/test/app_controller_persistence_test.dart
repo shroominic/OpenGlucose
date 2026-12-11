@@ -537,6 +537,10 @@ void main() {
     );
     expect(session.refreshLiveDataCalls, 1);
     expect(session.syncHistoryCalls, 0);
+    await controller.sync();
+    await controller.refreshHistory();
+    expect(session.refreshLiveDataCalls, 1);
+    expect(session.syncHistoryCalls, 0);
 
     await _drainEventQueue();
     controller.dispose();
@@ -574,6 +578,244 @@ void main() {
     controller.dispose();
     await driver.close();
   });
+
+  test(
+    'restored sensor retries missed setup failures and imports later history',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final sensor = _testSensor();
+      final start = DateTime.now().subtract(const Duration(minutes: 90));
+      CgmReading reading(int minute) => _reading(
+        valueMgdl: 100,
+        sensorMinute: minute,
+        recordedAt: start.add(Duration(minutes: minute)),
+      );
+      final history = [reading(1), reading(70)];
+      final historyKey = 'openHealth.history.${sensor.storageKey}';
+      final store = _ControllableHealthStateStore(
+        initialValues: {
+          'openHealth.lastSensor': jsonEncode(sensor.toJson()),
+          historyKey: jsonEncode(
+            history.map((entry) => entry.toJson()).toList(),
+          ),
+        },
+      );
+      final timeout = BleFailure(
+        kind: BleFailureKind.operationTimedOut,
+        operation: BleOperation.connect,
+        diagnosticCode: 'ble.connect.timeout',
+      );
+      final missed = _ControlledSession(
+        _testSnapshot(sensor, stage: CgmSyncStage.connecting),
+        snapshotOnSnapshotsAccess: _testSnapshot(
+          sensor,
+          stage: CgmSyncStage.error,
+          metadata: timeout.toMetadata(),
+          lastError: 'Bluetooth setup could not be completed.',
+        ),
+      );
+      final ready =
+          _testSnapshot(
+            sensor,
+            stage: CgmSyncStage.ready,
+            history: history,
+          ).copyWith(
+            historySync: const CgmHistorySyncState(latestStoredOffset: 70),
+          );
+      final recovered = _ControlledSession(
+        ready,
+        snapshotOnSyncHistory: ready.copyWith(
+          history: [...history, reading(71)],
+          latestReading: reading(71),
+          historySync: const CgmHistorySyncState(latestStoredOffset: 71),
+        ),
+      );
+      final driver = _ControlledDriver([
+        missed,
+        recovered,
+      ], firstConnectFailure: timeout);
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+        reconnectDelay: Duration.zero,
+      );
+      final online = Completer<void>();
+      controller.addListener(() {
+        if (!online.isCompleted &&
+            controller.snapshot?.stage == CgmSyncStage.ready) {
+          online.complete();
+        }
+      });
+      await controller.initialize();
+      await online.future.timeout(const Duration(seconds: 5));
+      expect(missed.disconnectCalls, 1);
+      expect(driver.connectedSensors, hasLength(3));
+      for (final attempt in driver.connectedSensors) {
+        expect(attempt.storageKey, sensor.storageKey);
+        expect(attempt.deviceId, sensor.deviceId);
+        expect(attempt.metadata[cgmAllowSessionActivationMetadataKey], 'false');
+        expect(attempt.metadata['resumeOffset'], '70');
+      }
+      expect(controller.snapshot?.stage, CgmSyncStage.ready);
+      await controller.ensureFreshData();
+      expect(recovered.syncOffsets, [71]);
+      expect(controller.snapshot?.history.map((value) => value.sensorMinute), [
+        1,
+        70,
+        71,
+      ]);
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final persisted = (jsonDecode(store.getString(historyKey)!) as List)
+          .cast<Map<String, Object?>>();
+      expect(persisted.last['sensorMinute'], 71);
+      expect(driver.connectedSensors, hasLength(3));
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  testWidgets(
+    'restored sensor waits for user action after a rejected connection',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor();
+      final driver = _ControlledDriver(
+        [],
+        firstConnectFailure: BleFailure(
+          kind: BleFailureKind.permissionRequired,
+          operation: BleOperation.connect,
+          diagnosticCode: 'ble.connect.permission',
+        ),
+      );
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(
+          initialValues: {'openHealth.lastSensor': jsonEncode(sensor.toJson())},
+        ),
+        reconnectDelay: const Duration(seconds: 1),
+      );
+      await controller.initialize();
+      await tester.pump(const Duration(seconds: 1));
+      await controller.ensureFreshData(force: true);
+      await tester.pump(const Duration(seconds: 5));
+      expect(driver.connectedSensors, hasLength(1));
+      expect(controller.connectionRequiresUserAction, isTrue);
+      expect(controller.snapshot?.stage, CgmSyncStage.error);
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  test(
+    'stale cached history and a fresh reading ahead of history both trigger backfill',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor();
+      final cached = _reading(
+        valueMgdl: 100,
+        sensorMinute: 100,
+        recordedAt: DateTime.now().subtract(const Duration(minutes: 15)),
+      );
+      final ready = _testSnapshot(
+        sensor,
+        stage: CgmSyncStage.ready,
+        history: [cached],
+      );
+      final session = _ControlledSession(ready);
+      final driver = _ControlledDriver([session]);
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await controller.initialize();
+      await controller.connect(sensor);
+      await controller.ensureFreshData();
+      expect(session.syncOffsets, [null]);
+      session.emit(
+        ready.copyWith(
+          latestReading: _reading(
+            valueMgdl: 105,
+            sensorMinute: 115,
+            recordedAt: DateTime.now(),
+          ),
+          historySync: const CgmHistorySyncState(latestStoredOffset: 100),
+        ),
+      );
+      await controller.sync();
+      expect(session.syncOffsets, [null, 101]);
+      await _drainEventQueue();
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  testWidgets('clearing a saved sensor cancels its pending connection', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final sensor = _testSensor();
+    final returned = Completer<void>();
+    final lateSession = _ControlledSession(
+      _testSnapshot(sensor, stage: CgmSyncStage.ready),
+    );
+    final driver = _ControlledDriver([
+      lateSession,
+    ], waitForConnection: returned.future);
+    final store = _ControllableHealthStateStore(
+      initialValues: {'openHealth.lastSensor': jsonEncode(sensor.toJson())},
+    );
+    final controller = CgmAppController(
+      preferences: await SharedPreferences.getInstance(),
+      driver: driver,
+      healthStateStore: store,
+    );
+    await controller.initialize();
+    await tester.pump(const Duration(seconds: 1));
+    expect(driver.connectedSensors, hasLength(1));
+    await controller.disconnect();
+    returned.complete();
+    await tester.pump(const Duration(seconds: 5));
+    expect(lateSession.disconnectCalls, 1);
+    expect(controller.snapshot, isNull);
+    expect(store.getString('openHealth.lastSensor'), isNull);
+    expect(driver.connectedSensors, hasLength(1));
+    controller.dispose();
+    await driver.close();
+  });
+
+  test(
+    'foreground refresh cannot reconnect while disconnect is clearing the sensor',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor();
+      final connecting = _testSnapshot(sensor, stage: CgmSyncStage.connecting);
+      final first = _BlockingDisconnectSession(connecting);
+      final driver = _ControlledDriver([first, _ControlledSession(connecting)]);
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await controller.initialize();
+      await controller.connect(sensor);
+      final stopping = controller.disconnect();
+      await first.started.future;
+      try {
+        await controller.ensureFreshData(force: true);
+        expect(driver.connectedSensors, hasLength(1));
+      } finally {
+        first.finish.complete();
+        await stopping;
+        controller.dispose();
+        await driver.close();
+      }
+      expect(controller.snapshot, isNull);
+    },
+  );
 
   testWidgets('unverified disconnect exposes manual BLE recovery actions', (
     tester,
@@ -2101,11 +2343,29 @@ Future<void> _drainEventQueue() async {
   }
 }
 
+class _BlockingDisconnectSession extends _ControlledSession {
+  _BlockingDisconnectSession(super._current);
+  final started = Completer<void>();
+  final finish = Completer<void>();
+
+  @override
+  Future<void> disconnect() async {
+    started.complete();
+    await finish.future;
+    await super.disconnect();
+  }
+}
+
 class _ControlledDriver implements CgmDriver {
-  _ControlledDriver(this._sessions, {this.waitForConnection});
+  _ControlledDriver(
+    this._sessions, {
+    this.waitForConnection,
+    this.firstConnectFailure,
+  });
 
   final List<_ControlledSession> _sessions;
   final Future<void>? waitForConnection;
+  final BleFailure? firstConnectFailure;
   final List<DiscoveredSensor> connectedSensors = <DiscoveredSensor>[];
   int _nextSession = 0;
 
@@ -2121,6 +2381,9 @@ class _ControlledDriver implements CgmDriver {
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
     connectedSensors.add(sensor);
+    if (connectedSensors.length == 1 && firstConnectFailure != null) {
+      throw firstConnectFailure!;
+    }
     if (waitForConnection != null) await waitForConnection;
     return _sessions[_nextSession++];
   }
@@ -2137,6 +2400,7 @@ class _ControlledSession implements CgmSession {
     this._current, {
     CgmSessionSnapshot? snapshotOnSnapshotsAccess,
     CgmSessionSnapshot? snapshotOnRefreshLiveData,
+    this.snapshotOnSyncHistory,
   }) : _snapshotOnSnapshotsAccess = snapshotOnSnapshotsAccess,
        _snapshotOnRefreshLiveData = snapshotOnRefreshLiveData;
 
@@ -2145,6 +2409,9 @@ class _ControlledSession implements CgmSession {
   CgmSessionSnapshot? _snapshotOnRefreshLiveData;
   int refreshLiveDataCalls = 0;
   int syncHistoryCalls = 0;
+  int disconnectCalls = 0;
+  final List<int?> syncOffsets = [];
+  final CgmSessionSnapshot? snapshotOnSyncHistory;
   final StreamController<CgmSessionSnapshot> _snapshots =
       StreamController<CgmSessionSnapshot>.broadcast(sync: true);
 
@@ -2178,7 +2445,9 @@ class _ControlledSession implements CgmSession {
   CgmUnsafeAdmin? get unsafeAdmin => null;
 
   @override
-  Future<void> disconnect() async {}
+  Future<void> disconnect() async {
+    disconnectCalls++;
+  }
 
   @override
   Future<List<CgmCalibrationEntry>> fetchCalibrations() async =>
@@ -2214,5 +2483,7 @@ class _ControlledSession implements CgmSession {
     int? requestedStartOffset,
   }) async {
     syncHistoryCalls += 1;
+    syncOffsets.add(requestedStartOffset);
+    if (snapshotOnSyncHistory case final next?) emit(next);
   }
 }

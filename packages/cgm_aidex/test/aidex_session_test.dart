@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cgm_aidex/cgm_aidex.dart';
@@ -219,6 +220,187 @@ void main() {
     expect(transport.lastConnection.requestedHistoryIndices, [1, 3]);
     expect(session.currentSnapshot.historySync.latestStoredOffset, 3);
   });
+
+  test('a first live reading does not skip earlier vendor history', () async {
+    final range = <int>[1, 1, 0, 1, 0, 0, 0];
+    final transport = _FakeBleTransport(historyRangePayload: range);
+    final driver = _activationTestDriver(transport);
+    final session =
+        await driver.connect(_activationTestSensor()) as AidexSession;
+    addTearDown(session.disconnect);
+    final initial = session.snapshots.firstWhere(
+      (s) => s.historySync.lastSyncAt != null,
+    );
+    await session.initialize();
+    await initial;
+    final live = session.snapshots.firstWhere(
+      (s) => s.latestReading?.sensorMinute == 85,
+    );
+    transport.lastConnection.emitMeasurementMinute(85);
+    await live;
+
+    range[5] = 3;
+    await session.syncHistory(requestedStartOffset: 86);
+    expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+      1,
+      2,
+      3,
+      85,
+    ]);
+    range[5] = 5;
+    await session.syncHistory(requestedStartOffset: 86);
+    expect(transport.lastConnection.requestedHistoryIndices, [1, 3, 4, 5]);
+    expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+      1,
+      2,
+      3,
+      4,
+      5,
+      85,
+    ]);
+    expect(session.currentSnapshot.latestReading?.sensorMinute, 85);
+  });
+
+  test(
+    'restore resumes missing history before an isolated live sample',
+    () async {
+      final saved = <CgmReading>[
+        for (var minute = 1; minute <= 3; minute++)
+          CgmReading(
+            valueMgdl: 100,
+            source: CgmRecordSource.vendor,
+            sensorMinute: minute,
+          ),
+        const CgmReading(
+          valueMgdl: 100,
+          source: CgmRecordSource.standard,
+          sensorMinute: 85,
+        ),
+        for (var minute = 86; minute <= 90; minute++)
+          CgmReading(
+            valueMgdl: 100,
+            source: CgmRecordSource.vendor,
+            sensorMinute: minute,
+          ),
+      ];
+      final range = [1, 1, 0, 5, 0, 5, 0];
+      final transport = _FakeBleTransport(historyRangePayload: range);
+      final sensor = _activationTestSensor(
+        allowSessionActivation: false,
+        metadata: {
+          'resumeOffset': '90',
+          'resumeCount': saved.length.toString(),
+          'resumeHistory': jsonEncode(saved.map((r) => r.toJson()).toList()),
+        },
+      );
+      final session =
+          await _activationTestDriver(transport).connect(sensor)
+              as AidexSession;
+      addTearDown(session.disconnect);
+      final synced = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await synced;
+      expect(transport.lastConnection.requestedHistoryIndices, [4, 5]);
+      expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+        1,
+        2,
+        3,
+        4,
+        5,
+        for (var minute = 85; minute <= 90; minute++) minute,
+      ]);
+      expect(session.currentSnapshot.latestReading?.sensorMinute, 90);
+      // A caller can request newer pages explicitly. Such a request does not
+      // cover the older gap when the normal incremental sync resumes.
+      range[5] = 92;
+      await session.syncHistory(requestedStartOffset: 89);
+      await session.syncHistory(requestedStartOffset: 93);
+      expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+        for (var minute = 1; minute <= 92; minute++) minute,
+      ]);
+      expect(transport.lastConnection.didRequestStartSession, isFalse);
+    },
+  );
+
+  test(
+    'unusable history pages advance coverage without storing glucose',
+    () async {
+      final range = [1, 61, 0, 61, 0, 0, 0];
+      final transport = _FakeBleTransport(historyRangePayload: range);
+      final session =
+          await _activationTestDriver(
+                transport,
+              ).connect(_activationTestSensor())
+              as AidexSession;
+      addTearDown(session.disconnect);
+      final initial = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initial;
+      final connection = transport.lastConnection;
+      connection.returnUnusableHistory = true;
+      range[5] = 3;
+      await session.syncHistory();
+      await session.syncHistory();
+      expect(session.currentSnapshot.history, isEmpty);
+      expect(session.currentSnapshot.latestReading, isNull);
+      expect(connection.requestedHistoryIndices, [61, 62, 63]);
+      connection.returnUnusableHistory = false;
+      range[5] = 4;
+      await session.syncHistory();
+      expect(connection.requestedHistoryIndices, [61, 62, 63, 64]);
+      expect(session.currentSnapshot.latestReading?.sensorMinute, 64);
+    },
+  );
+
+  test(
+    'late history fills the gap without replacing a newer live reading',
+    () async {
+      final range = <int>[1, 61, 0, 63, 0, 3, 0];
+      final transport = _FakeBleTransport(historyRangePayload: range);
+      final driver = _activationTestDriver(transport);
+      final session =
+          await driver.connect(_activationTestSensor()) as AidexSession;
+      addTearDown(session.disconnect);
+      final initial = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initial;
+      final live = session.snapshots.firstWhere(
+        (s) => s.latestReading?.sensorMinute == 69,
+      );
+      transport.lastConnection.emitMeasurementMinute(69);
+      await live;
+      final latestMinutes = <int?>[];
+      final updates = session.snapshots.listen(
+        (s) => latestMinutes.add(s.latestReading?.sensorMinute),
+      );
+      range[5] = 5;
+      await session.syncHistory(requestedStartOffset: 64);
+      expect(session.currentSnapshot.latestReading?.sensorMinute, 69);
+      expect(session.currentSnapshot.historySync.latestStoredOffset, 65);
+
+      range[5] = 9;
+      await session.syncHistory();
+      await updates.cancel();
+      expect(latestMinutes, everyElement(69));
+      expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+      ]);
+    },
+  );
 
   test(
     'empty range keeps live readings and explicit history sync available',
@@ -2616,6 +2798,94 @@ void main() {
   });
 
   test(
+    'link loss interrupts pending history and ignores late packets',
+    () async {
+      final transport = _FakeBleTransport(
+        historyRangePayload: const [1, 1, 0, 1, 0, 0, 0],
+      );
+      final driver = _activationTestDriver(transport);
+      final sensor = _activationTestSensor();
+      final session = await driver.connect(sensor) as AidexSession;
+      final initial = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initial;
+      final link = transport.lastConnection;
+      final pending = Completer<void>();
+      link.sendVendorResponse = (opcode) {
+        if (opcode == AidexVendorOpcode.getHistoryRange) {
+          pending.complete();
+          return false;
+        }
+        return true;
+      };
+      final disconnected = isA<BleFailure>().having(
+        (e) => e.kind,
+        'kind',
+        BleFailureKind.deviceDisconnected,
+      );
+      final first = expectLater(session.syncHistory(), throwsA(disconnected));
+      await pending.future;
+      final queued = expectLater(session.syncHistory(), throwsA(disconnected));
+      final lost = session.snapshots.firstWhere(
+        (s) => s.stage == CgmSyncStage.disconnected,
+      );
+      link.emitDisconnected();
+      await lost;
+      link.emitMeasurementMinute(80);
+      link.emitNotificationError(
+        AidexUuids.measurement,
+        StateError('stale link'),
+      );
+      await Future.wait([
+        first,
+        queued,
+      ]).timeout(const Duration(milliseconds: 500));
+      await Future<void>.delayed(Duration.zero);
+      expect(session.currentSnapshot.stage, CgmSyncStage.disconnected);
+      expect(session.currentSnapshot.historySync.inProgress, isFalse);
+      expect(session.currentSnapshot.latestReading, isNull);
+      expect(link.requestedHistoryRangeCount, 2);
+      await session.disconnect();
+
+      final resumed = await driver.connect(sensor) as AidexSession;
+      addTearDown(resumed.disconnect);
+      await resumed.initialize();
+      final recovered = resumed.snapshots.firstWhere(
+        (s) => s.latestReading?.sensorMinute == 81,
+      );
+      transport.lastConnection.emitMeasurementMinute(81);
+      expect((await recovered).stage, CgmSyncStage.ready);
+      expect(transport.lastConnection.didRequestStartSession, isFalse);
+      expect(link.didVendorUnpair, isFalse);
+      expect(link.didRemoveBond, isFalse);
+    },
+  );
+
+  test('a failed vendor write releases its pending response timeout', () async {
+    const timeout = Duration(milliseconds: 80);
+    final transport = _FakeBleTransport(initialElapsedMinutes: 50);
+    final driver = _activationTestDriver(
+      transport,
+      vendorCommandTimeout: timeout,
+    );
+    final session =
+        await driver.connect(_activationTestSensor()) as AidexSession;
+    addTearDown(session.disconnect);
+    await session.initialize();
+    final failure = BleFailure(
+      kind: BleFailureKind.deviceDisconnected,
+      operation: BleOperation.write,
+      diagnosticCode: 'test.write.link-lost',
+    );
+    transport.lastConnection.sendVendorResponse = (_) => throw failure;
+    await expectLater(session.refreshLiveData(), throwsA(same(failure)));
+    // A timeout left on an unobserved response future fails the test zone.
+    await Future<void>.delayed(timeout * 2);
+  });
+
+  test(
     'disconnect after pairing error preserves non-retryable failure',
     () async {
       final transport = _FakeBleTransport();
@@ -2681,11 +2951,12 @@ void main() {
 AidexSensorDriver _activationTestDriver(
   _FakeBleTransport transport, {
   DateTime Function()? clock,
+  Duration vendorCommandTimeout = const Duration(seconds: 1),
 }) {
   return AidexSensorDriver(
     transport,
     clock: clock ?? () => DateTime.parse('2026-04-02T04:28:10Z'),
-    timingProfile: const AidexTimingProfile(
+    timingProfile: AidexTimingProfile(
       gattGap: Duration.zero,
       discoveryRecoveryCloseGap: Duration.zero,
       discoveryRecoveryPostConnectSettle: Duration.zero,
@@ -2693,13 +2964,16 @@ AidexSensorDriver _activationTestDriver(
       subscriptionRecoveryPostConnectSettle: Duration.zero,
       postStartSession: Duration.zero,
       postSessionStartWrite: Duration.zero,
-      vendorPairTimeout: Duration(seconds: 1),
-      vendorCommandTimeout: Duration(seconds: 1),
+      vendorPairTimeout: const Duration(seconds: 1),
+      vendorCommandTimeout: vendorCommandTimeout,
     ),
   );
 }
 
-DiscoveredSensor _activationTestSensor({bool? allowSessionActivation}) {
+DiscoveredSensor _activationTestSensor({
+  bool? allowSessionActivation,
+  Map<String, String> metadata = const {},
+}) {
   return DiscoveredSensor(
     driverId: 'aidex',
     deviceId: 'AA:BB:CC:DD:EE:FF',
@@ -2715,6 +2989,7 @@ DiscoveredSensor _activationTestSensor({bool? allowSessionActivation}) {
       supportsAutoUpdateControl: true,
     ),
     metadata: <String, String>{
+      ...metadata,
       'serial': '2222293Q2E',
       if (allowSessionActivation != null)
         cgmAllowSessionActivationMetadataKey: allowSessionActivation.toString(),
@@ -3166,6 +3441,8 @@ class _FakeBleConnection implements BleConnection {
   int requestedHistoryRangeCount = 0;
   final List<int> requestedHistoryIndices = <int>[];
   final List<int> requestedRawHistoryIndices = <int>[];
+  bool Function(AidexVendorOpcode)? sendVendorResponse;
+  bool returnUnusableHistory = false;
   final List<String> operations = <String>[];
 
   int get activeNotificationListenerCount => _notifications.values
@@ -3448,6 +3725,9 @@ class _FakeBleConnection implements BleConnection {
     if (opcode == AidexVendorOpcode.getHistoryRange) {
       requestedHistoryRangeCount += 1;
     }
+    if (sendVendorResponse?.call(opcode) == false) {
+      return;
+    }
     final payload = switch (opcode) {
       AidexVendorOpcode.getHistoryRange =>
         _historyRangePayload == null
@@ -3514,6 +3794,9 @@ class _FakeBleConnection implements BleConnection {
   }
 
   Uint8List _historyPage(Uint8List payload) {
+    if (returnUnusableHistory) {
+      return Uint8List.fromList([0x01, ...payload, 0, 0]);
+    }
     final index = payload[0] | (payload[1] << 8);
     if (index >= 3) {
       return Uint8List.fromList(<int>[0x01, ...payload, 87, 0x80]);

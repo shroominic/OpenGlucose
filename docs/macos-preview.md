@@ -103,6 +103,18 @@ Launch Tests** and wait for the welcome screen’s **Continue to OpenGlucose**
 button. This test app runs only under XCTest and uses its own sandbox. For
 sensor sessions, open **OpenGlucose Preview** from Applications.
 
+### Reconnect after time away
+
+Leave the preview open and bring the saved sensor back within Bluetooth range
+of the Mac. The app retries a lost connection to that sensor. After the link
+returns, check that a fresh reading appears and that **History** fills the gap
+with records the sensor retained. These are separate checks. A menu-bar dash
+can remain until the app receives an eligible current reading.
+
+If the app shows a Bluetooth permission error, allow OpenGlucose Preview in
+**System Settings > Privacy & Security > Bluetooth**, then use **Try again**.
+For a routine reconnect, keep the existing sensor selection and pairing.
+
 ### Install a locally built disk image
 
 From a clean, committed checkout, run `make package-macos`. The command prints

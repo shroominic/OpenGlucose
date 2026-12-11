@@ -1,5 +1,10 @@
 ## Unreleased
 
+- An interrupted BLE link ends pending vendor reads and history work. The old
+  connection ignores late notifications, and a new session can resume cached
+  history. Backfill starts at the first unread vendor page and keeps a newer
+  live reading visible while older records arrive.
+
 - Pace automatic history retries when a completed sync finds no new records.
   Empty ranges preserve cached and live readings and skip history page reads.
   Live updates and explicit sync remain available while the driver waits.
