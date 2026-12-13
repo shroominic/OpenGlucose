@@ -20,6 +20,9 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- AiDEX sensors that send a zero high byte in a glucose sample can now
+  populate the live display and History after warmup. A delayed history
+  page keeps the live reading for the same minute.
 - On macOS, the preview can find the saved sensor again after a restart or
   time out of range. It retries the connection and fills gaps in History
   from records the sensor still has, even if a live reading arrives first.

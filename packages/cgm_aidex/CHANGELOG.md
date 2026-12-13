@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Decode the packed glucose word in connected broadcasts and calibrated
+  history, including samples with a zero high byte. Failed or incomplete
+  broadcasts preserve the last live minute. Backfill keeps a live measurement
+  when the same minute also arrives in provisional history.
+
 - An interrupted BLE link ends pending vendor reads and history work. The old
   connection ignores late notifications, and a new session can resume cached
   history. Backfill starts at the first unread vendor page and keeps a newer

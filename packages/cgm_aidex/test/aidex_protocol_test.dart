@@ -126,6 +126,104 @@ void main() {
     },
   );
 
+  test('connected broadcasts decode a complete zero-high-byte word', () {
+    final broadcast = parseVendorBroadcastData([
+      1,
+      72,
+      0,
+      0,
+      0,
+      0,
+      103,
+      0,
+      0,
+      0,
+      0,
+    ]);
+    expect(broadcast.isUsableGlucose, isTrue);
+    expect(broadcast.currentGlucoseMgdl, 103);
+    expect(broadcast.timeOffsetMinutes, 72);
+    expect(broadcast.currentQualifier, 0);
+    final packed = parseVendorBroadcastData([
+      1,
+      72,
+      0,
+      0,
+      0,
+      0,
+      103,
+      1,
+      2,
+      0,
+      0,
+    ]);
+    expect(packed.currentGlucoseMgdl, 359);
+    expect(packed.isUsableGlucose, isFalse);
+
+    for (final reply in [
+      [0, 72, 0, 0, 0, 0, 103, 0, 2, 0, 0],
+      [1, 72, 0, 0, 0, 0, 103, 0],
+      [1, 72, 0, 0, 0, 0, 103, 0, 2, 0],
+      [0, 72, 0, 0, 0, 0, 103, 0x80],
+      [1, 72, 0, 0, 0, 0, 103],
+      [1, 72, 0, 0, 0, 0, 0, 0, 2, 0, 0],
+      [1, 72, 0, 0, 0, 0, 103, 1],
+      [1, 72, 0, 0, 0, 0, 0xff, 0xff],
+      [1, 72, 0, 0, 0, 0, 103, 0x88],
+    ]) {
+      expect(parseVendorBroadcastData(reply).isUsableGlucose, isFalse);
+    }
+  });
+
+  test('zero high byte applies to calibrated history only', () {
+    const page = [
+      1,
+      66,
+      0,
+      95,
+      0,
+      0,
+      0,
+      96,
+      0,
+      97,
+      1,
+      0xff,
+      0xff,
+      29,
+      0,
+      30,
+      0,
+      250,
+      0,
+      251,
+      0,
+      103,
+    ];
+    final history = parseVendorHistoryPagePayload(
+      page,
+      source: CgmRecordSource.vendor,
+    )!;
+    expect(history.records.map((r) => r.sensorMinute), [66, 68, 72, 73]);
+    expect(history.records.map((r) => r.valueMgdl), [95, 96, 30, 250]);
+    expect(history.records.every((r) => r.isDisplayProvisional), isTrue);
+    expect(history.records.every((r) => r.qualifier == 0), isTrue);
+    expect(
+      parseVendorHistoryPagePayload(page, source: CgmRecordSource.raw)!.records,
+      isEmpty,
+    );
+    expect(
+      parseVendorHistoryPagePayload([
+        0,
+        66,
+        0,
+        95,
+        0,
+      ], source: CgmRecordSource.vendor)!.records,
+      isEmpty,
+    );
+  });
+
   test('vendor start time parsing exposes absolute start', () {
     final response = parseVendorStartTimeResponse(
       bytesFromHex('01ea070402041c0a2000'),

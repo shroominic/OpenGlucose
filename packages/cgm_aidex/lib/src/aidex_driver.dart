@@ -1071,6 +1071,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       AidexVendorOpcode.getBroadcastData,
     );
     final broadcast = parseVendorBroadcastData(response.payload);
+    if (broadcast.status != 0x01 || broadcast.currentQualifier == null) {
+      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast incomplete or failed');
+      return;
+    }
     final liveMinute = broadcast.timeOffsetMinutes;
     final latestStoredOffset = _latestStoredOffset();
     if (liveMinute != null) {
@@ -2587,6 +2591,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (minute == null) {
         continue;
       }
+      if (record.isDisplayProvisional) {
+        // A live sample ahead of a gap is held outside the map until its
+        // history page arrives. Prefer it over the provisional copy.
+        final live = _snapshot.latestReading;
+        if (live != null &&
+            live.sensorMinute == minute &&
+            _isLiveSample(live)) {
+          target[minute] = _applyAbsoluteRecordedAt(live);
+          continue;
+        }
+        if (_isLiveSample(target[minute])) continue;
+      }
       target[minute] = _applyAbsoluteRecordedAt(record);
     }
   }
@@ -2609,11 +2625,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _historyCoverageOffset = covered;
   }
 
+  bool _isLiveSample(CgmReading? reading) =>
+      reading != null &&
+      !reading.isDisplayProvisional &&
+      (reading.source == CgmRecordSource.standard ||
+          reading.source == CgmRecordSource.broadcast);
+
   CgmReading? _latestIncludingLive(CgmReading? stored) {
     final current = _snapshot.latestReading;
     if (current != null &&
-        (current.source == CgmRecordSource.standard ||
-            current.source == CgmRecordSource.broadcast) &&
+        _isLiveSample(current) &&
         (current.sensorMinute ?? -1) > (stored?.sensorMinute ?? -1)) {
       return current;
     }

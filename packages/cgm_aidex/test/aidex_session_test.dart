@@ -316,6 +316,13 @@ void main() {
       // cover the older gap when the normal incremental sync resumes.
       range[5] = 92;
       await session.syncHistory(requestedStartOffset: 89);
+      // Legacy vendor rows can lack the provisional flag. An explicit
+      // reread replaces them even when they were the latest restored row.
+      final reread = session.currentSnapshot.history.where(
+        (reading) => [89, 90].contains(reading.sensorMinute),
+      );
+      expect(reread, hasLength(2));
+      expect(reread.every((reading) => reading.isDisplayProvisional), isTrue);
       await session.syncHistory(requestedStartOffset: 93);
       expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
         for (var minute = 1; minute <= 92; minute++) minute,
@@ -357,6 +364,128 @@ void main() {
   );
 
   test(
+    'packed history and broadcasts advance fresh readings after warmup',
+    () async {
+      final now = DateTime.utc(2026, 4, 2, 6);
+      final range = [1, 81, 0, 81, 0, 2, 0];
+      final transport = _FakeBleTransport(
+        initialSessionStart: now.subtract(const Duration(minutes: 82)),
+        initialElapsedMinutes: 82,
+        historyRangePayload: range,
+      );
+      final driver = _activationTestDriver(transport, clock: () => now);
+      final session =
+          await driver.connect(_activationTestSensor()) as AidexSession;
+      addTearDown(session.disconnect);
+      final connection = transport.lastConnection;
+      connection.historyPageRecords[81] = [114, 0, 115, 0];
+      final initial = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initial;
+
+      expect(connection.requestedHistoryIndices, [81]);
+      final history = session.currentSnapshot.history;
+      expect(history.map((r) => r.sensorMinute), [81, 82]);
+      expect(history.map((r) => r.valueMgdl), [114, 115]);
+      expect(history.every((r) => r.source == CgmRecordSource.vendor), isTrue);
+      expect(history.every((r) => r.isDisplayProvisional), isTrue);
+
+      for (final (minute, value, priorSamples) in [
+        (83, 124, <int>[]),
+        (84, 126, [124, 0, 2, 115, 0, 2]),
+      ]) {
+        connection.broadcastPayload = [
+          1,
+          minute,
+          0,
+          0,
+          0,
+          0,
+          value,
+          0,
+          2,
+          ...priorSamples,
+          0,
+          0,
+        ];
+        await session.refreshLiveData();
+        final snapshot = session.currentSnapshot;
+        expect(snapshot.sessionInfo.elapsedMinutes, minute);
+        expect(snapshot.latestReading?.sensorMinute, minute);
+        expect(snapshot.latestReading?.valueMgdl, value);
+        expect(snapshot.latestReading?.source, CgmRecordSource.broadcast);
+        expect(snapshot.latestReading?.isDisplayProvisional, isFalse);
+      }
+      expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
+        81,
+        82,
+        83,
+        84,
+      ]);
+      range[5] = 4;
+      connection.historyPageRecords[83] = [140, 0, 141, 0];
+      await session.syncHistory(requestedStartOffset: 83);
+      expect(connection.requestedHistoryIndices, [81, 83]);
+      final overlap = session.currentSnapshot.history.skip(2);
+      expect(overlap.map((r) => r.valueMgdl), [124, 126]);
+      expect(
+        overlap.map((r) => r.source),
+        everyElement(CgmRecordSource.broadcast),
+      );
+    },
+  );
+
+  for (final (label, payload) in [
+    ('a failed broadcast', [0, 92, 0, 0, 0, 0, 152, 0x80, 2, 0, 0]),
+    ('a broadcast missing its high byte', [1, 92, 0, 0, 0, 0, 152]),
+    ('a packed broadcast missing its trailer', [1, 92, 0, 0, 0, 0, 152, 0]),
+    ('a truncated ten-bit broadcast', [1, 92, 0, 0, 0, 0, 102, 1]),
+    (
+      'a packed broadcast with only two sample slots',
+      [1, 92, 0, 0, 0, 0, 152, 0, 2, 151, 0, 2, 0, 0],
+    ),
+    (
+      'a truncated three-sample broadcast',
+      [1, 92, 0, 0, 0, 0, 152, 0, 2, 151, 0, 2, 150, 0, 2, 0],
+    ),
+  ]) {
+    test('$label preserves the reading and elapsed time', () async {
+      final now = DateTime.utc(2026, 4, 2, 6);
+      final transport = _FakeBleTransport(
+        initialSessionStart: now.subtract(const Duration(minutes: 85)),
+        initialElapsedMinutes: 85,
+        historyRangePayload: const [1, 85, 0, 85, 0, 0, 0],
+      );
+      final driver = _activationTestDriver(transport, clock: () => now);
+      final session =
+          await driver.connect(_activationTestSensor()) as AidexSession;
+      addTearDown(session.disconnect);
+      final initial = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await initial;
+      final received = session.snapshots.firstWhere(
+        (s) => s.latestReading?.source == CgmRecordSource.standard,
+      );
+      final connection = transport.lastConnection;
+      connection.emitMeasurementMinute(85);
+      await received.timeout(const Duration(seconds: 1));
+      connection.broadcastPayload = payload;
+      await session.refreshLiveData();
+
+      final snapshot = session.currentSnapshot;
+      expect(snapshot.sessionInfo.elapsedMinutes, 85);
+      expect(snapshot.latestReading?.sensorMinute, 85);
+      expect(snapshot.latestReading?.valueMgdl, 100);
+      expect(snapshot.latestReading?.source, CgmRecordSource.standard);
+      expect(snapshot.history.map((r) => r.sensorMinute), [85]);
+    });
+  }
+
+  test(
     'late history fills the gap without replacing a newer live reading',
     () async {
       final range = <int>[1, 61, 0, 63, 0, 3, 0];
@@ -388,6 +517,19 @@ void main() {
       await session.syncHistory();
       await updates.cancel();
       expect(latestMinutes, everyElement(69));
+      expect(
+        session.currentSnapshot.latestReading?.source,
+        CgmRecordSource.standard,
+      );
+      expect(
+        session.currentSnapshot.history.last.source,
+        CgmRecordSource.standard,
+      );
+      expect(session.currentSnapshot.history.last.valueMgdl, 100);
+      expect(
+        session.currentSnapshot.history.last.isDisplayProvisional,
+        isFalse,
+      );
       expect(session.currentSnapshot.history.map((r) => r.sensorMinute), [
         61,
         62,
@@ -3443,6 +3585,8 @@ class _FakeBleConnection implements BleConnection {
   final List<int> requestedRawHistoryIndices = <int>[];
   bool Function(AidexVendorOpcode)? sendVendorResponse;
   bool returnUnusableHistory = false;
+  final Map<int, List<int>> historyPageRecords = {};
+  List<int> broadcastPayload = [0x55, 0];
   final List<String> operations = <String>[];
 
   int get activeNotificationListenerCount => _notifications.values
@@ -3736,7 +3880,9 @@ class _FakeBleConnection implements BleConnection {
       AidexVendorOpcode.getHistories => _historyPage(request.payload),
       AidexVendorOpcode.getRawHistories => _rawHistoryPage(request.payload),
       AidexVendorOpcode.getDeviceInfo => bytesFromHex('01020304'),
-      AidexVendorOpcode.getBroadcastData => bytesFromHex('5500'),
+      AidexVendorOpcode.getBroadcastData => Uint8List.fromList(
+        broadcastPayload,
+      ),
       AidexVendorOpcode.getStartTime => buildAidexDateTimeBody(
         DateTime.parse('2026-04-02T04:28:10Z'),
       ),
@@ -3798,6 +3944,10 @@ class _FakeBleConnection implements BleConnection {
       return Uint8List.fromList([0x01, ...payload, 0, 0]);
     }
     final index = payload[0] | (payload[1] << 8);
+    final records = historyPageRecords[index];
+    if (records != null) {
+      return Uint8List.fromList([0x01, ...payload, ...records]);
+    }
     if (index >= 3) {
       return Uint8List.fromList(<int>[0x01, ...payload, 87, 0x80]);
     }
