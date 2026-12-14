@@ -17,6 +17,11 @@ The current native project configuration targets:
 - iOS 14 and newer for the app, with iOS 16.1 and newer required for the Live
   Activity widget extension.
 
+From 0.1.8, iOS 16.1 Live Activities show only redacted information. Showing
+glucose requires iOS 16.2 or later for scheduled expiry and the user's opt-in.
+The Android notification and iOS Live Activity require a recent reading from
+the app. A cached value or a repeated background advertisement cannot renew it.
+
 The [Apple Watch Smart Stack presentation](apple-watch.md) requires a paired
 iPhone on iOS 18 or newer and Apple Watch on watchOS 11 or newer. It is an
 iPhone Live Activity display, not a native Watch app or a direct sensor
@@ -156,7 +161,7 @@ sources differently. A badge for an hourly value has no duration bar or
 guide to a single reading. See
 [privacy and data handling](privacy/data-handling.md#health-records-on-the-chart).
 
-### Apple Health glucose export progress in 0.2.0
+### Apple Health glucose export progress from 0.1.8
 
 The iPhone app reads the existing millisecond export position on upgrade.
 After an export completes a group of readings at the same timestamp, it saves
@@ -181,7 +186,7 @@ export progress disables export and preserves the file for recovery.
 
 ### Restricted sensor history
 
-An in-place update from 0.1.7 keeps the app identity, restricted directory,
+An in-place update from 0.1.7 or 0.1.8 keeps the app identity, restricted directory,
 schema-three keys, selection and session-specific history files. Opening a
 valid archive requires no rewrite. The app checks each indexed history for
 readable records and at least the saved count before completing startup.
@@ -211,6 +216,30 @@ older app cannot locate schema-three blobs even though their bytes remain on
 disk. Roll forward to a schema-three build and preserve the original app
 container read-only for recovery; do not manually rename or edit live health
 state. See [the recovery runbook](runbooks/data-recovery.md).
+
+### Driver and wear-session identity in 0.2.0
+
+The public 1.1.0 additions to `cgm_core` and `cgm_aidex` preserve existing
+constructors, standalone scans and the AiDEX storage key. The optional
+`sessionInfo` field in the existing selection and archive contains timing
+and descriptive variant data. Older rows stay readable. AiDEX falls back
+to 15 days of wear and a 60-minute warm-up. An unknown wear duration for
+another driver does not trigger expiry. The AiDEX software revision still
+populates the older `firmware` display field for compatibility.
+
+New drivers use `openHealth.history.v2.<identity>` and
+`openHealth.bondTransfer.v2.<identity>`. Identity is unpadded base64url
+of the UTF-8 JSON array `[driverId, storageKey]`. A reusable transmitter
+needs a distinct storage key per wear session. Only legacy drivers can
+migrate a bare mutable history reference. A development archive under
+`openHealth.history.normalized.v1.` must match the exact CBio driver,
+storage key and archive ID. This does not enable that driver or import
+raw protocol data.
+
+Removing a registration disables reconnection. Keep the original store
+and use a forward update for access to unsupported selections. An older
+build may ignore new metadata and cannot operate another brand. See the
+[driver guide](architecture/sensor-drivers.md) for release evidence.
 
 ## Application releases
 

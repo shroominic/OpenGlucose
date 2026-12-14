@@ -648,7 +648,7 @@ class _TransferWidgetDriver implements CgmDriver {
        );
 
   static const sensorDefinition = DiscoveredSensor(
-    driverId: 'transfer-widget-test',
+    driverId: 'aidex',
     deviceId: 'transfer-widget-device',
     displayName: 'AiDEX Transfer Test',
     storageKey: 'aidex:transfer-widget-test',

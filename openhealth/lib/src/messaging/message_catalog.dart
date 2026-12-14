@@ -21,9 +21,7 @@ const List<AppMessage> defaultMessageCatalog = <AppMessage>[
     id: 'info.warmup',
     kind: AppMessageKind.info,
     title: 'Warming up',
-    body:
-        'Your sensor is settling in. Readings begin after about an hour — '
-        'no action needed.',
+    body: 'Readings will appear after the sensor finishes warming up.',
     priority: 100,
     persistence: AppMessagePersistence.showUntilDismissed,
     trigger: _whileWarmingUp,

@@ -98,6 +98,39 @@ void main() {
     },
   );
 
+  test('a match cannot bypass a hung lookup startup', () async {
+    scanner.startBarrier = Completer<void>().future;
+    final result = expectLater(
+      scanner.connect(timeout: Duration.zero),
+      throwsA(absent),
+    );
+    await scanner.started.future;
+    scanner.observations.add(_Scanner.savedId);
+    await result.timeout(const Duration(seconds: 2));
+    expect(scanner.events, ['connect', 'start:saved-fixture', 'stop']);
+    expect(scanner.observations.hasListener, isFalse);
+    expect(scanner.lookup.beginDiscovery(Object()), isNull);
+  });
+
+  test('a hung stop releases the lookup without connecting', () async {
+    scanner.stopBarrier = Completer<void>().future;
+    final result = expectLater(
+      scanner.connect(),
+      throwsA(
+        isA<BleFailure>()
+            .having((f) => f.operation, 'operation', BleOperation.scan)
+            .having((f) => f.kind, 'kind', BleFailureKind.operationTimedOut)
+            .having((f) => f.allowsAutomaticRetry, 'retryable', isTrue),
+      ),
+    );
+    await scanner.started.future;
+    scanner.observations.add(_Scanner.savedId);
+    await result.timeout(const Duration(seconds: 2));
+    expect(scanner.events, ['connect', 'start:saved-fixture', 'stop']);
+    expect(scanner.observations.hasListener, isFalse);
+    expect(scanner.lookup.beginDiscovery(Object()), isNull);
+  });
+
   test(
     'manual discovery of the saved ID permits a direct connection',
     () async {
@@ -204,6 +237,7 @@ class _Scanner {
     details: savedId,
   );
   var started = Completer<void>();
+  Future<void>? startBarrier;
   Future<void>? stopBarrier;
   bool cached = false;
   bool otherScanActive = false;
@@ -222,6 +256,7 @@ class _Scanner {
         startScan: (id) async {
           events.add('start:$id');
           if (!started.isCompleted) started.complete();
+          await startBarrier;
         },
         stopScan: () async {
           events.add('stop');

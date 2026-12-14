@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cgm_aidex/cgm_aidex.dart';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,65 @@ import 'package:openglucose/src/healthkit_export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('a silent AiDEX scan completes at the app deadline', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final transport = _SilentTransport();
+    final controller = CgmAppController(
+      preferences: await SharedPreferences.getInstance(),
+      driver: AidexSensorDriver(transport),
+    );
+    var completed = false;
+    final scan = controller.scan().whenComplete(() => completed = true);
+    await tester.pump();
+    expect(transport.requested, const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 5));
+    expect(controller.scanning, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.scanning, isFalse);
+    expect(completed, isTrue);
+    expect(controller.scanFailure, isNull);
+    await scan;
+    await transport.results.close();
+    controller.dispose();
+  });
+
+  testWidgets('ads and pending cancellation cannot extend or revive a scan', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final driver = _ControlledScanDriver();
+    final controller = CgmAppController(
+      preferences: await SharedPreferences.getInstance(),
+      driver: driver,
+    );
+    final pending = Completer<void>();
+    final first = controller.scan();
+    final radio = driver.scans.single;
+    radio.onCancel = () => pending.future;
+    await tester.pump(const Duration(seconds: 5));
+    radio.add(_sensor('partial'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(controller.scanning, isFalse);
+    expect(radio.hasListener, isFalse);
+    expect(controller.sensors.single.displayName, 'Sensor partial');
+    await first;
+    final retry = controller.scan();
+    await tester.pump();
+    pending.complete();
+    await tester.pump();
+    expect(controller.scanning, isTrue);
+    expect(controller.scanFailure, isNull);
+    controller.dispose();
+    await tester.pump();
+    await retry;
+    expect(driver.scans.last.hasListener, isFalse);
+    for (final scan in driver.scans) {
+      unawaited(scan.close());
+    }
+  });
+
   test('scan preserves a structured Bluetooth-off failure safely', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final preferences = await SharedPreferences.getInstance();
@@ -185,6 +245,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sensor partial'), findsOneWidget);
+    expect(find.text('203 mg/dL'), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('sensorScanInlineFailure')),
       findsOneWidget,
@@ -298,6 +359,27 @@ void main() {
   );
 }
 
+class _SilentTransport implements BleTransport {
+  final results = StreamController<BleScanResult>();
+  Duration? requested;
+
+  @override
+  Stream<BleScanResult> scan({
+    Duration? timeout,
+    bool allowDuplicates = true,
+    List<String>? withServices,
+  }) {
+    requested = timeout;
+    return results.stream;
+  }
+
+  @override
+  Future<BleConnection> connect(
+    String deviceId, {
+    Duration timeout = const Duration(seconds: 10),
+  }) => throw StateError('unexpected connection');
+}
+
 class _FailingScanDriver implements CgmDriver {
   _FailingScanDriver(this.failure);
 
@@ -329,7 +411,7 @@ class _PartialFailingScanDriver implements CgmDriver {
   final Object failure;
 
   @override
-  String get driverId => 'failing-scan';
+  String get driverId => sensor.driverId;
 
   @override
   Stream<DiscoveredSensor> scan({
@@ -433,6 +515,7 @@ DiscoveredSensor _sensor(String id) => DiscoveredSensor(
   storageKey: 'sensor:$id',
   rssi: -48,
   capabilities: const CgmCapabilities(supportsDirectBle: true),
+  advertisement: const CgmAdvertisement(payloadHex: '', displayValueMgdl: 203),
 );
 
 Future<void> _drainEventQueue() async {

@@ -227,12 +227,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Export data'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey<String>('confirmArchivedSensorExport')),
-      );
-      await tester.pump();
+      await _confirmCsvArchiveExport(tester);
 
       expect(find.text('Preparing export…'), findsOneWidget);
       await _pumpUntil(
@@ -312,7 +307,7 @@ void main() {
             sharedFilePaths.add(arguments['filePath']! as String);
             if (shareInvocationCount == 1) {
               throw PlatformException(
-                code: 'export_share_failed',
+                code: 'export_share_presentation_refused',
                 message: 'Private path: ${sharedFilePaths.single}',
               );
             }
@@ -370,11 +365,16 @@ void main() {
 
       const supportCode =
           'OGEXP1 phase=P03 op=export kind=platform '
-          'code=export_share_failed';
+          'code=export_share_presentation_refused';
       expect(find.textContaining(supportCode), findsOneWidget);
       expect(sharedFilePaths, hasLength(1));
       expect(File(sharedFilePaths.first).existsSync(), isFalse);
 
+      // The error bar can cover the button until the user dismisses it.
+      await tester.pumpAndSettle();
+      await tester.fling(find.byType(SnackBar), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       await _confirmCsvArchiveExport(tester);
       await _pumpUntil(
         tester,
@@ -505,11 +505,20 @@ Future<void> _pumpUntil(
 }
 
 Future<void> _confirmCsvArchiveExport(WidgetTester tester) async {
-  await tester.tap(find.text('Export data'));
+  // A failure snackbar changes the scrollable viewport while it animates.
+  // Wait for the new layout before scrolling and tapping the retry button.
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.byKey(const ValueKey<String>('confirmArchivedSensorExport')),
+  final export = find.byKey(const ValueKey<String>('exportArchivedSensorData'));
+  await tester.ensureVisible(export);
+  await tester.pumpAndSettle();
+  expect(export.hitTestable(), findsOneWidget);
+  await tester.tap(export);
+  await tester.pumpAndSettle();
+  final confirm = find.byKey(
+    const ValueKey<String>('confirmArchivedSensorExport'),
   );
+  expect(confirm.hitTestable(), findsOneWidget);
+  await tester.tap(confirm);
   await tester.pump();
 }
 

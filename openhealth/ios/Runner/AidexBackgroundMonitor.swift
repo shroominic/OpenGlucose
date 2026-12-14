@@ -16,9 +16,7 @@ final class AidexBackgroundMonitor: NSObject {
   private var isScanning = false
   private var targetSensorName: String?
   private var targetSerial: String?
-  private var lastCounter: Int?
-  private var lastPayloadHex = ""
-  private var lastObservedAt: Date?
+  private var lastExpiryCheck: Date?
   private var isAppActive = true
 
   private override init() {
@@ -57,10 +55,6 @@ final class AidexBackgroundMonitor: NSObject {
     )
     targetSensorName = nextSensorName
     targetSerial = nextSerial
-    lastCounter = nil
-    lastPayloadHex = ""
-    lastObservedAt = nil
-
     refreshScanState()
   }
 
@@ -73,9 +67,6 @@ final class AidexBackgroundMonitor: NSObject {
     }
     targetSensorName = nil
     targetSerial = nil
-    lastCounter = nil
-    lastPayloadHex = ""
-    lastObservedAt = nil
     stopScan()
     if let persistenceError {
       throw persistenceError
@@ -179,42 +170,15 @@ final class AidexBackgroundMonitor: NSObject {
     return false
   }
 
-  private func handleAdvertisement(
-    localName: String?,
-    manufacturerData: Data
-  ) {
-    guard let sample = AidexAdvertisementSample(manufacturerData: manufacturerData) else {
-      return
-    }
-    guard let glucoseMgdl = sample.displayValueMgdl else {
-      return
-    }
-
+  // Advertisements can repeat and do not carry a verified observation time.
+  // Use them only to check expiry. They must never create or refresh a value.
+  private func checkActivityExpiry() {
     let now = Date()
-    if sample.counter == lastCounter,
-       sample.payloadHex == lastPayloadHex,
-       let lastObservedAt,
-       now.timeIntervalSince(lastObservedAt) < 45
-    {
+    if let lastExpiryCheck, (0.0..<45.0).contains(now.timeIntervalSince(lastExpiryCheck)) {
       return
     }
-
-    lastCounter = sample.counter
-    lastPayloadHex = sample.payloadHex
-    lastObservedAt = now
-
-    let sensorName = localName?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let resolvedSensorName: String
-    if let sensorName, !sensorName.isEmpty {
-      resolvedSensorName = sensorName
-    } else {
-      resolvedSensorName = targetSensorName ?? "AiDEX"
-    }
-    GlucoseLiveActivityController.shared.upsertBackgroundGlucose(
-      sensorName: resolvedSensorName,
-      valueMgdl: glucoseMgdl,
-      observedAt: now
-    )
+    lastExpiryCheck = now
+    GlucoseLiveActivityController.shared.expireBackgroundActivityIfNeeded()
   }
 }
 
@@ -245,80 +209,6 @@ extension AidexBackgroundMonitor: CBCentralManagerDelegate {
     guard matchesTarget(name: localName) else {
       return
     }
-    guard let manufacturerData = advertisementData[CBAdvertisementDataManufacturerDataKey] as? Data else {
-      return
-    }
-    handleAdvertisement(
-      localName: localName,
-      manufacturerData: manufacturerData
-    )
-  }
-}
-
-private struct AidexAdvertisementSample {
-  let counter: Int
-  let payloadHex: String
-  let displayValueMgdl: Int?
-
-  init?(manufacturerData: Data) {
-    guard manufacturerData.count >= 15 else {
-      return nil
-    }
-    let bytes = Array(manufacturerData)
-    counter = AidexAdvertisementSample.littleEndian16(bytes, offset: 2)
-    payloadHex = bytes.map { String(format: "%02x", $0) }.joined()
-
-    let triplet = [
-      AidexAdvertisementSample.bigEndian16(bytes, offset: 6),
-      AidexAdvertisementSample.bigEndian16(bytes, offset: 9),
-      AidexAdvertisementSample.bigEndian16(bytes, offset: 12),
-    ]
-    let qualifiers = [bytes[8], bytes[11], bytes[14]]
-    displayValueMgdl = AidexAdvertisementSample.selectDisplayValue(
-      triplet: triplet,
-      qualifiers: qualifiers
-    )
-  }
-
-  private static func selectDisplayValue(
-    triplet: [Int],
-    qualifiers: [UInt8]
-  ) -> Int? {
-    let count = min(triplet.count, qualifiers.count)
-    for index in 0..<count {
-      let decoded = decodeSfloat(triplet[index])
-      guard decoded.isFinite else {
-        continue
-      }
-      let qualifier = qualifiers[index]
-      let isUsableQualifier = qualifier == 0x88 || qualifier == 0x84 || qualifier == 0x80
-      if isUsableQualifier, decoded >= 30, decoded <= 400 {
-        return Int(decoded.rounded())
-      }
-    }
-    return nil
-  }
-
-  private static func decodeSfloat(_ raw: Int) -> Double {
-    var exponent = (raw >> 12) & 0x0F
-    if exponent >= 8 {
-      exponent -= 16
-    }
-    var mantissa = raw & 0x0FFF
-    if mantissa >= 0x0800 {
-      mantissa -= 0x1000
-    }
-    if mantissa == 0x07FF {
-      return .nan
-    }
-    return Double(mantissa) * pow(10.0, Double(exponent))
-  }
-
-  private static func littleEndian16(_ bytes: [UInt8], offset: Int) -> Int {
-    Int(bytes[offset]) | (Int(bytes[offset + 1]) << 8)
-  }
-
-  private static func bigEndian16(_ bytes: [UInt8], offset: Int) -> Int {
-    (Int(bytes[offset]) << 8) | Int(bytes[offset + 1])
+    checkActivityExpiry()
   }
 }

@@ -76,15 +76,38 @@ void main() {
     expect(find.text('Sensor expired'), findsOneWidget);
   });
 
+  testWidgets('a fresh endpoint cannot use a stale sample for its arrow', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _readout(
+        snapshot: _ready,
+        latest: _reading.copyWith(
+          recordedAt: _now.subtract(const Duration(minutes: 7)),
+        ),
+        previous: _reading.copyWith(
+          recordedAt: _now.subtract(const Duration(minutes: 10)),
+        ),
+      ),
+    );
+    expect(find.text('108'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+  });
+
   testWidgets('a missing, future or delayed time never looks current', (
     tester,
   ) async {
     final cutoff = _now.subtract(const Duration(minutes: 10));
     await tester.pumpWidget(
-      _readout(latest: _reading.copyWith(recordedAt: cutoff)),
+      _readout(
+        latest: _reading.copyWith(
+          recordedAt: cutoff.add(const Duration(microseconds: 1)),
+        ),
+      ),
     );
     expect(find.text('108'), findsOneWidget);
     for (final (reading, label) in [
+      (_reading.copyWith(recordedAt: cutoff), 'Reading delayed'),
       (
         _reading.copyWith(
           recordedAt: cutoff.subtract(const Duration(microseconds: 1)),
@@ -150,6 +173,42 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'switching drivers resets the tab even with the same storage key',
+    (
+      tester,
+    ) async {
+      final source = _ready.sensor;
+      final second = DiscoveredSensor(
+        driverId: 'second-fixture',
+        deviceId: source.deviceId,
+        displayName: 'Other sensor',
+        storageKey: source.storageKey,
+        rssi: source.rssi,
+        capabilities: source.capabilities,
+      );
+      Widget screen(DiscoveredSensor sensor) => _app(
+        GlanceDashboard(
+          sample: true,
+          clock: _now,
+          preferences: const DisplayPreferences(),
+          latest: _ready.latestReading,
+          snapshot: _ready.copyWith(sensor: sensor),
+          readings: _ready.history,
+        ),
+      );
+      const readout = ValueKey('glanceReading');
+      await tester.pumpWidget(screen(source));
+      expect(find.byKey(readout), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('glance-trends')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(readout), findsNothing);
+      await tester.pumpWidget(screen(second));
+      expect(find.byKey(readout), findsOneWidget);
+      expect(find.text('Life remaining unavailable'), findsOneWidget);
+    },
+  );
 
   testWidgets('a pinned observation clears when history replaces it', (
     tester,

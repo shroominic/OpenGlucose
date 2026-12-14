@@ -56,15 +56,17 @@ physical-device verification on every affected platform.
 
 Composes drivers, stores presentation preferences/history, owns runtime
 permissions, communicates connection and freshness state, and renders the UI.
-On IO platforms it constructs the AiDEX driver and Flutter transport. On web
-and in widget tests it uses a deterministic demo driver.
+On native platforms it registers AiDEX/LinX with a shared BLE transport.
+Other brands remain disabled. The web demo and sample dashboard use a
+deterministic driver with no access to the real registry.
 
 ## Runtime flow
 
-1. The app asks a `CgmDriver` to scan.
-2. The driver maps advertisements into sensor-neutral `DiscoveredSensor`
-   values with explicit capabilities.
-3. The app connects and observes `CgmSessionSnapshot` values.
+1. The app asks the registry for one scan covering registered BLE services.
+2. Exactly one driver must recognize a result. Discovery returns a
+   `DiscoveredSensor` with a driver ID, device ID and stable storage key.
+3. The registry selects the driver by ID. The app checks the current session
+   identity and capabilities before accepting readings or issuing commands.
 4. The protocol driver uses `BleTransport` for I/O and translates bytes into
    normalized readings and status.
 5. The app displays current and historical data together with connection,
@@ -96,6 +98,9 @@ recover persisted state without duplication or time shifts.
   not silently appear successful or advance durable progress past failed data.
 
 ## Extending the workspace
+
+See the [registration example and verification matrix](sensor-drivers.md)
+and [ADR 0006](adr/0006-sensor-registry.md).
 
 For a new sensor driver:
 

@@ -92,11 +92,18 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     // a reading is too old to show as current.
     final now = DateTime.now();
     var after = const Duration(seconds: 30);
-    final at = widget.latest?.recordedAt;
-    if (at != null) {
-      final remaining = at
-          .add(liveReadingFreshness + const Duration(microseconds: 1))
-          .difference(now);
+    final snapshot = widget.snapshot;
+    final latest = widget.latest;
+    final deadline = snapshot == null || latest == null
+        ? latest?.recordedAt?.add(liveReadingFreshness)
+        : currentReadingDeadline(
+            snapshot: snapshot,
+            reading: latest,
+            preferences: widget.preferences,
+            now: now,
+          );
+    if (deadline != null) {
+      final remaining = deadline.difference(now);
       if (remaining > Duration.zero && remaining < after) after = remaining;
     }
     _timer = Timer(after, () {
@@ -126,18 +133,24 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didUpdateWidget(GlanceDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final oldSensor = oldWidget.snapshot?.sensor;
+    final sensor = widget.snapshot?.sensor;
+    final sourceChanged =
+        oldSensor?.driverId != sensor?.driverId ||
+        oldSensor?.storageKey != sensor?.storageKey;
     if ((_selected != null && !widget.readings.contains(_selected)) ||
         (_gap != null && !identical(oldWidget.readings, widget.readings)) ||
-        oldWidget.snapshot?.sensor.storageKey !=
-            widget.snapshot?.sensor.storageKey ||
+        sourceChanged ||
         oldWidget.snapshot?.stage != widget.snapshot?.stage ||
         oldWidget.latest?.recordedAt != widget.latest?.recordedAt ||
         oldWidget.preferences != widget.preferences) {
       _select(null);
-      if (oldWidget.snapshot?.sensor.storageKey !=
-          widget.snapshot?.sensor.storageKey) {
+      if (sourceChanged) {
         _tab = _Tab.now;
       }
+      _scheduleTick();
+    } else if (oldWidget.snapshot?.sessionInfo !=
+        widget.snapshot?.sessionInfo) {
       _scheduleTick();
     }
   }
@@ -156,12 +169,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final snapshot = widget.snapshot;
     final warmup =
         snapshot != null &&
-        computeWarmupStatus(
-              snapshot,
-              latestReading: widget.latest,
-              now: now,
-            )?.phase ==
-            WarmupPhase.warming;
+        computeSensorLifecycle(
+          snapshot,
+          latestReading: widget.latest,
+          now: now,
+        ).isWarmingUp;
     final design = DesignScope.of(context);
     final canShowTrends =
         widget.loadTrendReadings != null ||
@@ -241,13 +253,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                   ),
                 if (session != null)
                   Text(
-                    computeSensorLifecycle(session, now: now).isExpired
-                        ? l.sensorExpired
-                        : sensorLifeText(
-                            session.sessionInfo.sessionStart,
-                            now: now,
-                            language: context.appLanguage,
-                          ),
+                    sensorLifeText(
+                      session,
+                      now: now,
+                      language: context.appLanguage,
+                    ),
                     key: const ValueKey('sensorExpiryIndicator'),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -348,12 +358,13 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       muted:
                           snapshot != null &&
                           (widget.latest == null ||
-                              snapshot.stage != CgmSyncStage.ready ||
-                              hasDashboardFault(snapshot) ||
-                              computeSensorLifecycle(
-                                snapshot,
-                                now: now,
-                              ).isExpired),
+                              currentReadingDeadline(
+                                    snapshot: snapshot,
+                                    reading: widget.latest!,
+                                    preferences: widget.preferences,
+                                    now: now,
+                                  ) ==
+                                  null),
                       readings: widget.readings,
                       preferences: widget.preferences,
                       historySync:

@@ -210,6 +210,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get firmware => '固件';
 
   @override
+  String get sensorSoftware => '软件';
+
+  @override
+  String get sensorHardware => '硬件';
+
+  @override
+  String get sensorRegion => '传感器地区';
+
+  @override
   String get sensorStart => '传感器开始时间';
 
   @override
@@ -260,25 +269,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get howItWorksTitle => '工作方式';
 
   @override
-  String get howItWorksBody => '佩戴 Aidex X 传感器，通过蓝牙配对并等待预热完成。之后，读数会直接传输到你的手机。';
+  String get howItWorksBody => '通过蓝牙连接受支持的传感器。OpenGlucose 会在收到读数时显示。';
 
   @override
   String get applySensorTitle => '佩戴传感器';
 
   @override
-  String get applySensorBody => '一款一体式小型传感器，最长可佩戴 15 天。';
+  String get applySensorBody => '请按照传感器随附的说明进行操作。';
 
   @override
-  String get warmupTitle => '约 1 小时预热';
+  String get warmupTitle => '传感器预热';
 
   @override
-  String get warmupBody => '传感器会在首次读数前自行校准。';
+  String get warmupBody => '部分传感器在首次读数前需要预热。';
 
   @override
-  String get readingEveryMinuteTitle => '每分钟一条读数';
+  String get readingEveryMinuteTitle => '实时读数';
 
   @override
-  String get readingEveryMinuteBody => '持续更新实时读数和趋势。';
+  String get readingEveryMinuteBody => '读数的更新频率取决于传感器。';
 
   @override
   String get targetRangeTitle => '设置目标范围';
@@ -293,7 +302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readyTitle => '已准备就绪';
 
   @override
-  String get readyBody => '请打开 Aidex X 传感器并放在附近。我们会通过蓝牙扫描并连接，然后将显示实时仪表板。';
+  String get readyBody => '请将传感器放在附近，然后从蓝牙扫描结果中选择它进行连接。';
 
   @override
   String get turnOnBluetoothTitle => '打开蓝牙';
@@ -305,7 +314,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watchItComeAliveTitle => '查看实时数据';
 
   @override
-  String get watchItComeAliveBody => '预热结束后，趋势和读数会立即显示。';
+  String get watchItComeAliveBody => '图表会在收到新读数时更新。';
 
   @override
   String get connectMySensor => '连接我的传感器';
@@ -552,13 +561,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sensorHistoryRecovery =>
-      '为保护已保存的传感器历史记录，OpenGlucose 已停止启动。请勿卸载应用或清除数据。请重试。如果仍显示此消息，请联系支持团队，无需分享读数。';
+  String get failedToStart => 'OpenGlucose 无法启动。请稍后重试。';
 
   @override
-  String failedToStart(String error) {
-    return '启动失败：$error';
-  }
+  String get sensorHistoryRecovery =>
+      '为保护已保存的传感器历史记录，OpenGlucose 已停止启动。请勿卸载应用或清除数据。请重试。如果仍显示此消息，请联系支持团队，无需分享读数。';
 
   @override
   String counter(int count) {
@@ -952,7 +959,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorLifecycle => '传感器使用周期';
 
   @override
-  String get sensorLifecycleUnknownBody => '正在验证传感器会话，暂时无法获取剩余使用时间。';
+  String get sensorLifecycleUnknownBody => '无法获取传感器的开始时间或预计使用期限。';
 
   @override
   String get active => '运行中';
@@ -1010,8 +1017,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sensorWarmupLifecycleBanner =>
-      '传感器正在预热——首次读数会在第一小时后趋于稳定。请保持传感器佩戴，并让手机靠近传感器。';
+  String get sensorWarmupLifecycleBanner => '预热期间，请将设备放在传感器附近。';
 
   @override
   String sensorExpiringSoonBanner(String remaining) {
@@ -1019,8 +1025,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sensorExpiredDetails =>
-      '此传感器已达到 15 天使用期限。以下读数会保留为最后已知值，供你查阅，但不再是实时数据。';
+  String get sensorExpiredDetails => '此传感器会话已结束。之前的读数已保存在历史记录中。';
 
   @override
   String get lastReadingPreservedBelow => '最后一条读数会保留在下方。';
@@ -1037,7 +1042,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get replaceExpiredSensorStep => '取下并妥善处置已到期的传感器。';
 
   @override
-  String get applyReplacementSensorStep => '佩戴新的 Aidex X 传感器，并等待约 1 小时预热。';
+  String get applyReplacementSensorStep => '请按照新传感器随附的说明进行操作。';
 
   @override
   String get startNewSensorSessionStep => '轻点下方按钮以开始新的传感器会话。';
@@ -1497,7 +1502,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appleHealthExportDescription =>
-      '当你选择启用并点按“立即同步”后，葡萄糖数值和时间戳会作为血糖样本写入 Apple 健康。若同步中断，重试时可能会写入重复样本。';
+      '开启导出并点按“立即同步”，即可将已确认的传感器葡萄糖读数和时间戳发送到 Apple 健康。显示调整不影响导出值。同步中断后重试可能会产生重复样本。';
 
   @override
   String get appleHealthOnlyOnIos => 'Apple 健康仅适用于 iOS。';
@@ -1599,7 +1604,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageWarmupTitle => '预热中';
 
   @override
-  String get messageWarmupBody => '传感器正在稳定。大约一小时后开始显示读数，无需操作。';
+  String get messageWarmupBody => '传感器预热完成后将显示读数。';
 
   @override
   String get messageTapReadingTitle => '提示';

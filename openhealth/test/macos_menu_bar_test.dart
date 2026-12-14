@@ -7,7 +7,7 @@ import 'package:openglucose/src/session_presentation.dart';
 void main() {
   final now = DateTime.utc(2026, 1, 3, 12);
   final sensor = DiscoveredSensor(
-    driverId: 'fake',
+    driverId: 'aidex',
     deviceId: 'fixture',
     displayName: 'Test sensor',
     storageKey: 'fixture',
@@ -107,6 +107,47 @@ void main() {
     }
     expect(render(ready, restored: 120), isNull);
     expect(render(ready, restored: 119)?.text, '101 mg/dL');
+  });
+
+  test('time-only sessions need a reading after the prior connection', () {
+    final sample = CgmReading(
+      valueMgdl: 100,
+      source: CgmRecordSource.standard,
+      recordedAt: now,
+    );
+    MacosMenuBarReading? menu(DateTime previous) => currentMacosMenuBarReading(
+      snapshot: ready.copyWith(latestReading: sample),
+      preferences: const DisplayPreferences(),
+      now: now,
+      restoredThroughTime: previous,
+    );
+    expect(menu(now), isNull);
+    expect(menu(now.subtract(const Duration(minutes: 1)))?.text, '100 mg/dL');
+    expect(
+      render(ready.copyWith(latestReading: sample), restored: 119),
+      isNull,
+    );
+  });
+
+  test('shortens the live deadline to the driver-reported lifetime', () {
+    final endsAt = now.add(const Duration(minutes: 2));
+    final aboutToExpire = ready.copyWith(
+      sessionInfo: CgmSessionInfo(
+        sessionStart: endsAt.subtract(const Duration(days: 7)),
+        expectedLifetimeMinutes: 7 * Duration.minutesPerDay,
+      ),
+    );
+    expect(render(aboutToExpire)?.expiresAtMs, endsAt.millisecondsSinceEpoch);
+    expect(
+      render(
+        aboutToExpire.copyWith(
+          sessionInfo: aboutToExpire.sessionInfo.copyWith(
+            sessionStart: now.subtract(const Duration(days: 7)),
+          ),
+        ),
+      ),
+      isNull,
+    );
   });
 
   test('applies display calibration and expires when the sensor expires', () {

@@ -240,7 +240,7 @@ class _NeverConnectDriver implements CgmDriver {
   int connectCount = 0;
 
   @override
-  String get driverId => 'aidex-test';
+  String get driverId => 'aidex';
 
   @override
   Stream<DiscoveredSensor> scan({

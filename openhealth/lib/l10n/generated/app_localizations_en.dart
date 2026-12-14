@@ -213,6 +213,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firmware => 'Firmware';
 
   @override
+  String get sensorSoftware => 'Software';
+
+  @override
+  String get sensorHardware => 'Hardware';
+
+  @override
+  String get sensorRegion => 'Sensor region';
+
+  @override
   String get sensorStart => 'Sensor start';
 
   @override
@@ -273,28 +282,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get howItWorksBody =>
-      'Apply your Aidex X sensor, pair it over Bluetooth, and let it warm up. After that, readings stream straight to your phone.';
+      'Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.';
 
   @override
   String get applySensorTitle => 'Apply the sensor';
 
   @override
   String get applySensorBody =>
-      'A small all-in-one sensor you wear for up to 15 days.';
+      'Follow the instructions that came with your sensor.';
 
   @override
-  String get warmupTitle => 'About 1 hour warm-up';
+  String get warmupTitle => 'Sensor warmup';
 
   @override
   String get warmupBody =>
-      'The sensor calibrates itself before the first reading.';
+      'Some sensors need time to warm up before the first reading.';
 
   @override
-  String get readingEveryMinuteTitle => 'A reading every minute';
+  String get readingEveryMinuteTitle => 'Live readings';
 
   @override
   String get readingEveryMinuteBody =>
-      'Live values and trends, refreshed continuously.';
+      'Your sensor determines how often readings arrive.';
 
   @override
   String get targetRangeTitle => 'Set your target range';
@@ -312,7 +321,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readyBody =>
-      'Have your Aidex X sensor on and nearby. We’ll scan for it over Bluetooth and connect — then your live dashboard takes over.';
+      'Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.';
 
   @override
   String get turnOnBluetoothTitle => 'Turn on Bluetooth';
@@ -325,8 +334,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchItComeAliveTitle => 'Watch it come alive';
 
   @override
-  String get watchItComeAliveBody =>
-      'Trends and readings appear as soon as warm-up finishes.';
+  String get watchItComeAliveBody => 'The chart updates as readings arrive.';
 
   @override
   String get connectMySensor => 'Connect my sensor';
@@ -611,13 +619,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sensorHistoryRecovery =>
-      'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.';
+  String get failedToStart => 'OpenGlucose could not start. Please try again.';
 
   @override
-  String failedToStart(String error) {
-    return 'Failed to start: $error';
-  }
+  String get sensorHistoryRecovery =>
+      'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.';
 
   @override
   String counter(int count) {
@@ -1065,7 +1071,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorLifecycleUnknownBody =>
-      'Life remaining is unavailable while the sensor session is being verified.';
+      'The sensor start time or expected wear time is unavailable.';
 
   @override
   String get active => 'Active';
@@ -1095,7 +1101,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sensorTotalLife(int days) {
-    return '$days days';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$days $_temp0';
   }
 
   @override
@@ -1136,7 +1148,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorWarmupLifecycleBanner =>
-      'Warming up — readings stabilize after the first hour. Keep the sensor on and your phone nearby.';
+      'Keep your device close to the sensor during warmup.';
 
   @override
   String sensorExpiringSoonBanner(String remaining) {
@@ -1145,7 +1157,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorExpiredDetails =>
-      'This sensor reached the end of its 15-day life. The readings below are frozen at the last known values — they are kept for your records but are no longer live.';
+      'This sensor session has ended. Your previous readings are saved in history.';
 
   @override
   String get lastReadingPreservedBelow => 'Last reading is preserved below.';
@@ -1164,7 +1176,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get applyReplacementSensorStep =>
-      'Apply a new Aidex X sensor and wait for about 1 hour of warmup.';
+      'Follow the instructions for your replacement sensor.';
 
   @override
   String get startNewSensorSessionStep =>
@@ -1703,7 +1715,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appleHealthExportDescription =>
-      'When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.';
+      'Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.';
 
   @override
   String get appleHealthOnlyOnIos => 'Apple Health is only available on iOS.';
@@ -1832,7 +1844,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageWarmupBody =>
-      'Your sensor is settling in. Readings begin after about an hour — no action needed.';
+      'Readings will appear after the sensor finishes warming up.';
 
   @override
   String get messageTapReadingTitle => 'Tip';

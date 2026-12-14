@@ -82,74 +82,18 @@ abstract final class AidexSubscribeAttempt {
   static const Set<String> values = <String>{initial, recovery};
 }
 
-class AidexSensorDriver implements CgmDriver {
-  AidexSensorDriver(
-    this._transport, {
-    DateTime Function()? clock,
-    AidexTimingProfile timingProfile = AidexTimingProfile.production,
-  }) : _clock = clock ?? DateTime.now,
-       _timingProfile = timingProfile;
+/// Pure discovery mapping for AiDEX/LinX advertisements.
+///
+/// The application composition layer can reuse this mapper while it owns one
+/// physical scan shared by multiple vendor drivers. Keeping discovery here
+/// prevents AiDEX matching rules from leaking into the app.
+final class AidexDiscovery {
+  const AidexDiscovery();
 
-  final BleTransport _transport;
-  final DateTime Function() _clock;
-  final AidexTimingProfile _timingProfile;
+  static const String driverId = 'aidex';
+  static const List<String> scanServiceUuids = <String>[AidexUuids.cgmService];
 
-  static const CgmCapabilities _capabilities = CgmCapabilities(
-    supportsDirectBle: true,
-    supportsVendorPairing: true,
-    supportsAdvertisementGlucose: true,
-    supportsHistory: true,
-    supportsRawHistory: true,
-    supportsCalibration: true,
-    supportsDiagnostics: true,
-    supportsUnsafeAdmin: true,
-    supportsCommunicationInterval: true,
-    supportsAutoUpdateControl: true,
-  );
-
-  @override
-  String get driverId => 'aidex';
-
-  @override
-  Stream<DiscoveredSensor> scan({
-    Duration? timeout,
-    bool allowDuplicates = true,
-  }) async* {
-    final seen = <String, DiscoveredSensor>{};
-    await for (final result in _transport.scan(
-      timeout: timeout,
-      allowDuplicates: allowDuplicates,
-      withServices: const <String>[AidexUuids.cgmService],
-    )) {
-      final candidate = _mapScanResult(result);
-      if (candidate == null) {
-        continue;
-      }
-      final existing = seen[candidate.deviceId];
-      if (allowDuplicates ||
-          existing == null ||
-          existing.rssi != candidate.rssi ||
-          existing.advertisement?.payloadHex !=
-              candidate.advertisement?.payloadHex) {
-        seen[candidate.deviceId] = candidate;
-        yield candidate;
-      }
-    }
-  }
-
-  @override
-  Future<CgmSession> connect(DiscoveredSensor sensor) async {
-    final session = AidexSession._(
-      sensor: sensor,
-      transport: _transport,
-      clock: _clock,
-      timingProfile: _timingProfile,
-    );
-    unawaited(session.initialize());
-    return session;
-  }
-
-  DiscoveredSensor? _mapScanResult(BleScanResult result) {
+  DiscoveredSensor? mapScanResult(BleScanResult result) {
     final name = result.deviceName.trim();
     final serviceMatch = result.serviceUuids
         .map((uuid) => uuid.toUpperCase())
@@ -177,13 +121,83 @@ class AidexSensorDriver implements CgmDriver {
       displayName: name.isEmpty ? result.deviceId : name,
       storageKey: serial.isEmpty ? result.deviceId : 'serial:$serial',
       rssi: result.rssi,
-      capabilities: _capabilities,
+      capabilities: AidexSensorDriver.capabilities,
       advertisement: advertisement,
       notes: nameMatch
           ? 'Matched by AiDEX/LinX device name.'
           : 'Matched by CGM service and manufacturer prefix 0x0059.',
       metadata: <String, String>{if (serial.isNotEmpty) 'serial': serial},
     );
+  }
+}
+
+class AidexSensorDriver implements CgmDriver {
+  AidexSensorDriver(
+    this._transport, {
+    DateTime Function()? clock,
+    AidexTimingProfile timingProfile = AidexTimingProfile.production,
+    this.discovery = const AidexDiscovery(),
+  }) : _clock = clock ?? DateTime.now,
+       _timingProfile = timingProfile;
+
+  final BleTransport _transport;
+  final DateTime Function() _clock;
+  final AidexTimingProfile _timingProfile;
+  final AidexDiscovery discovery;
+
+  static const CgmCapabilities capabilities = CgmCapabilities(
+    supportsDirectBle: true,
+    supportsVendorPairing: true,
+    supportsAdvertisementGlucose: true,
+    supportsHistory: true,
+    supportsRawHistory: true,
+    supportsCalibration: true,
+    supportsDiagnostics: true,
+    supportsUnsafeAdmin: true,
+    supportsCommunicationInterval: true,
+    supportsAutoUpdateControl: true,
+  );
+
+  @override
+  String get driverId => AidexDiscovery.driverId;
+
+  @override
+  Stream<DiscoveredSensor> scan({
+    Duration? timeout,
+    bool allowDuplicates = true,
+  }) async* {
+    final seen = <String, DiscoveredSensor>{};
+    await for (final result in _transport.scan(
+      timeout: timeout,
+      allowDuplicates: allowDuplicates,
+      withServices: AidexDiscovery.scanServiceUuids,
+    )) {
+      final candidate = discovery.mapScanResult(result);
+      if (candidate == null) {
+        continue;
+      }
+      final existing = seen[candidate.deviceId];
+      if (allowDuplicates ||
+          existing == null ||
+          existing.rssi != candidate.rssi ||
+          existing.advertisement?.payloadHex !=
+              candidate.advertisement?.payloadHex) {
+        seen[candidate.deviceId] = candidate;
+        yield candidate;
+      }
+    }
+  }
+
+  @override
+  Future<CgmSession> connect(DiscoveredSensor sensor) async {
+    final session = AidexSession._(
+      sensor: sensor,
+      transport: _transport,
+      clock: _clock,
+      timingProfile: _timingProfile,
+    );
+    unawaited(session.initialize());
+    return session;
   }
 }
 
@@ -219,7 +233,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
          sensor: sensor,
          capabilities: sensor.capabilities,
          lastAdvertisement: sensor.advertisement,
-         sessionInfo: const CgmSessionInfo(warmupMinutes: _aidexWarmupMinutes),
+         sessionInfo: const CgmSessionInfo(
+           warmupMinutes: _aidexWarmupMinutes,
+           expectedLifetimeMinutes: 15 * Duration.minutesPerDay,
+           sampleIntervalMinutes: 1,
+         ),
          metadata: <String, String>{
            'deviceId': sensor.deviceId,
            aidexSetupPhaseMetadataKey: AidexSetupPhase.connect,
@@ -268,6 +286,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   BleConnection? _connection;
   StreamSubscription<BleConnectionState>? _connectionStateSubscription;
   BleConnectionState _connectionState = BleConnectionState.disconnected;
+  Completer<List<int>>? _pendingPairSeed;
   Completer<AidexVendorResponse>? _pendingVendorResponse;
   Uint8List? _sessionKey;
   Uint8List? _sessionIv;
@@ -471,18 +490,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setSetupPhase(AidexSetupPhase.bond);
       var conn = _connection;
       if (conn == null) throw StateError('Disconnected during setup');
-      // F005 only informs Android's explicit bond-lifecycle recovery. Reading
-      // it on iOS is unnecessary and can trigger protected-link behavior.
-      if (conn.supportsBondLifecycle) {
+      final bondStateBeforeSetup = conn.supportsBondLifecycle
+          ? await conn.currentBondState()
+          : BleBondState.bonded;
+      _throwIfDisconnectingDuringSetup();
+      // F005 only helps diagnose a missing Android bond. Avoid probing a
+      // protected characteristic while a retained link is re-encrypting.
+      if (bondStateBeforeSetup == BleBondState.unbonded) {
         await _capturePreBondSensorPairState();
         _throwIfDisconnectingDuringSetup();
       } else {
         _sensorPairedBeforeBond = null;
       }
-      final bondStateBeforeSetup = conn.supportsBondLifecycle
-          ? await conn.currentBondState()
-          : BleBondState.bonded;
-      _throwIfDisconnectingDuringSetup();
       var debugBmsProbeEnabled = false;
       assert(() {
         debugBmsProbeEnabled = true;
@@ -1411,11 +1430,24 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final crypto = deriveAidexCrypto(serial);
     _sessionIv = crypto.iv;
-    final seedFuture = _f001Notifications.stream.first.timeout(
-      _timings.vendorPairTimeout,
-    );
-    await _write(_characteristic(AidexUuids.f001), crypto.secret);
-    _rawVendorSeed = Uint8List.fromList(await seedFuture);
+    // Subscribe before the write so a fast response cannot be missed. A
+    // rejected write or link loss must release this listener and its timer.
+    final seed = Completer<List<int>>();
+    _pendingPairSeed = seed;
+    seed.future.ignore(); // The write may still be pending on disconnect.
+    final subscription = _f001Notifications.stream.listen((bytes) {
+      if (!seed.isCompleted) seed.complete(bytes);
+    });
+    try {
+      await _write(_characteristic(AidexUuids.f001), crypto.secret);
+      _rawVendorSeed = Uint8List.fromList(
+        await seed.future.timeout(_timings.vendorPairTimeout),
+      );
+    } finally {
+      _pendingPairSeed = null;
+      await subscription.cancel();
+    }
+    _throwIfDisconnectingDuringSetup();
     final pairResponse = await _read(_characteristic(AidexUuids.f002));
     final pairResult = processVendorPairResponse(
       Uint8List.fromList(pairResponse),
@@ -1570,6 +1602,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           model: model,
           serial: serial,
           firmware: firmware,
+          // The legacy firmware value comes from Software Revision (2A28).
+          // Do not infer a distinct firmware revision, hardware, or region.
+          sensorVariant: CgmSensorVariant(
+            protocolFamily: 'aidex',
+            source: CgmSensorVariantSource.deviceInformation,
+            model: model.isEmpty ? null : model,
+            softwareRevision: firmware.isEmpty ? null : firmware,
+          ),
         ),
         metadata: <String, String>{
           ..._snapshot.metadata,
@@ -2536,6 +2576,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   );
 
   void _interruptVendorResponse() {
+    final seed = _pendingPairSeed;
+    if (seed != null && !seed.isCompleted) {
+      seed.completeError(_linkLostFailure);
+    }
     final pending = _pendingVendorResponse;
     if (pending != null && !pending.isCompleted) {
       pending.completeError(_linkLostFailure);

@@ -111,10 +111,7 @@ void main() {
 
     test('expiringSoon reports hours, not days, of life left', () {
       final snapshot = catalog.buildSnapshot(MockScenario.expiringSoon);
-      final lifeText = sensorLifeText(
-        snapshot.sessionInfo.sessionStart,
-        now: _now,
-      );
+      final lifeText = sensorLifeText(snapshot, now: _now);
       expect(lifeText, contains('hour'));
       expect(snapshot.history, isNotEmpty);
     });
@@ -123,10 +120,7 @@ void main() {
       final snapshot = catalog.buildSnapshot(MockScenario.expired);
       expect(snapshot.sessionInfo.sessionStopped, isTrue);
       expect(snapshot.health.expired, isTrue);
-      final lifeText = sensorLifeText(
-        snapshot.sessionInfo.sessionStart,
-        now: _now,
-      );
+      final lifeText = sensorLifeText(snapshot, now: _now);
       expect(lifeText, 'Sensor expired');
     });
 
@@ -142,7 +136,8 @@ void main() {
       final snapshot = catalog.buildSnapshot(MockScenario.disconnected);
       expect(snapshot.stage, CgmSyncStage.disconnected);
       expect(snapshot.history, isNotEmpty);
-      expect(stageLabelForSnapshot(snapshot), 'Reconnecting');
+      expect(stageLabelForSnapshot(snapshot), 'Disconnected');
+      expect(stageCodeForSnapshot(snapshot), 'error');
     });
 
     test('multiSensorHistory carries previous-sensor readings', () {

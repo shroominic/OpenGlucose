@@ -116,8 +116,12 @@ sensor sessions, open **OpenGlucose** from Applications.
 ### Reconnect after time away
 
 Leave OpenGlucose open and bring the saved sensor back within Bluetooth range
-of the Mac. The app retries a lost connection to that sensor. After the link
-returns, check that a fresh reading appears and that **History** fills the gap
+of the Mac. From 0.1.8, the app waits 3, 6, 12 and 24 seconds between attempts
+after a temporary connection failure. It then checks every five minutes for
+the saved sensor, even with the window closed. Choose **Try again** to retry
+sooner. Bluetooth permission and pairing errors need your attention.
+After the link returns, check that a fresh reading appears and that
+**History** fills the gap
 with records the sensor retained. These are separate checks. A menu-bar dash
 can remain until the app receives an eligible current reading.
 

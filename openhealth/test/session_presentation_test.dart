@@ -589,6 +589,62 @@ void main() {
       expect(lifecycle.phase, SensorLifecyclePhase.unknown);
     });
 
+    test('another driver does not inherit a wear time or automatic expiry', () {
+      const other = DiscoveredSensor(
+        driverId: 'other',
+        deviceId: 'fixture',
+        displayName: 'Test sensor',
+        storageKey: 'fixture',
+        rssi: -50,
+        capabilities: CgmCapabilities(),
+      );
+      final old = snapshotWith(
+        sessionStart: now.subtract(const Duration(days: 30)),
+      ).copyWith(sensor: other);
+      final unknown = computeSensorLifecycle(old, now: now);
+      expect(unknown.phase, SensorLifecyclePhase.unknown);
+      expect(unknown.totalLife, isNull);
+      expect(unknown.remaining, isNull);
+      expect(unknown.endsAt, isNull);
+      expect(sensorLifeText(old, now: now), 'Life remaining unavailable');
+      final stopped = old.copyWith(
+        sessionInfo: old.sessionInfo.copyWith(sessionStopped: true),
+      );
+      expect(sensorLifeText(stopped, now: now), 'Sensor expired');
+    });
+
+    test('reported wear time and warmup override legacy timing', () {
+      final started = now.subtract(const Duration(minutes: 17));
+      final session = snapshotWith().copyWith(
+        sessionInfo: CgmSessionInfo(
+          sessionStart: started,
+          warmupMinutes: 30,
+          expectedLifetimeMinutes: 10 * Duration.minutesPerDay,
+        ),
+      );
+      final warming = computeSensorLifecycle(session, now: now);
+      expect(warming.warmup?.remainingMinutes, 13);
+      expect(sensorLifeText(session, now: now), '10 days left');
+      expect(
+        sensorLifeText(
+          session,
+          now: now,
+          language: AppLanguage.simplifiedChinese,
+        ),
+        '还剩 10 天',
+      );
+      expect(
+        computeSensorLifecycle(
+          session,
+          now: started.add(const Duration(minutes: 30)),
+        ).phase,
+        SensorLifecyclePhase.active,
+      );
+      final endsAt = started.add(const Duration(days: 10));
+      expect(warming.endsAt, endsAt);
+      expect(sensorLifeText(session, now: endsAt), 'Sensor expired');
+    });
+
     test('warmup phase inside the first hour', () {
       final lifecycle = computeSensorLifecycle(
         snapshotWith(sessionStart: now.subtract(const Duration(minutes: 20))),

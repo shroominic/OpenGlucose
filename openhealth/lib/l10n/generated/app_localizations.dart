@@ -488,6 +488,24 @@ abstract class AppLocalizations {
   /// **'Firmware'**
   String get firmware;
 
+  /// No description provided for @sensorSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get sensorSoftware;
+
+  /// No description provided for @sensorHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware'**
+  String get sensorHardware;
+
+  /// No description provided for @sensorRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor region'**
+  String get sensorRegion;
+
   /// No description provided for @sensorStart.
   ///
   /// In en, this message translates to:
@@ -581,7 +599,7 @@ abstract class AppLocalizations {
   /// No description provided for @howItWorksBody.
   ///
   /// In en, this message translates to:
-  /// **'Apply your Aidex X sensor, pair it over Bluetooth, and let it warm up. After that, readings stream straight to your phone.'**
+  /// **'Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.'**
   String get howItWorksBody;
 
   /// No description provided for @applySensorTitle.
@@ -593,31 +611,31 @@ abstract class AppLocalizations {
   /// No description provided for @applySensorBody.
   ///
   /// In en, this message translates to:
-  /// **'A small all-in-one sensor you wear for up to 15 days.'**
+  /// **'Follow the instructions that came with your sensor.'**
   String get applySensorBody;
 
   /// No description provided for @warmupTitle.
   ///
   /// In en, this message translates to:
-  /// **'About 1 hour warm-up'**
+  /// **'Sensor warmup'**
   String get warmupTitle;
 
   /// No description provided for @warmupBody.
   ///
   /// In en, this message translates to:
-  /// **'The sensor calibrates itself before the first reading.'**
+  /// **'Some sensors need time to warm up before the first reading.'**
   String get warmupBody;
 
   /// No description provided for @readingEveryMinuteTitle.
   ///
   /// In en, this message translates to:
-  /// **'A reading every minute'**
+  /// **'Live readings'**
   String get readingEveryMinuteTitle;
 
   /// No description provided for @readingEveryMinuteBody.
   ///
   /// In en, this message translates to:
-  /// **'Live values and trends, refreshed continuously.'**
+  /// **'Your sensor determines how often readings arrive.'**
   String get readingEveryMinuteBody;
 
   /// No description provided for @targetRangeTitle.
@@ -647,7 +665,7 @@ abstract class AppLocalizations {
   /// No description provided for @readyBody.
   ///
   /// In en, this message translates to:
-  /// **'Have your Aidex X sensor on and nearby. We’ll scan for it over Bluetooth and connect — then your live dashboard takes over.'**
+  /// **'Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.'**
   String get readyBody;
 
   /// No description provided for @turnOnBluetoothTitle.
@@ -671,7 +689,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchItComeAliveBody.
   ///
   /// In en, this message translates to:
-  /// **'Trends and readings appear as soon as warm-up finishes.'**
+  /// **'The chart updates as readings arrive.'**
   String get watchItComeAliveBody;
 
   /// No description provided for @connectMySensor.
@@ -1112,17 +1130,17 @@ abstract class AppLocalizations {
   /// **'last {time}'**
   String lastAt(String time);
 
+  /// No description provided for @failedToStart.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose could not start. Please try again.'**
+  String get failedToStart;
+
   /// No description provided for @sensorHistoryRecovery.
   ///
   /// In en, this message translates to:
   /// **'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.'**
   String get sensorHistoryRecovery;
-
-  /// No description provided for @failedToStart.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to start: {error}'**
-  String failedToStart(String error);
 
   /// No description provided for @counter.
   ///
@@ -1823,7 +1841,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorLifecycleUnknownBody.
   ///
   /// In en, this message translates to:
-  /// **'Life remaining is unavailable while the sensor session is being verified.'**
+  /// **'The sensor start time or expected wear time is unavailable.'**
   String get sensorLifecycleUnknownBody;
 
   /// No description provided for @active.
@@ -1877,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorTotalLife.
   ///
   /// In en, this message translates to:
-  /// **'{days} days'**
+  /// **'{days} {days, plural, one{day} other{days}}'**
   String sensorTotalLife(int days);
 
   /// No description provided for @lastSync.
@@ -1919,7 +1937,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorWarmupLifecycleBanner.
   ///
   /// In en, this message translates to:
-  /// **'Warming up — readings stabilize after the first hour. Keep the sensor on and your phone nearby.'**
+  /// **'Keep your device close to the sensor during warmup.'**
   String get sensorWarmupLifecycleBanner;
 
   /// No description provided for @sensorExpiringSoonBanner.
@@ -1931,7 +1949,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorExpiredDetails.
   ///
   /// In en, this message translates to:
-  /// **'This sensor reached the end of its 15-day life. The readings below are frozen at the last known values — they are kept for your records but are no longer live.'**
+  /// **'This sensor session has ended. Your previous readings are saved in history.'**
   String get sensorExpiredDetails;
 
   /// No description provided for @lastReadingPreservedBelow.
@@ -1961,7 +1979,7 @@ abstract class AppLocalizations {
   /// No description provided for @applyReplacementSensorStep.
   ///
   /// In en, this message translates to:
-  /// **'Apply a new Aidex X sensor and wait for about 1 hour of warmup.'**
+  /// **'Follow the instructions for your replacement sensor.'**
   String get applyReplacementSensorStep;
 
   /// No description provided for @startNewSensorSessionStep.
@@ -2818,7 +2836,7 @@ abstract class AppLocalizations {
   /// No description provided for @appleHealthExportDescription.
   ///
   /// In en, this message translates to:
-  /// **'When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.'**
+  /// **'Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.'**
   String get appleHealthExportDescription;
 
   /// No description provided for @appleHealthOnlyOnIos.
@@ -2998,7 +3016,7 @@ abstract class AppLocalizations {
   /// No description provided for @messageWarmupBody.
   ///
   /// In en, this message translates to:
-  /// **'Your sensor is settling in. Readings begin after about an hour — no action needed.'**
+  /// **'Readings will appear after the sensor finishes warming up.'**
   String get messageWarmupBody;
 
   /// No description provided for @messageTapReadingTitle.

@@ -62,10 +62,18 @@ Future<void> main() async {
     return true;
   };
 
-  runApp(const _BootstrapApp());
+  runApp(const OpenGlucoseBootstrap());
 }
 
-Future<_BootstrapResult> _bootstrap(ValueChanged<Locale> onLocale) async {
+Future<OpenGlucoseStartup> _bootstrap(ValueChanged<Locale> onLocale) async {
+  // On a locked launch, even loading preferences can cache missing values.
+  // Start the Flutter stores only after iOS verifies the shared directory.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    const privacyStorage = MethodChannel('com.openglucose.app/privacy_storage');
+    if (await privacyStorage.invokeMethod<bool>('prepareStartup') != true) {
+      throw StateError('Protected storage is unavailable.');
+    }
+  }
   try {
     await clearStaleArchivedSensorShareFiles();
   } catch (_) {
@@ -74,48 +82,41 @@ Future<_BootstrapResult> _bootstrap(ValueChanged<Locale> onLocale) async {
   final preferences = await SharedPreferences.getInstance();
   final languageController = AppLanguageController(preferences: preferences);
   onLocale(languageController.resolvedLocale);
+  languageController.dispose();
   final healthStateStore = createHealthStateStore(preferences);
   final controller = CgmAppController(
     preferences: preferences,
     driver: buildDefaultDriver(),
     healthStateStore: healthStateStore,
   );
+  late final HealthExportController healthExport;
+  late final MessageController messages;
   try {
     await controller.initialize();
+    healthExport = HealthExportController(
+      preferences: preferences,
+      healthStateStore: healthStateStore,
+      writesAllowed: !controller.isMockDriver,
+    )..initialize();
+    messages = MessageController(
+      preferences: preferences,
+      messages: defaultMessageCatalog,
+    );
   } catch (_) {
     controller.dispose();
-    languageController.dispose();
     rethrow;
-  }
-  final healthExport = HealthExportController(
-    preferences: preferences,
-    healthStateStore: healthStateStore,
-    writesAllowed: !controller.isMockDriver,
-  )..initialize();
-  final messages = MessageController(
-    preferences: preferences,
-    messages: defaultMessageCatalog,
-  );
-  if (controller.isMockDriver) {
-    // In demo mode (simulator/feature verification) the demo driver only
-    // surfaces its sensor after a scan, so auto-scan and auto-connect to land
-    // directly on the populated dashboard. Strictly gated behind OG_DEMO and
-    // skipped when a previous session was already restored from preferences.
-    unawaited(_autoConnectDemoSensor(controller));
   }
   return (
     controller: controller,
-    languageController: languageController,
     preferences: preferences,
     healthExport: healthExport,
     messages: messages,
   );
 }
 
-typedef _BootstrapResult = ({
+typedef OpenGlucoseStartup = ({
   CgmAppController controller,
   HealthExportController healthExport,
-  AppLanguageController languageController,
   MessageController messages,
   SharedPreferences preferences,
 });
@@ -135,22 +136,49 @@ Future<void> _autoConnectDemoSensor(CgmAppController controller) async {
   await controller.connect(sensors.first);
 }
 
-class _BootstrapApp extends StatefulWidget {
-  const _BootstrapApp();
+class OpenGlucoseBootstrap extends StatefulWidget {
+  const OpenGlucoseBootstrap({super.key, this.start});
+
+  /// The root owns the sensor controller returned by this factory.
+  final Future<OpenGlucoseStartup> Function()? start;
 
   @override
-  State<_BootstrapApp> createState() => _BootstrapAppState();
+  State<OpenGlucoseBootstrap> createState() => _BootstrapAppState();
 }
 
-class _BootstrapAppState extends State<_BootstrapApp> {
+class _BootstrapAppState extends State<OpenGlucoseBootstrap> {
   Locale? _locale;
-  Future<_BootstrapResult> _start() => _bootstrap((locale) => _locale = locale);
-  late Future<_BootstrapResult> _future = _start();
+  Future<OpenGlucoseStartup>? _future;
+  CgmAppController? _ownedController;
+
+  Future<OpenGlucoseStartup> _start() async {
+    final result =
+        await (widget.start?.call() ??
+            _bootstrap((locale) => _locale = locale));
+    final controller = result.controller;
+    if (!mounted) {
+      controller.dispose();
+      return result;
+    }
+    _ownedController = controller;
+    if (controller.isMockDriver) {
+      unawaited(_autoConnectDemoSensor(controller));
+    }
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_BootstrapResult>(
-      future: _future,
+    return FutureBuilder<OpenGlucoseStartup>(
+      // Attach the listener in the same frame, even if a retry fails before
+      // the next frame would have run.
+      future: _future ??= _start(),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const StartupSplash();
@@ -159,7 +187,7 @@ class _BootstrapAppState extends State<_BootstrapApp> {
           return StartupSplash(
             locale: _locale,
             error: snapshot.error,
-            onRetry: () => setState(() => _future = _start()),
+            onRetry: () => setState(() => _future = null),
           );
         }
         final result = snapshot.data!;
@@ -167,7 +195,6 @@ class _BootstrapAppState extends State<_BootstrapApp> {
           controller: result.controller,
           healthExport: result.healthExport,
           preferences: result.preferences,
-          languageController: result.languageController,
           messageController: result.messages,
         );
       },
@@ -211,9 +238,7 @@ class StartupSplash extends StatelessWidget {
                           Text(
                             error is SensorHistoryRecoveryRequired
                                 ? context.l10n.sensorHistoryRecovery
-                                : context.l10n.failedToStart(
-                                    error.runtimeType.toString(),
-                                  ),
+                                : context.l10n.failedToStart,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
@@ -606,7 +631,22 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _freshnessTimer = Timer.periodic(_foregroundFreshnessInterval, (_) {
+    _updateFreshnessTimer(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void _updateFreshnessTimer(AppLifecycleState? state) {
+    // A hidden Mac window still serves the menu bar. A transient inactive
+    // state (e.g. a permission sheet) leaves the current timer unchanged.
+    if (state == AppLifecycleState.inactive) return;
+    final menuBar = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    if (state == AppLifecycleState.detached ||
+        state == AppLifecycleState.paused ||
+        (state == AppLifecycleState.hidden && !menuBar)) {
+      _freshnessTimer?.cancel();
+      _freshnessTimer = null;
+      return;
+    }
+    _freshnessTimer ??= Timer.periodic(_foregroundFreshnessInterval, (_) {
       unawaited(widget.controller.ensureFreshData());
     });
   }
@@ -620,6 +660,7 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _updateFreshnessTimer(state);
     if (state != AppLifecycleState.resumed) {
       return;
     }
@@ -894,7 +935,6 @@ class _ScanView extends StatelessWidget {
                 final sensor = controller.sensors[index];
                 final advertisement = sensor.advertisement;
                 final serial = sensor.metadata['serial'];
-                final hasValue = advertisement?.displayValueMgdl != null;
                 final hasInterruptedTransfer = controller
                     .sensorHasInterruptedTransfer(sensor);
                 final canAcknowledgeInterruptedTransfer = controller
@@ -978,11 +1018,7 @@ class _ScanView extends StatelessWidget {
                           runSpacing: 8,
                           children: <Widget>[
                             _MetricChip(label: 'RSSI ${sensor.rssi} dBm'),
-                            if (hasValue)
-                              _MetricChip(
-                                label:
-                                    '${advertisement!.displayValueMgdl!.toStringAsFixed(0)} mg/dL',
-                              ),
+                            // A scan cannot verify a live glucose reading.
                             if (advertisement?.counter != null)
                               _MetricChip(
                                 label: l10n.counter(advertisement!.counter!),
@@ -1357,7 +1393,10 @@ class _DashboardFeedback extends StatelessWidget {
         kOgPrivateSupport && shouldOfferPrivateBleSupportCode(snapshot)
         ? privateBleSupportCodeForSnapshot(snapshot)
         : null;
-    if (error == null && supportCode == null) return const SizedBox.shrink();
+    final requiresAction = controller.connectionRequiresUserAction;
+    if (error == null && supportCode == null && !requiresAction) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -1368,7 +1407,7 @@ class _DashboardFeedback extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-          if (error != null && controller.connectionRequiresUserAction)
+          if (requiresAction)
             Wrap(
               spacing: 10,
               runSpacing: 8,
@@ -1376,7 +1415,11 @@ class _DashboardFeedback extends StatelessWidget {
                 FilledButton.tonal(
                   key: const ValueKey('retryBleSetupButton'),
                   onPressed: () => unawaited(controller.retryConnection()),
-                  child: Text(context.l10n.tryAgain),
+                  child: Text(
+                    error == null
+                        ? context.l10n.connect
+                        : context.l10n.tryAgain,
+                  ),
                 ),
                 OutlinedButton(
                   key: const ValueKey('chooseAnotherSensorButton'),
@@ -1454,8 +1497,11 @@ Future<bool?> _showSettings(
   BuildContext context,
   CgmAppController controller,
 ) async {
-  if (controller.snapshot != null) {
+  final capabilities = controller.snapshot?.capabilities;
+  if (capabilities?.supportsDiagnostics ?? false) {
     unawaited(controller.refreshDiagnostics());
+  }
+  if (capabilities?.supportsCalibration ?? false) {
     unawaited(controller.loadCalibrations());
   }
   final healthExport = HealthExportScope.of(context);
@@ -1774,7 +1820,7 @@ class _SettingsHero extends StatelessWidget {
                   snapshot == null
                       ? context.l10n.previousDataStaysOnThisPhone
                       : sensorLifeText(
-                          snapshot.sessionInfo.sessionStart,
+                          snapshot,
                           language: context.appLanguage,
                         ),
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -2749,7 +2795,9 @@ Widget _buildSensorSettingsPane(
   CgmAppController controller,
   CgmSessionSnapshot snapshot,
 ) {
-  final sessionStart = snapshot.sessionInfo.sessionStart;
+  final info = snapshot.sessionInfo;
+  final variant = info.sensorVariant;
+  final sessionStart = info.sessionStart;
   final interruptedTransferState =
       snapshot.metadata[cgmBondTransferStateMetadataKey];
   final hasInterruptedTransfer = interruptedTransferState != null;
@@ -2760,6 +2808,8 @@ Widget _buildSensorSettingsPane(
   final supportsLiveGlucoseConsent =
       !kIsWeb &&
       !controller.isMockDriver &&
+      (controller.supportsNativeLiveUpdates ||
+          controller.sensitiveLiveActivityContentEnabled) &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
   return ListView(
@@ -2805,12 +2855,21 @@ Widget _buildSensorSettingsPane(
       ),
       _KeyValueRow(
         label: context.l10n.model,
-        value: snapshot.sessionInfo.model,
+        value: variant?.model ?? info.model,
       ),
-      _KeyValueRow(
-        label: context.l10n.firmware,
-        value: snapshot.sessionInfo.firmware,
-      ),
+      if (variant?.region case final String region)
+        _KeyValueRow(label: context.l10n.sensorRegion, value: region),
+      if (variant?.hardwareRevision case final String hardware)
+        _KeyValueRow(label: context.l10n.sensorHardware, value: hardware),
+      if (variant?.softwareRevision case final String software)
+        _KeyValueRow(label: context.l10n.sensorSoftware, value: software),
+      // Legacy drivers can store software in the firmware field. When a
+      // variant is available, only show the explicitly identified revision.
+      if (variant == null || variant.firmwareRevision != null)
+        _KeyValueRow(
+          label: context.l10n.firmware,
+          value: variant?.firmwareRevision ?? info.firmware,
+        ),
       _KeyValueRow(
         label: context.l10n.sensorStart,
         value: sessionStart == null
@@ -3059,9 +3118,15 @@ Widget _buildDeveloperSettingsPane({
     MapEntry('deviceId', snapshot.sensor.deviceId),
     MapEntry('driverId', snapshot.sensor.driverId),
     MapEntry('serial', snapshot.sessionInfo.serial),
-    MapEntry('firmware', snapshot.sessionInfo.firmware),
+    if (snapshot.sessionInfo.sensorVariant case final variant?)
+      ...variant.toJson().entries.map(
+        (entry) => MapEntry(entry.key, '${entry.value}'),
+      )
+    else
+      MapEntry('firmware', snapshot.sessionInfo.firmware),
     MapEntry('history', '${snapshot.history.length} records'),
-    MapEntry('rawHistory', '${snapshot.rawHistory.length} records'),
+    if (snapshot.capabilities.supportsRawHistory)
+      MapEntry('rawHistory', '${snapshot.rawHistory.length} records'),
     ...snapshot.metadata.entries,
   ];
 
@@ -3214,57 +3279,65 @@ Widget _buildDeveloperSettingsPane({
       ),
       const SizedBox(height: 8),
       for (final entry in metadataEntries) _MetadataRow(entry: entry),
-      const SizedBox(height: 16),
-      Text(
-        context.l10n.diagnostics,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 8),
-      if (diagnostics.isEmpty)
-        Text(context.l10n.noDiagnosticsLoaded)
-      else
-        for (final item in diagnostics) ...<Widget>[
-          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (item.summary.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(item.summary),
-          ],
-          if (item.rawHex.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            SelectableText(
-              item.rawHex,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+      if (snapshot.capabilities.supportsDiagnostics) ...<Widget>[
+        const SizedBox(height: 16),
+        Text(
+          context.l10n.diagnostics,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (diagnostics.isEmpty)
+          Text(context.l10n.noDiagnosticsLoaded)
+        else
+          for (final item in diagnostics) ...<Widget>[
+            Text(
+              item.title,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ],
-          if (item.fields.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            for (final field in item.fields.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${field.key}: ${field.value}'),
+            if (item.summary.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(item.summary),
+            ],
+            if (item.rawHex.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              SelectableText(
+                item.rawHex,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
+            ],
+            if (item.fields.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              for (final field in item.fields.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${field.key}: ${field.value}'),
+                ),
+            ],
+            const Divider(height: 28),
           ],
-          const Divider(height: 28),
-        ],
-      Text(
-        context.l10n.calibrations,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 8),
-      if (calibrations.isEmpty)
-        Text(context.l10n.noCalibrationEntries)
-      else
-        for (final entry in calibrations)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : DateFormat('MMM d, HH:mm').format(entry.recordedAt!.toLocal())}',
+      ],
+      if (snapshot.capabilities.supportsCalibration) ...<Widget>[
+        const SizedBox(height: 16),
+        Text(
+          context.l10n.calibrations,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (calibrations.isEmpty)
+          Text(context.l10n.noCalibrationEntries)
+        else
+          for (final entry in calibrations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : DateFormat('MMM d, HH:mm').format(entry.recordedAt!.toLocal())}',
+              ),
             ),
-          ),
+      ],
       const SizedBox(height: 16),
       Text(
         context.l10n.logs,

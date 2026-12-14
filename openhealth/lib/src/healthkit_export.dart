@@ -305,7 +305,7 @@ class HealthExportController extends ChangeNotifier {
 
   bool _enabled = false;
   bool _busy = false;
-  // Wall-clock time of the last sync attempt (shown in the UI).
+  // Wall-clock time of the last durably recorded sync (shown in the UI).
   DateTime? _lastSyncedAt;
   // Recorded time of the newest reading already written (incremental cursor).
   DateTime? _watermark;
@@ -471,23 +471,17 @@ class HealthExportController extends ChangeNotifier {
       }
       switch (result.status) {
         case HealthExportStatus.ok:
-          _lastSyncedAt = now;
-          await _persistProgress(result.latestReadingAt, batch);
+          await _persistProgress(result.latestReadingAt, batch, now);
           _statusMessage = 'Synced ${result.written} reading(s).';
         case HealthExportStatus.partial:
-          _lastSyncedAt = now;
-          await _persistProgress(result.latestReadingAt, batch);
+          await _persistProgress(result.latestReadingAt, batch, now);
           _statusMessage = result.message == null
               ? 'Synced ${result.written} reading(s), then export stopped.'
               : 'Synced ${result.written} reading(s), then export stopped: '
                     '${result.message}';
         case HealthExportStatus.noData:
           // Nothing new to write counts as an up-to-date sync.
-          _lastSyncedAt = now;
-          await _healthStateStore.setString(
-            _lastSyncedKey,
-            _lastSyncedAt!.millisecondsSinceEpoch.toString(),
-          );
+          await _persistProgress(null, batch, now);
           _statusMessage = 'Already up to date.';
         case HealthExportStatus.notAuthorized:
           await _saveOptIn(false);
@@ -526,7 +520,11 @@ class HealthExportController extends ChangeNotifier {
             throughCursor == pending.length);
   }
 
-  Future<void> _persistProgress(DateTime? through, _ExportBatch batch) async {
+  Future<void> _persistProgress(
+    DateTime? through,
+    _ExportBatch batch,
+    DateTime now,
+  ) async {
     if (through != null) {
       final previous = _watermark;
       final cursor = previous != null && previous.isAfter(through)
@@ -557,8 +555,9 @@ class HealthExportController extends ChangeNotifier {
     }
     await _healthStateStore.setString(
       _lastSyncedKey,
-      _lastSyncedAt!.millisecondsSinceEpoch.toString(),
+      now.millisecondsSinceEpoch.toString(),
     );
+    _lastSyncedAt = now;
   }
 
   Future<void> _commitProgress(DateTime cursor, List<int> deferred) async {

@@ -230,6 +230,127 @@ final class RunnerTests: XCTestCase {
     )
   }
 
+  func testStartupWaitsForUnlockAndRunsEachRequestOnce() {
+    let center = NotificationCenter()
+    var available = false
+    let gate = ProtectedDataGate(center: center, isAvailable: { available })
+    var started: [String] = []
+    gate.whenAvailable { started.append("native") }
+    gate.whenAvailable { started.append("flutter") }
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    XCTAssertTrue(started.isEmpty)
+    available = true
+    center.post(name: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil)
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    XCTAssertEqual(started, ["native", "flutter"])
+    gate.whenAvailable { started.append("retry") }
+    XCTAssertEqual(started, ["native", "flutter", "retry"])
+    available = false
+    gate.whenAvailable { started.append("locked") }
+    XCTAssertEqual(started.count, 3)
+    available = true
+    center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    XCTAssertEqual(started.last, "locked")
+  }
+
+  func testSharedDirectoryFailurePurgesLegacyDefaultsWithoutOpeningStore() throws {
+    let keys = [
+      NativeRestrictedStateStore.legacySensorNameKey,
+      NativeRestrictedStateStore.legacySensorSerialKey,
+      NativeRestrictedStateStore.legacyLiveActivityPayloadKey,
+    ]
+    for key in keys { defaults.set("synthetic", forKey: key) }
+    defaults.set("en", forKey: "language")
+    let store = makeStore()
+    XCTAssertThrowsError(try store.prepareSharedStorage {
+      throw NativeRestrictedStateStoreError.backupExclusionFailed
+    })
+    for key in keys { XCTAssertNil(defaults.object(forKey: key)) }
+    XCTAssertEqual(defaults.string(forKey: "language"), "en")
+    XCTAssertThrowsError(try store.backgroundTarget())
+    XCTAssertFalse(FileManager.default.fileExists(atPath: directoryURL.path))
+  }
+
+  func testSharedDirectoryRepairRequiresConfirmedProtection() throws {
+    let expected = FileProtectionType.completeUntilFirstUserAuthentication
+    var requested: [FileProtectionType] = []
+    try ProtectedHealthDatabaseStorage.repairSharedProtection(current: .complete) { value in
+      requested.append(value)
+      return value
+    }
+    try ProtectedHealthDatabaseStorage.repairSharedProtection(current: expected) { value in
+      requested.append(value)
+      return value
+    }
+    XCTAssertEqual(requested, [expected])
+    XCTAssertThrowsError(
+      try ProtectedHealthDatabaseStorage.repairSharedProtection(current: nil) { _ in nil }
+    )
+    XCTAssertThrowsError(
+      try ProtectedHealthDatabaseStorage.repairSharedProtection(current: .complete) { _ in
+        FileProtectionType.none
+      }
+    )
+  }
+
+  func testSharedDirectoryRepairDoesNotChangeDatabaseOrSidecars() throws {
+    let manager = FileManager.default
+    let product = directoryURL.appendingPathComponent("OpenGlucose", isDirectory: true)
+    let database = product.appendingPathComponent("HealthDatabase", isDirectory: true)
+    try manager.createDirectory(at: database, withIntermediateDirectories: true)
+    let contents = Data("synthetic".utf8)
+    let files = ["", "-wal", "-shm", "-journal"].map {
+      database.appendingPathComponent("test.db" + $0)
+    }
+    for file in files { try contents.write(to: file) }
+    let protected = [product, database] + files
+    for url in protected {
+      try manager.setAttributes(
+        [.protectionKey: FileProtectionType.complete],
+        ofItemAtPath: url.path
+      )
+    }
+    let originalAttributes = try protected.map {
+      try manager.attributesOfItem(atPath: $0.path)[.protectionKey] as? FileProtectionType
+    }
+    for _ in 0..<2 {
+      try ProtectedHealthDatabaseStorage.prepareSharedDirectory(applicationSupport: directoryURL)
+    }
+    XCTAssertEqual(
+      try product.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true
+    )
+    for (index, url) in protected.enumerated() {
+      let attributes = try manager.attributesOfItem(atPath: url.path)
+      #if targetEnvironment(simulator)
+      // No Data Protection emulation. Assert that all host attributes are intact.
+      XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, originalAttributes[index])
+      #else
+      XCTAssertEqual(
+        attributes[.protectionKey] as? FileProtectionType,
+        url == product ? .completeUntilFirstUserAuthentication : .complete
+      )
+      #endif
+    }
+    for file in files { XCTAssertEqual(try Data(contentsOf: file), contents) }
+  }
+
+  func testSharedDirectoryRejectsLinksAndRegularFiles() throws {
+    let manager = FileManager.default
+    try manager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+    let product = directoryURL.appendingPathComponent("OpenGlucose")
+    let target = directoryURL.appendingPathComponent("unrelated", isDirectory: true)
+    try manager.createDirectory(at: target, withIntermediateDirectories: false)
+    try manager.createSymbolicLink(at: product, withDestinationURL: target)
+    XCTAssertThrowsError(
+      try ProtectedHealthDatabaseStorage.prepareSharedDirectory(applicationSupport: directoryURL)
+    )
+    try manager.removeItem(at: product)
+    try Data("synthetic".utf8).write(to: product)
+    XCTAssertThrowsError(
+      try ProtectedHealthDatabaseStorage.prepareSharedDirectory(applicationSupport: directoryURL)
+    )
+  }
+
   private func makeStore() -> NativeRestrictedStateStore {
     NativeRestrictedStateStore(
       storageDirectoryURL: directoryURL,
@@ -239,6 +360,397 @@ final class RunnerTests: XCTestCase {
 }
 
 final class ExportSharePresentationPolicyTests: XCTestCase {
+  func testExportShareErrorsIncludeStableStageCodes() {
+    let cases: [(ExportShareError, String, String, String)] = [
+      (
+        .channelUnavailable,
+        "export_share_channel_unavailable",
+        "channel",
+        "unavailable"
+      ),
+      (.busy, "export_share_state_busy", "state", "busy"),
+      (
+        .invalidArguments,
+        "export_share_input_invalid_arguments",
+        "input",
+        "invalid_arguments"
+      ),
+      (
+        .invalidFile,
+        "export_share_file_invalid_file",
+        "file",
+        "invalid_file"
+      ),
+      (
+        .invalidLocation,
+        "export_share_file_invalid_location",
+        "file",
+        "invalid_location"
+      ),
+      (
+        .unavailablePresenter,
+        "export_share_presenter_unavailable",
+        "presenter",
+        "unavailable"
+      ),
+      (
+        .presentationRefused,
+        "export_share_presentation_refused",
+        "presentation",
+        "refused"
+      ),
+      (
+        .presentationInterrupted,
+        "export_share_presentation_interrupted",
+        "presentation",
+        "interrupted"
+      ),
+      (
+        .activityFailed,
+        "export_share_activity_failed",
+        "activity",
+        "failed"
+      ),
+    ]
+
+    for (failure, code, stage, reason) in cases {
+      let flutterError = failure.flutterError
+      XCTAssertEqual(flutterError.code, code)
+      let details = flutterError.details as? [String: String]
+      XCTAssertEqual(details?["stage"], stage)
+      XCTAssertEqual(details?["reason"], reason)
+    }
+  }
+
+  func testWindowSelectionUsesOnlyVisibleForegroundActiveKeyWindow() {
+    let backgroundWindow = attachedWindow()
+    let inactiveWindow = attachedWindow()
+    let nonKeyWindow = attachedWindow()
+    let hiddenWindow = attachedWindow()
+    let expectedWindow = attachedWindow()
+    let candidates = [
+      ExportShareWindowCandidate(
+        window: backgroundWindow,
+        activationState: .background,
+        isKeyWindow: true,
+        isHidden: false
+      ),
+      ExportShareWindowCandidate(
+        window: inactiveWindow,
+        activationState: .foregroundInactive,
+        isKeyWindow: true,
+        isHidden: false
+      ),
+      ExportShareWindowCandidate(
+        window: nonKeyWindow,
+        activationState: .foregroundActive,
+        isKeyWindow: false,
+        isHidden: false
+      ),
+      ExportShareWindowCandidate(
+        window: hiddenWindow,
+        activationState: .foregroundActive,
+        isKeyWindow: true,
+        isHidden: true
+      ),
+      ExportShareWindowCandidate(
+        window: expectedWindow,
+        activationState: .foregroundActive,
+        isKeyWindow: true,
+        isHidden: false
+      ),
+    ]
+
+    XCTAssertTrue(
+      ExportShareChannel.foregroundActiveKeyWindow(candidates: candidates) ===
+        expectedWindow
+    )
+  }
+
+  func testWindowSelectionDoesNotFallBackToInactiveOrNonKeyWindow() {
+    let inactiveWindow = attachedWindow()
+    let nonKeyWindow = attachedWindow()
+
+    XCTAssertNil(
+      ExportShareChannel.foregroundActiveKeyWindow(candidates: [
+        ExportShareWindowCandidate(
+          window: inactiveWindow,
+          activationState: .foregroundInactive,
+          isKeyWindow: true,
+          isHidden: false
+        ),
+        ExportShareWindowCandidate(
+          window: nonKeyWindow,
+          activationState: .foregroundActive,
+          isKeyWindow: false,
+          isHidden: false
+        ),
+      ])
+    )
+  }
+
+  func testPresenterMustHaveAViewAttachedToTheSelectedWindow() throws {
+    let window = attachedWindow()
+    let presenter = UIViewController()
+    window.rootViewController = presenter
+    window.addSubview(presenter.view)
+    let detachedPresenter = UIViewController()
+    detachedPresenter.loadViewIfNeeded()
+
+    XCTAssertFalse(
+      ExportShareChannel.isPresenterAttached(detachedPresenter, to: window)
+    )
+    XCTAssertTrue(
+      ExportShareChannel.isPresenterAttached(presenter, to: window)
+    )
+    XCTAssertNotNil(
+      ExportShareChannel.activePresenter(candidates: [
+        ExportShareWindowCandidate(
+          window: window,
+          activationState: .foregroundActive,
+          isKeyWindow: true,
+          isHidden: false
+        ),
+      ])
+    )
+  }
+
+  func testRejectedPresentationResolvesAndAllowsImmediateRetry() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    var results: [Any?] = []
+
+    for _ in 0..<2 {
+      try session.present(
+        activityController(),
+        from: presenter,
+        result: { results.append($0) },
+        performPresentation: { _, _, _ in false }
+      )
+      XCTAssertFalse(session.isBusy)
+    }
+
+    XCTAssertEqual(results.count, 2)
+    for result in results {
+      let error = result as? FlutterError
+      XCTAssertEqual(error?.code, "export_share_presentation_refused")
+      let details = error?.details as? [String: String]
+      XCTAssertEqual(details?["stage"], "presentation")
+      XCTAssertEqual(details?["reason"], "refused")
+    }
+  }
+
+  func testLostTransitionSignalStillRecoversOnNextRequest() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    var firstResult: Any?
+    var secondResult: Any?
+
+    try session.present(
+      activityController(),
+      from: presenter,
+      result: { firstResult = $0 },
+      performPresentation: { _, _, _ in true }
+    )
+    XCTAssertTrue(session.isBusy)
+
+    try session.present(
+      activityController(),
+      from: presenter,
+      result: { secondResult = $0 },
+      performPresentation: { _, _, _ in false }
+    )
+
+    XCTAssertEqual(
+      (firstResult as? FlutterError)?.code,
+      "export_share_presentation_refused"
+    )
+    XCTAssertEqual(
+      (secondResult as? FlutterError)?.code,
+      "export_share_presentation_refused"
+    )
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testLostTransitionSignalReleasesGuardWithoutAnotherRequest() throws {
+    let session = ExportSharePresentationSession(transitionTimeout: 0)
+    let released = expectation(description: "resolves invisible presentation")
+    var results: [Any?] = []
+    try session.present(
+      activityController(),
+      from: UIViewController(),
+      result: {
+        results.append($0)
+        released.fulfill()
+      },
+      performPresentation: { _, _, _ in true }
+    )
+    wait(for: [released], timeout: 1)
+    XCTAssertEqual((results.first as? FlutterError)?.code, "export_share_presentation_refused")
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testCompletedButInvisiblePresentationFailsImmediately() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    var receivedResult: Any?
+
+    try session.present(
+      activityController(),
+      from: presenter,
+      result: { receivedResult = $0 },
+      performPresentation: { _, _, completion in
+        completion(false)
+        return true
+      }
+    )
+
+    XCTAssertEqual(
+      (receivedResult as? FlutterError)?.code,
+      "export_share_presentation_refused"
+    )
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testBackgroundRecoversAcceptedButInvisiblePresentation() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    var receivedResult: Any?
+
+    try session.present(
+      activityController(),
+      from: presenter,
+      result: { receivedResult = $0 },
+      performPresentation: { _, _, _ in true }
+    )
+    XCTAssertTrue(session.isBusy)
+
+    session.applicationDidEnterBackground()
+
+    XCTAssertEqual(
+      (receivedResult as? FlutterError)?.code,
+      "export_share_presentation_interrupted"
+    )
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testLatePresentationCallbackCannotResolveResultTwice() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    let activity = activityController()
+    let completion = expectation(description: "activity result")
+    var presentationCompletion: ((Bool) -> Void)?
+    var results: [Any?] = []
+
+    try session.present(
+      activity,
+      from: presenter,
+      result: {
+        results.append($0)
+        completion.fulfill()
+      },
+      performPresentation: { _, _, callback in
+        presentationCompletion = callback
+        return true
+      }
+    )
+    presentationCompletion?(true)
+    activity.completionWithItemsHandler?(nil, false, nil, nil)
+    wait(for: [completion], timeout: 1)
+    presentationCompletion?(false)
+
+    XCTAssertEqual(results.count, 1)
+    XCTAssertEqual(results.first as? String, "dismissed")
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testAcceptedPresentationStaysBusyUntilNormalCompletion() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    let firstActivity = activityController()
+    let completion = expectation(description: "activity result")
+    var firstResult: Any?
+
+    try session.present(
+      firstActivity,
+      from: presenter,
+      result: {
+        firstResult = $0
+        completion.fulfill()
+      },
+      performPresentation: { _, _, completion in
+        completion(true)
+        return true
+      }
+    )
+    XCTAssertTrue(session.isBusy)
+
+    XCTAssertThrowsError(
+      try session.present(
+        activityController(),
+        from: presenter,
+        result: { _ in },
+        performPresentation: { _, _, completion in
+          completion(true)
+          return true
+        }
+      )
+    ) { error in
+      XCTAssertEqual(
+        (error as? ExportShareError)?.flutterError.code,
+        "export_share_state_busy"
+      )
+    }
+
+    firstActivity.completionWithItemsHandler?(nil, true, nil, nil)
+    wait(for: [completion], timeout: 1)
+
+    XCTAssertEqual(firstResult as? String, "completed")
+    XCTAssertFalse(session.isBusy)
+    try session.present(
+      activityController(),
+      from: presenter,
+      result: { _ in },
+      performPresentation: { _, _, _ in false }
+    )
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testActivityErrorUsesActivityStageAndClearsPendingState() throws {
+    let session = ExportSharePresentationSession()
+    let presenter = UIViewController()
+    let activity = activityController()
+    let completion = expectation(description: "activity error")
+    var receivedResult: Any?
+
+    try session.present(
+      activity,
+      from: presenter,
+      result: {
+        receivedResult = $0
+        completion.fulfill()
+      },
+      performPresentation: { _, _, completion in
+        completion(true)
+        return true
+      }
+    )
+    activity.completionWithItemsHandler?(
+      nil,
+      false,
+      nil,
+      NSError(domain: "ExportShareTests", code: 1)
+    )
+    wait(for: [completion], timeout: 1)
+
+    let error = receivedResult as? FlutterError
+    XCTAssertEqual(error?.code, "export_share_activity_failed")
+    let details = error?.details as? [String: String]
+    XCTAssertEqual(details?["stage"], "activity")
+    XCTAssertEqual(details?["reason"], "failed")
+    XCTAssertFalse(session.isBusy)
+  }
+
   func testIPhoneDoesNotUsePopoverPresentation() {
     XCTAssertFalse(
       ExportShareChannel.shouldConfigurePopover(interfaceIdiom: .phone)
@@ -390,10 +902,84 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
       )
     )
   }
+
+  private func attachedWindow() -> UIWindow {
+    UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 640))
+  }
+
+  private func activityController() -> UIActivityViewController {
+    UIActivityViewController(
+      activityItems: ["Synthetic export"],
+      applicationActivities: nil
+    )
+  }
 }
 
 final class LiveActivityLockScreenRedactionTests: XCTestCase {
+  func testDartReadingTimesExpireAtTheOriginalSampleDeadline() throws {
+    guard #available(iOS 16.2, *) else {
+      throw XCTSkip("Scheduled Live Activity expiry requires iOS 16.2 or later.")
+    }
+    let controller = GlucoseLiveActivityController.shared
+    for (timestamp, milliseconds) in [
+      ("2026-01-01T00:00:00Z", 0),
+      ("2026-01-01T00:00:00.123Z", 123),
+      ("2026-01-01T00:00:00.123456Z", 123),
+    ] {
+      let state = controller.contentState(from: [
+        "stageCode": "live",
+        "valueText": "6.2",
+        "unitText": "mmol/L",
+        "recordedAtIso8601": timestamp,
+      ])
+      let recordedAt = try XCTUnwrap(state.recordedAt)
+      XCTAssertEqual(
+        recordedAt.timeIntervalSince1970, 1767225600 + Double(milliseconds) / 1000,
+        accuracy: 0.001
+      )
+      let deadline = recordedAt.addingTimeInterval(600)
+      XCTAssertEqual(controller.activityContent(for: state).staleDate, deadline)
+      // Seeing the device again cannot move the original glucose timestamp.
+      XCTAssertFalse(state.hasExpiredReading(at: recordedAt.addingTimeInterval(45)))
+      XCTAssertFalse(state.hasExpiredReading(at: deadline.addingTimeInterval(-1)))
+      XCTAssertTrue(state.hasExpiredReading(at: deadline))
+      XCTAssertTrue(state.hasExpiredReading(at: recordedAt.addingTimeInterval(-1)))
+      XCTAssertEqual(controller.activityContent(for: state).staleDate, deadline)
+    }
+  }
+
+  func testInvalidOrOldReadingIsHiddenEvenWhenOptedIn() throws {
+    let now = Date(timeIntervalSince1970: 1767225600)
+    for timestamp in [
+      "", "invalid", "2025-12-31T23:50:00.000Z", "2026-01-01T00:00:01Z",
+    ] {
+      let payload: [String: Any] = [
+        "stageCode": "live",
+        "valueText": "6.2",
+        "unitText": "mmol/L",
+        "trendSymbol": "up",
+        "deltaText": "+1",
+        "isStale": false,
+        "recordedAtIso8601": timestamp,
+      ]
+      let visible = LiveActivityLockScreenRedaction.apply(
+        to: payload, sensitiveContentEnabled: true, now: now
+      )
+      XCTAssertEqual(visible["valueText"] as? String, "--")
+      XCTAssertEqual(visible["unitText"] as? String, "")
+      XCTAssertEqual(visible["trendSymbol"] as? String, "")
+      XCTAssertEqual(visible["deltaText"] as? String, "")
+      XCTAssertNil(visible["recordedAtIso8601"])
+      if #available(iOS 16.1, *) {
+        let controller = GlucoseLiveActivityController.shared
+        XCTAssertTrue(controller.contentState(from: payload).hasExpiredReading(at: now))
+        XCTAssertFalse(controller.contentState(from: visible).hasExpiredReading(at: now))
+      }
+    }
+  }
+
   func testLiveGlucoseRequiresExplicitSensitiveContentConsent() throws {
+    let now = Date(timeIntervalSince1970: 1767225600)
     let payload: [String: Any] = [
       "sensorName": "Private sensor name",
       "stageCode": "live",
@@ -405,11 +991,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "trendSymbol": "up",
       "deltaText": "+4",
       "isStale": false,
+      "recordedAtIso8601": "2026-01-01T00:00:00.000Z",
     ]
 
     let redacted = LiveActivityLockScreenRedaction.apply(
       to: payload,
-      sensitiveContentEnabled: false
+      sensitiveContentEnabled: false, now: now
     )
     XCTAssertEqual(redacted["sensorName"] as? String, "OpenGlucose")
     XCTAssertEqual(redacted["valueText"] as? String, "--")
@@ -420,7 +1007,7 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
 
     let consented = LiveActivityLockScreenRedaction.apply(
       to: payload,
-      sensitiveContentEnabled: true
+      sensitiveContentEnabled: true, now: now
     )
     XCTAssertEqual(consented["sensorName"] as? String, "OpenGlucose")
     XCTAssertEqual(consented["valueText"] as? String, "112")

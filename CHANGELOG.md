@@ -14,6 +14,11 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Added
 
+- Register Bluetooth sensor drivers through one scanner. The app routes each
+  connection and its saved history by driver. Only AiDEX/LinX is enabled.
+  New drivers can specify a sensor profile, lifetime, warm-up and cadence.
+- Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
+
 - **Now** shows the latest eligible glucose reading, direction, age and a
   chart you can inspect. Selecting a gap shows the time and a dash.
 - **Trends** shows the percentage of eligible readings in range and a
@@ -42,12 +47,35 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   Stop and show recovery guidance if saved copies conflict or are incomplete.
 - Include eligible readings from earlier sensors in the selected Trends
   window, including when the new sensor is warming up.
-- Apple Health glucose export skips provisional readings, raw and calibration
-  records, invalid values and future timestamps. It checks the reported
-  progress before saving the last exported timestamp. A later sync retries
-  eligible readings that were provisional when a newer reading was exported.
-- Export verifies write access after the iOS permission sheet closes.
-  The sync count excludes readings that are already exported or ineligible.
+
+## [0.1.8] - 2026-12-14
+
+### Fixed
+
+- A Bluetooth search now ends after six seconds even if the radio never
+  signals completion. Results stay visible while the scanner shuts down.
+- Reconnect attempts back off after a lost link. Mobile users can retry
+  after four attempts. An open Mac app checks for the saved sensor every
+  five minutes after those attempts, including with the window closed.
+- Closing a session releases its Bluetooth connection. Foreground checks
+  pause when a mobile app is hidden. Existing background sessions stay open.
+- AiDEX skips a redundant read on an already bonded Android device and
+  releases pending pairing listeners if the connection or write fails.
+- The dashboard and live displays wait for a fresh reading after reconnect.
+  Restored history stays available in charts.
+- Restarting Android notifications and receiving repeated iOS background
+  advertisements no longer refresh saved values. The iOS 16.1 Live Activity
+  stays redacted because scheduled expiry requires iOS 16.2 or later.
+- Apple Health export skips unconfirmed, raw, calibration and future samples.
+  Confirmed replacements can be retried without resending later readings.
+- iOS startup waits for protected data. A failed launch can be retried
+  without exposing private paths. Archive sharing now checks the active
+  presenter and recovers from interrupted share sheets.
+
+### Changed
+
+- Updated the Android Kotlin plugin to 2.4.21 and the pinned GitHub artifact
+  actions to upload 7.0.2 and download 8.0.2.
 
 ## [0.1.7] - 2026-12-14
 

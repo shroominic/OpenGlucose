@@ -3,8 +3,10 @@ import 'package:cgm_ble_flutter/cgm_ble_flutter.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'cgm_driver_registry.dart';
 import 'demo_driver.dart';
 import 'mock_scenarios.dart';
+import 'sensor_driver_policy.dart';
 
 /// When built with `--dart-define=OG_DEMO=true`, native/simulator builds use the
 /// in-memory [DemoCgmDriver] instead of the real BLE driver, so the app can be
@@ -34,5 +36,17 @@ CgmDriver buildPlatformDriver() {
   if (kOgDemo) {
     return DemoCgmDriver(initialScenario: MockScenario.fromId(kOgScenario));
   }
-  return AidexSensorDriver(const FlutterBluePlusTransport());
+  const transport = FlutterBluePlusTransport();
+  final aidex = AidexSensorDriver(transport);
+  return CgmDriverRegistry(
+    transport: transport,
+    registrations: [
+      CgmDriverRegistration(
+        driver: aidex,
+        scanServiceUuids: AidexDiscovery.scanServiceUuids,
+        discover: aidex.discovery.mapScanResult,
+        policy: SensorDriverPolicy.aidex,
+      ),
+    ],
+  );
 }

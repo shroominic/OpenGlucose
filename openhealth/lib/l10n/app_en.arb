@@ -86,6 +86,9 @@
   "serial": "Serial",
   "model": "Model",
   "firmware": "Firmware",
+  "sensorSoftware": "Software",
+  "sensorHardware": "Hardware",
+  "sensorRegion": "Sensor region",
   "sensorStart": "Sensor start",
   "readingCount": "{count} {count, plural, one{reading} other{readings}}",
   "@readingCount": {
@@ -108,22 +111,22 @@
   "openSourceBody": "MIT-licensed. Inspect it, extend it, make it yours.",
   "wellnessDisclaimer": "OpenGlucose is for wellness and self-experimentation. It is not a medical device and not a substitute for medical advice.",
   "howItWorksTitle": "How it works",
-  "howItWorksBody": "Apply your Aidex X sensor, pair it over Bluetooth, and let it warm up. After that, readings stream straight to your phone.",
+  "howItWorksBody": "Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.",
   "applySensorTitle": "Apply the sensor",
-  "applySensorBody": "A small all-in-one sensor you wear for up to 15 days.",
-  "warmupTitle": "About 1 hour warm-up",
-  "warmupBody": "The sensor calibrates itself before the first reading.",
-  "readingEveryMinuteTitle": "A reading every minute",
-  "readingEveryMinuteBody": "Live values and trends, refreshed continuously.",
+  "applySensorBody": "Follow the instructions that came with your sensor.",
+  "warmupTitle": "Sensor warmup",
+  "warmupBody": "Some sensors need time to warm up before the first reading.",
+  "readingEveryMinuteTitle": "Live readings",
+  "readingEveryMinuteBody": "Your sensor determines how often readings arrive.",
   "targetRangeTitle": "Set your target range",
   "targetRangeBody": "Choose the range you want to stay within. You can change this any time in settings.",
   "targetRangeHint": "Most people start with 70–180 mg/dL (about 3.9–10 mmol/L).",
   "readyTitle": "You're all set",
-  "readyBody": "Have your Aidex X sensor on and nearby. We’ll scan for it over Bluetooth and connect — then your live dashboard takes over.",
+  "readyBody": "Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.",
   "turnOnBluetoothTitle": "Turn on Bluetooth",
   "turnOnBluetoothBody": "Keep your phone close to the sensor while it pairs.",
   "watchItComeAliveTitle": "Watch it come alive",
-  "watchItComeAliveBody": "Trends and readings appear as soon as warm-up finishes.",
+  "watchItComeAliveBody": "The chart updates as readings arrive.",
   "connectMySensor": "Connect my sensor",
   "lifeRemainingUnavailable": "Life remaining unavailable",
   "sensorExpired": "Sensor expired",
@@ -253,15 +256,8 @@
       }
     }
   },
+  "failedToStart": "OpenGlucose could not start. Please try again.",
   "sensorHistoryRecovery": "OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.",
-  "failedToStart": "Failed to start: {error}",
-  "@failedToStart": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "counter": "Counter {count}",
   "@counter": {
     "placeholders": {
@@ -503,7 +499,7 @@
   "sampleBadge": "SAMPLE",
   "sampleWeeklyRecap": "Sample weekly recap",
   "sensorLifecycle": "Sensor lifecycle",
-  "sensorLifecycleUnknownBody": "Life remaining is unavailable while the sensor session is being verified.",
+  "sensorLifecycleUnknownBody": "The sensor start time or expected wear time is unavailable.",
   "active": "Active",
   "expiringSoon": "Expiring soon",
   "expired": "Expired",
@@ -519,7 +515,7 @@
   "sensorAge": "Sensor age",
   "timeRemaining": "Time remaining",
   "totalLife": "Total life",
-  "sensorTotalLife": "{days} days",
+  "sensorTotalLife": "{days} {days, plural, one{day} other{days}}",
   "@sensorTotalLife": {
     "placeholders": {
       "days": {
@@ -554,7 +550,7 @@
       }
     }
   },
-  "sensorWarmupLifecycleBanner": "Warming up — readings stabilize after the first hour. Keep the sensor on and your phone nearby.",
+  "sensorWarmupLifecycleBanner": "Keep your device close to the sensor during warmup.",
   "sensorExpiringSoonBanner": "This sensor expires in {remaining}. Have a replacement ready so you do not miss readings.",
   "@sensorExpiringSoonBanner": {
     "placeholders": {
@@ -563,7 +559,7 @@
       }
     }
   },
-  "sensorExpiredDetails": "This sensor reached the end of its 15-day life. The readings below are frozen at the last known values — they are kept for your records but are no longer live.",
+  "sensorExpiredDetails": "This sensor session has ended. Your previous readings are saved in history.",
   "lastReadingPreservedBelow": "Last reading is preserved below.",
   "lastReadingAndHistoryPreserved": "Last reading {time}. Your history is preserved.",
   "@lastReadingAndHistoryPreserved": {
@@ -575,7 +571,7 @@
   },
   "nextSteps": "Next steps",
   "replaceExpiredSensorStep": "Remove and dispose of the expired sensor.",
-  "applyReplacementSensorStep": "Apply a new Aidex X sensor and wait for about 1 hour of warmup.",
+  "applyReplacementSensorStep": "Follow the instructions for your replacement sensor.",
   "startNewSensorSessionStep": "Tap below to start a new sensor session.",
   "replaceSensor": "Replace sensor",
   "weeklyRecapDescription": "Patterns and observations from your last 7 days — for self-experimentation, not medical advice.",
@@ -825,7 +821,7 @@
   "healthChartWorkoutDetail": "Matching workout times appear once. Other workouts are shown separately.",
   "healthChartPermissions": "Turning a category off removes it from the chart. Manage read access in the Health app.",
   "chartMissingReading": "No reading at this time",
-  "appleHealthExportDescription": "When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.",
+  "appleHealthExportDescription": "Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.",
   "appleHealthOnlyOnIos": "Apple Health is only available on iOS.",
   "appleHealthDisabledWithSimulatedData": "Apple Health export is disabled while using simulated or mock sensor data.",
   "exportToAppleHealth": "Export to Apple Health",
@@ -886,7 +882,7 @@
   "aiUnavailableInMacosPreview": "AI unavailable on Mac",
   "macosPreviewAiUnavailableDescription": "This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.",
   "messageWarmupTitle": "Warming up",
-  "messageWarmupBody": "Your sensor is settling in. Readings begin after about an hour — no action needed.",
+  "messageWarmupBody": "Readings will appear after the sensor finishes warming up.",
   "messageTapReadingTitle": "Tip",
   "messageTapReadingBody": "Tap a point on the chart to see the exact reading and time.",
   "scenarioWarmup": "Warmup",

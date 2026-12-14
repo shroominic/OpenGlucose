@@ -19,6 +19,8 @@ import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/messaging/message_context_builder.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sensor_archive.dart';
+import 'package:openglucose/src/sensor_state.dart';
+import 'package:openglucose/src/session_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -66,7 +68,7 @@ void main() {
       final restored = _reading(
         valueMgdl: 110,
         sensorMinute: 100,
-        recordedAt: DateTime.utc(2026, 1, 5, 10),
+        recordedAt: DateTime.now().subtract(const Duration(minutes: 2)),
       );
       final current = restored.copyWith(
         sensorMinute: 101,
@@ -97,6 +99,114 @@ void main() {
       }
       session.emit(snapshot([restored, current]));
       await _drainEventQueue();
+      expect(controller.dashboardReading?.sensorMinute, 101);
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  test(
+    'a replayed minute stays historical across disconnect and retry',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor();
+      final now = DateTime.now();
+      final restored = _reading(
+        valueMgdl: 110,
+        sensorMinute: 100,
+        recordedAt: now.subtract(const Duration(minutes: 2)),
+      );
+      final current = restored.copyWith(
+        sensorMinute: 101,
+        recordedAt: now.subtract(const Duration(minutes: 1)),
+      );
+      CgmSessionSnapshot ready(CgmReading sample) =>
+          _testSnapshot(sensor, stage: CgmSyncStage.ready, history: [sample]);
+      final session = _ControlledSession(ready(restored));
+      final next = _ControlledSession(ready(current));
+      final driver = _ControlledDriver([session, next]);
+      final store = _ControllableHealthStateStore();
+      await store.setString(
+        'openHealth.lastSensor',
+        jsonEncode(sensor.toJson()),
+      );
+      await store.setString(
+        'openHealth.history.${sensor.storageKey}',
+        jsonEncode([restored.toJson()]),
+      );
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: store,
+        reconnectDelay: const Duration(days: 1),
+      );
+      await controller.initialize();
+      expect(controller.dashboardReading, isNull);
+      await controller.connect(sensor, allowSessionActivation: false);
+      expect(driver.connectedSensors.single.metadata['resumeOffset'], isNull);
+      expect(controller.visibleHistory, hasLength(1));
+      expect(controller.dashboardReading, isNull);
+      for (final invalid in [
+        restored.copyWith(recordedAt: now),
+        current.copyWith(isDisplayProvisional: true),
+        current.copyWith(source: CgmRecordSource.raw),
+        current.copyWith(source: CgmRecordSource.calibration),
+        current.copyWith(valueMgdl: 0),
+        current.copyWith(recordedAt: now.add(const Duration(minutes: 1))),
+        current.copyWith(recordedAt: now.subtract(const Duration(minutes: 10))),
+      ]) {
+        session.emit(ready(invalid));
+        expect(controller.dashboardReading, isNull);
+      }
+      session.emit(ready(current));
+      expect(controller.dashboardReading, current);
+      session.emit(ready(current).copyWith(stage: CgmSyncStage.disconnected));
+      expect(controller.dashboardReading, isNull);
+      session.emit(ready(current));
+      expect(controller.dashboardReading, isNull);
+      await controller.retryConnection();
+      expect(controller.dashboardReading, isNull);
+      final live = current.copyWith(sensorMinute: 102, recordedAt: now);
+      next.emit(ready(live));
+      expect(controller.dashboardReading, live);
+      next.emit(
+        ready(live).copyWith(health: const CgmHealthSnapshot(signalLost: true)),
+      );
+      expect(controller.dashboardReading, isNull);
+      await controller.disconnect();
+      expect(controller.dashboardReading, isNull);
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  test(
+    'session resume offset takes precedence over a recent timestamp',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor(metadata: const {'resumeOffset': '100'});
+      final sample = _reading(
+        valueMgdl: 110,
+        sensorMinute: 100,
+        recordedAt: DateTime.now(),
+      );
+      final session = _ControlledSession(
+        _testSnapshot(sensor, stage: CgmSyncStage.ready, history: [sample]),
+      );
+      final driver = _ControlledDriver([session]);
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await controller.initialize();
+      await controller.connect(sensor);
+      expect(controller.dashboardReading, isNull);
+      session.emit(
+        session.currentSnapshot.copyWith(
+          latestReading: sample.copyWith(sensorMinute: 101),
+        ),
+      );
       expect(controller.dashboardReading?.sensorMinute, 101);
       controller.dispose();
       await driver.close();
@@ -177,6 +287,15 @@ void main() {
       expect(calls.last.arguments, isNull);
       session.emit(ready);
       await _drainEventQueue();
+      expect(calls.last.arguments, isNull);
+      final refreshed = ready.copyWith(
+        latestReading: ready.latestReading!.copyWith(
+          sensorMinute: 121,
+          recordedAt: DateTime.now(),
+        ),
+      );
+      session.emit(refreshed);
+      await _drainEventQueue();
       expect(calls.last.arguments, isNotNull);
       final other = DiscoveredSensor(
         driverId: sensor.driverId,
@@ -186,10 +305,11 @@ void main() {
         rssi: sensor.rssi,
         capabilities: sensor.capabilities,
       );
-      session.emit(ready.copyWith(sensor: other));
+      session.emit(refreshed.copyWith(sensor: other));
       await _drainEventQueue();
       expect(calls.last.arguments, isNull);
-      session.emit(ready);
+      expect(controller.dashboardReading, isNull);
+      session.emit(refreshed);
       await _drainEventQueue();
       final teardown = controller.disconnect();
       // Clear before awaiting Bluetooth or archive teardown.
@@ -898,6 +1018,199 @@ void main() {
     },
   );
 
+  for (final platform in [TargetPlatform.android, TargetPlatform.macOS]) {
+    testWidgets('bounded reconnect and recovery on $platform', (tester) async {
+      // Stream cancellation may complete on the root zone. Drain it without
+      // advancing the fake reconnect clock.
+      Future<void> settleTeardown() async {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        SharedPreferences.setMockInitialValues({});
+        final sensor = _testSensor();
+        final ready = _testSnapshot(sensor, stage: CgmSyncStage.ready);
+        final lost = _testSnapshot(
+          sensor,
+          stage: CgmSyncStage.disconnected,
+          metadata: BleFailure(
+            kind: BleFailureKind.deviceDisconnected,
+            operation: BleOperation.connect,
+            diagnosticCode: 'test.link.lost',
+          ).toMetadata(),
+        );
+        final original = _ControlledSession(ready);
+        final recovered = _ControlledSession(ready);
+        final driver = _ControlledDriver([
+          original,
+          for (var i = 0; i < 4; i++) _ControlledSession(lost),
+          recovered,
+          _ControlledSession(ready),
+        ]);
+        final controller = CgmAppController(
+          preferences: await SharedPreferences.getInstance(),
+          driver: driver,
+          healthStateStore: _ControllableHealthStateStore(),
+        );
+        await controller.initialize();
+        await controller.connect(sensor);
+        await tester.pump();
+        original.emit(lost);
+        original.emit(lost);
+        var calls = 1;
+        for (final seconds in [3, 6, 12, 24]) {
+          await tester.pump(Duration(seconds: seconds - 1));
+          expect(driver.connectedSensors, hasLength(calls));
+          await tester.pump(const Duration(seconds: 1));
+          await settleTeardown();
+          expect(driver.connectedSensors, hasLength(++calls));
+        }
+        expect(controller.connectionRequiresUserAction, isTrue);
+        expect(controller.snapshot?.stage, CgmSyncStage.error);
+        expect(primaryErrorTextForSnapshot(controller.snapshot!), isNotEmpty);
+        await controller.ensureFreshData(force: true);
+        await tester.pump(const Duration(minutes: 4, seconds: 59));
+        expect(driver.connectedSensors, hasLength(5));
+        if (platform == TargetPlatform.macOS) {
+          await tester.pump(const Duration(seconds: 1));
+          await settleTeardown();
+        } else {
+          await tester.pump(const Duration(hours: 1));
+          expect(driver.connectedSensors, hasLength(5));
+          final retry = controller.retryConnection();
+          await settleTeardown();
+          await retry;
+        }
+        expect(driver.connectedSensors, hasLength(6));
+        expect(controller.snapshot?.stage, CgmSyncStage.ready);
+        expect(controller.connectionRequiresUserAction, isFalse);
+        await tester.pump(const Duration(minutes: 1));
+        recovered.emit(lost);
+        await tester.pump(const Duration(seconds: 3));
+        await settleTeardown();
+        expect(driver.connectedSensors, hasLength(7));
+        for (final attempt in driver.connectedSensors.skip(1)) {
+          expect(
+            attempt.metadata[cgmAllowSessionActivationMetadataKey],
+            'false',
+          );
+        }
+        controller.dispose();
+        await driver.close();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
+    testWidgets('foreground polling and session lifetime on $platform', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        SharedPreferences.setMockInitialValues({
+          'openHealth.onboarding.completed': true,
+        });
+        final preferences = await SharedPreferences.getInstance();
+        final sensor = _testSensor();
+        final session = _ControlledSession(
+          _testSnapshot(sensor, stage: CgmSyncStage.ready),
+        );
+        final driver = _ControlledDriver([session]);
+        final store = _ControllableHealthStateStore();
+        final controller = CgmAppController(
+          preferences: preferences,
+          driver: driver,
+          healthStateStore: store,
+        );
+        await controller.initialize();
+        await controller.connect(sensor);
+        await tester.pumpWidget(
+          OpenGlucoseApp(
+            controller: controller,
+            healthExport: HealthExportController(
+              preferences: preferences,
+              writesAllowed: false,
+            )..initialize(),
+            preferences: preferences,
+          ),
+        );
+        final binding = tester.binding;
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await tester.pump(const Duration(seconds: 45));
+        expect(session.refreshLiveDataCalls, 1);
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        if (platform == TargetPlatform.android) {
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        }
+        await tester.pump(const Duration(seconds: 90));
+        final hiddenCalls = platform == TargetPlatform.macOS ? 3 : 1;
+        expect(session.refreshLiveDataCalls, hiddenCalls);
+        expect(session.disconnectCalls, 0);
+        if (platform == TargetPlatform.android) {
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        }
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        if (platform == TargetPlatform.android) {
+          await tester.pump(const Duration(seconds: 45));
+          expect(session.refreshLiveDataCalls, hiddenCalls);
+        }
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 45));
+        expect(session.refreshLiveDataCalls, hiddenCalls + 2);
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+        await tester.pump();
+        expect(session.disconnectCalls, 1);
+        expect(store.getString('openHealth.lastSensor'), isNotNull);
+        expect(driver.connectedSensors, hasLength(1));
+        await driver.close();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
+
+  testWidgets('brief ready events do not reset a failing reconnect run', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final sensor = _testSensor();
+    final ready = _testSnapshot(sensor, stage: CgmSyncStage.ready);
+    final lost = _testSnapshot(sensor, stage: CgmSyncStage.disconnected);
+    final sessions = List.generate(5, (_) => _ControlledSession(ready));
+    final driver = _ControlledDriver(sessions);
+    final controller = CgmAppController(
+      preferences: await SharedPreferences.getInstance(),
+      driver: driver,
+      healthStateStore: _ControllableHealthStateStore(),
+    );
+    await controller.initialize();
+    await controller.connect(sensor);
+    await tester.pump();
+    for (var index = 0; index < 4; index++) {
+      sessions[index].emit(lost);
+      await tester.pump(Duration(seconds: 3 << index));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(driver.connectedSensors, hasLength(index + 2));
+      expect(controller.snapshot?.stage, CgmSyncStage.ready);
+    }
+    sessions.last.emit(lost);
+    await tester.pump(const Duration(minutes: 2));
+    expect(driver.connectedSensors, hasLength(5));
+    expect(controller.connectionRequiresUserAction, isTrue);
+    expect(controller.snapshot?.stage, CgmSyncStage.error);
+    expect(
+      BleFailure.fromMetadata(controller.snapshot!.metadata)?.diagnosticCode,
+      'app.reconnect.exhausted',
+    );
+    controller.dispose();
+    await driver.close();
+  });
+
   testWidgets('unverified disconnect exposes manual BLE recovery actions', (
     tester,
   ) async {
@@ -1083,6 +1396,156 @@ void main() {
       await tester.pump();
       expect(find.text('104'), findsOneWidget);
       expect(find.text('198'), findsNothing);
+
+      final stale = reading.copyWith(
+        recordedAt: DateTime.now().subtract(const Duration(minutes: 11)),
+      );
+      session.emit(waiting.copyWith(latestReading: stale, history: [stale]));
+      await tester.pump();
+      expect(find.text('104'), findsNothing);
+      expect(find.text('Stale'), findsOneWidget);
+      expect(find.textContaining('Latest reading at'), findsOneWidget);
+      expect(find.text('Connected'), findsNothing);
+      expect(chart, findsOneWidget);
+
+      final disconnected = waiting.copyWith(
+        stage: CgmSyncStage.disconnected,
+        latestReading: reading,
+        history: [reading],
+      );
+      session.emit(disconnected);
+      await tester.pump();
+      expect(find.text('104'), findsNothing);
+      expect(find.text('Reconnecting'), findsOneWidget);
+      session.emit(disconnected.copyWith(stage: CgmSyncStage.ready));
+      await tester.pump();
+      expect(find.text('104'), findsNothing);
+      expect(find.text('Waiting for glucose update'), findsOneWidget);
+      expect(chart, findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  testWidgets(
+    'manual sensor shows saved history and actions until an explicit reconnect',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'openHealth.onboarding.completed': true,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      const sensor = DiscoveredSensor(
+        driverId: 'manual-fixture',
+        deviceId: 'fixture',
+        displayName: 'Manual sensor',
+        storageKey: 'fixture',
+        rssi: -50,
+        capabilities: CgmCapabilities(supportsDirectBle: true),
+      );
+      final now = DateTime.now();
+      final cached = _reading(
+        valueMgdl: 111,
+        sensorMinute: 80,
+        recordedAt: now.subtract(const Duration(minutes: 1)),
+      );
+      final info = CgmSessionInfo(
+        sessionStart: now.subtract(const Duration(minutes: 81)),
+        expectedLifetimeMinutes: 7 * Duration.minutesPerDay,
+        warmupMinutes: 30,
+        firmware: 'legacy alias',
+        sensorVariant: const CgmSensorVariant(
+          protocolFamily: 'example',
+          source: CgmSensorVariantSource.deviceInformation,
+          model: 'Sample model',
+          region: 'Test market',
+          hardwareRevision: 'Test hardware',
+          softwareRevision: 'Test software',
+        ),
+      );
+      final session = _ControlledSession(
+        _testSnapshot(
+          sensor,
+          stage: CgmSyncStage.ready,
+          sessionInfo: info,
+          history: [cached],
+        ),
+      );
+      final driver = _ControlledDriver([session], driverId: sensor.driverId);
+      final store = _ControllableHealthStateStore(
+        initialValues: {
+          'openHealth.lastSensor': jsonEncode({
+            ...sensor.toJson(),
+            'sessionInfo': storedSessionInfo(info),
+          }),
+          sensor.historyKey: jsonEncode([cached.toJson()]),
+        },
+      );
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+      );
+      await controller.initialize();
+      await tester.pumpWidget(
+        OpenGlucoseApp(
+          controller: controller,
+          healthExport: HealthExportController(
+            preferences: preferences,
+            writesAllowed: false,
+            healthStateStore: store,
+          )..initialize(),
+          preferences: preferences,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Disconnected'), findsOneWidget);
+      expect(find.text('Reconnecting'), findsNothing);
+      expect(find.text('7 days left'), findsOneWidget);
+      expect(find.byType(CgmDashboardChart), findsOneWidget);
+      expect(find.text('111'), findsNothing);
+      expect(find.text('Choose another sensor'), findsOneWidget);
+      expect(driver.connectedSensors, isEmpty);
+
+      await tester.tap(find.text('Connect'));
+      await tester.pumpAndSettle();
+      expect(driver.connectedSensors, hasLength(1));
+      expect(find.text('Waiting for glucose update'), findsOneWidget);
+      expect(find.text('111'), findsNothing);
+      expect(find.text('Choose another sensor'), findsNothing);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Current sensor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sample model'), findsOneWidget);
+      expect(find.text('Test market'), findsOneWidget);
+      expect(find.text('Test hardware'), findsOneWidget);
+      expect(find.text('Test software'), findsOneWidget);
+      expect(find.text('Firmware'), findsNothing);
+      expect(find.text('legacy alias'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('sensitiveLiveActivityContentToggle')),
+        findsNothing,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      session.emit(
+        session.currentSnapshot.copyWith(stage: CgmSyncStage.disconnected),
+      );
+      await tester.pump();
+      expect(find.text('Disconnected'), findsOneWidget);
+      expect(find.text('Connect'), findsOneWidget);
+      await tester.tap(find.text('Choose another sensor'));
+      // A cancelled stream can finish outside the widget test's fake clock.
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(driver.connectedSensors, hasLength(1));
+      expect(controller.archivedSensors, hasLength(1));
+      expect(controller.archivedSensors.single.readingCount, 1);
+      expect(find.text('Find my sensor'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
       await driver.close();
@@ -2682,7 +3145,7 @@ DiscoveredSensor _testSensor({
   Map<String, String> metadata = const <String, String>{'serial': 'TEST-1'},
 }) {
   return DiscoveredSensor(
-    driverId: 'controlled',
+    driverId: 'aidex',
     deviceId: 'controlled-device',
     displayName: 'Controlled sensor',
     storageKey: 'controlled:test-1',
@@ -2748,6 +3211,7 @@ class _BlockingDisconnectSession extends _ControlledSession {
 class _ControlledDriver implements CgmDriver {
   _ControlledDriver(
     this._sessions, {
+    this.driverId = 'aidex',
     this.waitForConnection,
     this.firstConnectFailure,
   });
@@ -2759,7 +3223,7 @@ class _ControlledDriver implements CgmDriver {
   int _nextSession = 0;
 
   @override
-  String get driverId => 'controlled';
+  final String driverId;
 
   @override
   Stream<DiscoveredSensor> scan({

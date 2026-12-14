@@ -3,6 +3,7 @@ import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'app_language_controller.dart';
 import 'display_preferences.dart';
+import 'sensor_driver_policy.dart';
 
 String _localized(AppLanguage language, String english, String chinese) =>
     language == AppLanguage.simplifiedChinese ? chinese : english;
@@ -176,27 +177,25 @@ String warmupStageLabel(
   };
 }
 
-/// Total wear life of the Aidex X sensor. Single source of truth so the
-/// dashboard, lifecycle card, and tests never drift (the device is a 15-day
-/// sensor — previously the older 14-day Aidex; see TASK-043).
-const Duration kSensorLifeDuration = Duration(days: 15);
+/// Wear life used by the AiDEX X demo scenarios.
+const Duration kSensorLifeDuration = aidexSensorLifetime;
 
 /// When less than this remains, the sensor is treated as "expiring soon" and
 /// the lifecycle card shows a heads-up to have a replacement ready.
 const Duration kSensorExpiringSoonThreshold = Duration(hours: 12);
 
 String sensorLifeText(
-  DateTime? sessionStart, {
+  CgmSessionSnapshot snapshot, {
   DateTime? now,
   AppLanguage language = AppLanguage.english,
 }) {
-  if (sessionStart == null) {
-    return _localized(language, 'Life remaining unavailable', '无法获取剩余使用时间');
-  }
-  final effectiveNow = now ?? DateTime.now();
-  final remaining = kSensorLifeDuration - effectiveNow.difference(sessionStart);
-  if (remaining <= Duration.zero) {
+  final lifecycle = computeSensorLifecycle(snapshot, now: now);
+  if (lifecycle.isExpired) {
     return _localized(language, 'Sensor expired', '传感器已到期');
+  }
+  final remaining = lifecycle.remaining;
+  if (remaining == null) {
+    return _localized(language, 'Life remaining unavailable', '无法获取剩余使用时间');
   }
   if (remaining < const Duration(days: 1)) {
     final hours = remaining.inHours <= 0 ? 1 : remaining.inHours;
@@ -204,9 +203,8 @@ String sensorLifeText(
         ? '还剩 $hours 小时'
         : '$hours ${hours == 1 ? 'hour' : 'hours'} left';
   }
-  // Round up so a freshly-started 15-day sensor reads "15 days left" rather
-  // than "14" (a partial first day still counts as a day of life).
-  final days = (remaining.inHours / 24).ceil();
+  // Count a partial first day as a day of life.
+  final days = (remaining.inMicroseconds / Duration.microsecondsPerDay).ceil();
   return language == AppLanguage.simplifiedChinese
       ? '还剩 $days 天'
       : '$days ${days == 1 ? 'day' : 'days'} left';
@@ -214,10 +212,10 @@ String sensorLifeText(
 
 /// Lifecycle phase of the sensor derived purely from session timing + health.
 enum SensorLifecyclePhase {
-  /// No `sessionStart` known yet — can't place the sensor in its life.
+  /// Session start or expected wear time is unavailable.
   unknown,
 
-  /// Inside the ~1h warmup window after insertion (no reliable readings yet).
+  /// Inside the sensor's warmup window.
   warmup,
 
   /// Normal in-life operation.
@@ -226,7 +224,7 @@ enum SensorLifecyclePhase {
   /// Within [kSensorExpiringSoonThreshold] of end-of-life — replace soon.
   expiringSoon,
 
-  /// Past 15 days, or the session was stopped / flagged expired by the sensor.
+  /// Past the expected wear time, or stopped / flagged expired by the sensor.
   expired,
 }
 
@@ -247,17 +245,22 @@ class SensorLifecycle {
 
   final SensorLifecyclePhase phase;
 
-  /// Fraction (0.0–1.0) of the 15-day life consumed.
+  /// Fraction (0.0–1.0) of the expected wear time consumed, if known.
   final double lifeUsedFraction;
 
   /// Time since the sensor session started (clamped to >= 0).
   final Duration age;
 
-  /// Time left before end-of-life (clamped to >= 0; zero when expired).
-  final Duration remaining;
+  /// Null if an end cannot be estimated, zero when expired.
+  final Duration? remaining;
 
-  final Duration totalLife;
+  final Duration? totalLife;
   final DateTime? sessionStart;
+
+  DateTime? get endsAt {
+    final life = totalLife;
+    return life == null ? null : sessionStart?.add(life);
+  }
 
   /// Non-null only while warming up.
   final WarmupStatus? warmup;
@@ -278,31 +281,26 @@ SensorLifecycle computeSensorLifecycle(
 }) {
   final effectiveNow = now ?? DateTime.now();
   final sessionStart = snapshot.sessionInfo.sessionStart;
-  const totalLife = kSensorLifeDuration;
+  final totalLife = sensorLifetime(
+    snapshot.sessionInfo,
+    snapshot.sensor.driverId,
+  );
 
   // A stopped session or an explicit expired health flag means the sensor is
-  // done regardless of the exact clock math (covers the mock `expired`
-  // scenario where readings froze but the wall clock is just past 15 days).
+  // done even if its expected wear time or activation date is unknown.
   final stoppedOrFlagged =
       snapshot.sessionInfo.sessionStopped || snapshot.health.expired;
 
-  if (sessionStart == null) {
-    return SensorLifecycle(
-      phase: stoppedOrFlagged
-          ? SensorLifecyclePhase.expired
-          : SensorLifecyclePhase.unknown,
-      lifeUsedFraction: stoppedOrFlagged ? 1 : 0,
-      age: Duration.zero,
-      remaining: Duration.zero,
-      totalLife: totalLife,
-    );
-  }
-
-  final rawAge = effectiveNow.difference(sessionStart);
+  final rawAge = sessionStart == null
+      ? Duration.zero
+      : effectiveNow.difference(sessionStart);
   final age = rawAge.isNegative ? Duration.zero : rawAge;
-  final rawRemaining = totalLife - age;
-  final remaining = rawRemaining.isNegative ? Duration.zero : rawRemaining;
-  final fraction = (age.inSeconds / totalLife.inSeconds).clamp(0.0, 1.0);
+  final remaining = sessionStart == null || totalLife == null
+      ? null
+      : totalLife - age;
+  final fraction = totalLife == null
+      ? 0.0
+      : (age.inSeconds / totalLife.inSeconds).clamp(0.0, 1.0);
 
   final warmup = computeWarmupStatus(
     snapshot,
@@ -311,10 +309,12 @@ SensorLifecycle computeSensorLifecycle(
   );
 
   final SensorLifecyclePhase phase;
-  if (stoppedOrFlagged || remaining <= Duration.zero) {
+  if (stoppedOrFlagged || (remaining != null && remaining <= Duration.zero)) {
     phase = SensorLifecyclePhase.expired;
   } else if (warmup != null && warmup.phase == WarmupPhase.warming) {
     phase = SensorLifecyclePhase.warmup;
+  } else if (remaining == null) {
+    phase = SensorLifecyclePhase.unknown;
   } else if (remaining <= kSensorExpiringSoonThreshold) {
     phase = SensorLifecyclePhase.expiringSoon;
   } else {
@@ -330,7 +330,7 @@ SensorLifecycle computeSensorLifecycle(
         : remaining,
     totalLife: totalLife,
     sessionStart: sessionStart,
-    warmup: warmup,
+    warmup: phase == SensorLifecyclePhase.warmup ? warmup : null,
   );
 }
 
@@ -413,9 +413,9 @@ String stageLabelForSnapshot(
     return _localized(language, 'Error', '出错');
   }
   if (snapshot.stage == CgmSyncStage.disconnected) {
-    return hasData
-        ? _localized(language, 'Reconnecting', '正在重新连接')
-        : _localized(language, 'Disconnected', '已断开连接');
+    // The controller enters "connecting" when it schedules a retry. A
+    // retained chart alone is no indication that a reconnect is in progress.
+    return _localized(language, 'Disconnected', '已断开连接');
   }
   if (snapshot.stage == CgmSyncStage.ready) {
     if (snapshot.historySync.inProgress && !hasData) {
@@ -436,13 +436,9 @@ String stageLabelForSnapshot(
 }
 
 String stageCodeForSnapshot(CgmSessionSnapshot snapshot) {
-  final hasData = snapshot.latestReading != null || snapshot.history.isNotEmpty;
-
-  if (snapshot.stage == CgmSyncStage.error) {
+  if (snapshot.stage == CgmSyncStage.error ||
+      snapshot.stage == CgmSyncStage.disconnected) {
     return 'error';
-  }
-  if (snapshot.stage == CgmSyncStage.disconnected) {
-    return hasData ? 'progress' : 'error';
   }
   if (snapshot.stage == CgmSyncStage.ready) {
     return 'live';

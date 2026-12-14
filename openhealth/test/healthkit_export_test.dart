@@ -570,6 +570,28 @@ void main() {
     });
 
     test(
+      'upgrading from 0.1.8 preserves precise retries without replay',
+      () async {
+        // Seed the prior build's storage format independently of today's writer.
+        // All three synthetic samples fall within the same millisecond.
+        const progress =
+            '{"watermarkUs":1735689600000300,"deferredUs":[1735689600000100]}';
+        await preferences.setBool('openHealth.healthExport.enabled', true);
+        store.values['openHealth.healthExport.watermarkMs'] = '1735689600000';
+        store.values['openHealth.healthExport.progress.v1'] = progress;
+        final controller = restore();
+        expect(controller.enabled, isTrue);
+        expect(controller.pendingCount([first, second, third]), 1);
+        expect(store.values[_progressKey], progress);
+        expect(health.writtenValues, isEmpty);
+        final result = await controller.syncNow([first, second, third]);
+        expect(result.status, HealthExportStatus.ok);
+        expect(health.writtenValues, [102]);
+        expect(restore().pendingCount([first, second, third]), 0);
+      },
+    );
+
+    test(
       'older confirmations survive restart, incomplete history and partial writes',
       () async {
         final initial = restore();
@@ -672,6 +694,7 @@ void main() {
           ...provisional,
         ]);
         expect(result.status, HealthExportStatus.failed);
+        expect(controller.lastSyncedAt, isNull);
         expect(health.writtenValues, [104]);
         store.failOnKey = null;
         final restored = restore();
@@ -685,6 +708,32 @@ void main() {
         expect(restore().pendingCount([_reading(105, legacyTime)]), 0);
       },
     );
+
+    test('denied writes clear retries and require a new opt-in', () async {
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      await controller.syncNow(provisional);
+      health.writePermission = false;
+      final denied = await controller.syncNow([first, third]);
+      expect(denied.status, HealthExportStatus.notAuthorized);
+      expect(restore().enabled, isFalse);
+      expect(health.writtenValues, [104]);
+      health.writePermission = true;
+      await restore().setEnabled(enabled: true);
+      expect(restore().pendingCount([first, second, third]), 0);
+    });
+
+    test('failed progress save cannot present an up-to-date sync', () async {
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      store.failOnKey = _progressKey;
+      final result = await controller.syncNow(provisional);
+      expect(result.status, HealthExportStatus.failed);
+      expect(controller.lastSyncedAt, isNull);
+      expect(store.values[_watermarkKey], isNull);
+      expect(controller.pendingCount(provisional), 1);
+      expect(restore().pendingCount(provisional), 1);
+    });
 
     test('malformed progress disables export without overwriting it', () async {
       const invalid = '{"watermarkUs":100,"deferredUs":[101]}';

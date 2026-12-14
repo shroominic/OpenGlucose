@@ -1,0 +1,61 @@
+import 'dart:convert';
+
+import 'package:cgm_core/cgm_core.dart';
+
+/// A Bluetooth address can change and different protocols can use the same
+/// storage key. Persist only the stable pair. Encoding is not encryption.
+String encodedSensorStateIdentity(String driverId, String storageKey) =>
+    base64Url
+        .encode(utf8.encode(jsonEncode([driverId, storageKey])))
+        .replaceAll('=', '');
+
+extension SensorStateIdentity on DiscoveredSensor {
+  bool sameStoredSensor(DiscoveredSensor? other) =>
+      driverId == other?.driverId && storageKey == other?.storageKey;
+
+  String get stateSuffix => switch (driverId) {
+    'aidex' || 'demo-aidex' => storageKey,
+    _ => 'v2.${encodedSensorStateIdentity(driverId, storageKey)}',
+  };
+
+  String get historyKey => 'openHealth.history.$stateSuffix';
+  String get transferKey => 'openHealth.bondTransfer.$stateSuffix';
+
+  String archiveId(DateTime time) {
+    final millis = time.toUtc().millisecondsSinceEpoch;
+    final identity = driverId == 'aidex' || driverId == 'demo-aidex'
+        ? '$driverId|$storageKey|$millis'
+        : jsonEncode([driverId, storageKey, millis]);
+    return base64Url.encode(utf8.encode(identity)).replaceAll('=', '');
+  }
+}
+
+/// A deliberately small allowlist. Never archive connection commands, raw
+/// setup packets or history resume data as part of the session description.
+Map<String, Object?> storedSessionInfo(CgmSessionInfo info) => {
+  'sessionStart': ?info.sessionStart?.toUtc().toIso8601String(),
+  'warmupMinutes': info.warmupMinutes,
+  'expectedLifetimeMinutes': ?info.expectedLifetimeMinutes,
+  'sampleIntervalMinutes': ?info.sampleIntervalMinutes,
+  'variant': ?info.sensorVariant?.toJson(),
+};
+
+CgmSessionInfo? restoreSessionInfo(Object? value) {
+  if (value is! Map<String, Object?>) return null;
+  final start = value['sessionStart'];
+  final warmup = value['warmupMinutes'];
+  final lifetime = value['expectedLifetimeMinutes'];
+  final cadence = value['sampleIntervalMinutes'];
+  final variant = value['variant'];
+  return CgmSessionInfo(
+    sessionStart: start is String ? DateTime.tryParse(start)?.toLocal() : null,
+    warmupMinutes: warmup is int && warmup >= 0 && warmup <= 1440 * 365
+        ? warmup
+        : const CgmSessionInfo().warmupMinutes,
+    expectedLifetimeMinutes: lifetime is int ? lifetime : null,
+    sampleIntervalMinutes: cadence is int ? cadence : null,
+    sensorVariant: variant is Map<String, Object?>
+        ? CgmSensorVariant.fromJson(variant)
+        : null,
+  );
+}

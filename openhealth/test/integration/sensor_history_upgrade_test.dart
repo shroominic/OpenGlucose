@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/main.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/cgm_driver_registry.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
 import 'package:openglucose/src/health_state_store_io.dart';
 import 'package:openglucose/src/healthkit_export.dart';
+import 'package:openglucose/src/sensor_driver_policy.dart';
 import 'package:openglucose/src/trends/glance_trends.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,6 +84,8 @@ class _OfflineDriver extends Fake implements CgmDriver {
   @override
   String get driverId => 'aidex';
 }
+
+class _OfflineRadio extends Fake implements BleTransport {}
 
 class _LocalExport extends Fake implements GlucoseExporter {
   @override
@@ -160,7 +165,17 @@ void main() {
         });
         final controller = CgmAppController(
           preferences: preferences,
-          driver: _OfflineDriver(),
+          driver: CgmDriverRegistry(
+            transport: _OfflineRadio(),
+            registrations: [
+              CgmDriverRegistration(
+                driver: _OfflineDriver(),
+                scanServiceUuids: const ['F00D'],
+                discover: (_) => null,
+                policy: SensorDriverPolicy.aidex,
+              ),
+            ],
+          ),
           healthStateStore: store,
         );
         final export = HealthExportController(

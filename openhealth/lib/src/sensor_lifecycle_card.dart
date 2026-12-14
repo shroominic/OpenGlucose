@@ -9,7 +9,7 @@ import 'session_presentation.dart';
 /// Self-contained sensor lifecycle details card for Current sensor settings.
 ///
 /// Renders, from the session timing alone (no extra wiring):
-///  - sensor age + % of the 15-day life used + time remaining (progress arc),
+///  - sensor age, life used, and time remaining when known (progress arc),
 ///  - the warmup countdown while the sensor is warming up,
 ///  - a heads-up banner when the sensor is expiring soon,
 ///  - a full offboarding state (replace prompt) when the sensor has expired,
@@ -138,10 +138,11 @@ class _ActiveLifecycle extends StatelessWidget {
         ? GlanceColors.high(context)
         : theme.colorScheme.onSurface;
 
-    final remainingText = compactDurationText(
-      lifecycle.remaining,
-      language: language,
-    );
+    final total = lifecycle.totalLife;
+    final remaining = lifecycle.remaining;
+    final remainingText = remaining == null
+        ? l10n.lifeRemainingUnavailable
+        : compactDurationText(remaining, language: language);
     final ageText = compactDurationText(lifecycle.age, language: language);
 
     return Column(
@@ -174,7 +175,9 @@ class _ActiveLifecycle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             _LifeRing(
-              fraction: lifecycle.lifeUsedFraction,
+              fraction: isWarming
+                  ? warmup.elapsedMinutes / warmup.totalMinutes
+                  : lifecycle.lifeUsedFraction,
               accent: accent,
               centerTop: isWarming
                   ? '${warmup.remainingMinutes}'
@@ -191,7 +194,8 @@ class _ActiveLifecycle extends StatelessWidget {
                       label: l10n.warmup,
                       value: l10n.warmupTimeLeft(warmup.remainingMinutes),
                     ),
-                    _LifeStatRow(label: l10n.sensorAge, value: ageText),
+                    if (lifecycle.sessionStart != null)
+                      _LifeStatRow(label: l10n.sensorAge, value: ageText),
                   ] else ...<Widget>[
                     _LifeStatRow(
                       label: l10n.timeRemaining,
@@ -200,10 +204,13 @@ class _ActiveLifecycle extends StatelessWidget {
                     ),
                     _LifeStatRow(label: l10n.sensorAge, value: ageText),
                   ],
-                  _LifeStatRow(
-                    label: l10n.totalLife,
-                    value: l10n.sensorTotalLife(lifecycle.totalLife.inDays),
-                  ),
+                  if (total != null)
+                    _LifeStatRow(
+                      label: l10n.totalLife,
+                      value: total == Duration(days: total.inDays)
+                          ? l10n.sensorTotalLife(total.inDays)
+                          : compactDurationText(total, language: language),
+                    ),
                   _LifeStatRow(
                     label: l10n.lastSync,
                     value: _lastSyncValue(context, lastSyncAt, now: now),

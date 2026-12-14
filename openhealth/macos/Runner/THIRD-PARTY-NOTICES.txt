@@ -40,10 +40,10 @@ async 2.13.1  |  tool-only graph  |  https://pub.dev/api/archives/async-2.13.1.t
 bluez 0.8.3  |  runtime graph  |  https://pub.dev/api/archives/bluez-0.8.3.tar.gz
 boolean_selector 2.1.2  |  tool-only graph  |  https://pub.dev/api/archives/boolean_selector-2.1.2.tar.gz
 carp_serializable 2.0.1  |  runtime graph  |  https://pub.dev/api/archives/carp_serializable-2.0.1.tar.gz
-cgm_aidex 1.0.0  |  runtime graph  |  OpenGlucose source at the packaged commit
+cgm_aidex 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_ble 1.0.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_ble_flutter 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
-cgm_core 1.0.0  |  runtime graph  |  OpenGlucose source at the packaged commit
+cgm_core 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 characters 1.4.1  |  runtime graph  |  https://pub.dev/api/archives/characters-1.4.1.tar.gz
 checked_yaml 2.0.4  |  tool-only graph  |  https://pub.dev/api/archives/checked_yaml-2.0.4.tar.gz
 cli_util 0.4.2  |  tool-only graph  |  https://pub.dev/api/archives/cli_util-0.4.2.tar.gz
@@ -94,7 +94,7 @@ material_color_utilities 0.13.0  |  runtime graph  |  https://pub.dev/api/archiv
 meta 1.17.0  |  runtime graph  |  https://pub.dev/api/archives/meta-1.17.0.tar.gz
 mime 2.0.0  |  runtime graph  |  https://pub.dev/api/archives/mime-2.0.0.tar.gz
 objective_c 9.4.1  |  runtime graph  |  https://pub.dev/api/archives/objective_c-9.4.1.tar.gz
-openglucose 0.2.0+33  |  runtime graph  |  OpenGlucose source at the packaged commit
+openglucose 0.2.0+34  |  runtime graph  |  OpenGlucose source at the packaged commit
 package_config 2.2.0  |  runtime graph  |  https://pub.dev/api/archives/package_config-2.2.0.tar.gz
 path 1.9.1  |  runtime graph  |  https://pub.dev/api/archives/path-1.9.1.tar.gz
 path_provider 2.1.6  |  runtime graph  |  https://pub.dev/api/archives/path_provider-2.1.6.tar.gz

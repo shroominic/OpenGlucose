@@ -86,6 +86,9 @@
   "serial": "序列号",
   "model": "型号",
   "firmware": "固件",
+  "sensorSoftware": "软件",
+  "sensorHardware": "硬件",
+  "sensorRegion": "传感器地区",
   "sensorStart": "传感器开始时间",
   "readingCount": "{count} 条读数",
   "@readingCount": {
@@ -108,22 +111,22 @@
   "openSourceBody": "采用 MIT 许可证。你可以查看、扩展并按自己的方式使用。",
   "wellnessDisclaimer": "OpenGlucose 仅供健康管理与自我探索参考，不是医疗器械，也不能替代医疗建议。",
   "howItWorksTitle": "工作方式",
-  "howItWorksBody": "佩戴 Aidex X 传感器，通过蓝牙配对并等待预热完成。之后，读数会直接传输到你的手机。",
+  "howItWorksBody": "通过蓝牙连接受支持的传感器。OpenGlucose 会在收到读数时显示。",
   "applySensorTitle": "佩戴传感器",
-  "applySensorBody": "一款一体式小型传感器，最长可佩戴 15 天。",
-  "warmupTitle": "约 1 小时预热",
-  "warmupBody": "传感器会在首次读数前自行校准。",
-  "readingEveryMinuteTitle": "每分钟一条读数",
-  "readingEveryMinuteBody": "持续更新实时读数和趋势。",
+  "applySensorBody": "请按照传感器随附的说明进行操作。",
+  "warmupTitle": "传感器预热",
+  "warmupBody": "部分传感器在首次读数前需要预热。",
+  "readingEveryMinuteTitle": "实时读数",
+  "readingEveryMinuteBody": "读数的更新频率取决于传感器。",
   "targetRangeTitle": "设置目标范围",
   "targetRangeBody": "选择你希望保持的范围。你随时可以在设置中更改。",
   "targetRangeHint": "大多数人从 70–180 mg/dL（约 3.9–10 mmol/L）开始。",
   "readyTitle": "已准备就绪",
-  "readyBody": "请打开 Aidex X 传感器并放在附近。我们会通过蓝牙扫描并连接，然后将显示实时仪表板。",
+  "readyBody": "请将传感器放在附近，然后从蓝牙扫描结果中选择它进行连接。",
   "turnOnBluetoothTitle": "打开蓝牙",
   "turnOnBluetoothBody": "配对期间请将手机靠近传感器。",
   "watchItComeAliveTitle": "查看实时数据",
-  "watchItComeAliveBody": "预热结束后，趋势和读数会立即显示。",
+  "watchItComeAliveBody": "图表会在收到新读数时更新。",
   "connectMySensor": "连接我的传感器",
   "lifeRemainingUnavailable": "无法获取剩余使用时间",
   "sensorExpired": "传感器已到期",
@@ -253,15 +256,8 @@
       }
     }
   },
+  "failedToStart": "OpenGlucose 无法启动。请稍后重试。",
   "sensorHistoryRecovery": "为保护已保存的传感器历史记录，OpenGlucose 已停止启动。请勿卸载应用或清除数据。请重试。如果仍显示此消息，请联系支持团队，无需分享读数。",
-  "failedToStart": "启动失败：{error}",
-  "@failedToStart": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "counter": "计数器 {count}",
   "@counter": {
     "placeholders": {
@@ -503,7 +499,7 @@
   "sampleBadge": "示例",
   "sampleWeeklyRecap": "示例每周回顾",
   "sensorLifecycle": "传感器使用周期",
-  "sensorLifecycleUnknownBody": "正在验证传感器会话，暂时无法获取剩余使用时间。",
+  "sensorLifecycleUnknownBody": "无法获取传感器的开始时间或预计使用期限。",
   "active": "运行中",
   "expiringSoon": "即将到期",
   "expired": "已到期",
@@ -554,7 +550,7 @@
       }
     }
   },
-  "sensorWarmupLifecycleBanner": "传感器正在预热——首次读数会在第一小时后趋于稳定。请保持传感器佩戴，并让手机靠近传感器。",
+  "sensorWarmupLifecycleBanner": "预热期间，请将设备放在传感器附近。",
   "sensorExpiringSoonBanner": "此传感器将在 {remaining} 后到期。请备好替换传感器，以免错过读数。",
   "@sensorExpiringSoonBanner": {
     "placeholders": {
@@ -563,7 +559,7 @@
       }
     }
   },
-  "sensorExpiredDetails": "此传感器已达到 15 天使用期限。以下读数会保留为最后已知值，供你查阅，但不再是实时数据。",
+  "sensorExpiredDetails": "此传感器会话已结束。之前的读数已保存在历史记录中。",
   "lastReadingPreservedBelow": "最后一条读数会保留在下方。",
   "lastReadingAndHistoryPreserved": "最后一条读数：{time}。你的历史记录已保留。",
   "@lastReadingAndHistoryPreserved": {
@@ -575,7 +571,7 @@
   },
   "nextSteps": "后续步骤",
   "replaceExpiredSensorStep": "取下并妥善处置已到期的传感器。",
-  "applyReplacementSensorStep": "佩戴新的 Aidex X 传感器，并等待约 1 小时预热。",
+  "applyReplacementSensorStep": "请按照新传感器随附的说明进行操作。",
   "startNewSensorSessionStep": "轻点下方按钮以开始新的传感器会话。",
   "replaceSensor": "更换传感器",
   "weeklyRecapDescription": "过去 7 天的趋势和观察结果——用于自我探索，不是医疗建议。",
@@ -825,7 +821,7 @@
   "healthChartWorkoutDetail": "起止时间相同的训练仅显示一次。其他训练分别显示。",
   "healthChartPermissions": "关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。",
   "chartMissingReading": "此时无读数",
-  "appleHealthExportDescription": "当你选择启用并点按“立即同步”后，葡萄糖数值和时间戳会作为血糖样本写入 Apple 健康。若同步中断，重试时可能会写入重复样本。",
+  "appleHealthExportDescription": "开启导出并点按“立即同步”，即可将已确认的传感器葡萄糖读数和时间戳发送到 Apple 健康。显示调整不影响导出值。同步中断后重试可能会产生重复样本。",
   "appleHealthOnlyOnIos": "Apple 健康仅适用于 iOS。",
   "appleHealthDisabledWithSimulatedData": "使用模拟或虚拟传感器数据时，Apple 健康导出已禁用。",
   "exportToAppleHealth": "导出到 Apple 健康",
@@ -886,7 +882,7 @@
   "aiUnavailableInMacosPreview": "Mac 上无法使用 AI",
   "macosPreviewAiUnavailableDescription": "此临时签名的应用不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此应用中。",
   "messageWarmupTitle": "预热中",
-  "messageWarmupBody": "传感器正在稳定。大约一小时后开始显示读数，无需操作。",
+  "messageWarmupBody": "传感器预热完成后将显示读数。",
   "messageTapReadingTitle": "提示",
   "messageTapReadingBody": "点按图表中的数据点可查看准确读数和时间。",
   "scenarioWarmup": "预热",

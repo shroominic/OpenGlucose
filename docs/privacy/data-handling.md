@@ -28,6 +28,15 @@ receive separate copies in that directory before the index changes. Startup
 validates archived readings locally. Recovery messages omit paths, readings
 and identifiers. The Trends display window does not limit data retention.
 
+Version 0.2.0 can retain the observed model, protocol family, variant,
+market, revision and security generation with the session start, warm-up,
+expected wear duration and sampling interval. The restricted selection and
+archive store these descriptions for display and history recovery. A saved
+description cannot authorize a live profile. The app never derives the
+sensor market from the phone language. The compound key for a new driver
+is sensitive even when encoded. The on-disk filename remains a digest.
+Activation permission and the resume buffer stay out of the saved selection.
+
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
 `UserDefaults`. The upgrade purges an old raw Live Activity payload before
@@ -41,6 +50,14 @@ storage behavior. Physical app-container inspection on `Shroominic` confirmed
 the current restricted directory and files were backup-excluded in build 17 on
 2026-08-14; a full backup/restore rehearsal remains separate evidence. These are
 implementation and device-check claims, not proof of store enforcement.
+
+Starting with 0.1.8, a cold launch on iOS waits for protected data before
+reading Flutter preferences or migrating native state. The app verifies
+backup exclusion on the shared OpenGlucose directory and repairs its
+protection to allow access after first unlock. This repair does not change
+child files. The separate SQLite directory, database and sidecars retain
+complete protection. The simulator cannot verify iOS Data Protection.
+The startup error screen offers a retry and omits native error details.
 
 The dedicated file is JSON and is not encrypted by OpenGlucose itself. It
 relies on the application sandbox and operating-system at-rest protections;
@@ -56,9 +73,13 @@ preferences. The web build is a demo/test surface and must not be represented
 as a private or supported health-data retention surface.
 
 Lock-screen implementations default to redacted glucose on Android and iOS.
-On iOS launch, any pre-upgrade Live Activity is ended when sensitive display has
-not been explicitly enabled, preventing old unredacted state from surviving an
-upgrade. The current-sensor settings provide an explicit opt-in for showing
+On iOS launch, previous Live Activities end even if sensitive display was
+enabled. Background advertisements cannot supply glucose or renew a reading.
+On iOS 16.1, Live Activities stay redacted because this version cannot schedule
+expiry. From iOS 16.2, the app sets a stale date ten minutes after the reading.
+Android stores only the notification language for a service restart. The
+service requires a new, timestamped payload before it can show glucose again.
+The current-sensor settings provide an explicit opt-in for showing
 glucose, trend, and update time in the Android live notification or iOS Live
 Activity, with a warning that anyone who can view the lock screen may see the
 health data. Disabling the setting rebuilds or removes the existing surface

@@ -39,7 +39,11 @@ class GlanceReadout extends StatelessWidget {
   final VoidCallback onReturn;
   final bool showRangeColors;
 
-  String? _unavailable(BuildContext context, {required bool expired}) {
+  String? _unavailable(
+    BuildContext context, {
+    required bool expired,
+    required CgmReading? previous,
+  }) {
     final l = context.l10n;
     final session = snapshot;
     if (session != null) {
@@ -49,36 +53,21 @@ class GlanceReadout extends StatelessWidget {
       }
       if (hasDashboardFault(session)) return l.glucoseUnavailable;
     }
-    if (latest == null) return l.glucoseUnavailable;
-    final at = latest!.recordedAt;
+    final candidate = latest ?? previous;
+    if (candidate == null) return l.glucoseUnavailable;
+    final at = candidate.recordedAt;
     if (at == null) return l.glanceUnknownTime;
     final age = now.difference(at);
     if (age.isNegative) return l.glanceFuture;
-    if (age > liveReadingFreshness) return l.glanceDelayed;
-    if (latest!.isDisplayProvisional || !latest!.isChartReading(preferences)) {
+    if (age >= liveReadingFreshness) {
+      return session == null ? l.glanceDelayed : l.stale;
+    }
+    if (latest == null) return l.waitingForGlucoseUpdate;
+    if (!isConfirmedGlucose(candidate) ||
+        !candidate.isChartReading(preferences)) {
       return l.glucoseUnavailable;
     }
     return null;
-  }
-
-  String _trend(CgmReading reading) {
-    if (readings.length < 2 || reading.isDisplayProvisional) return '';
-    final end = readings.last;
-    if (end.recordedAt != reading.recordedAt ||
-        end.valueMgdl != reading.valueMgdl ||
-        end.isDisplayProvisional) {
-      return '';
-    }
-    final previous = readings[readings.length - 2];
-    final at = previous.recordedAt;
-    if (at == null ||
-        previous.isDisplayProvisional ||
-        !previous.isChartReading(preferences)) {
-      return '';
-    }
-    final gap = end.recordedAt!.difference(at);
-    if (gap <= Duration.zero || gap > const Duration(minutes: 5)) return '';
-    return glucoseTrendSummary([previous, end], preferences).symbol;
   }
 
   @override
@@ -87,14 +76,37 @@ class GlanceReadout extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final session = snapshot;
+    // The merged snapshot can explain a delay or a reconnect, but only the
+    // controller's verified dashboard reading may populate the current value.
+    final cached = session?.latestReading;
+    final previous =
+        latest == null &&
+            session != null &&
+            cached != null &&
+            isConfirmedGlucose(cached) &&
+            readingsAfterWarmup(
+              [cached],
+              sessionStart: session.sessionInfo.sessionStart,
+              warmupMinutes: session.sessionInfo.warmupMinutes,
+            ).isNotEmpty
+        ? cached
+        : null;
     final warmup = session == null
         ? null
-        : computeWarmupStatus(session, latestReading: latest, now: now);
+        : computeWarmupStatus(
+            session,
+            latestReading: latest ?? previous,
+            now: now,
+          );
     final language = context.appLanguage;
     final reading = selected ?? latest;
     final expired =
         session != null && computeSensorLifecycle(session, now: now).isExpired;
-    final unavailable = _unavailable(context, expired: expired);
+    final unavailable = _unavailable(
+      context,
+      expired: expired,
+      previous: previous,
+    );
     final historical = selected != null || gap != null;
     var number = '—';
     var unit = '';
@@ -124,8 +136,9 @@ class GlanceReadout extends StatelessWidget {
           '${TimeOfDay.fromDateTime(local).format(context)}';
     } else if (!historical && unavailable != null) {
       label = unavailable;
-      if (latest?.recordedAt != null && !latest!.recordedAt!.isAfter(now)) {
-        detail = l.latestReadingAt(_time(context, latest!));
+      final last = latest ?? previous;
+      if (last != null && last.recordedAt?.isAfter(now) == false) {
+        detail = l.latestReadingAt(_time(context, last));
       }
     } else if (reading != null) {
       final value = reading.displayValue(preferences);
@@ -141,7 +154,13 @@ class GlanceReadout extends StatelessWidget {
         final age = now.difference(reading.recordedAt!).inMinutes;
         detail = age == 0 ? l.justNow : l.minutesAgo(age);
         if (!reading.isDisplayProvisional) {
-          trend = _trend(reading);
+          trend = currentGlucoseTrend(
+            snapshot: session,
+            history: readings,
+            latest: reading,
+            preferences: preferences,
+            now: now,
+          ).symbol;
           (label, dot) = mgdl < preferences.targetLowMgdl
               ? (l.glanceLow, GlanceColors.low(context))
               : mgdl > preferences.targetHighMgdl

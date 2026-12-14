@@ -1,4 +1,14 @@
-## Unreleased
+## 1.1.0
+
+- Expose `AidexDiscovery` and `AidexSensorDriver.capabilities` so a shared BLE
+  scan can use the same advertisement matching and storage keys as a standalone
+  driver. Sessions report the expected lifetime and sample interval. They
+  record the model and software revision read from Device Information and
+  preserve the legacy `firmware` field.
+
+- Skip the diagnostic pairing-state read when Android already has a bond.
+  Release the pending vendor handshake on failed writes, disconnection or
+  cancellation. Preserve the existing pairing and activation safeguards.
 
 - Decode the packed glucose word in connected broadcasts and calibrated
   history, including samples with a zero high byte. Failed or incomplete

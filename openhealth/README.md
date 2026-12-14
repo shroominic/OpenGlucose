@@ -160,6 +160,23 @@ keys, `.env` files, sensor exports, or identifiers to the repository.
 For Mac installation and hardware limitations, see
 [`docs/macos-preview.md`](../docs/macos-preview.md).
 
+### Find and reconnect a sensor
+
+Version 0.2.0 supports one active sensor. AiDEX/LinX is the only enabled
+native driver. The [driver guide](../docs/architecture/sensor-drivers.md)
+explains how other integrations can use the same screens and archive.
+No additional hardware or regional variants are claimed as tested.
+
+A search takes up to six seconds. Keep the sensor nearby. If you need to
+retry, start a new search. The previous search cannot add late results.
+
+After a temporary link failure, the app waits 3, 6, 12 and 24 seconds
+between retries. On a phone, use **Try again** after the last attempt.
+The Mac menu bar continues checking for a saved sensor every five minutes.
+Pairing or permission errors need user action. Keep the existing selection
+and wait for a new sensor reading. The chart can already show saved history
+while the main value is unavailable.
+
 ### Android pairing recovery
 
 Allow OpenGlucose access to **Nearby devices** and **Location**, and keep the
@@ -172,6 +189,13 @@ that one sensor supports concurrent direct-BLE readers. Stop the other phone's
 connection, if applicable, and retry explicitly. Do not reset or unpair an
 active sensor as a generic recovery step; the app does not do either
 automatically.
+
+### iPhone startup and exports
+
+Unlock the iPhone to let OpenGlucose open protected storage. If startup
+fails, use **Try again** after unlocking. Keep your app data.
+When sharing an archive, keep the app open until the system share sheet
+appears. Cancel the sheet before you start a different export.
 
 ## Verify changes
 

@@ -65,6 +65,15 @@ Never hand-edit a resolved lockfile to imitate a package-manager result.
 
 Do not combine a dependency upgrade with unrelated behavior or broad formatting.
 
+## Sensor packages in 0.2.0
+
+The app resolves the local `cgm_core` and `cgm_aidex` path packages at
+1.1.0. Only these two versions change in the Dart lockfile. The registry
+uses existing BLE and Dart libraries. It adds no plugin, SDK or network
+service. The Kotlin 2.4.21 pin comes from the 0.1.8 base. Revert the app
+composition, local package versions, generated lock and notice rows together
+if withdrawing the registry. Preserve the restricted history directory.
+
 ## Android chart access in 0.2.0
 
 The Android adapter uses the existing Health Connect client directly to

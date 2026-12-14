@@ -11,6 +11,7 @@ enforcement detail is already implemented.
 | [0003](0003-platform-release-model.md)  | Accepted | Build source-bound mobile artifacts and release only through fail-closed platform lanes |
 | [0004](0004-app-localization.md)        | Accepted | Use a user-controlled English/Simplified Chinese language policy across app and live UI |
 | [0005](0005-health-chart.md)            | Proposed | Keep Apple Health and Health Connect records in memory for the foreground chart         |
+| [0006](0006-sensor-registry.md)         | Proposed | Share BLE discovery and isolate sensor profiles, commands and stored sessions by driver |
 
 ## Adding an ADR
 

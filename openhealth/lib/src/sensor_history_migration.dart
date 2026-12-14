@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import 'health_state_store.dart';
 import 'sensor_archive.dart';
+import 'sensor_state.dart';
 
 /// Native stores can check older sessions without keeping every file in RAM.
 abstract interface class ArchiveHistoryValidator implements HealthStateStore {
@@ -69,6 +70,12 @@ Future<List<ArchivedSensorSession>> restoreSensorArchive(
         throw const SensorHistoryRecoveryRequired();
       }
       if (session.historyKey == 'openHealth.history.${session.storageKey}') {
+        // Only pre-registry releases wrote unqualified mutable pointers.
+        if (session.driverId.isNotEmpty &&
+            session.driverId != 'aidex' &&
+            session.driverId != 'demo-aidex') {
+          throw const SensorHistoryRecoveryRequired();
+        }
         final original = store.getString(session.historyKey);
         final count = original == null
             ? 0
@@ -93,9 +100,17 @@ Future<List<ArchivedSensorSession>> restoreSensorArchive(
       } else {
         indexed[session.historyKey] = session.readingCount;
       }
-      if (!session.historyKey.startsWith('openHealth.history.archive.') ||
-          session.historyKey == 'openHealth.history.archive.' ||
-          !destinations.add(session.historyKey)) {
+      final standard =
+          session.historyKey.startsWith('openHealth.history.archive.') &&
+          session.historyKey != 'openHealth.history.archive.';
+      // A development build used a separate normalized archive namespace.
+      // Accept only the exact owning tuple. Never inspect raw protocol state.
+      final normalized =
+          session.driverId == 'cbio' &&
+          session.historyKey ==
+              'openHealth.history.normalized.v1.'
+                  '${encodedSensorStateIdentity(session.driverId, session.storageKey)}.archive.${session.id}';
+      if ((!standard && !normalized) || !destinations.add(session.historyKey)) {
         throw const SensorHistoryRecoveryRequired();
       }
       sessions.add(session);

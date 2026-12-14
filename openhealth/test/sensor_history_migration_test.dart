@@ -72,6 +72,22 @@ void main() {
   final recovery = throwsA(isA<SensorHistoryRecoveryRequired>());
 
   test(
+    'a foreign archive cannot inherit an unqualified AiDEX history',
+    () async {
+      for (final entry in [_implicit, _explicit]) {
+        final original = _legacy()
+          ..[_index] = jsonEncode([
+            {...entry, 'driverId': 'synthetic'},
+          ]);
+        final store = _Store(original);
+        await expectLater(restoreSensorArchive(store), recovery);
+        expect(store.writes, isEmpty);
+        expect(store.values, original);
+      }
+    },
+  );
+
+  test(
     'implicit and explicit legacy pointers survive active slot reuse',
     () async {
       final store = _Store(_legacy());

@@ -23,7 +23,7 @@ void main() {
     expect(payload.toMap(), isNot(contains('recordedAtIso8601')));
   });
 
-  test('buildLiveActivityPayload clamps slightly-future reading times', () {
+  test('live payload rejects unconfirmed, expired and future readings', () {
     final now = DateTime.utc(2026, 4, 13, 6, 58);
     final sensor = DiscoveredSensor(
       driverId: 'aidex',
@@ -54,16 +54,38 @@ void main() {
       ),
     );
 
-    final payload = buildLiveActivityPayload(
-      snapshot: snapshot,
-      latestReading: latest,
-      preferences: const DisplayPreferences(),
-      now: now,
+    final advertised = snapshot.copyWith(
+      lastAdvertisement: const CgmAdvertisement(
+        payloadHex: '',
+        displayValueMgdl: 123,
+      ),
     );
-
-    expect(payload.stageLabel, 'Connected');
-    expect(payload.recordedAtIso8601, now.toIso8601String());
-    expect(payload.lastReadingText, '06:58');
+    for (final candidate in <CgmReading?>[
+      null,
+      latest,
+      latest.copyWith(recordedAt: now, isDisplayProvisional: true),
+      latest.copyWith(recordedAt: now, source: CgmRecordSource.raw),
+      latest.copyWith(recordedAt: now.subtract(const Duration(minutes: 10))),
+    ]) {
+      expect(
+        shouldPublishLiveActivity(
+          snapshot: advertised,
+          latestReading: candidate,
+          now: now,
+        ),
+        isFalse,
+      );
+      final payload = buildLiveActivityPayload(
+        snapshot: advertised,
+        latestReading: candidate,
+        preferences: const DisplayPreferences(),
+        now: now,
+      );
+      expect(payload.recordedAtIso8601, isNull);
+      expect(payload.valueText, anyOf('--', '…'));
+      expect(payload.lastReadingText, '--');
+      expect(payload.trendSymbol, isEmpty);
+    }
   });
 
   test('buildLiveActivityPayload emits the warmup countdown', () {
@@ -370,6 +392,37 @@ void main() {
     expect(payload.trendSymbol, '↑');
     expect(payload.deltaText, '+14');
     expect(payload.detailText, 'Updated ${readingTimeText(latest, now: now)}');
+
+    for (final history in [
+      [previous, latest.copyWith(isDisplayProvisional: true)],
+      [previous.copyWith(isDisplayProvisional: true), latest],
+      [previous.copyWith(source: CgmRecordSource.raw), latest],
+      [previous, latest.copyWith(valueMgdl: 106)],
+      [previous, latest.copyWith(sensorMinute: 204)],
+      [
+        previous,
+        latest.copyWith(recordedAt: now.subtract(const Duration(seconds: 1))),
+      ],
+      [previous.copyWith(recordedAt: now), latest],
+      [
+        previous.copyWith(recordedAt: now.subtract(const Duration(minutes: 6))),
+        latest,
+      ],
+      [
+        previous.copyWith(recordedAt: now.add(const Duration(seconds: 1))),
+        latest,
+      ],
+    ]) {
+      final guarded = buildLiveActivityPayload(
+        snapshot: snapshot.copyWith(history: history),
+        latestReading: latest,
+        preferences: const DisplayPreferences(),
+        now: now,
+      );
+      expect(guarded.valueText, '124');
+      expect(guarded.trendSymbol, isEmpty);
+      expect(guarded.deltaText, isEmpty);
+    }
   });
 
   test('post-warmup live activity starts and updates with fresh glucose', () {
