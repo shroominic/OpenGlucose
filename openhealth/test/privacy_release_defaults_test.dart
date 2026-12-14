@@ -190,10 +190,18 @@ void main() {
         expect(bootstrap, contains('createHealthStateStore(preferences)'));
         expect(store, contains('restricted-health-state.json'));
         expect(store, contains('RestrictedHealthState'));
+        // Check the initialization sequence. A helper that reads existing
+        // archive files may be declared earlier in the source.
+        final initialize = store.indexOf('Future<void> _initialize() async {');
+        expect(initialize, greaterThanOrEqualTo(0));
+        final exclusion = store.indexOf(
+          'await _excludeFromBackup(directory.path)',
+          initialize,
+        );
+        expect(exclusion, greaterThan(initialize));
         expect(
-          store.indexOf('await _excludeFromBackup(directory.path)') <
-              store.indexOf('final file = File('),
-          isTrue,
+          store.indexOf('final file = File(', initialize),
+          greaterThan(exclusion),
           reason:
               'The directory must be excluded before a sensitive file exists.',
         );
