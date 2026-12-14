@@ -24,7 +24,7 @@
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
 		335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */; };
 		33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC10F02044A3C60003C045 /* AppDelegate.swift */; };
-		33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* Assets.xcassets */; };
+		33CC10F32044A3C60003C045 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F22044A3C60003C045 /* AppIcon.icon */; };
 		14D38BF8998749C8B78E2F03 /* THIRD-PARTY-NOTICES.txt in Resources */ = {isa = PBXBuildFile; fileRef = 8B014EB95C05423D93443DED /* THIRD-PARTY-NOTICES.txt */; };
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
@@ -69,9 +69,9 @@
 		331C80D7294CF71000263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		333000ED22D3DE5D00554162 /* Warnings.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Warnings.xcconfig; sourceTree = "<group>"; };
 		335BBD1A22A9A15E00E9071D /* GeneratedPluginRegistrant.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GeneratedPluginRegistrant.swift; sourceTree = "<group>"; };
-		33CC10ED2044A3C60003C045 /* OpenGlucose Preview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "OpenGlucose Preview.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		33CC10ED2044A3C60003C045 /* OpenGlucose.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "OpenGlucose.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		33CC10F02044A3C60003C045 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		33CC10F22044A3C60003C045 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Runner/Assets.xcassets; sourceTree = "<group>"; };
+		33CC10F22044A3C60003C045 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = Runner/AppIcon.icon; sourceTree = "<group>"; };
 		8B014EB95C05423D93443DED /* THIRD-PARTY-NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "THIRD-PARTY-NOTICES.txt"; path = "Runner/THIRD-PARTY-NOTICES.txt"; sourceTree = "<group>"; };
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
@@ -150,7 +150,7 @@
 		33CC10EE2044A3C60003C045 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				33CC10ED2044A3C60003C045 /* OpenGlucose Preview.app */,
+				33CC10ED2044A3C60003C045 /* OpenGlucose.app */,
 				331C80D5294CF71000263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -159,7 +159,7 @@
 		33CC11242044D66E0003C045 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				33CC10F22044A3C60003C045 /* Assets.xcassets */,
+				33CC10F22044A3C60003C045 /* AppIcon.icon */,
 				8B014EB95C05423D93443DED /* THIRD-PARTY-NOTICES.txt */,
 				33CC10F42044A3C60003C045 /* MainMenu.xib */,
 				33CC10F72044A3C60003C045 /* Info.plist */,
@@ -259,7 +259,7 @@
 			);
 			name = Runner;
 			productName = Runner;
-			productReference = 33CC10ED2044A3C60003C045 /* OpenGlucose Preview.app */;
+			productReference = 33CC10ED2044A3C60003C045 /* OpenGlucose.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -325,7 +325,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				33CC10F32044A3C60003C045 /* Assets.xcassets in Resources */,
+				33CC10F32044A3C60003C045 /* AppIcon.icon in Resources */,
 				14D38BF8998749C8B78E2F03 /* THIRD-PARTY-NOTICES.txt in Resources */,
 				33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */,
 			);
@@ -520,7 +520,7 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.openglucose.app.macos.preview.xctest-host";
-				PRODUCT_MODULE_NAME = OpenGlucose_Preview;
+				PRODUCT_MODULE_NAME = OpenGlucose;
 				PRODUCT_NAME = "OpenGlucose Launch Tests";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) OPENGLUCOSE_XCTEST_HOST";
 				ENABLE_TESTABILITY = YES;
@@ -548,7 +548,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.openglucose.app.macos.preview.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose Preview.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose Preview";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose";
 			};
 			name = Debug;
 		};
@@ -563,7 +563,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.openglucose.app.macos.preview.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose Preview.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose Preview";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose";
 			};
 			name = Release;
 		};
@@ -578,7 +578,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.openglucose.app.macos.preview.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose Preview.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose Preview";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenGlucose.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/OpenGlucose";
 			};
 			name = Profile;
 		};

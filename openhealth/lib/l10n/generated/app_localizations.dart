@@ -2530,7 +2530,7 @@ abstract class AppLocalizations {
   /// No description provided for @macosWelcomeBody.
   ///
   /// In en, this message translates to:
-  /// **'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor pairing and live readings are unverified on Mac.'**
+  /// **'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor compatibility depends on the Mac and sensor firmware.'**
   String get macosWelcomeBody;
 
   /// No description provided for @macosWelcomeContinue.
@@ -2554,31 +2554,31 @@ abstract class AppLocalizations {
   /// No description provided for @macosPreviewLimitations.
   ///
   /// In en, this message translates to:
-  /// **'macOS preview limitations'**
+  /// **'macOS limitations'**
   String get macosPreviewLimitations;
 
   /// No description provided for @macosTransportPreview.
   ///
   /// In en, this message translates to:
-  /// **'macOS transport preview'**
+  /// **'Bluetooth on Mac'**
   String get macosTransportPreview;
 
   /// No description provided for @macosTransportPreviewDescription.
   ///
   /// In en, this message translates to:
-  /// **'Real AiDEX pairing, reconnect, and live readings are not verified on Mac hardware. This build cannot remove a system Bluetooth bond or run Move sensor. Use the Move sensor action on the current Android phone before a controlled Mac test.'**
+  /// **'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.'**
   String get macosTransportPreviewDescription;
 
   /// No description provided for @aiUnavailableInMacosPreview.
   ///
   /// In en, this message translates to:
-  /// **'AI unavailable in macOS preview'**
+  /// **'AI unavailable on Mac'**
   String get aiUnavailableInMacosPreview;
 
   /// No description provided for @macosPreviewAiUnavailableDescription.
   ///
   /// In en, this message translates to:
-  /// **'This ad-hoc-signed preview cannot supply the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this preview.'**
+  /// **'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.'**
   String get macosPreviewAiUnavailableDescription;
 
   /// No description provided for @messageWarmupTitle.

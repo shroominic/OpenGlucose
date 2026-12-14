@@ -37,7 +37,10 @@ void main() {
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
       expect(find.text('OpenGlucose for Mac'), findsOneWidget);
-      expect(find.textContaining('unverified on Mac'), findsOneWidget);
+      expect(
+        find.textContaining('depends on the Mac and sensor firmware'),
+        findsOneWidget,
+      );
       expect(find.textContaining('not a medical device'), findsOneWidget);
       expect(find.text('Find my sensor'), findsNothing);
 

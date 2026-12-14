@@ -59,7 +59,7 @@ health data. Disabling the setting rebuilds or removes the existing surface
 before a redacted update is published. Final device verification remains
 outstanding.
 
-The macOS preview shows the current sensor value and its unit in the unlocked
+The macOS app shows the current sensor value and its unit in the unlocked
 desktop menu bar, including while the main window is closed. The native status
 item receives display text and an expiry time in memory. It clears the value
 on expiry or session loss, and hides it while the Mac is locked or the user

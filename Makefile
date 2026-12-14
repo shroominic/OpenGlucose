@@ -63,19 +63,19 @@ build-web: ## Build the web demo.
 build-ios: ## Build unsigned iOS and verify the native lockfile is unchanged.
 	@./scripts/flutter-workspace.sh build-ios
 
-build-macos: ## Build the ad-hoc-signed, non-notarized macOS preview.
+build-macos: ## Build the ad-hoc-signed, non-notarized macOS app.
 	@./scripts/flutter-workspace.sh build-macos
 
-run-macos: build-macos ## Build and open the macOS preview on this Mac.
-	@open "openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app"
+run-macos: build-macos ## Build and open the macOS app on this Mac.
+	@open "openhealth/build/macos/Build/Products/Release/OpenGlucose.app"
 
-package-macos: build-macos ## Package the committed preview as a DMG and ZIP.
+package-macos: build-macos ## Package the committed Mac app as a DMG and ZIP.
 	@set -eu; \
 	commit=$$(git rev-parse HEAD); \
 	version=$$(sed -n 's/^version: //p' openhealth/pubspec.yaml); \
 	output=$$(mktemp -d openhealth/build/macos/reviewer.XXXXXX); \
 	./scripts/package-macos-preview.sh \
-	  "openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app" \
+	  "openhealth/build/macos/Build/Products/Release/OpenGlucose.app" \
 	  "$$output" "$$version" "$$commit" "local:$$commit"
 
 test-ios-native: ## Run RunnerTests on the pinned iOS simulator destination.

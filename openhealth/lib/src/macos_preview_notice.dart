@@ -16,7 +16,7 @@ bool shouldDisableMacosSecureStorage({
   return !isWeb && platform == TargetPlatform.macOS;
 }
 
-/// First-run entry point for the Mac preview and its sensor-free dashboard.
+/// First-run entry point for the Mac app and its sensor-free dashboard.
 class MacosPreviewWelcome extends StatelessWidget {
   const MacosPreviewWelcome({
     super.key,
@@ -133,7 +133,7 @@ class MacosPreviewNotice extends StatelessWidget {
   }
 }
 
-/// Replaces API-key settings that cannot work in this ad-hoc-signed preview.
+/// Replaces API-key settings that cannot work in this ad-hoc-signed build.
 class MacosPreviewUnavailableAiPane extends StatelessWidget {
   const MacosPreviewUnavailableAiPane({super.key});
 

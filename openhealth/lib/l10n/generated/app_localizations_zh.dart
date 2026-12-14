@@ -1360,7 +1360,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macosWelcomeBody =>
-      '使用示例读数查看血糖趋势。无需连接传感器即可体验示例仪表盘。传感器配对和实时读数功能尚未在 Mac 上验证。';
+      '使用示例读数查看血糖趋势。无需连接传感器即可体验示例仪表盘。传感器兼容性取决于 Mac 机型和传感器固件。';
 
   @override
   String get macosWelcomeContinue => '继续使用 OpenGlucose';
@@ -1372,21 +1372,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get macosWelcomeSaveFailed => '无法保存你的选择，请重试。';
 
   @override
-  String get macosPreviewLimitations => 'macOS 预览版限制';
+  String get macosPreviewLimitations => 'macOS 功能限制';
 
   @override
-  String get macosTransportPreview => 'macOS 传输预览';
+  String get macosTransportPreview => 'Mac 上的蓝牙连接';
 
   @override
   String get macosTransportPreviewDescription =>
-      '尚未在 Mac 硬件上验证真实 AiDEX 配对、重新连接和实时读数。本构建无法移除系统蓝牙绑定，也不能运行“迁移传感器”。在受控 Mac 测试之前，请先在当前 Android 手机上使用“迁移传感器”操作。';
+      '已在一台 Mac 上测试 AiDEX 重新连接和实时读数。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能运行“迁移传感器”。如需从 Android 手机迁移传感器，请在该手机上使用“迁移传感器”操作。';
 
   @override
-  String get aiUnavailableInMacosPreview => 'macOS 预览版中无法使用 AI';
+  String get aiUnavailableInMacosPreview => 'Mac 上无法使用 AI';
 
   @override
   String get macosPreviewAiUnavailableDescription =>
-      '此临时签名的预览版不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此预览版中。';
+      '此临时签名的应用不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此应用中。';
 
   @override
   String get messageWarmupTitle => '预热中';

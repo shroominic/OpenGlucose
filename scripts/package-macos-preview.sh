@@ -64,11 +64,11 @@ actual_source_commit=$(git -C "$repo_root" rev-parse HEAD)
 app_parent=$(CDPATH='' cd -- "$(dirname -- "$app_input")" && pwd)
 app_path="$app_parent/$(basename -- "$app_input")"
 require_directory "$app_path"
-[ "$(basename -- "$app_path")" = 'OpenGlucose Preview.app' ] ||
+[ "$(basename -- "$app_path")" = 'OpenGlucose.app' ] ||
   die "unexpected application bundle name: $(basename -- "$app_path")"
 
 info_plist="$app_path/Contents/Info.plist"
-executable="$app_path/Contents/MacOS/OpenGlucose Preview"
+executable="$app_path/Contents/MacOS/OpenGlucose"
 notices="$app_path/Contents/Frameworks/App.framework/Resources/flutter_assets/NOTICES.Z"
 ble_framework="$app_path/Contents/Frameworks/flutter_blue_plus_darwin.framework"
 require_file "$info_plist"
@@ -83,6 +83,15 @@ plist_read() {
   /usr/libexec/PlistBuddy -c "Print :$1" "$info_plist"
 }
 
+[ "$(plist_read CFBundleDisplayName)" = OpenGlucose ] ||
+  die 'unexpected Mac display name'
+[ "$(plist_read CFBundleName)" = OpenGlucose ] ||
+  die 'unexpected Mac bundle name'
+[ "$(plist_read CFBundleExecutable)" = OpenGlucose ] ||
+  die 'unexpected Mac executable name'
+[ "$(plist_read CFBundleIconFile)" = AppIcon ] ||
+  die 'unexpected Mac icon name'
+require_file "$app_path/Contents/Resources/AppIcon.icns"
 bundle_identifier=$(plist_read CFBundleIdentifier)
 bundle_version=$(plist_read CFBundleShortVersionString)
 bundle_build=$(plist_read CFBundleVersion)
@@ -95,7 +104,7 @@ bluetooth_purpose=$(plist_read NSBluetoothAlwaysUsageDescription)
 
 archs=$(lipo -archs "$executable")
 [ "$archs" = arm64 ] ||
-  die "preview executable must be arm64-only; found: $archs"
+  die "Mac executable must be arm64-only; found: $archs"
 
 temporary_root=$(mktemp -d "${TMPDIR:-/tmp}/openglucose-macos-preview.XXXXXX")
 mount_point="$temporary_root/mounted"
@@ -107,9 +116,9 @@ cleanup() {
   if [ -d "$mount_point" ] &&
     [ "$(stat -f %d "$mount_point")" != "$(stat -f %d "$temporary_root")" ]; then
     # Only detach the image at this invocation's private mount point.
-    if ! hdiutil detach "$mount_point" || [ -d "$mount_point/OpenGlucose Preview.app" ]; then
+    if ! hdiutil detach "$mount_point" || [ -d "$mount_point/OpenGlucose.app" ]; then
       hdiutil detach -force "$mount_point" || {
-        printf 'Could not detach reviewer image at %s\n' "$mount_point" >&2
+        printf 'Could not detach Mac image at %s\n' "$mount_point" >&2
         exit 1
       }
     fi
@@ -163,7 +172,7 @@ fi
 codesign --verify --deep --strict "$app_path"
 signature_details=$(codesign -dv --verbose=4 "$app_path" 2>&1)
 printf '%s\n' "$signature_details" | grep -Fq 'Signature=adhoc' ||
-  die 'preview bundle is not ad-hoc signed'
+  die 'Mac bundle is not ad-hoc signed'
 
 entitlements="$temporary_root/entitlements.plist"
 codesign -d --entitlements :- "$app_path" >"$entitlements" 2>/dev/null
@@ -175,19 +184,19 @@ entitlement_read() {
 [ "$(entitlement_read com.apple.security.device.bluetooth)" = true ] ||
   die 'Bluetooth entitlement is missing'
 if entitlement_read com.apple.security.network.client >/dev/null 2>&1; then
-  die 'release preview must not have outgoing-network access'
+  die 'release app must not have outgoing-network access'
 fi
 if entitlement_read keychain-access-groups >/dev/null 2>&1; then
-  die 'ad-hoc preview must keep Keychain-backed AI disabled'
+  die 'ad-hoc app must keep Keychain-backed AI disabled'
 fi
 if entitlement_read com.apple.security.get-task-allow >/dev/null 2>&1; then
-  die 'release preview must not contain get-task-allow'
+  die 'release app must not contain get-task-allow'
 fi
 
 mkdir -p "$output_input"
 output_dir=$(CDPATH='' cd -- "$output_input" && pwd)
 safe_version=$(printf '%s' "$version_record" | tr '+' '-')
-archive_name="openglucose-$safe_version-macos-arm64-preview.zip"
+archive_name="openglucose-$safe_version-macos-arm64.zip"
 dmg_name="${archive_name%.zip}.dmg"
 for name in "$archive_name" "$archive_name.sha256" "$dmg_name" "$dmg_name.sha256"; do
   if [ -e "$output_dir/$name" ] || [ -L "$output_dir/$name" ]; then
@@ -196,37 +205,37 @@ for name in "$archive_name" "$archive_name.sha256" "$dmg_name" "$dmg_name.sha256
 done
 pending=$(mktemp -d "$output_dir/.openglucose-package.XXXXXX")
 
-stage="$temporary_root/OpenGlucose-macOS-Preview"
+stage="$temporary_root/OpenGlucose-macOS"
 mkdir "$stage"
-ditto "$app_path" "$stage/OpenGlucose Preview.app"
+ditto "$app_path" "$stage/OpenGlucose.app"
 cp "$repo_root/LICENSE" "$stage/LICENSE"
 cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
-cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS-PREVIEW.md"
+cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS.md"
 mkdir "$stage/images"
 cp "$repo_root/docs/images/macos-welcome.png" "$stage/images/"
 cat >"$stage/BUILD-INFO.txt" <<EOF
-OpenGlucose macOS preview
+OpenGlucose for macOS
 App version: $version_record
 Source commit: $source_commit
 Source ref: $source_ref
 Architectures: arm64
 Signing: ad-hoc; not Developer ID signed or notarized
-Physical macOS/AiDEX verification: not recorded
-Distribution status: reviewer preview; not a stable OpenGlucose release
+Physical macOS/AiDEX verification: limited to one setup (see README-macOS.md)
+Distribution: Apple Silicon only. Gatekeeper may block this app.
 EOF
 
 forbidden_files=$(find "$stage" -type f \( \
   -name '*.p8' -o -name '*.p12' -o -name '*.pem' -o -name '*.key' -o \
   -name '*.mobileprovision' -o -name '*.jks' -o -name '*.keystore' \
   \) -print)
-[ -z "$forbidden_files" ] || die 'staged preview contains signing or credential material'
-codesign --verify --deep --strict "$stage/OpenGlucose Preview.app"
+[ -z "$forbidden_files" ] || die 'staged app contains signing or credential material'
+codesign --verify --deep --strict "$stage/OpenGlucose.app"
 
 # Keep the existing ZIP layout. Finder's installation shortcut belongs to the DMG.
 ditto -c -k --keepParent --sequesterRsrc "$stage" "$pending/$archive_name"
 ln -s /Applications "$stage/Applications"
-hdiutil create -quiet -format UDZO -fs HFS+ -volname 'OpenGlucose Preview' \
+hdiutil create -quiet -format UDZO -fs HFS+ -volname 'OpenGlucose' \
   -srcfolder "$stage" "$pending/$dmg_name"
 hdiutil verify -quiet "$pending/$dmg_name"
 mkdir "$mount_point"
@@ -234,19 +243,19 @@ hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mount_point"
   "$pending/$dmg_name"
 diskutil info -plist "$mount_point" >"$temporary_root/mounted.plist"
 [ "$(/usr/libexec/PlistBuddy -c 'Print :WritableVolume' "$temporary_root/mounted.plist")" = false ] ||
-  die 'reviewer disk image must mount read-only'
+  die 'Mac disk image must mount read-only'
 [ "$(readlink "$mount_point/Applications")" = /Applications ] ||
-  die 'reviewer disk image must include the Applications shortcut'
-for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS-PREVIEW.md BUILD-INFO.txt images/macos-welcome.png; do
-  cmp "$stage/$name" "$mount_point/$name" || die "reviewer disk image changed $name"
+  die 'Mac disk image must include the Applications shortcut'
+for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS.md BUILD-INFO.txt images/macos-welcome.png; do
+  cmp "$stage/$name" "$mount_point/$name" || die "Mac disk image changed $name"
 done
-mounted_app="$mount_point/OpenGlucose Preview.app"
+mounted_app="$mount_point/OpenGlucose.app"
 codesign --verify --deep --strict "$mounted_app"
 source_hash=$(printf '%s\n' "$signature_details" | sed -n 's/^CDHash=//p')
 mounted_signature=$(codesign -dv --verbose=4 "$mounted_app" 2>&1)
 mounted_hash=$(printf '%s\n' "$mounted_signature" | sed -n 's/^CDHash=//p')
 [ -n "$source_hash" ] && [ "$source_hash" = "$mounted_hash" ] ||
-  die 'reviewer disk image must contain the verified app signature'
+  die 'Mac disk image must contain the verified app signature'
 hdiutil detach -quiet "$mount_point"
 
 (

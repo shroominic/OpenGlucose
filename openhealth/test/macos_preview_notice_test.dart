@@ -55,8 +55,8 @@ void main() {
       _localizedApp(const Scaffold(body: MacosPreviewNotice())),
     );
 
-    expect(find.text('macOS transport preview'), findsOneWidget);
-    expect(find.textContaining('not verified on Mac hardware'), findsOneWidget);
+    expect(find.text('Bluetooth on Mac'), findsOneWidget);
+    expect(find.textContaining('Other setups are unverified'), findsOneWidget);
     expect(
       find.textContaining('cannot remove a system Bluetooth bond'),
       findsOneWidget,
@@ -71,7 +71,7 @@ void main() {
       _localizedApp(const Scaffold(body: MacosPreviewUnavailableAiPane())),
     );
 
-    expect(find.text('AI unavailable in macOS preview'), findsOneWidget);
+    expect(find.text('AI unavailable on Mac'), findsOneWidget);
     expect(find.textContaining('Cloud AI remains disabled'), findsOneWidget);
     expect(find.textContaining('Do not paste a key'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -87,8 +87,8 @@ void main() {
       ),
     );
 
-    expect(find.text('macOS 传输预览'), findsOneWidget);
-    expect(find.textContaining('尚未在 Mac 硬件上验证'), findsOneWidget);
+    expect(find.text('Mac 上的蓝牙连接'), findsOneWidget);
+    expect(find.textContaining('其他配置尚未验证'), findsOneWidget);
     expect(find.textContaining('无法移除系统蓝牙绑定'), findsOneWidget);
   });
 

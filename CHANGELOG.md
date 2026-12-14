@@ -10,12 +10,16 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-14
+
 ### Added
 
-- Apple Silicon Mac users can build and open the reviewer preview with
+- OpenGlucose for Apple Silicon now uses the project logo in Finder and the
+  Dock. It keeps the saved sensor and local history when upgrading from
+  OpenGlucose Preview. Build and open the app with
   `make run-macos` and explore sample data directly from the welcome screen.
 - The Mac menu-bar item displays a fresh sensor reading and reopens the app
-  window. `make package-macos` creates a drag-to-Applications reviewer DMG
+  window. `make package-macos` creates a drag-to-Applications DMG
   and a checksum for the image.
 
 ### Fixed
@@ -23,7 +27,7 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - AiDEX sensors that send a zero high byte in a glucose sample can now
   populate the live display and History after warmup. A delayed history
   page keeps the live reading for the same minute.
-- On macOS, the preview can find the saved sensor again after a restart or
+- On macOS, the app can find the saved sensor again after a restart or
   time out of range. It retries the connection and fills gaps in History
   from records the sensor still has, even if a live reading arrives first.
 - When an AiDEX sensor reports an empty history after warmup, automatic

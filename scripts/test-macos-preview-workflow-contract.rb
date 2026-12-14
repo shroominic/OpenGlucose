@@ -109,6 +109,12 @@ assert(
   packager.include?("status --porcelain --untracked-files=normal"),
   "packager must reject an unclean source checkout"
 )
+assert(
+  workflow.include?("Products/Release/OpenGlucose.app") &&
+    packager.include?('$(plist_read CFBundleDisplayName)" = OpenGlucose') &&
+    packager.include?('require_file "$app_path/Contents/Resources/AppIcon.icns"'),
+  "the Mac artifact must use the OpenGlucose name and packaged icon"
+)
 assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signing")
 assert(packager.include?("com.apple.security.device.bluetooth"), "Bluetooth entitlement must be checked")
 assert(packager.include?("com.apple.security.app-sandbox"), "sandbox entitlement must be checked")
@@ -170,7 +176,7 @@ assert(
 )
 assert(
   english_catalog.fetch("macosTransportPreviewDescription").include?(
-    "verified on Mac hardware"
+    "Other setups are unverified"
   ),
   "the app must disclose the physical-device evidence gap"
 )

@@ -10,16 +10,20 @@ class AppDelegate: FlutterAppDelegate {
     let environment = ProcessInfo.processInfo.environment
     let hasTestConfiguration = environment["XCTestBundlePath"]?.hasSuffix(".xctest") == true
       || environment["XCTestConfigurationFilePath"]?.hasSuffix(".xctestconfiguration") == true
-    guard hasTestConfiguration && NSClassFromString("XCTestCase") != nil else {
+    guard hasTestConfiguration, NSClassFromString("XCTestCase") != nil,
+          Bundle.main.bundleIdentifier == "com.openglucose.app.macos.preview.xctest-host" else {
       fputs("OpenGlucose Launch Tests can only run through Xcode's Test action.\n", stderr)
       exit(EX_USAGE)
     }
+    // A previous interactive XCTest run may have completed onboarding. Only
+    // reset the test host's first-run flag, before Flutter loads preferences.
+    UserDefaults.standard.removeObject(forKey: "flutter.openHealth.onboarding.completed")
     exit(NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv))
   }
   #endif
 
   // Flutter's nib outlet is weak. Keep the window and its engine while the
-  // preview is running in the menu bar, including after its last window closes.
+  // app is running in the menu bar, including after its last window closes.
   private var retainedWindow: MainFlutterWindow?
 
   override func applicationWillFinishLaunching(_ notification: Notification) {

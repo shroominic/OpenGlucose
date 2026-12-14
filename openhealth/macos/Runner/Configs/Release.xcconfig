@@ -1,7 +1,7 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
 
-// Reviewer preview artifacts are ad-hoc signed. Keep the release bundle out of
+// Mac release artifacts are ad-hoc signed. Keep the release bundle out of
 // development-signing mode so get-task-allow cannot be injected implicitly.
 CODE_SIGN_IDENTITY = -
 CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO

@@ -65,7 +65,7 @@ void main() {
     },
   );
 
-  testWidgets('macOS preview routes AI settings to a fail-closed pane', (
+  testWidgets('macOS routes AI settings to a fail-closed pane', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
@@ -101,11 +101,11 @@ void main() {
     await tester.ensureVisible(find.text('AI & models'));
     await tester.pumpAndSettle();
 
-    expect(find.text('AI unavailable in macOS preview'), findsOneWidget);
+    expect(find.text('AI unavailable on Mac'), findsOneWidget);
     await tester.tap(find.text('AI & models'));
     await tester.pumpAndSettle();
 
-    expect(find.text('AI unavailable in macOS preview'), findsOneWidget);
+    expect(find.text('AI unavailable on Mac'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
 
     debugDefaultTargetPlatformOverride = null;
