@@ -115,6 +115,26 @@ disk. Roll forward to a schema-three build and preserve the original app
 container read-only for recovery; do not manually rename or edit live health
 state. See [the recovery runbook](runbooks/data-recovery.md).
 
+### Apple Health export progress in 0.1.8
+
+On upgrade the iPhone app reads the existing millisecond export position.
+After writing a complete group of samples with the same timestamp, it saves
+the precise position and skipped provisional timestamps together in a
+backup-excluded blob. The logical key is `openHealth.healthExport.progress.v1`.
+Its filename follows the SHA-256 rule for history files. The JSON fields
+`watermarkUs` and `deferredUs` use microseconds since the Unix epoch. The
+list retains the newest 32,768 unresolved timestamps. A later **Sync now**
+can send visible confirmations at those times. Disabling export clears the
+list while retaining the position.
+
+The app saves the legacy `openHealth.healthExport.watermarkMs` after the
+precise position. The schema-three metadata format and sensor histories
+stay unchanged. Version 0.1.7 ignores the new blob and uses the older
+position. Avoid sync after a downgrade. Older builds lack the new filters
+and retry handling, and can repeat writes after a loss of precision or an
+interrupted save. On return to 0.1.8 the app uses the later position.
+Unreadable progress disables export and preserves the file for recovery.
+
 ## Application releases
 
 The OpenGlucose app remains pre-1.0. User-facing behavior can change between

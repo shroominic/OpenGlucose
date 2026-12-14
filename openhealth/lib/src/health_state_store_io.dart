@@ -47,6 +47,7 @@ class FileHealthStateStore implements HealthStateStore {
       'openHealth.healthExport.lastSyncedMs';
   static const _healthExportWatermarkKey =
       'openHealth.healthExport.watermarkMs';
+  static const _healthExportProgressKey = 'openHealth.healthExport.progress.v1';
   static const _privacyChannel = MethodChannel(
     'com.openglucose.app/privacy_storage',
   );
@@ -635,13 +636,17 @@ class FileHealthStateStore implements HealthStateStore {
   static bool _isRestrictedKey(String key) {
     return key == _lastSensorKey ||
         key == _sensorArchiveKey ||
-        key.startsWith(_historyPrefix) ||
+        _isHistoryKey(key) ||
         key.startsWith(_bondTransferPrefix) ||
         key == _healthExportLastSyncedKey ||
         key == _healthExportWatermarkKey;
   }
 
-  static bool _isHistoryKey(String key) => key.startsWith(_historyPrefix);
+  // Keep the precise export cursor and retry timestamps in one excluded
+  // blob. Older schema-three builds reject unknown metadata keys but leave
+  // hashed blobs alone. The distinct key cannot collide with a sensor.
+  static bool _isHistoryKey(String key) =>
+      key.startsWith(_historyPrefix) || key == _healthExportProgressKey;
 
   String _legacyRestrictedValue(String key) {
     final value = _legacyPreferences.get(key);

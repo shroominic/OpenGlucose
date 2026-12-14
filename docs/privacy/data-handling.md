@@ -36,6 +36,14 @@ the current restricted directory and files were backup-excluded in build 17 on
 2026-08-14; a full backup/restore rehearsal remains separate evidence. These are
 implementation and device-check claims, not proof of store enforcement.
 
+Starting with 0.1.8, a cold launch on iOS waits for protected data before
+reading Flutter preferences or migrating native state. The app verifies
+backup exclusion on the shared OpenGlucose directory and repairs its
+protection to allow access after first unlock. This repair does not change
+child files. The separate SQLite directory, database and sidecars retain
+complete protection. The simulator cannot verify iOS Data Protection.
+The startup error screen offers a retry and omits native error details.
+
 The dedicated file is JSON and is not encrypted by OpenGlucose itself. It
 relies on the application sandbox and operating-system at-rest protections;
 their device-state behavior and threat-model sufficiency remain verification
@@ -83,15 +91,27 @@ clearing one selected sensor is not equivalent to complete erasure.
 
 ## Sharing and export
 
-The iOS app implements an opt-in, write-only Apple Health integration. It sends
-glucose values and their timestamps as blood-glucose samples only after the
-user enables the integration and taps **Sync now**; simulated/demo data is
-blocked. It does not read HealthKit data. Apple Health's privacy, retention,
-backup, and deletion behavior applies once a sample is written. The local
-contiguous export watermark and last-sync time use the restricted state store,
-not backup-eligible preferences. Because a HealthKit write and the local cursor
-cannot commit atomically, an interrupted sync can write a duplicate sample on
-retry. The UI discloses this at-least-once behavior.
+Apple Health export on iOS is write-only. The app verifies write access
+after the permission sheet closes. Only an explicit opt-in and **Sync now**
+send confirmed sensor glucose in mg/dL and its timestamp. The app skips
+simulated, provisional, raw, calibration, invalid and future-dated samples.
+Display adjustments do not change export values. Apple Health controls the
+retention, backup and deletion of written samples.
+
+The backup-excluded restricted store holds the last sync time and the last
+fully written timestamp. When the app skips provisional readings and sends
+newer ones, it retains up to 32,768 of the most recent skipped timestamps.
+The retry list contains no glucose values or sensor identifiers. A later
+manual sync can send a confirmation at a saved time if the reading remains
+visible in history. Completed timestamps leave the list. Older readings that
+were absent, dropped from the list or corrected after export can be missed.
+
+Turning off export or receiving a write denial clears the list after a
+successful save. After an interrupted cleanup, the app clears old retries
+before it can save a new opt-in. It keeps the last sync time and export
+position to limit duplicates. An interruption between a HealthKit write
+and the local progress update can cause duplicate samples on retry. The app
+discloses this risk. Manage access and previously sent samples in Health.
 
 Archived sensor details provide an explicit single-file export through the
 platform share sheet. A confirmation preview displays the sensor-session date
