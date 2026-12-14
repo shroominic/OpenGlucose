@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../cgm_models.dart';
+import '../glucose_analytics.dart';
 import '../health_event.dart';
+import '../timeline.dart';
 
 /// Privacy-conscious summary statistics derived from a window of glucose
 /// readings and journal events.
@@ -17,6 +19,7 @@ class GlucoseSummary {
     required this.windowEnd,
     required this.readingCount,
     required this.unit,
+    this.bounds = GlucoseRangeBounds.standard,
     this.average,
     this.minimum,
     this.maximum,
@@ -35,6 +38,7 @@ class GlucoseSummary {
   final DateTime windowEnd;
   final int readingCount;
   final GlucoseUnit unit;
+  final GlucoseRangeBounds bounds;
   final double? average;
   final double? minimum;
   final double? maximum;
@@ -57,8 +61,52 @@ class GlucoseSummary {
 
   bool get hasData => readingCount > 0;
 
+  /// Canonical numeric bounds for the prompt, confirmation and saved result.
+  /// Limits are in mg/dL even when the displayed glucose unit is mmol/L.
+  static String referenceLabel(GlucoseRangeBounds bounds) {
+    String format(double value) {
+      // Avoid floating point noise from converting decimal mmol/L edits.
+      final rounded = double.parse(value.toStringAsFixed(2));
+      final number = (value - rounded).abs() < 1e-9 ? rounded : value;
+      return number.toString().replaceFirst(RegExp(r'\.0$'), '');
+    }
+
+    return '${format(bounds.lowMgdl)}–${format(bounds.highMgdl)} mg/dL';
+  }
+
+  /// The same final, timestamped evidence is used for preflight and generation.
+  /// A repeated instant counts once. Disagreeing values at the same instant
+  /// are ambiguous and excluded regardless of input order.
+  static List<CgmReading> eligibleReadings(
+    Iterable<CgmReading> readings, {
+    required DateTime windowStart,
+    required DateTime windowEnd,
+  }) {
+    final unique = <int, CgmReading?>{};
+    for (final reading in readings) {
+      final at = reading.recordedAt;
+      if (at == null ||
+          at.isBefore(windowStart) ||
+          !at.isBefore(windowEnd) ||
+          !reading.valueMgdl.isFinite ||
+          reading.valueMgdl <= 0 ||
+          reading.isDisplayProvisional ||
+          reading.source == CgmRecordSource.raw ||
+          reading.source == CgmRecordSource.calibration) {
+        continue;
+      }
+      unique.update(
+        at.microsecondsSinceEpoch,
+        (existing) =>
+            existing?.valueMgdl == reading.valueMgdl ? existing : null,
+        ifAbsent: () => reading,
+      );
+    }
+    return unique.values.whereType<CgmReading>().toList(growable: false);
+  }
+
   /// Builds a summary over [readings] and [events] within `[windowStart,
-  /// windowEnd]`, reducing raw series to aggregates.
+  /// windowEnd)`, reducing raw series and manual events to aggregates.
   ///
   /// [targetLowMgdl]/[targetHighMgdl] default to the common wellness 70–180
   /// mg/dL range used for time-in-range; values are always computed in mg/dL
@@ -72,10 +120,21 @@ class GlucoseSummary {
     double targetLowMgdl = 70,
     double targetHighMgdl = 180,
   }) {
-    final values = readings
-        .map((reading) => reading.valueMgdl)
-        .where((value) => value > 0)
-        .toList(growable: false);
+    if (!targetLowMgdl.isFinite ||
+        !targetHighMgdl.isFinite ||
+        targetLowMgdl <= 0 ||
+        targetHighMgdl <= targetLowMgdl) {
+      throw const FormatException('Invalid reference range.');
+    }
+    final bounds = GlucoseRangeBounds(
+      lowMgdl: targetLowMgdl,
+      highMgdl: targetHighMgdl,
+    );
+    final values = eligibleReadings(
+      readings,
+      windowStart: windowStart,
+      windowEnd: windowEnd,
+    ).map((reading) => reading.valueMgdl).toList(growable: false);
 
     int mealCount = 0;
     int exerciseCount = 0;
@@ -83,12 +142,18 @@ class GlucoseSummary {
     double carbs = 0;
     bool sawCarbs = false;
     for (final event in events) {
+      if (event.source != DataSource.manual ||
+          event.timestamp.isBefore(windowStart) ||
+          !event.timestamp.isBefore(windowEnd)) {
+        continue;
+      }
       switch (event.type) {
         case HealthEventType.meal:
           mealCount++;
           final payload = event.payload;
-          if (payload is MealPayload && payload.carbsGrams != null) {
-            carbs += payload.carbsGrams!;
+          final grams = payload is MealPayload ? payload.carbsGrams : null;
+          if (grams != null && grams.isFinite && grams >= 0) {
+            carbs += grams;
             sawCarbs = true;
           }
         case HealthEventType.exercise:
@@ -108,6 +173,7 @@ class GlucoseSummary {
         windowEnd: windowEnd,
         readingCount: 0,
         unit: unit,
+        bounds: bounds,
         mealCount: mealCount,
         exerciseCount: exerciseCount,
         totalCarbsGrams: sawCarbs ? carbs : null,
@@ -139,6 +205,7 @@ class GlucoseSummary {
       windowEnd: windowEnd,
       readingCount: count,
       unit: unit,
+      bounds: bounds,
       average: toUnit(mean),
       minimum: toUnit(values.reduce(math.min)),
       maximum: toUnit(values.reduce(math.max)),

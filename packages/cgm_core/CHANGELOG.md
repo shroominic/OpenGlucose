@@ -1,5 +1,10 @@
 ## 1.1.0
 
+- Validate provider selections against local summary statistics. Reject
+  arbitrary provider text to prevent invented measurements and unsafe
+  instructions. Custom providers must return a JSON selection such as
+  `["average","range"]`. Keep existing insight JSON and method signatures.
+  Add `generateVerifiedSummary` for local values and optional range limits.
 - Add optional sensor variant, expected wear duration and sample interval to
   `CgmSessionInfo`. Add exact, unambiguous profile matching for observations
   from a driver. Restored variant metadata cannot select a live profile.

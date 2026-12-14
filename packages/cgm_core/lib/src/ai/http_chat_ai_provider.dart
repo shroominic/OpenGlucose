@@ -11,11 +11,8 @@ import 'ai_provider.dart';
 /// provider that can cause data to leave the device, and only with a key the
 /// user explicitly supplied.
 ///
-/// [defaultTransport] is a self-contained transport built on `dart:io`'s
-/// `HttpClient`; it is exposed so the app can use it without adding an HTTP
-/// dependency, while tests stay on a fake. It is referenced lazily so this
-/// library still imports cleanly on platforms without `dart:io` (callers on
-/// such platforms must inject their own transport).
+/// The host bounds and authenticates HTTP requests. Provider error bodies
+/// and transport exceptions must stay out of diagnostics.
 class HttpChatAiProvider implements AiProvider {
   const HttpChatAiProvider({required this.config, required this.transport});
 
@@ -35,20 +32,17 @@ class HttpChatAiProvider implements AiProvider {
         'No API key/base URL configured for the AI provider.',
       );
     }
+    final String text;
     try {
-      final text = await transport(request, config);
-      final trimmed = text.trim();
-      if (trimmed.isEmpty) {
-        throw const AiGenerationException(
-          'Provider returned an empty response.',
-        );
-      }
-      return trimmed;
-    } on AiGenerationException {
-      rethrow;
-    } catch (error) {
-      throw AiGenerationException('AI request failed.', cause: error);
+      text = await transport(request, config);
+    } catch (_) {
+      throw const AiGenerationException('AI request failed.');
     }
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || trimmed.contains(config.apiKey.trim())) {
+      throw const AiGenerationException('Invalid provider response.');
+    }
+    return trimmed;
   }
 
   /// Builds the JSON request body for an OpenAI-compatible chat endpoint.
@@ -78,11 +72,14 @@ class HttpChatAiProvider implements AiProvider {
     final Object? decoded;
     try {
       decoded = jsonDecode(body);
-    } catch (error) {
-      throw AiGenerationException('Malformed provider response.', cause: error);
+    } catch (_) {
+      throw const AiGenerationException('Malformed provider response.');
     }
     if (decoded is! Map<String, Object?>) {
       throw const AiGenerationException('Unexpected provider response shape.');
+    }
+    if (decoded['error'] != null) {
+      throw const AiGenerationException('Provider reported an error.');
     }
 
     // OpenAI-style: { choices: [ { message: { content } } ] }
@@ -110,12 +107,6 @@ class HttpChatAiProvider implements AiProvider {
         }
       }
       if (buffer.isNotEmpty) return buffer.toString();
-    }
-
-    // Surface a provider-reported error if present.
-    final error = decoded['error'];
-    if (error is Map && error['message'] is String) {
-      throw AiGenerationException('Provider error: ${error['message']}');
     }
 
     throw const AiGenerationException(

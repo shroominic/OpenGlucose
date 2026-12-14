@@ -28,7 +28,7 @@ class _OfflineTransport implements HttpAiTransport {
     bool Function()? isAuthorized,
   }) async {
     calls.add((request: request, config: config));
-    return 'Fixture response';
+    return '["average","range"]';
   }
 }
 
@@ -355,6 +355,7 @@ void main() {
     expect(find.text('https://provider.example:8443'), findsOneWidget);
     expect(find.textContaining('Keychain is unavailable.'), findsOneWidget);
     expect(find.textContaining('glucose statistics'), findsOneWidget);
+    expect(find.text('Reference range · 70–120 mg/dL'), findsOneWidget);
     expect(transport.calls, isEmpty);
     await tap(tester, 'Cancel');
     expect(opens, 0);
@@ -368,11 +369,19 @@ void main() {
     expect(call.config.baseUrl, _provider.baseUrl);
     final prompt = call.request.messages.last.content;
     expect(prompt, contains('about 24 hours, 25 readings'));
+    expect(prompt, contains('70–120 mg/dL range: 100.0%'));
+    expect(prompt, isNot(contains('70–180')));
     expect(prompt, isNot(contains(_key)));
     expect(
       (await repo.queryInsights()).single.body,
-      contains('Fixture response'),
+      contains('Average glucose: 110 mg/dL'),
     );
+    await reveal(tester, find.text('Average glucose'));
+    expect(find.text('110 mg/dL'), findsOneWidget);
+    expect(find.text('110–110 mg/dL'), findsOneWidget);
+    expect(find.text('25 readings'), findsOneWidget);
+    expect(find.text('Reference range · 70–120 mg/dL'), findsOneWidget);
+    expect(find.textContaining('The provider selected'), findsOneWidget);
     await tap(tester, 'Test with aggregates');
     expect(find.text('Send summary'), findsOneWidget);
     await tap(tester, 'Cancel');

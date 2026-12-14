@@ -4,6 +4,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations_extension.dart';
+import '../display_preferences.dart';
 import '../persistence/health_store.dart';
 import 'ai_controller.dart';
 import 'ai_settings.dart';
@@ -17,6 +18,10 @@ class AiSettingsPane extends StatefulWidget {
     required this.store,
     required this.recentReadings,
     this.unit = GlucoseUnit.mgdl,
+    this.bounds = const GlucoseRangeBounds(
+      lowMgdl: DisplayPreferences.defaultTargetLowMgdl,
+      highMgdl: DisplayPreferences.defaultTargetHighMgdl,
+    ),
     this.openRepository = openHealthRepository,
     this.transport,
   });
@@ -26,6 +31,7 @@ class AiSettingsPane extends StatefulWidget {
   final HttpAiTransport? transport;
   final List<CgmReading> recentReadings;
   final GlucoseUnit unit;
+  final GlucoseRangeBounds bounds;
 
   @override
   State<AiSettingsPane> createState() => _AiSettingsPaneState();
@@ -35,6 +41,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   AiSettingsStore get _store => widget.store;
   AiSettings _settings = const AiSettings();
   bool _hasKey = false;
+  bool _needsReentry = false;
   bool _loading = true;
   bool _loadFailed = false;
   bool _busy = false;
@@ -54,8 +61,10 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   Future<void> _load() async {
     final settings = _store.loadSettings();
     final bool hasKey;
+    final bool needsReentry;
     try {
       hasKey = await _store.hasApiKey();
+      needsReentry = !hasKey && await _store.hasStoredCredential();
     } catch (_) {
       if (mounted) setState(() => _loadFailed = true);
       return;
@@ -64,6 +73,10 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     setState(() {
       _settings = settings;
       _hasKey = hasKey;
+      _needsReentry = needsReentry;
+      if (needsReentry) {
+        _status = const _AiStatus(_AiStatusKind.providerChanged);
+      }
       _baseUrlController.text = settings.baseUrl;
       _modelController.text = settings.model;
       _loading = false;
@@ -78,7 +91,12 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     super.dispose();
   }
 
-  Future<bool> _confirmSession(Uri endpoint, {required bool send}) async {
+  Future<bool> _confirmProvider(
+    Uri endpoint,
+    AiSettings draft, {
+    required bool send,
+    required String referenceRange,
+  }) async {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -92,10 +110,18 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(endpoint.origin, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Text(l10n.aiSessionWarning),
+              Text(endpoint.path),
+              Text('${l10n.aiModel} · ${draft.model}'),
+              if (_store.sessionOnly) ...[
+                const SizedBox(height: 12),
+                Text(l10n.aiSessionWarning),
+              ],
               const SizedBox(height: 12),
               Text(send ? l10n.aiSendDetails : l10n.aiSessionLocal),
+              if (send) ...[
+                const SizedBox(height: 8),
+                Text('${l10n.referenceRange} · $referenceRange'),
+              ],
             ],
           ),
           actions: [
@@ -125,7 +151,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   }
 
   Future<void> _clearKey() async {
-    final hadKey = _hasKey;
+    final hadKey = _hasKey || _needsReentry;
     setState(() => _busy = true);
     _discardKeyDraft();
     try {
@@ -133,6 +159,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       if (!mounted) return;
       setState(() {
         _hasKey = false;
+        _needsReentry = false;
         if (_store.sessionOnly) _settings = _settings.copyWith(enabled: false);
         _status = hadKey ? const _AiStatus(_AiStatusKind.apiKeyRemoved) : null;
       });
@@ -158,50 +185,84 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     try {
       final Uri endpoint;
       try {
-        endpoint = _store.validateProvider(draft, key);
+        final beforeValidation = _store.revision;
+        endpoint = await _store.validateDraft(draft, key);
+        if (!mounted) return;
+        if (beforeValidation != _store.revision) {
+          _showStatus(_AiStatusKind.providerChanged);
+          return;
+        }
       } on AiGenerationException {
         _showStatus(_AiStatusKind.invalidProvider);
         return;
       } on FormatException {
         _showStatus(_AiStatusKind.invalidProvider);
         return;
+      } catch (_) {
+        _showStatus(_AiStatusKind.storageFailed);
+        return;
       }
-      if (_store.sessionOnly && draft.enabled) {
-        if (key.isEmpty && !_store.canReuseKey(draft)) {
-          _showStatus(
-            _hasKey ? _AiStatusKind.providerChanged : _AiStatusKind.needsKey,
-          );
-          return;
-        }
-        if (send &&
-            !GlucoseAnalytics.assessCoverage(
+      if (key.isEmpty &&
+          (_needsReentry || (_hasKey && !_store.canReuseKey(draft)))) {
+        _showStatus(_AiStatusKind.providerChanged);
+        return;
+      }
+      if (draft.enabled &&
+          key.isEmpty &&
+          !_hasKey &&
+          (_store.sessionOnly || send)) {
+        _showStatus(
+          _store.sessionOnly
+              ? _AiStatusKind.needsKey
+              : _AiStatusKind.addApiKeyBeforeTesting,
+        );
+        return;
+      }
+      final end = DateTime.now();
+      final unit = widget.unit;
+      final bounds = widget.bounds;
+      final readings = send
+          ? GlucoseSummary.eligibleReadings(
               widget.recentReadings,
-              AnalyticsTimeframe.last24h,
-            ).isSufficient) {
-          _showStatus(_AiStatusKind.missingCoverage);
+              windowStart: end.subtract(const Duration(hours: 24)),
+              windowEnd: end,
+            )
+          : const <CgmReading>[];
+      if (send &&
+          !GlucoseAnalytics.assessCoverage(
+            readings,
+            AnalyticsTimeframe.last24h,
+            now: end,
+          ).isSufficient) {
+        _showStatus(_AiStatusKind.missingCoverage);
+        return;
+      }
+      if (send || (_store.sessionOnly && draft.enabled && key.isNotEmpty)) {
+        final beforeConfirmation = _store.revision;
+        final accepted = await _confirmProvider(
+          endpoint,
+          draft,
+          send: send,
+          referenceRange: _referenceRange(bounds, unit),
+        );
+        if (!mounted) return;
+        _discardKeyDraft();
+        if (!accepted) return;
+        if (beforeConfirmation != _store.revision) {
+          _showStatus(_AiStatusKind.providerChanged);
           return;
-        }
-        if (send || key.isNotEmpty) {
-          final beforeConfirmation = _store.revision;
-          final accepted = await _confirmSession(endpoint, send: send);
-          if (!mounted) return;
-          _discardKeyDraft();
-          if (!accepted) return;
-          if (beforeConfirmation != _store.revision) {
-            _showStatus(_AiStatusKind.providerChanged);
-            return;
-          }
         }
       }
       final revision = await _store.saveSettings(draft, apiKey: key);
       if (!mounted || revision != _store.revision) return;
       // Also discard undo history when a blank draft reuses an existing key.
-      if (!_store.sessionOnly || (!send && key.isEmpty)) _discardKeyDraft();
+      if (!send && (!_store.sessionOnly || key.isEmpty)) _discardKeyDraft();
       final hasKey = await _store.hasApiKey();
       if (!mounted || revision != _store.revision) return;
       setState(() {
         _settings = _store.loadSettings();
         _hasKey = hasKey;
+        _needsReentry = false;
       });
       if (!send) {
         _showStatus(
@@ -212,7 +273,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       } else if (!_settings.enabled || !hasKey) {
         _showStatus(_AiStatusKind.addApiKeyBeforeTesting);
       } else {
-        await _generateNow(revision);
+        await _generateNow(revision, readings, unit, bounds, end);
       }
     } catch (_) {
       _showStatus(_AiStatusKind.saveFailed);
@@ -221,7 +282,13 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     }
   }
 
-  Future<void> _generateNow(int revision) async {
+  Future<void> _generateNow(
+    int revision,
+    List<CgmReading> readings,
+    GlucoseUnit unit,
+    GlucoseRangeBounds bounds,
+    DateTime end,
+  ) async {
     _showStatus(_AiStatusKind.generating);
     try {
       final repo = await widget.openRepository();
@@ -232,18 +299,20 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
           repository: repo,
           transport: widget.transport,
         );
-        final insight = await controller.generateRecentInsight(
-          readings: widget.recentReadings,
-          unit: widget.unit,
+        final service = await controller.buildInsightService();
+        if (!mounted || revision != _store.revision) return;
+        final result = await service.generateVerifiedSummary(
+          readings: readings,
+          windowStart: end.subtract(const Duration(hours: 24)),
+          windowEnd: end,
+          unit: unit,
+          bounds: bounds,
         );
-        if (!mounted) return;
+        if (!mounted || revision != _store.revision) return;
         setState(() {
-          _status = insight == null
+          _status = result == null
               ? const _AiStatus(_AiStatusKind.aiDisabledOrNoKey)
-              : _AiStatus(
-                  _AiStatusKind.generatedAndSaved,
-                  detail: insight.title,
-                );
+              : _AiStatus(_AiStatusKind.generatedAndSaved, summary: result);
         });
       } finally {
         await repo.close();
@@ -379,7 +448,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
                 icon: const Icon(Icons.science_outlined),
                 label: Text(l10n.testWithAggregates),
               ),
-              if (_hasKey)
+              if (_hasKey || _needsReentry)
                 TextButton(
                   onPressed: _busy ? null : _clearKey,
                   child: Text(l10n.removeKey),
@@ -397,6 +466,8 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
             style: theme.textTheme.bodyMedium,
           ),
         ),
+        if (_status!.summary case final summary?)
+          _SummaryEvidence(summary: summary),
       ],
     ];
     return ListView(
@@ -468,6 +539,60 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   }
 }
 
+String _referenceRange(GlucoseRangeBounds bounds, GlucoseUnit unit) {
+  final canonical = GlucoseSummary.referenceLabel(bounds);
+  if (unit == GlucoseUnit.mgdl) return canonical;
+  final display = DisplayPreferences(
+    unit: unit,
+    targetLowMgdl: bounds.lowMgdl,
+    targetHighMgdl: bounds.highMgdl,
+  );
+  return '${display.targetLabel} ${unit.label} ($canonical)';
+}
+
+class _SummaryEvidence extends StatelessWidget {
+  const _SummaryEvidence({required this.summary});
+
+  final AiSummaryResult summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    String label(AiSummaryMetric metric) => switch (metric) {
+      AiSummaryMetric.average => l10n.aiSummaryAverage,
+      AiSummaryMetric.range => l10n.aiSummaryRange,
+      AiSummaryMetric.spread => l10n.aiSummarySpread,
+      AiSummaryMetric.inRange => l10n.trendsReadingsInRange,
+    };
+    return Card(
+      margin: const EdgeInsets.only(top: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${l10n.referenceRange} · ${_referenceRange(summary.bounds, summary.unit)}',
+            ),
+            Text(
+              l10n.readingCount(summary.readingCount),
+              style: theme.textTheme.labelLarge,
+            ),
+            for (final entry in summary.highlights.entries) ...[
+              const SizedBox(height: 12),
+              Text(label(entry.key)),
+              Text(entry.value, style: theme.textTheme.titleMedium),
+            ],
+            const SizedBox(height: 12),
+            Text(l10n.aiSummaryDisclaimer, style: theme.textTheme.bodySmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ComingSoonBadge extends StatelessWidget {
   const _ComingSoonBadge();
 
@@ -510,10 +635,10 @@ enum _AiStatusKind {
 }
 
 class _AiStatus {
-  const _AiStatus(this.kind, {this.detail});
+  const _AiStatus(this.kind, {this.summary});
 
   final _AiStatusKind kind;
-  final String? detail;
+  final AiSummaryResult? summary;
 
   String text(BuildContext context) {
     final l10n = context.l10n;
@@ -530,7 +655,9 @@ class _AiStatus {
       _AiStatusKind.addApiKeyBeforeTesting => l10n.addApiKeyBeforeTesting,
       _AiStatusKind.generating => l10n.generatingAiInsight,
       _AiStatusKind.aiDisabledOrNoKey => l10n.aiDisabledOrNoKey,
-      _AiStatusKind.generatedAndSaved => l10n.generatedAndSaved(detail ?? ''),
+      _AiStatusKind.generatedAndSaved => l10n.generatedAndSaved(
+        l10n.aiSummaryTitle,
+      ),
       _AiStatusKind.couldNotGenerateAiInsight => l10n.couldNotGenerateAiInsight,
     };
   }

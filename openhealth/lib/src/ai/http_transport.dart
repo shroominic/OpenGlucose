@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cgm_core/cgm_core.dart';
 
@@ -58,14 +59,12 @@ class HttpAiTransport {
       httpRequest.add(utf8.encode(jsonEncode(body)));
 
       final response = await httpRequest.close().timeout(_timeout);
-      final responseBody = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(_timeout);
-
+      checkAuthorization();
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw AiGenerationException(_providerErrorMessage(response.statusCode));
       }
+      final responseBody = await _readResponse(response).timeout(_timeout);
+      checkAuthorization();
       // An untrusted provider may echo request headers. Never pass an
       // echoed credential to the local insight database or to error text.
       final String completion;
@@ -91,6 +90,19 @@ class HttpAiTransport {
 
   static String _providerErrorMessage(int statusCode) =>
       'Provider returned HTTP $statusCode.';
+
+  // Count the bytes supplied by HttpClient after decompression. Length
+  // headers alone cannot bound chunked or compressed responses.
+  static Future<String> _readResponse(Stream<List<int>> response) async {
+    final bytes = BytesBuilder();
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > 64 * 1024) {
+        throw const AiGenerationException('Invalid provider response.');
+      }
+      bytes.add(chunk);
+    }
+    return utf8.decode(bytes.takeBytes());
+  }
 
   /// Use the same destination for validation, confirmation and transport.
   static Uri resolveEndpoint(String baseUrl) {

@@ -34,7 +34,7 @@ class AiController {
     bool isAuthorized() => revision == _store.revision;
     final settings = _store.loadSettings();
     if (!settings.enabled) return const NullAiProvider();
-    final key = await _store.readApiKey();
+    final key = await _store.readApiKey(forProvider: settings);
     if (key == null || key.trim().isEmpty || !isAuthorized()) {
       return const NullAiProvider();
     }
@@ -58,8 +58,13 @@ class AiController {
   /// Builds an [InsightService] bound to the active provider and the local
   /// repository.
   Future<InsightService> buildInsightService() async {
+    final revision = _store.revision;
     final provider = await buildProvider();
-    return InsightService(repository: _repository, provider: provider);
+    return InsightService(
+      repository: _repository,
+      provider: provider,
+      isAuthorized: () => revision == _store.revision,
+    );
   }
 
   /// Generates an insight over the last [window] of [readings], returning the

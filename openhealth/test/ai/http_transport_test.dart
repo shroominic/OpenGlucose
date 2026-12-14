@@ -47,12 +47,15 @@ class _FakeRequest implements HttpClientRequest {
 }
 
 class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeResponse({required this.statusCode, required String body})
-    : _body = utf8.encode(body);
+  _FakeResponse({
+    required this.statusCode,
+    required String body,
+    Stream<List<int>>? stream,
+  }) : _body = stream ?? Stream.value(utf8.encode(body));
 
   @override
   final int statusCode;
-  final List<int> _body;
+  final Stream<List<int>> _body;
 
   @override
   StreamSubscription<List<int>> listen(
@@ -60,7 +63,7 @@ class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream<List<int>>.value(_body).listen(
+  }) => _body.listen(
     onData,
     onError: onError,
     onDone: onDone,
@@ -76,7 +79,12 @@ class _FakeClient implements HttpClient {
     required int statusCode,
     required String responseBody,
     this.onConnect,
-  }) : _response = _FakeResponse(statusCode: statusCode, body: responseBody);
+    Stream<List<int>>? stream,
+  }) : _response = _FakeResponse(
+         statusCode: statusCode,
+         body: responseBody,
+         stream: stream,
+       );
 
   final HttpClientResponse _response;
   final void Function()? onConnect;
@@ -111,12 +119,111 @@ Future<String> _sendWithClient(
   _FakeClient client,
   AiProviderConfig config, {
   bool Function()? isAuthorized,
+  Duration? timeout,
 }) => HttpOverrides.runZoned(
-  () => HttpAiTransport().call(_request, config, isAuthorized: isAuthorized),
+  () => HttpAiTransport(
+    timeout: timeout,
+  ).call(_request, config, isAuthorized: isAuthorized),
   createHttpClient: (_) => client,
 );
 
 void main() {
+  test('a chunked response stops at the decoded byte limit', () async {
+    for (final extra in [0, 1]) {
+      const completion = '{"choices":[{"text":"ok"}]}';
+      final bytes = utf8.encode(completion);
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: '',
+        stream: Stream.fromIterable([
+          bytes,
+          utf8.encode(' ' * (64 * 1024 - bytes.length + extra)),
+        ]),
+      );
+      final result = _sendWithClient(
+        client,
+        _config('https://api.example.com'),
+      );
+      if (extra == 0) {
+        expect(await result, 'ok');
+      } else {
+        await expectLater(
+          result,
+          throwsA(
+            isA<AiGenerationException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid provider response.',
+            ),
+          ),
+        );
+      }
+    }
+  });
+
+  test(
+    'error status skips the body and a stalled success times out safely',
+    () async {
+      for (final status in [HttpStatus.badGateway, HttpStatus.ok]) {
+        final pending = StreamController<List<int>>();
+        final client = _FakeClient(
+          statusCode: status,
+          responseBody: '',
+          stream: pending.stream,
+        );
+        await expectLater(
+          _sendWithClient(
+            client,
+            _config('https://api.example.com'),
+            timeout: const Duration(milliseconds: 50),
+          ),
+          throwsA(
+            isA<AiGenerationException>().having(
+              (e) => e.message,
+              'message',
+              status == HttpStatus.ok
+                  ? 'AI request timed out.'
+                  : 'Provider returned HTTP 502.',
+            ),
+          ),
+        );
+        if (status != HttpStatus.ok) expect(pending.hasListener, isFalse);
+        unawaited(pending.close());
+      }
+    },
+  );
+
+  test(
+    'revocation while reading the response discards the completion',
+    () async {
+      var allowed = true;
+      final stream = Stream.value(utf8.encode('{"choices":[{"text":"ok"}]}'))
+          .map((bytes) {
+            allowed = false;
+            return bytes;
+          });
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: '',
+        stream: stream,
+      );
+      await expectLater(
+        _sendWithClient(
+          client,
+          _config('https://api.example.com'),
+          isAuthorized: () => allowed,
+        ),
+        throwsA(
+          isA<AiGenerationException>().having(
+            (e) => e.message,
+            'message',
+            'AI settings changed.',
+          ),
+        ),
+      );
+    },
+  );
+
   test(
     'rejects endpoints that could expose credentials or cleartext data',
     () async {

@@ -107,6 +107,21 @@ last-verified release/date. A shared name, service UUID, or demo-driver result
 alone is not compatibility evidence. Protocol changes should remain tolerant
 of unknown data while failing safely on malformed or unauthenticated input.
 
+### Cloud summaries in 0.2.0
+
+The `cgm_core` 1.1.0 summary service requires a JSON array of two or three
+supported metric names from the provider. Existing method signatures and
+stored insights remain readable. Arbitrary prose could contain fabricated
+measurements or unsafe instructions, so the service rejects it immediately.
+See the [compatibility and safety note](architecture/ai-summary-evidence.md#compatibility-and-safety)
+for the migration example and review owner. The app uses the selected
+dashboard range. Library callers that omit bounds retain 70–180 mg/dL.
+
+Mobile keys from older versions have no trusted destination. Re-enter the
+key to bind it to the selected endpoint and authentication scheme. Losing
+or modifying provider preferences cannot redirect a stored credential.
+The Mac preview continues to use only a temporary key.
+
 ### Dashboard data in 0.2.0
 
 The dashboard adds two independent, optional stores. The versioned

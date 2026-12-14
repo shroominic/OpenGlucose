@@ -118,8 +118,8 @@ enum AiAuthScheme {
 
 /// Thrown when an [AiProvider] cannot produce a completion.
 ///
-/// Wraps the underlying cause so callers (e.g. the insight service) can fail
-/// gracefully — log it, surface a message, and crucially *not crash*.
+/// Keep diagnostics generic. A transport cause may include a credential,
+/// private input or provider content. Never log or display it.
 class AiGenerationException implements Exception {
   const AiGenerationException(this.message, {this.cause});
 
@@ -127,9 +127,7 @@ class AiGenerationException implements Exception {
   final Object? cause;
 
   @override
-  String toString() => cause == null
-      ? 'AiGenerationException: $message'
-      : 'AiGenerationException: $message (cause: $cause)';
+  String toString() => 'AiGenerationException: $message';
 }
 
 /// The core abstraction every AI backend implements.

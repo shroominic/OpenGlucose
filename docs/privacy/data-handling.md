@@ -68,8 +68,8 @@ The local health SQLite store can retain platform-owned import identities,
 source application/package, source name/device, recording method, revision, and
 deletion tombstones for deterministic reconciliation. These are restricted
 health metadata. They are not included in the current archive export, default
-timeline/UI, analytics, or production logs. Native HealthKit/Health Connect
-reading and incremental sync are not implemented by this storage contract.
+timeline, analytics or production logs. The foreground chart readers do
+not supply these identifiers to the repository.
 
 Display-only preferences may remain in platform preferences. In an actual web
 build, `PreferencesHealthStateStore` delegates to `shared_preferences`, whose
@@ -295,22 +295,33 @@ URL, model and authentication scheme can persist in preferences. On Mac,
 session key. Closing the window leaves the app running. Cloud AI starts
 off on the next launch.
 
-Saving provider settings makes no request. On Mac, **Test with aggregates**
-requires confirmation of the destination before sending. The app checks
+On iPhone and Android the app stores a key with its resolved destination
+and authentication scheme in secure storage. A key saved by an older
+version must be entered again. The app does not infer its destination
+from display preferences. **Remove key** also clears the old credential.
+
+Saving provider settings makes no request. On every supported platform,
+**Test with aggregates** requires confirmation of the destination, model
+and reference limits before each send. The app checks
 for sufficient glucose coverage and sends the key in an authentication
 header to the selected HTTPS provider. It rejects redirects, credentials
 in URLs, query parameters and fragments.
 
 The prompt covers 24 hours. It contains the reading count, unit, mean,
 minimum, maximum, standard deviation and percentages below, within and
-above 70–180 mg/dL. This interval is fixed independently of the dashboard
-range. Event counts for meals, exercise and notes and any carbohydrate
-total come from the separate AI database. The request excludes individual
+above the selected dashboard range. The provider receives both reference
+limits in mg/dL. New profiles use 70–120 mg/dL. Event counts for meals,
+exercise and notes and any carbohydrate total come from the separate AI
+database. The request excludes individual
 readings, note text, Log entries and records from Apple Health or Health
 Connect.
 
-The app saves generated insights to the local AI database. Removing a key
-does not delete prior insights, revoke the provider credential or withdraw
+The provider can choose two or three statistics from a fixed set. The app
+rejects other output, including prose and provider-supplied values. It saves
+the locally computed summary, limits, model and time window in the separate
+AI database. See the [summary contract](../architecture/ai-summary-evidence.md).
+Removing a key does not delete prior insights, revoke the provider
+credential or withdraw
 data already sent. Provider retention terms apply. Before public distribution,
 the prompt, model and policy still require representative medical and dosing
 adversarial evaluation and an accountable privacy and safety owner.

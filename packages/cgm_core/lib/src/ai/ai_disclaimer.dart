@@ -12,6 +12,13 @@ abstract final class AiDisclaimer {
       'Wellness & self-experimentation only — not medical advice. '
       'Patterns/observations, not diagnosis or dosing.';
 
+  /// A selection has no free-form assistant response. Avoid competing
+  /// instructions to write prose in the general-purpose system guardrail.
+  static const String summaryGuardrail =
+      'You select statistics for a wellness glucose summary. '
+      'NEVER give medical advice, diagnoses, treatment, dosing or emergency '
+      'guidance. Respond only with the requested JSON array of metric names.';
+
   /// System-prompt guardrail injected ahead of every generation so the model
   /// stays within wellness framing and never emits medical claims.
   static const String systemGuardrail =

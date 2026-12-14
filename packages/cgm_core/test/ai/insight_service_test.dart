@@ -7,7 +7,8 @@ class _FakeProvider implements AiProvider {
 
   bool enabled;
   String? model = 'fake-model';
-  String response = 'You might notice steadier mornings.';
+  String response = '["average","range"]';
+  void Function()? onGenerate;
   Object? error;
   AiRequest? lastRequest;
   int calls = 0;
@@ -22,6 +23,7 @@ class _FakeProvider implements AiProvider {
   Future<String> generate(AiRequest request) async {
     calls++;
     lastRequest = request;
+    onGenerate?.call();
     if (error != null) {
       throw error is AiGenerationException
           ? error! as AiGenerationException
@@ -45,6 +47,53 @@ List<CgmReading> _synthReadings(DateTime start, int n) {
 
 void main() {
   group('GlucoseSummary', () {
+    test('only unambiguous final samples and manual events are eligible', () {
+      final start = DateTime.utc(2026, 6, 1);
+      final end = start.add(const Duration(days: 1));
+      final readings = _synthReadings(start, 10);
+      final samples = [
+        readings.first,
+        readings.first.copyWith(recordedAt: start.toLocal()),
+        readings[1],
+        readings[1].copyWith(valueMgdl: 333),
+        readings[1],
+        readings[2].copyWith(valueMgdl: double.nan),
+        readings[3].copyWith(valueMgdl: double.infinity),
+        readings[4].copyWith(valueMgdl: 0),
+        readings[5].copyWith(isDisplayProvisional: true),
+        readings[6].copyWith(source: CgmRecordSource.raw),
+        readings[7].copyWith(source: CgmRecordSource.calibration),
+        readings[8].copyWith(recordedAt: end),
+        readings[9].copyWith(
+          recordedAt: start.subtract(const Duration(microseconds: 1)),
+        ),
+        const CgmReading(valueMgdl: 123, source: CgmRecordSource.vendor),
+      ];
+      final meal = HealthEvent(
+        id: 'fixture',
+        timestamp: start,
+        type: HealthEventType.meal,
+        payload: const MealPayload(carbsGrams: 42),
+      );
+      for (final list in [samples, samples.reversed.toList()]) {
+        final summary = GlucoseSummary.fromData(
+          windowStart: start,
+          windowEnd: end,
+          readings: list,
+          events: [
+            meal,
+            meal.copyWith(timestamp: end),
+            meal.copyWith(source: DataSource.appleHealth),
+            meal.copyWith(source: DataSource.healthConnect),
+          ],
+        );
+        expect(summary.readingCount, 1);
+        expect(summary.average, 90);
+        expect(summary.mealCount, 1);
+        expect(summary.totalCarbsGrams, 42);
+      }
+    });
+
     test('computes aggregates and event counts', () {
       final start = DateTime.utc(2026, 6, 1, 8);
       final readings = _synthReadings(start, 24); // 2h of 5-min readings
@@ -104,7 +153,8 @@ void main() {
       );
       final prompt = InsightService.buildPrompt(summary);
       expect(prompt, contains('Average glucose'));
-      expect(prompt, contains('Time in 70'));
+      expect(prompt, contains('Readings in 70'));
+      expect(prompt, contains('ONLY a JSON array'));
       expect(prompt, contains('No medical advice'));
       expect(prompt, isNot(contains('Estimated A1c')));
     });
@@ -154,7 +204,10 @@ void main() {
       expect(insight.model, 'fake-model');
       expect(insight.tags, contains(AiDisclaimer.tag));
       expect(insight.body, contains(AiDisclaimer.short));
-      expect(insight.body, contains('steadier mornings'));
+      expect(insight.body, contains('Average glucose: 125 mg/dL'));
+      expect(insight.body, contains('Lowest to highest: 90–160 mg/dL'));
+      expect(insight.tags, contains('summary-selection-v1'));
+      expect(insight.body, isNot(contains(provider.response)));
 
       // Persisted and queryable.
       final stored = await repo.queryInsights();
@@ -162,35 +215,224 @@ void main() {
       expect(stored.single.id, 'fixed-id');
     });
 
-    test('pulls journal events from the repo into the summary', () async {
-      await repo.upsertEvent(
-        HealthEvent(
-          id: 'meal-in',
-          timestamp: start.add(const Duration(minutes: 15)),
-          type: HealthEventType.meal,
-          payload: const MealPayload(carbsGrams: 60),
-        ),
-      );
-      // An event outside the window must be ignored.
-      await repo.upsertEvent(
-        HealthEvent(
-          id: 'meal-out',
-          timestamp: end.add(const Duration(hours: 5)),
-          type: HealthEventType.meal,
-        ),
-      );
+    test(
+      'only manual event totals from the AI repository enter the prompt',
+      () async {
+        await repo.upsertEvent(
+          HealthEvent(
+            id: 'meal-in',
+            timestamp: start.add(const Duration(minutes: 15)),
+            type: HealthEventType.meal,
+            payload: const MealPayload(
+              carbsGrams: 60,
+              description: 'private text',
+            ),
+          ),
+        );
+        for (final source in [
+          DataSource.appleHealth,
+          DataSource.healthConnect,
+        ]) {
+          await repo.upsertEvent(
+            HealthEvent(
+              id: source.name,
+              timestamp: start,
+              type: HealthEventType.meal,
+              source: source,
+              payload: const MealPayload(
+                carbsGrams: 167,
+                description: 'private text',
+              ),
+            ),
+          );
+        }
+        // An event outside the window must be ignored.
+        await repo.upsertEvent(
+          HealthEvent(
+            id: 'meal-out',
+            timestamp: end.add(const Duration(hours: 5)),
+            type: HealthEventType.meal,
+          ),
+        );
 
+        final provider = _FakeProvider();
+        final service = InsightService(repository: repo, provider: provider);
+        await service.generateSummaryInsight(
+          readings: _synthReadings(start, 145),
+          windowStart: start,
+          windowEnd: end,
+        );
+
+        final userMsg = provider.lastRequest!.messages.last.content;
+        expect(userMsg, contains('1 meals'));
+        expect(userMsg, contains('60g carbs'));
+        expect(userMsg, isNot(contains('private text')));
+        expect(userMsg, isNot(contains('2026-')));
+        expect(userMsg, isNot(contains('meal-in')));
+      },
+    );
+
+    test(
+      'returns only local evidence with the requested units and order',
+      () async {
+        final provider = _FakeProvider()
+          ..response = '["range", "spread", "inRange"]';
+        final result =
+            await InsightService(
+              repository: repo,
+              provider: provider,
+            ).generateVerifiedSummary(
+              readings: _synthReadings(start, 145),
+              windowStart: start,
+              windowEnd: end,
+              unit: GlucoseUnit.mmolL,
+            );
+        expect(result!.readingCount, 145);
+        expect(result.highlights.keys, [
+          AiSummaryMetric.range,
+          AiSummaryMetric.spread,
+          AiSummaryMetric.inRange,
+        ]);
+        expect(result.highlights[AiSummaryMetric.range], '5.0–8.9 mmol/L');
+        expect(result.highlights[AiSummaryMetric.spread], '1.3 mmol/L');
+        expect(result.highlights[AiSummaryMetric.inRange], '100.0%');
+        expect(result.insight.body, contains('Reference range: 70–180 mg/dL'));
+        expect(
+          provider.lastRequest!.messages.last.content,
+          contains('5.0–8.9 mmol/L'),
+        );
+        expect(() => result.highlights.clear(), throwsUnsupportedError);
+        expect((await repo.queryInsights()).single.body, result.insight.body);
+      },
+    );
+
+    test(
+      'custom reference bounds drive the prompt, distribution and result',
+      () async {
+        final provider = _FakeProvider()..response = '["average","inRange"]';
+        final service = InsightService(repository: repo, provider: provider);
+        const bounds = GlucoseRangeBounds(lowMgdl: 90, highMgdl: 120);
+        final result = await service.generateVerifiedSummary(
+          readings: _synthReadings(start, 152),
+          windowStart: start,
+          windowEnd: end,
+          bounds: bounds,
+        );
+        expect(result!.bounds, bounds);
+        expect(result.highlights[AiSummaryMetric.inRange], '50.0%');
+        expect(result.insight.body, contains('Reference range: 90–120 mg/dL'));
+        final prompt = provider.lastRequest!.messages.last.content;
+        expect(
+          prompt,
+          contains(
+            'Readings in 90–120 mg/dL range: 50.0% (below 0.0%, above 50.0%)',
+          ),
+        );
+        expect(prompt, isNot(contains('70–180')));
+        expect(
+          GlucoseSummary.referenceLabel(
+            GlucoseRangeBounds(lowMgdl: 4.8 * 18, highMgdl: 7.2 * 18),
+          ),
+          '86.4–129.6 mg/dL',
+        );
+      },
+    );
+
+    test('invalid bounds fail before dispatch', () async {
       final provider = _FakeProvider();
       final service = InsightService(repository: repo, provider: provider);
-      await service.generateSummaryInsight(
-        readings: _synthReadings(start, 145),
-        windowStart: start,
-        windowEnd: end,
+      await expectLater(
+        service.generateVerifiedSummary(
+          readings: _synthReadings(start, 152),
+          windowStart: start,
+          windowEnd: end,
+          bounds: const GlucoseRangeBounds(highMgdl: double.infinity),
+        ),
+        throwsA(isA<AiGenerationException>()),
       );
+      expect(provider.calls, 0);
+      expect(await repo.queryInsights(), isEmpty);
+    });
 
-      final userMsg = provider.lastRequest!.messages.last.content;
-      expect(userMsg, contains('1 meals'));
-      expect(userMsg, contains('60g carbs'));
+    test(
+      'rejects fabricated values, prose, extra fields, unknown or repeated metrics',
+      () async {
+        final provider = _FakeProvider();
+        final service = InsightService(repository: repo, provider: provider);
+        for (final completion in [
+          '',
+          'Unverified prose',
+          'take insulin',
+          '请服药',
+          'invalid JSON',
+          '["range"]',
+          '["average","average"]',
+          '["spread","dose"]',
+          '["average",200]',
+          '["range",null]',
+          '["range",{"spread":42}]',
+          '{"metrics":["range","spread"],"message":"unverified"}',
+          '["range","spread","inRange","average"]',
+          '["range","spread"] extra',
+          '[${' ' * 257}"average","spread"]',
+        ]) {
+          provider.response = completion;
+          await expectLater(
+            service.generateSummaryInsight(
+              readings: _synthReadings(start, 145),
+              windowStart: start,
+              windowEnd: end,
+            ),
+            throwsA(
+              isA<AiGenerationException>()
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    'Invalid summary selection.',
+                  )
+                  .having((e) => e.cause, 'cause', isNull),
+            ),
+          );
+        }
+        expect(await repo.queryInsights(), isEmpty);
+      },
+    );
+
+    test('revoking during generation discards a valid selection', () async {
+      var approved = true;
+      final provider = _FakeProvider()..onGenerate = () => approved = false;
+      final service = InsightService(
+        repository: repo,
+        provider: provider,
+        isAuthorized: () => approved,
+      );
+      await expectLater(
+        service.generateSummaryInsight(
+          readings: _synthReadings(start, 145),
+          windowStart: start,
+          windowEnd: end,
+        ),
+        throwsA(isA<AiGenerationException>()),
+      );
+      expect(provider.calls, 1);
+      expect(await repo.queryInsights(), isEmpty);
+    });
+
+    test('provisional history cannot satisfy the coverage gate', () async {
+      final provider = _FakeProvider();
+      final service = InsightService(repository: repo, provider: provider);
+      final readings = _synthReadings(start, 145);
+      readings.last = readings.last.copyWith(isDisplayProvisional: true);
+      await expectLater(
+        service.generateSummaryInsight(
+          readings: readings,
+          windowStart: start,
+          windowEnd: end,
+        ),
+        throwsA(isA<AiGenerationException>()),
+      );
+      expect(provider.calls, 0);
+      expect(await repo.queryInsights(), isEmpty);
     });
 
     test('disabled provider returns null and does no I/O', () async {

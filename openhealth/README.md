@@ -160,12 +160,14 @@ See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
 and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
 for limits on availability, data access and retention.
 
-### Optional cloud AI on Mac
+### Optional cloud AI
 
 Open **Settings → AI & models → Custom cloud provider** in the main app.
-The Mac preview keeps your API key in memory until you remove it, disable
-cloud AI, or quit the app. Closing the window keeps the app running.
-Check the HTTPS provider address before confirming **Test with aggregates**.
+On iPhone and Android, re-enter a key from an older version to bind it
+to your provider. The Mac preview keeps your API key in memory until you
+remove it, disable cloud AI or quit. Closing the window keeps the app running.
+Before each **Test with aggregates** request, check the destination, model
+and range. The provider selects statistics. The app computes their values.
 See [what the provider receives](../docs/privacy/data-handling.md#ai).
 
 ## Driver selection

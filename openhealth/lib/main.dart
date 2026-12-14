@@ -6,6 +6,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/ai/ai_settings_pane.dart';
 import 'package:openglucose/src/ai/ai_settings_store.dart';
+import 'package:openglucose/src/ai/ai_summary_readings.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
@@ -1715,12 +1716,13 @@ class _SettingsOverview extends StatelessWidget {
           title: l10n.aiAndModels,
           builder: (_) => AiSettingsPane(
             store: aiStore,
-            recentReadings: trendReadings(
+            recentReadings: aiSummaryReadings(
               controller.allHistoricalReadings,
               controller.displayPreferences,
               DateTime.now(),
             ),
             unit: controller.displayPreferences.unit,
+            bounds: controller.displayPreferences.targetRange,
           ),
         ),
         privacy,
