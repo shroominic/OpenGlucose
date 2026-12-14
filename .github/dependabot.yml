@@ -67,6 +67,17 @@ updates:
     labels:
       - dependencies
 
+  - package-ecosystem: pub
+    directory: /packages/cgm_cbio
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:45"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+
   - package-ecosystem: gradle
     directory: /openhealth/android
     schedule:

@@ -21,6 +21,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - Register Bluetooth sensor drivers through one scanner. The app routes each
   connection and its saved history by driver. Only AiDEX/LinX is enabled.
   New drivers can specify a sensor profile, lifetime, warm-up and cadence.
+- Document [sensor support](docs/supported-sensors.md). Add an offline
+  GS1 package for testing synthetic frames without connecting to a device.
 - Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
 - Use a sidebar on Mac and iPad. Keep the chart window selected when
   the sidebar collapses to icons.
@@ -62,6 +64,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- Declare approximate location alongside fine location on Android.
+  The app makes no additional location request.
 - Show one progress indicator during sensor sync and keep the chart
   period selector visible at the default Mac window size.
 - Keep saved sensor histories on upgrade, sensor replacement and reconnect

@@ -74,6 +74,19 @@ service. The Kotlin 2.4.21 pin comes from the 0.1.8 base. Revert the app
 composition, local package versions, generated lock and notice rows together
 if withdrawing the registry. Preserve the restricted history directory.
 
+The unpublished MIT-licensed `cgm_cbio` 0.0.1 package is isolated from
+the app. It uses the same local `cgm_core` and `cgm_ble` contracts and
+existing Dart test and lint tools. Its library lockfile stays untracked.
+It adds no native component, runtime connection, credential or persistent
+state. Remove the package and its workspace and Dependabot entries to
+withdraw it. No app lockfile or data migration is needed.
+
+The Android manifest now declares approximate location alongside the
+existing fine location permission to satisfy Android's paired declaration
+rule. The app adds no location collection, background location permission
+or new runtime request. Reverting that declaration restores the
+`CoarseFineLocation` lint error.
+
 ## Android chart access in 0.2.0
 
 The Android adapter uses the existing Health Connect client directly to

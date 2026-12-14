@@ -20,12 +20,15 @@ an AiDEX/LinX protocol driver.
 | [`packages/cgm_core/`](packages/cgm_core/)               | Sensor-neutral readings, capabilities, snapshots, and session contracts | Dart    |
 | [`packages/cgm_ble/`](packages/cgm_ble/)                 | Platform-neutral BLE transport interfaces                               | Dart    |
 | [`packages/cgm_aidex/`](packages/cgm_aidex/)             | AiDEX/LinX protocol, session, history, calibration, and diagnostics     | Dart    |
+| [`packages/cgm_cbio/`](packages/cgm_cbio/)               | Offline GS1 discovery and frame tests with synthetic inputs            | Dart    |
 | [`packages/cgm_ble_flutter/`](packages/cgm_ble_flutter/) | `flutter_blue_plus` adapter for the BLE contracts                       | Flutter |
 
 The package dependency direction and extension rules are documented in the
 [architecture overview](docs/architecture/README.md). Mobile builds use the
 real BLE-backed driver. Web and widget tests use a deterministic demo driver;
-the web build is not evidence of hardware compatibility.
+the web build is not evidence of hardware compatibility. See the
+[sensor support guide](docs/supported-sensors.md) for enabled drivers,
+platform requirements and the limits of experimental work.
 
 ## Development
 

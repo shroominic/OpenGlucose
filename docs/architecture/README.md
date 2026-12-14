@@ -46,6 +46,12 @@ explicit unsafe administration. It depends only on the domain and BLE
 contracts. New sensor vendors should be separate drivers rather than conditionals
 inside this package.
 
+### `packages/cgm_cbio`
+
+The [offline GS1 package](../../packages/cgm_cbio/README.md) uses only
+`cgm_core` and `cgm_ble`. Its synthetic tests cover candidate matching and
+frame parsing. It has no transport. The app does not depend on it.
+
 ### `packages/cgm_ble_flutter`
 
 Translates the `cgm_ble` contracts to `flutter_blue_plus`. It owns adapter and

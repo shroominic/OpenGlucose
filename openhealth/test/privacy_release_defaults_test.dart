@@ -31,6 +31,23 @@ void main() {
       expect(modernRules, contains('<device-transfer>'));
     });
 
+    test('Android BLE scanning declares paired foreground location access', () {
+      final manifest = _read('android/app/src/main/AndroidManifest.xml');
+      for (final accuracy in ['FINE', 'COARSE']) {
+        expect(
+          manifest,
+          contains(
+            '<uses-permission android:name="android.permission.ACCESS_'
+            '${accuracy}_LOCATION" />',
+          ),
+        );
+      }
+      expect(
+        manifest,
+        isNot(contains('android.permission.ACCESS_BACKGROUND_LOCATION')),
+      );
+    });
+
     test('Android release permits explicit HTTPS integrations', () {
       final manifest = _read('android/app/src/main/AndroidManifest.xml');
       expect(
