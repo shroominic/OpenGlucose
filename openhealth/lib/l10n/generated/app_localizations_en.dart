@@ -970,7 +970,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get timeframeAll => 'ALL';
+  String get timeframeAll => 'All';
 
   @override
   String chartMinute(int minute) {

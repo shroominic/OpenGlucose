@@ -1,5 +1,6 @@
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
@@ -646,18 +647,112 @@ void main() {
   );
 
   testWidgets(
+    'all available periods share a row and retain the selected range',
+    (tester) async {
+      final readings = [_sample(7 * 1440), _sample(0)];
+      await tester.pumpWidget(_app(readings: readings, width: 480));
+      final controls = find.byType(GlanceSegments<int>);
+      expect(find.byType(MenuAnchor), findsNothing);
+      for (final label in ['3h', '6h', '12h', '24h', '3d', '7d', 'All']) {
+        final button = find.descendant(
+          of: controls,
+          matching: find.text(label),
+        );
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getCenter(button).dy, tester.getCenter(controls).dy);
+      }
+      await tester.tap(find.text('7d'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<GlanceSegments<int>>(controls).selected, 7 * 1440);
+      // A partial sync must not leave the chart with no visible selection.
+      await tester.pumpWidget(_app(readings: [_sample(0)], width: 480));
+      expect(find.text('7d'), findsOneWidget);
+      expect(find.text('3d'), findsNothing);
+      await tester.tap(find.text('6h'));
+      await tester.pumpAndSettle();
+      expect(find.text('7d'), findsNothing);
+      expect(find.text('All'), findsNothing);
+    },
+  );
+
+  testWidgets('narrow charts keep the active overflow range inside the row', (
+    tester,
+  ) async {
+    final readings = [_sample(8 * 1440), _sample(30), _sample(0)];
+    final controls = find.byType(GlanceSegments<int>);
+    await tester.pumpWidget(_app(readings: readings, width: 240));
+    final more = find.bySemanticsLabel('More time ranges');
+    expect(more.hitTestable(), findsOneWidget);
+    final bounds = tester.getRect(controls);
+    expect(bounds.contains(tester.getCenter(more)), isTrue);
+    expect(tester.getSize(more).shortestSide, greaterThanOrEqualTo(44));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('3 days'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+    await tester.tap(find.text('7 days'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('7 days, More time ranges'), findsOneWidget);
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(tester.getRect(controls), bounds);
+    expect(bounds.contains(tester.getCenter(find.text('7d'))), isTrue);
+    await tester.tap(find.text('7d'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    await tester.tap(find.text('7d'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.text('7d').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(_app(readings: readings, width: 480));
+    expect(find.byType(MenuAnchor), findsNothing);
+    expect(tester.widget<GlanceSegments<int>>(controls).selected, 7 * 1440);
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<GlanceSegments<int>>(controls).selected, 1440);
+  });
+
+  testWidgets('large Chinese text keeps all ranges reachable in a single row', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        readings: [_sample(7 * 1440), _sample(0)],
+        width: 272,
+        locale: const Locale('zh'),
+        scale: 2,
+      ),
+    );
+    final more = find.bySemanticsLabel(RegExp('更多时间范围'));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7 天'));
+    await tester.pumpAndSettle();
+    expect(find.text('7天').hitTestable(), findsOneWidget);
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(GlanceSegments<int>)).height,
+      lessThan(75),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
     'an empty latest window can open older data without claiming freshness',
     (tester) async {
       await tester.pumpWidget(
         _app(readings: [_sample(60 * 48), _sample(60 * 47)]),
       );
       expect(find.text('No readings in this period'), findsOneWidget);
-      await tester.tap(find.byTooltip('More time ranges'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('ALL'));
+      expect(find.byType(MenuAnchor), findsNothing);
+      await tester.tap(find.text('All'));
       await tester.pumpAndSettle();
       expect(find.text('No readings in this period'), findsNothing);
-      expect(find.text('ALL'), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
     },
   );
 }

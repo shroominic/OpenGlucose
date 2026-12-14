@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Brand neutrals are shared across the app. Accent hues communicate state or
@@ -133,21 +135,56 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
     required this.values,
     required this.selected,
     required this.onChanged,
+    this.overflowLabel,
+    this.describe,
   });
   final Map<T, String> values;
   final T selected;
   final ValueChanged<T> onChanged;
 
+  /// When supplied, keep one row and put excess choices in its last segment.
+  final String? overflowLabel;
+  final String Function(T value)? describe;
+
+  int _slotCount(BuildContext context, double available) {
+    if (overflowLabel == null || !available.isFinite) return values.length;
+    // Lay out all short labels in one pass, in the selected weight.
+    final labels = TextPainter(
+      text: TextSpan(
+        text: values.values.join('\n'),
+        style: Theme.of(context).textTheme.labelLarge!.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final minimum = math.max(44, labels.width.ceil() + 2);
+    var slots = (available ~/ minimum).clamp(1, values.length);
+    if (slots < values.length) {
+      // Leave room for the chevron on a selected menu option, even at
+      // accessibility text sizes. Never shrink the user's text.
+      final index = values.keys.toList().indexOf(selected);
+      if (index >= slots - 1) {
+        final selectedWidth = labels.computeLineMetrics()[index].width;
+        slots = (available ~/ (selectedWidth + 18)).clamp(1, slots);
+      }
+    }
+    labels.dispose();
+    return slots;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return LayoutBuilder(
       builder: (context, box) {
+        final available = math.max<double>(0, box.maxWidth - 6);
+        final slots = _slotCount(context, available);
         final width = box.hasBoundedWidth
-            ? (box.maxWidth - 6) / values.length
+            ? math.max<double>(44, available / slots)
             : null;
+        final visible = slots == values.length ? slots : slots - 1;
         return Material(
           color: Color(dark ? 0xFF191C22 : 0xFFF1F2F4),
           borderRadius: BorderRadius.circular(15),
@@ -155,54 +192,145 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
             padding: const EdgeInsets.all(3),
             child: Wrap(
               children: [
-                for (final entry in values.entries)
+                for (final entry in values.entries.take(visible))
                   SizedBox(
-                    width: width?.clamp(44.0, double.infinity),
-                    child: Semantics(
-                      selected: entry.key == selected,
-                      button: true,
-                      inMutuallyExclusiveGroup: true,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => onChanged(entry.key),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 140),
-                          constraints: const BoxConstraints(
-                            minHeight: 44,
-                            minWidth: 44,
-                          ),
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            color: entry.key == selected
-                                ? Color(dark ? 0xFF343941 : 0xFFFFFFFF)
-                                : Colors.transparent,
-                          ),
-                          child: Text(
-                            entry.value,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: entry.key == selected
-                                  ? scheme.onSurface
-                                  : scheme.onSurfaceVariant,
-                              fontWeight: entry.key == selected
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
+                    width: width,
+                    child: _segment(
+                      context,
+                      active: entry.key == selected,
+                      onTap: () => onChanged(entry.key),
+                      child: Text(
+                        entry.value,
+                        semanticsLabel: describe?.call(entry.key),
                       ),
                     ),
+                  ),
+                if (visible < values.length)
+                  SizedBox(
+                    width: width,
+                    child: _menu(context, values.keys.skip(visible), available),
                   ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _menu(BuildContext context, Iterable<T> options, double available) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = options.contains(selected);
+    final menuWidth = math.min(
+      available,
+      60 + 7 * MediaQuery.textScalerOf(context).scale(14),
+    );
+    String label(T value) => describe?.call(value) ?? values[value]!;
+    return MenuAnchor(
+      alignmentOffset: Offset(-menuWidth, 10),
+      crossAxisUnconstrained: false,
+      consumeOutsideTap: true,
+      style: MenuStyle(
+        alignment: AlignmentDirectional.bottomEnd,
+        fixedSize: WidgetStatePropertyAll(Size.fromWidth(menuWidth)),
+        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerLow),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+        ),
+      ),
+      menuChildren: [
+        for (final value in options)
+          Semantics(
+            selected: value == selected,
+            child: MenuItemButton(
+              autofocus: value == (active ? selected : options.first),
+              onPressed: () => onChanged(value),
+              trailingIcon: value == selected
+                  ? const Icon(Icons.check_rounded, size: 18)
+                  : const SizedBox(width: 18),
+              child: Text(label(value)),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => PopScope(
+        canPop: !controller.isOpen,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped && controller.isOpen) controller.close();
+        },
+        child: _segment(
+          context,
+          active: active,
+          expanded: controller.isOpen,
+          onTap: controller.isOpen ? controller.close : controller.open,
+          child: Semantics(
+            label: active
+                ? '${label(selected)}, $overflowLabel'
+                : overflowLabel,
+            excludeSemantics: true,
+            child: active
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(values[selected]!)),
+                      const Icon(Icons.expand_more, size: 16),
+                    ],
+                  )
+                : const Icon(Icons.more_horiz_rounded, size: 20),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _segment(
+    BuildContext context, {
+    required bool active,
+    required VoidCallback onTap,
+    required Widget child,
+    bool? expanded,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final color = active ? scheme.onSurface : scheme.onSurfaceVariant;
+    return Semantics(
+      selected: active,
+      button: true,
+      expanded: expanded,
+      inMutuallyExclusiveGroup: expanded == null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(
+            horizontal: overflowLabel == null ? 6 : 1,
+            vertical: 7,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: active
+                ? Color(dark ? 0xFF343941 : 0xFFFFFFFF)
+                : Colors.transparent,
+          ),
+          child: DefaultTextStyle(
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelLarge!.copyWith(
+              color: color,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            ),
+            child: IconTheme.merge(
+              data: IconThemeData(color: color),
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

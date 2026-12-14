@@ -1715,7 +1715,7 @@ abstract class AppLocalizations {
   /// No description provided for @timeframeAll.
   ///
   /// In en, this message translates to:
-  /// **'ALL'**
+  /// **'All'**
   String get timeframeAll;
 
   /// No description provided for @chartMinute.

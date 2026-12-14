@@ -48,6 +48,9 @@ below use an iOS layout without the system status bar.
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
   old. A hollow dot indicates a muted or provisional endpoint.
+- Choose a time range below the chart. Longer ranges appear as history
+  becomes available. If the row is full, select **…** for more ranges.
+  The last button shows your selection. Tap it again to change the range.
 - The chart and Trends start with a **70–120 mg/dL** reference range
   (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
   **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.

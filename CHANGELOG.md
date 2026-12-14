@@ -46,6 +46,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Changed
 
+- Show available time ranges in one row below the Now chart. On narrow
+  screens, the last button opens the remaining ranges and shows your choice.
 - Updated the archive package to 4.5.2 for ZIP compatibility fixes in
   spreadsheet exports.
 

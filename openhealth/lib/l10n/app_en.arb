@@ -422,7 +422,7 @@
       }
     }
   },
-  "timeframeAll": "ALL",
+  "timeframeAll": "All",
   "chartMinute": "Minute {minute}",
   "@chartMinute": {
     "placeholders": {

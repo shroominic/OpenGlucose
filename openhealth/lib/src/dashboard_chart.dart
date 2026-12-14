@@ -108,56 +108,38 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 
   Widget _controls(ChartSeries series) {
     final l10n = context.l10n;
-    final extra = {
-      if (series.historyMinutes >= 3 * 1440)
-        3 * 1440: l10n.timeframeDaysShort(3),
-      if (series.historyMinutes >= 7 * 1440)
-        7 * 1440: l10n.timeframeDaysShort(7),
-      0: l10n.timeframeAll,
-    };
-    final hours = {
+    const day = Duration.minutesPerDay;
+    final periods = {
       for (final hour in DesignPreferences.windows)
         hour * 60: hour == 24 && !widget.compact
             ? l10n.timeframeDaysShort(1)
             : l10n.timeframeHoursShort(hour),
+      for (final days in [3, 7])
+        if (series.historyMinutes >= days * day || _minutes == days * day)
+          days * day: l10n.timeframeDaysShort(days),
+      if (!widget.compact || series.historyMinutes > day || _minutes == 0)
+        0: l10n.timeframeAll,
     };
     if (!widget.compact) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: GlanceSegments<int>(
-          values: {...hours, ...extra},
+          values: periods,
           selected: _minutes,
           onChanged: _setWindow,
         ),
       );
     }
-    final longRange = extra.containsKey(_minutes);
-    return Row(
-      children: [
-        Expanded(
-          child: GlanceSegments<int>(
-            values: hours,
-            selected: _minutes,
-            onChanged: _setWindow,
-          ),
-        ),
-        if (series.historyMinutes > 1440 || longRange)
-          PopupMenuButton<int>(
-            tooltip: l10n.chartMorePeriods,
-            initialValue: longRange ? _minutes : null,
-            onSelected: _setWindow,
-            icon: longRange
-                ? Text(
-                    extra[_minutes]!,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  )
-                : const Icon(Icons.more_horiz_rounded),
-            itemBuilder: (context) => [
-              for (final entry in extra.entries)
-                PopupMenuItem(value: entry.key, child: Text(entry.value)),
-            ],
-          ),
-      ],
+    return GlanceSegments<int>(
+      values: periods,
+      selected: _minutes,
+      onChanged: _setWindow,
+      overflowLabel: l10n.chartMorePeriods,
+      describe: (minutes) => switch (minutes) {
+        0 => l10n.timeframeAll,
+        > day => l10n.durationDays('${minutes ~/ day}'),
+        _ => l10n.durationHours(minutes ~/ 60),
+      },
     );
   }
 
