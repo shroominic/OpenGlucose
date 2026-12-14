@@ -10,7 +10,7 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
-## [0.2.0] - Release candidate
+## [0.2.0] - In development
 
 ### Added
 
@@ -63,6 +63,12 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Changed
 
+- Confirm every optional cloud summary. The provider sees the configured
+  limits and aggregates and can only select statistics calculated locally.
+  Re-enter older mobile keys to bind them to the provider and authentication
+  scheme. See [privacy and data handling](docs/privacy/data-handling.md#ai).
+- Format staged Dart files in the correct package. Verify automatic internal
+  TestFlight group membership when checking the intended audience.
 - Show available time ranges in one row below the Now chart. On narrow
   screens, the last button opens the remaining ranges and shows your choice.
 - Updated the archive package to 4.5.2 for ZIP compatibility fixes in
