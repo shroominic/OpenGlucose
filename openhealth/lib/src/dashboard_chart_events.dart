@@ -10,8 +10,10 @@ import 'dashboard_chart_series.dart';
 import 'health_chart_presentation.dart';
 import 'journal/journal_event.dart';
 
-/// Shared by the badge hit targets and trace painter. A clustered badge
-/// represents several times, so it must never imply a single glucose value.
+typedef ChartEventBand = ({Rect rect, Color color});
+
+/// Activity bands and bars use the same clock as the trace. Only badge hit
+/// targets can move or group when events are close together.
 class ChartEventLayout {
   ChartEventLayout({
     required ChartSeries series,
@@ -26,9 +28,8 @@ class ChartEventLayout {
       final left = x(math.max(start, series.start));
       final right = x(math.min(end, series.end));
       // Point events and intervals attach at the start. For an interval
-      // already underway, only its visible end can anchor a guide.
-      // An hourly quantity describes a whole bucket, never one glucose
-      // reading. Center its badge without drawing a duration or dotted guide.
+      // already underway, use its visible end. Center the badge for a full
+      // window or hourly aggregate without implying a single reading.
       final bucket = event is HealthChartEvent && event.kind.isHourly;
       final anchor = bucket
           ? null
@@ -39,7 +40,7 @@ class ChartEventLayout {
           : null;
       final center = anchor == null ? (left + right) / 2 : x(anchor);
       final duration = event is! HealthChartEvent || event.kind.isPeriod;
-      _spans.add(_Span(event, left, duration ? right : left, center, anchor));
+      _spans.add(_Span(event, left, duration ? right : left, center));
     }
     _spans.sort((a, b) => a.center.compareTo(b.center));
     for (final span in _spans) {
@@ -72,20 +73,29 @@ class ChartEventLayout {
         _groups.values.last.add(span);
       }
     }
-    for (final entry in _groups.entries) {
-      if (entry.value.length != 1) continue;
-      final time = entry.value.single.anchor;
-      if (time == null) continue;
-      final index = series.eventSample(time);
-      if (index == null) continue;
-      guides.add((x: entry.key, index: index));
-    }
   }
 
   static const target = 44.0;
   final _spans = <_Span>[];
   final _groups = <double, List<_Span>>{};
-  final guides = <({double x, int index})>[];
+
+  List<ChartEventBand> bands(
+    BuildContext context,
+    Rect plot, {
+    required bool colors,
+  }) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return [
+      for (final span in _spans)
+        if (span.right > span.left)
+          (
+            rect: Rect.fromLTRB(span.left, plot.top, span.right, plot.bottom),
+            color: colors
+                ? journalEventColor(context, span.event) ?? muted
+                : muted,
+          ),
+    ];
+  }
 
   static bool inWindow(HealthEvent event, ChartSeries series) {
     final start = event.timestamp.microsecondsSinceEpoch;
@@ -112,7 +122,7 @@ class DashboardChartEvents extends StatelessWidget {
   final bool colors;
   final ValueChanged<List<HealthEvent>> onTap;
 
-  static const height = 56.0;
+  static const height = 52.0;
   static const double _target = ChartEventLayout.target;
 
   @override
@@ -125,21 +135,24 @@ class DashboardChartEvents extends StatelessWidget {
     for (final span
         in spans.where((s) => s.right > s.left).toList()
           ..sort((a, b) => a.left.compareTo(b.left))) {
-      final lane = lanes[0] <= span.left || lanes[0] <= lanes[1] ? 0 : 1;
+      final preferred = span.event.type == HealthEventType.exercise ? 1 : 0;
+      final lane =
+          lanes[preferred] <= span.left ||
+              lanes[preferred] <= lanes[1 - preferred]
+          ? preferred
+          : 1 - preferred;
       lanes[lane] = span.right;
       final color = colors ? journalEventColor(context, span.event) : null;
       tracks.add(
         Positioned(
           key: ValueKey(('chart-period', span.event.id)),
-          top: _target + 1 + lane * 6,
+          top: lane * 4.0,
           left: span.left,
           width: span.right - span.left,
           height: 3,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: (color ?? scheme.onSurfaceVariant).withValues(
-                alpha: .75,
-              ),
+              color: color ?? scheme.onSurfaceVariant,
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -168,7 +181,7 @@ class DashboardChartEvents extends StatelessWidget {
         for (final entry in groups.entries)
           Positioned(
             left: entry.key - _target / 2,
-            top: 0,
+            top: height - _target,
             width: _target,
             height: _target,
             child: _marker(context, entry.value),
@@ -180,10 +193,12 @@ class DashboardChartEvents extends StatelessWidget {
   Widget _marker(BuildContext context, List<_Span> group) {
     final scheme = Theme.of(context).colorScheme;
     final first = group.first;
-    final color = colors && group.length == 1
-        ? journalEventColor(context, first.event)
-        : null;
     final event = first.event;
+    final food = event.type == HealthEventType.meal;
+    final color = colors && group.length == 1 && !food
+        ? journalEventColor(context, event)
+        : null;
+    final neutral = Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, .42)!;
     final time = DateFormat.MMMd(
       Localizations.localeOf(context).languageCode,
     ).add_Hm();
@@ -204,13 +219,14 @@ class DashboardChartEvents extends StatelessWidget {
       onPressed: () => onTap([for (final span in group) span.event]),
       padding: EdgeInsets.zero,
       icon: CircleAvatar(
-        radius: 16,
-        foregroundColor: color ?? scheme.onSurfaceVariant,
-        backgroundColor:
-            color?.withValues(alpha: .14) ?? scheme.surfaceContainer,
+        radius: 15,
+        foregroundColor: color ?? neutral,
+        backgroundColor: (color ?? scheme.onSurface).withValues(
+          alpha: color == null ? .09 : .11,
+        ),
         child: Icon(
           group.length == 1 ? journalEventIcon(event) : Icons.layers_outlined,
-          size: 18,
+          size: 17,
         ),
       ),
     );
@@ -218,11 +234,10 @@ class DashboardChartEvents extends StatelessWidget {
 }
 
 class _Span {
-  const _Span(this.event, this.left, this.right, this.center, this.anchor);
+  const _Span(this.event, this.left, this.right, this.center);
 
   final HealthEvent event;
   final double left;
   final double right;
   final double center;
-  final int? anchor;
 }

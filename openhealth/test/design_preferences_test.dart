@@ -193,7 +193,7 @@ void main() {
       SwitchListTile option(String label) => tester.widget<SwitchListTile>(
         find.widgetWithText(SwitchListTile, label),
       );
-      await _tap(tester, 'Shade target range');
+      await _tap(tester, 'Shade reference range');
       expect(option('Glucose status colors').value, isTrue);
       await _tap(tester, 'Glucose status colors');
       expect(option('Show events on chart').value, isTrue);

@@ -29,8 +29,12 @@ shows only icons. Phones keep their tabs at the bottom.
 | --- | --- |
 | ![Now with sidebar and time controls](../docs/images/glance-mac.png) | ![A single progress ring during sync](../docs/images/glance-sync.png) |
 
+| Mac Settings | Reference range |
+| --- | --- |
+| ![Appearance, sensor, display and app options](../docs/images/glance-settings.png) | ![Units, reference limits and chart style](../docs/images/glance-display.png) |
+
 These Flutter renders use synthetic readings and events. The phone views
-below use a 393 × 852 point iOS layout without the system status bar.
+below use an iOS layout without the system status bar.
 
 | Now in light mode | Now in dark mode | Design |
 | --- | --- | --- |
@@ -44,14 +48,15 @@ below use a 393 × 852 point iOS layout without the system status bar.
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
   old. A hollow dot indicates a muted or provisional endpoint.
+- The chart and Trends start with a **70–120 mg/dL** reference range
+  (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
+  **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.
+  **Use default** resets only the limits. Tap **Save settings** to apply them.
 - Select **Add event** or **+** to log an event at the selected time or the
-  current time. Check dates and times for sleep or exercise. Blue and violet bars show
-  the part of each activity inside the chart window. Copper icons mark
-  meals and coffee.
-- Tap an icon above the chart or a duration bar for details. A dotted line
-  points to the nearest recorded reading at the event start, or at the end
-  if the start is offscreen. Groups, gaps and provisional data have no
-  line. Open **Log** to edit an entry or confirm its deletion.
+  current time. Check dates and times for sleep or exercise. Vertical bands
+  and matching bars show the part of each activity in the chart window.
+- Tap an icon below the trace or a duration bar for details. Tap a group
+  to select an event. Open **Log** to edit an entry or confirm its deletion.
 - Use **Trends** for 24 hours, 7 days or 14 days. The range percentage counts
   eligible readings, so periods with more readings carry more weight. Gaps
   contribute no readings. The profile groups readings into half hours. In
@@ -59,11 +64,11 @@ below use a 393 × 852 point iOS layout without the system status bar.
   **Details** for coverage, metrics and the weekly recap. A dash means there
   is insufficient coverage.
 - In **Settings → Design**, choose System (default), Light or Dark. Change
-  the text size, initial chart window, target shading, status colors, event
+  the text size, initial chart window, range shading, status colors, event
   visibility and event colors. Icons and times remain available with colors
   off. **Reset design** preserves glucose units, target limits and records.
-  The gear in the sample dashboard opens Design directly. Appearance changes
-  persist, while sample readings and events stay in memory.
+  The sample dashboard keeps changes to the unit, reference range and chart
+  style in memory with the sample readings. Appearance changes persist.
 
 ### Show health records on the chart
 
@@ -179,7 +184,9 @@ retry, start a new search. The previous search cannot add late results.
 
 After a temporary link failure, the app waits 3, 6, 12 and 24 seconds
 between retries. On a phone, use **Try again** after the last attempt.
-The Mac menu bar continues checking for a saved sensor every five minutes.
+Click the Mac menu-bar item for a compact panel. Choose **Open OpenGlucose**
+to show the full window. Mac Settings hides Apple Health and AI.
+The Mac app continues checking for a saved sensor every five minutes.
 Pairing or permission errors need user action. Keep the existing selection
 and wait for a new sensor reading. The chart can already show saved history
 while the main value is unavailable.

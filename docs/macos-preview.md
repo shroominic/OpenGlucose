@@ -67,7 +67,7 @@ or notarization. Do not disable system security or remove quarantine attributes.
 The 0.1.7 release decision applies only to build 31. Future public packages
 require Developer ID signing and notarization or a new release decision.
 
-The custom cloud AI pane is unavailable because this ad-hoc-signed app
+Settings hides Apple Health and AI on Mac. This ad-hoc-signed app
 cannot carry the Keychain access-group capability required by the locked
 secure-storage plugin. Do not paste an API key into the app. A future
 signed Mac target must add and runtime-test that capability before enabling the
@@ -98,8 +98,9 @@ compatibility notice and keeps both actions.
 
 ### Use the menu bar
 
-While OpenGlucose runs, click its menu-bar item to bring the window back,
-including after closing or minimizing it. Choose **OpenGlucose > Quit OpenGlucose** or press **Command-Q** to quit.
+Click the menu-bar item to show a compact panel. Click outside it to
+dismiss it. Choose **Open OpenGlucose** to show the full window, including
+after closing or minimizing it. Choose **Quit** or press **Command-Q** to quit.
 
 The item shows a current sensor reading in the selected unit on your unlocked
 desktop. Anyone viewing that display or a screen share can see it. The number

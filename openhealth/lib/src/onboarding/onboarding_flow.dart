@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
@@ -36,10 +37,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final PageController _pageController = PageController();
 
   // Target range, held in mg/dL (canonical). Picker edits in the chosen unit.
-  RangeValues _rangeMgdl = const RangeValues(
-    OnboardingStore.defaultTargetLowMgdl,
-    OnboardingStore.defaultTargetHighMgdl,
+  late final _initialRangeMgdl = RangeValues(
+    widget.store.targetLowMgdl,
+    widget.store.targetHighMgdl,
   );
+  RangeValues? _editedRangeMgdl;
 
   int _page = 0;
   bool _finishing = false;
@@ -70,10 +72,22 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       return;
     }
     setState(() => _finishing = true);
-    await widget.store.complete(
-      targetLowMgdl: targetRange ? _rangeMgdl.start : null,
-      targetHighMgdl: targetRange ? _rangeMgdl.end : null,
-    );
+    try {
+      await widget.store.complete(
+        targetLowMgdl: targetRange ? _editedRangeMgdl?.start : null,
+        targetHighMgdl: targetRange ? _editedRangeMgdl?.end : null,
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _finishing = false);
+      final message = targetRange && _editedRangeMgdl != null
+          ? context.l10n.displaySaveError
+          : context.l10n.macosWelcomeSaveFailed;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -101,8 +115,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   _HowItWorksStep(),
                   _TargetRangeStep(
                     unit: widget.unit,
-                    rangeMgdl: _rangeMgdl,
-                    onChanged: (value) => setState(() => _rangeMgdl = value),
+                    initialRange: _initialRangeMgdl,
+                    rangeMgdl: _editedRangeMgdl ?? _initialRangeMgdl,
+                    onChanged: (value) =>
+                        setState(() => _editedRangeMgdl = value),
                   ),
                   _ConnectStep(),
                 ],
@@ -445,11 +461,13 @@ class _HowItWorksStep extends StatelessWidget {
 class _TargetRangeStep extends StatelessWidget {
   const _TargetRangeStep({
     required this.unit,
+    required this.initialRange,
     required this.rangeMgdl,
     required this.onChanged,
   });
 
   final GlucoseUnit unit;
+  final RangeValues initialRange;
   final RangeValues rangeMgdl;
   final ValueChanged<RangeValues> onChanged;
 
@@ -469,7 +487,12 @@ class _TargetRangeStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final divisions = ((_maxMgdl - _minMgdl) / _stepMgdl).round();
+    // Settings accepts saved ranges beyond the first-run slider's bounds.
+    final min = math.min(_minMgdl, initialRange.start);
+    final max = math.max(_maxMgdl, initialRange.end);
+    final divisions = min == _minMgdl && max == _maxMgdl
+        ? ((_maxMgdl - _minMgdl) / _stepMgdl).round()
+        : null;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 12, 28, 12),
       child: Column(
@@ -566,8 +589,8 @@ class _TargetRangeStep extends StatelessWidget {
                 RangeSlider(
                   key: const ValueKey<String>('onboardingRangeSlider'),
                   values: rangeMgdl,
-                  min: _minMgdl,
-                  max: _maxMgdl,
+                  min: min,
+                  max: max,
                   divisions: divisions,
                   activeColor: theme.colorScheme.primary,
                   inactiveColor: theme.colorScheme.primary.withValues(

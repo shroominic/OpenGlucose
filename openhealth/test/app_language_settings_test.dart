@@ -68,6 +68,7 @@ void main() {
       expect(languageController.preference, AppLanguagePreference.english);
       expect(languageController.resolvedLanguage, AppLanguage.english);
       expect(preferences.getString('openHealth.appLanguage'), 'en');
+      expect(find.text('Language'), findsOneWidget);
       expect(find.text('App language'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());

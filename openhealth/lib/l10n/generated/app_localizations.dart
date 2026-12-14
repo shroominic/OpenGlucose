@@ -359,7 +359,7 @@ abstract class AppLocalizations {
   /// No description provided for @displaySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Units, target range, and chart style'**
+  /// **'Units, reference range and chart style'**
   String get displaySubtitle;
 
   /// No description provided for @appleHealthSubtitle.
@@ -641,19 +641,19 @@ abstract class AppLocalizations {
   /// No description provided for @targetRangeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Set your target range'**
+  /// **'Set your reference range'**
   String get targetRangeTitle;
 
   /// No description provided for @targetRangeBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose the range you want to stay within. You can change this any time in settings.'**
+  /// **'The chart and Trends use this range. You can change it any time in Settings.'**
   String get targetRangeBody;
 
   /// No description provided for @targetRangeHint.
   ///
   /// In en, this message translates to:
-  /// **'Most people start with 70–180 mg/dL (about 3.9–10 mmol/L).'**
+  /// **'The default display range is 70–120 mg/dL (3.9–6.7 mmol/L).'**
   String get targetRangeHint;
 
   /// No description provided for @readyTitle.
@@ -965,7 +965,7 @@ abstract class AppLocalizations {
   /// No description provided for @targetRangeInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter an increasing target glucose range.'**
+  /// **'Enter two positive limits. The upper limit must be higher than the lower limit.'**
   String get targetRangeInvalid;
 
   /// No description provided for @line.
@@ -1441,6 +1441,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A local-first, open-source wellness app for viewing your own glucose data. OpenGlucose is not a medical device and does not provide diagnosis or treatment advice.'**
   String get aboutAppDescription;
+
+  /// No description provided for @referenceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference range'**
+  String get referenceRange;
+
+  /// No description provided for @referenceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower limit'**
+  String get referenceLow;
+
+  /// No description provided for @referenceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Upper limit'**
+  String get referenceHigh;
+
+  /// No description provided for @referenceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get referenceReset;
+
+  /// No description provided for @displaySaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save display settings. Try again.'**
+  String get displaySaveError;
+
+  /// No description provided for @sampleDisplayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to units, range and chart style apply only to this sample.'**
+  String get sampleDisplayNote;
 
   /// No description provided for @displaySettings.
   ///
@@ -2995,18 +3031,6 @@ abstract class AppLocalizations {
   /// **'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.'**
   String get macosTransportPreviewDescription;
 
-  /// No description provided for @aiUnavailableInMacosPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'AI unavailable on Mac'**
-  String get aiUnavailableInMacosPreview;
-
-  /// No description provided for @macosPreviewAiUnavailableDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.'**
-  String get macosPreviewAiUnavailableDescription;
-
   /// No description provided for @messageWarmupTitle.
   ///
   /// In en, this message translates to:
@@ -3304,7 +3328,7 @@ abstract class AppLocalizations {
   /// No description provided for @glanceRangeBand.
   ///
   /// In en, this message translates to:
-  /// **'Shade target range'**
+  /// **'Shade reference range'**
   String get glanceRangeBand;
 
   /// No description provided for @glanceRangeColors.

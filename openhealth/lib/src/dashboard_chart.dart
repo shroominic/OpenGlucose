@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import 'app_localizations_extension.dart';
 import 'dashboard_chart_events.dart';
+import 'dashboard_chart_scale.dart';
 import 'dashboard_chart_series.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
@@ -191,9 +192,6 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     final locale = Localizations.localeOf(context).languageCode;
     final preferences = widget.preferences;
     final unit = preferences.unit;
-    final decimals = unit == GlucoseUnit.mgdl ? 0 : 1;
-    final low = unit.convertFromMgdl(preferences.targetLowMgdl);
-    final high = unit.convertFromMgdl(preferences.targetHighMgdl);
     final points = series.samples;
     final last = points.lastOrNull?.reading.recordedAt;
     final muted =
@@ -225,7 +223,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     String description(ChartSample sample) {
       final timestamp = sample.reading.recordedAt;
       return [
-        '${sample.value.toStringAsFixed(decimals)} ${unit.label}',
+        '${preferences.formatDisplayValue(sample.value)} ${unit.label}',
         if (sample.reading.isDisplayProvisional) l10n.chartProvisional,
         if (timestamp != null)
           date.format(timestamp.toLocal())
@@ -237,17 +235,21 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        final labelHeight = scaler.scale(textStyle.fontSize!) * 1.5;
+        final timeLabelHeight = scaler.scale(textStyle.fontSize!) * 1.5;
         final right = math.max(33, scaler.scale(29) + 6);
         final eventHeight = showEvents ? DashboardChartEvents.height : 0.0;
+        final available = size.height - timeLabelHeight - eventHeight - 4;
+        // Both limits remain legible when the event strip and large text
+        // have to share a short window. Fit the labels before they overlap.
+        final labelHeight = math.min(
+          timeLabelHeight,
+          math.max<double>(1, (available - 3) / 2),
+        );
         final plot = Rect.fromLTWH(
           5,
-          8 + eventHeight,
+          labelHeight / 2,
           math.max(1, size.width - right - 5),
-          math.max(
-            1,
-            size.height - 24 - labelHeight - eventHeight,
-          ),
+          math.max(1, available - (showEvents ? labelHeight / 2 : labelHeight)),
         );
         final layout = showEvents
             ? ChartEventLayout(
@@ -256,16 +258,19 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                 events: widget.events,
               )
             : null;
-        final paints = _ChartPainter(
+        final scale = DashboardChartScale(
           plot: plot,
-          guides: layout?.guides ?? const [],
+          samples: points,
+          preferences: preferences,
+          labelHeight: labelHeight,
+        );
+        final paints = _ChartPainter(
+          scale: scale,
+          bands:
+              layout?.bands(context, plot, colors: widget.eventColors) ??
+              const [],
           series: series,
-          low: low,
-          high: high,
-          decimals: decimals,
           scheme: scheme,
-          labelStyle: textStyle,
-          textScaler: scaler,
           selectedIndex: index,
           style: preferences.chartStyle,
           muted: muted,
@@ -304,6 +309,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final current = index >= 0 ? index : points.length - 1;
         final slider = Semantics(
           label: l10n.glucoseHistory,
+          hint:
+              '${l10n.referenceRange} ${preferences.targetLabel} ${unit.label}',
           slider: points.length > 1,
           value: widget.selectedGap != null
               ? l10n.chartMissingReading
@@ -346,8 +353,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               top: 0,
               height: plot.bottom + 6,
               child: points.isEmpty
-                  ? Padding(
-                      padding: EdgeInsets.only(top: eventHeight),
+                  ? CustomPaint(
+                      painter: paints,
                       child: Center(
                         child: Text(
                           l10n.chartNoReadings,
@@ -357,11 +364,31 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                     )
                   : slider,
             ),
+            if (points.isNotEmpty)
+              for (final tick in scale.ticks)
+                Positioned(
+                  right: 0,
+                  width: right - 7,
+                  top: tick.labelY - labelHeight / 2,
+                  height: labelHeight,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          preferences.formatReferenceValue(tick.value),
+                          style: textStyle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             if (layout != null)
               Positioned(
                 left: 0,
                 right: 0,
-                top: 0,
+                top: plot.bottom,
                 height: eventHeight,
                 child: DashboardChartEvents(
                   plot: plot,
@@ -454,15 +481,10 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
-    required this.plot,
-    required this.guides,
+    required this.scale,
+    required this.bands,
     required this.series,
-    required this.low,
-    required this.high,
-    required this.decimals,
     required this.scheme,
-    required this.labelStyle,
-    required this.textScaler,
     required this.selectedIndex,
     required this.style,
     required this.muted,
@@ -471,15 +493,10 @@ class _ChartPainter extends CustomPainter {
     required this.highColor,
   });
 
-  final Rect plot;
-  final List<({double x, int index})> guides;
+  final DashboardChartScale scale;
+  final List<ChartEventBand> bands;
   final ChartSeries series;
-  final double low;
-  final double high;
-  final int decimals;
   final ColorScheme scheme;
-  final TextStyle labelStyle;
-  final TextScaler textScaler;
   final int selectedIndex;
   final ChartStyle style;
   final bool muted;
@@ -490,47 +507,25 @@ class _ChartPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final samples = series.samples;
-    if (samples.isEmpty) return;
-    var minValue = low;
-    var maxValue = high;
-    for (final sample in samples) {
-      minValue = math.min(sample.value, minValue);
-      maxValue = math.max(sample.value, maxValue);
+    final plot = scale.plot;
+    for (final band in bands) {
+      canvas.drawRect(
+        band.rect,
+        Paint()..color = band.color.withValues(alpha: .075),
+      );
     }
-    final padding = (maxValue - minValue) * .15;
-    double y(double value) =>
-        plot.top +
-        plot.height *
-            (maxValue + padding - value) /
-            (maxValue - minValue + 2 * padding);
+    if (samples.isEmpty) return;
+    final low = scale.low;
+    final high = scale.high;
+    final y = scale.y;
     final top = y(high);
     final bottom = y(low);
-    if (showRangeBand) {
-      canvas.drawRect(
-        Rect.fromLTRB(plot.left, top, plot.right, bottom),
-        Paint()..color = scheme.surfaceContainer,
-      );
-    }
-    for (final limit in [high, low]) {
-      final dy = y(limit);
-      canvas.drawLine(
-        Offset(plot.left, dy),
-        Offset(plot.right, dy),
-        Paint()
-          ..color = scheme.outlineVariant
-          ..strokeWidth = .8,
-      );
-      final text = TextPainter(
-        text: TextSpan(
-          text: limit.toStringAsFixed(decimals),
-          style: labelStyle,
-        ),
-        textDirection: TextDirection.ltr,
-        textScaler: textScaler,
-      )..layout();
-      text.paint(canvas, Offset(size.width - text.width, dy - text.height / 2));
-      text.dispose();
-    }
+    paintChartReferenceRange(
+      canvas,
+      Rect.fromLTRB(plot.left, top, plot.right, bottom),
+      scheme: scheme,
+      showBand: showRangeBand,
+    );
     final points = [
       for (final sample in samples)
         Offset(
@@ -548,27 +543,33 @@ class _ChartPainter extends CustomPainter {
     bool joined(int i) =>
         i > 0 &&
         samples[i].position - samples[i - 1].position <= series.maxStep;
-    // Draw behind the glucose trace, never across the rest of the plot.
-    // Only the short shoulder below the badge shifts to the sample's x.
-    final guidePaint = Paint()
-      ..color = scheme.onSurfaceVariant.withValues(alpha: .58)
-      ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    for (final guide in guides) {
-      if (guide.index == selectedIndex) continue;
-      final point = points[guide.index];
-      const start = ChartEventLayout.target - 2;
-      for (var dy = start; dy < point.dy - 7; dy += 5) {
-        final t = ((dy - start) / (plot.top - start)).clamp(0.0, 1.0);
-        final dx = guide.x + (point.dx - guide.x) * t;
-        canvas.drawLine(Offset(dx, dy), Offset(dx, dy + 1.5), guidePaint);
-      }
-    }
     final paint = Paint()..strokeCap = StrokeCap.round;
     if (style == ChartStyle.line) {
       final path = Path();
       Path? provisional;
       Path? previousPath;
+
+      // A monotone cubic passes through every observation without adding
+      // peaks or dips. Don't use a neighbour across a gap or quality change.
+      double slope(int i) {
+        final delta = points[i] - points[i - 1];
+        return delta.dx > 0 ? delta.dy / delta.dx : 0;
+      }
+
+      double tangent(int i, double current) {
+        if (i == 0 ||
+            i == points.length - 1 ||
+            !joined(i) ||
+            !joined(i + 1) ||
+            samples[i - 1].reading.isDisplayProvisional ||
+            samples[i + 1].reading.isDisplayProvisional) {
+          return current;
+        }
+        final a = slope(i);
+        final b = slope(i + 1);
+        return a * b <= 0 ? 0 : 2 * a * b / (a + b);
+      }
+
       for (var i = 0; i < points.length; i++) {
         final p = points[i];
         if (!joined(i)) {
@@ -588,13 +589,34 @@ class _ChartPainter extends CustomPainter {
         if (segment != previousPath) {
           segment.moveTo(points[i - 1].dx, points[i - 1].dy);
         }
-        segment.lineTo(p.dx, p.dy);
+        final start = points[i - 1];
+        final dx = p.dx - start.dx;
+        // Preserve the exact linear crossing of each range limit. At dense
+        // zoom levels retain all original vertices instead of adding curves.
+        bool crosses(double y) => (start.dy - y) * (p.dy - y) < 0;
+        if (segment == provisional ||
+            dx < 3 ||
+            crosses(top) ||
+            crosses(bottom)) {
+          segment.lineTo(p.dx, p.dy);
+        } else {
+          final m = slope(i);
+          final third = dx / 3;
+          segment.cubicTo(
+            start.dx + third,
+            start.dy + third * tangent(i - 1, m),
+            p.dx - third,
+            p.dy - third * tangent(i, m),
+            p.dx,
+            p.dy,
+          );
+        }
         previousPath = segment;
       }
       paint
         ..color = muted ? scheme.onSurfaceVariant : scheme.onSurface
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.7
+        ..strokeWidth = 3
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, paint);
       // Clip the same path at the actual threshold crossings. Coloring an
@@ -607,10 +629,10 @@ class _ChartPainter extends CustomPainter {
         canvas.restore();
       }
 
-      if (maxValue > high) {
+      if (scale.above) {
         accent(Rect.fromLTRB(0, 0, size.width, top), highColor);
       }
-      if (minValue < low) {
+      if (scale.below) {
         accent(Rect.fromLTRB(0, bottom, size.width, size.height), lowColor);
       }
       if (provisional != null) {
@@ -633,24 +655,12 @@ class _ChartPainter extends CustomPainter {
       }
       if (i == points.length - 1) {
         final provisional = samples[i].reading.isDisplayProvisional;
-        canvas.drawCircle(point, 5.2, paint..color = scheme.surface);
-        canvas.drawCircle(point, 4, paint..color = color(i));
+        canvas.drawCircle(point, 6.4, paint..color = scheme.surface);
+        canvas.drawCircle(point, 4.5, paint..color = color(i));
         if (provisional || muted) {
           canvas.drawCircle(point, 2.4, paint..color = scheme.surface);
         }
       }
-    }
-    // Keep the selection ring and endpoint distinct from event markers.
-    for (final guide in guides) {
-      final i = guide.index;
-      final point = points[i];
-      // On a dense chart even different samples can share the same pixel.
-      if (i == selectedIndex || (point - points.last).distance < 11) continue;
-      final background = showRangeBand && point.dy >= top && point.dy <= bottom
-          ? scheme.surfaceContainer
-          : scheme.surface;
-      canvas.drawCircle(point, 5.5, paint..color = background);
-      canvas.drawCircle(point, 3.4, paint..color = color(i));
     }
     if (selectedIndex >= 0) {
       final point = points[selectedIndex];
@@ -668,17 +678,13 @@ class _ChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ChartPainter oldDelegate) =>
       oldDelegate.series != series ||
-      oldDelegate.guides != guides ||
-      oldDelegate.plot != plot ||
+      oldDelegate.bands != bands ||
+      oldDelegate.scale != scale ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.scheme != scheme ||
       oldDelegate.muted != muted ||
       oldDelegate.style != style ||
       oldDelegate.showRangeBand != showRangeBand ||
       oldDelegate.highColor != highColor ||
-      oldDelegate.lowColor != lowColor ||
-      oldDelegate.low != low ||
-      oldDelegate.high != high ||
-      oldDelegate.labelStyle != labelStyle ||
-      oldDelegate.textScaler != textScaler;
+      oldDelegate.lowColor != lowColor;
 }

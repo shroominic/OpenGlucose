@@ -64,19 +64,6 @@ void main() {
     expect(find.textContaining('Move sensor action'), findsOneWidget);
   });
 
-  testWidgets('unavailable AI pane does not request an API key', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _localizedApp(const Scaffold(body: MacosPreviewUnavailableAiPane())),
-    );
-
-    expect(find.text('AI unavailable on Mac'), findsOneWidget);
-    expect(find.textContaining('Cloud AI remains disabled'), findsOneWidget);
-    expect(find.textContaining('Do not paste a key'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-  });
-
   testWidgets('renders macOS safety limits in Simplified Chinese', (
     tester,
   ) async {

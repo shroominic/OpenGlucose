@@ -77,7 +77,7 @@ void main() {
     final documentation = _read('../docs/macos-preview.md');
 
     expect(app, contains('macosSecureStorageDisabled'));
-    expect(app, contains('MacosPreviewUnavailableAiPane'));
+    expect(app, contains('if (!macosSecureStorageDisabled)'));
     expect(documentation, contains('Do not paste an API key'));
   });
 }

@@ -142,7 +142,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorArchiveSubtitle => '以往传感器会话和导出';
 
   @override
-  String get displaySubtitle => '单位、目标范围和图表样式';
+  String get displaySubtitle => '单位、参考范围和图表样式';
 
   @override
   String get appleHealthSubtitle => '睡眠、饮食、体能训练与葡萄糖导出';
@@ -290,13 +290,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readingEveryMinuteBody => '读数的更新频率取决于传感器。';
 
   @override
-  String get targetRangeTitle => '设置目标范围';
+  String get targetRangeTitle => '设置参考范围';
 
   @override
-  String get targetRangeBody => '选择你希望保持的范围。你随时可以在设置中更改。';
+  String get targetRangeBody => '图表和趋势使用此范围。你随时可以在设置中更改。';
 
   @override
-  String get targetRangeHint => '大多数人从 70–180 mg/dL（约 3.9–10 mmol/L）开始。';
+  String get targetRangeHint => '默认显示范围为 70–120 mg/dL（3.9–6.7 mmol/L）。';
 
   @override
   String get readyTitle => '已准备就绪';
@@ -469,7 +469,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get targetHigh => '目标上限 (mg/dL)';
 
   @override
-  String get targetRangeInvalid => '请输入递增的目标葡萄糖范围。';
+  String get targetRangeInvalid => '请输入两个正数，上限必须高于下限。';
 
   @override
   String get line => '折线';
@@ -735,6 +735,24 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get aboutAppDescription =>
       '一款开源、本地优先的健康管理应用，用于查看你自己的葡萄糖数据。OpenGlucose 不是医疗器械，也不提供诊断或治疗建议。';
+
+  @override
+  String get referenceRange => '参考范围';
+
+  @override
+  String get referenceLow => '下限';
+
+  @override
+  String get referenceHigh => '上限';
+
+  @override
+  String get referenceReset => '使用默认值';
+
+  @override
+  String get displaySaveError => '无法保存显示设置。请重试。';
+
+  @override
+  String get sampleDisplayNote => '对单位、范围和图表样式的更改仅适用于本次示例。';
 
   @override
   String get displaySettings => '显示设置';
@@ -1594,13 +1612,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '已在一台 Mac 上测试 AiDEX 重新连接和实时读数。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能运行“迁移传感器”。如需从 Android 手机迁移传感器，请在该手机上使用“迁移传感器”操作。';
 
   @override
-  String get aiUnavailableInMacosPreview => 'Mac 上无法使用 AI';
-
-  @override
-  String get macosPreviewAiUnavailableDescription =>
-      '此临时签名的应用不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此应用中。';
-
-  @override
   String get messageWarmupTitle => '预热中';
 
   @override
@@ -1748,7 +1759,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get glanceDefaultWindow => '默认时间范围';
 
   @override
-  String get glanceRangeBand => '突出显示目标范围';
+  String get glanceRangeBand => '突出显示参考范围';
 
   @override
   String get glanceRangeColors => '葡萄糖状态颜色';

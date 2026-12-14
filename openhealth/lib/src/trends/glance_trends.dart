@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../app_localizations_extension.dart';
+import '../dashboard_chart_scale.dart';
 import '../display_preferences.dart';
 import '../glance_theme.dart';
 import '../metrics_section.dart';
@@ -20,6 +21,8 @@ class GlanceTrends extends StatefulWidget {
     required this.now,
     required this.isSampleData,
     this.showRangeColors = true,
+    this.showRangeBand = true,
+    this.onEditRange,
     super.key,
   });
 
@@ -28,6 +31,8 @@ class GlanceTrends extends StatefulWidget {
   final DateTime now;
   final bool isSampleData;
   final bool showRangeColors;
+  final bool showRangeBand;
+  final VoidCallback? onEditRange;
 
   @override
   State<GlanceTrends> createState() => _GlanceTrendsState();
@@ -69,11 +74,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
     final explanation = _timeframe == AnalyticsTimeframe.last24h
         ? l10n.trendsDayDescription
         : l10n.trendsDailyDescription;
-    final digits = prefs.unit == GlucoseUnit.mgdl ? 0 : 1;
-    String value(double mgdl) =>
-        prefs.unit.convertFromMgdl(mgdl).toStringAsFixed(digits);
-    final range =
-        '${value(prefs.targetLowMgdl)}–${value(prefs.targetHighMgdl)} ${prefs.unit.label}';
+    final range = '${prefs.targetLabel} ${prefs.unit.label}';
     final subtitle = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -119,7 +120,23 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(range, style: subtitle, textAlign: TextAlign.center),
+                      if (widget.onEditRange == null)
+                        Text(
+                          range,
+                          style: subtitle,
+                          textAlign: TextAlign.center,
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: widget.onEditRange,
+                          key: const ValueKey('editReferenceRange'),
+                          label: Text(range, style: subtitle),
+                          icon: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                          ),
+                          iconAlignment: IconAlignment.end,
+                        ),
                       if (adjusted) Text(l10n.trendsAdjusted, style: subtitle),
                     ],
                   ),
@@ -151,10 +168,12 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                               now: now,
                             ),
                             bounds: prefs.targetRange,
-                            low: value(prefs.targetLowMgdl),
-                            high: value(prefs.targetHighMgdl),
+                            low: prefs.targetLowLabel,
+                            high: prefs.targetHighLabel,
                             times: _axisTimes(now, _timeframe),
                             lineColor: colors.onSurface,
+                            scheme: colors,
+                            showBand: widget.showRangeBand,
                             labelStyle: theme.textTheme.labelMedium!.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -366,6 +385,8 @@ class _ProfilePainter extends CustomPainter {
     required this.high,
     required this.times,
     required this.lineColor,
+    required this.scheme,
+    required this.showBand,
     required this.labelStyle,
     required this.scaler,
   });
@@ -376,6 +397,8 @@ class _ProfilePainter extends CustomPainter {
   final String high;
   final List<String> times;
   final Color lineColor;
+  final ColorScheme scheme;
+  final bool showBand;
   final TextStyle labelStyle;
   final TextScaler scaler;
 
@@ -403,23 +426,25 @@ class _ProfilePainter extends CustomPainter {
       double y(double value) => height * (top - value) / (top - bottom);
       double x(int index) => width * (index + .5) / points.length;
 
-      final guide = Paint()..color = lineColor.withValues(alpha: .15);
-      for (final (bound, label) in [
-        (bounds.lowMgdl, lowLabel),
-        (bounds.highMgdl, highLabel),
-      ]) {
-        canvas.drawLine(Offset(0, y(bound)), Offset(width, y(bound)), guide);
-        label.paint(
-          canvas,
-          Offset(
-            size.width - label.width,
-            (y(bound) - label.height / 2).clamp(
-              0,
-              math.max<double>(0, height - label.height),
-            ),
-          ),
-        );
-      }
+      final upper = y(bounds.highMgdl);
+      final lower = y(bounds.lowMgdl);
+      paintChartReferenceRange(
+        canvas,
+        Rect.fromLTRB(0, upper, width, lower),
+        scheme: scheme,
+        showBand: showBand,
+      );
+      final gap = math.max(lowLabel.height, highLabel.height) + 3;
+      final highTop = math
+          .min(upper - highLabel.height / 2, (upper + lower) / 2 - gap)
+          .clamp(0.0, math.max(0.0, height - gap - lowLabel.height))
+          .toDouble();
+      final lowTop = math
+          .max(lower - lowLabel.height / 2, highTop + gap)
+          .clamp(0.0, math.max(0.0, height - lowLabel.height))
+          .toDouble();
+      highLabel.paint(canvas, Offset(size.width - highLabel.width, highTop));
+      lowLabel.paint(canvas, Offset(size.width - lowLabel.width, lowTop));
       final stride = labels.first.width * 6.5 < width
           ? 1
           : labels.first.width * 3.5 < width
@@ -494,6 +519,8 @@ class _ProfilePainter extends CustomPainter {
   bool shouldRepaint(_ProfilePainter oldDelegate) =>
       oldDelegate.points != points ||
       oldDelegate.lineColor != lineColor ||
+      oldDelegate.scheme != scheme ||
+      oldDelegate.showBand != showBand ||
       oldDelegate.labelStyle != labelStyle ||
       oldDelegate.scaler != scaler ||
       oldDelegate.bounds != bounds ||

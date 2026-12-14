@@ -29,6 +29,7 @@ class GlanceDashboard extends StatefulWidget {
     this.clock,
     this.scan,
     this.onSettings,
+    this.onEditRange,
     this.onRefresh,
     this.loadTrendReadings,
     this.feedback,
@@ -51,6 +52,7 @@ class GlanceDashboard extends StatefulWidget {
   /// Settings returns true when Connect a sensor should reveal the scan view.
   final Future<bool?> Function()? onSettings;
   final VoidCallback? onDemo;
+  final VoidCallback? onEditRange;
   final RefreshCallback? onRefresh;
   final Widget? feedback;
   final Widget? messages;
@@ -222,6 +224,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                         now: now,
                         isSampleData: widget.sample,
                         showRangeColors: design.showRangeColors,
+                        showRangeBand: design.showRangeBand,
+                        onEditRange: widget.onEditRange,
                       ),
                       GlanceTab.log => JournalView(
                         controller: _journal,
@@ -279,6 +283,41 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final preview = widget.clock != null;
     final phone = layout == GlanceLayout.phone;
     final showTitle = layout == GlanceLayout.sidebar;
+    final showRange =
+        tab == GlanceTab.now &&
+        widget.readings.isNotEmpty &&
+        widget.onEditRange != null;
+    final range =
+        '${widget.preferences.targetLabel} ${widget.preferences.unit.label}';
+    final color = colors.onSurfaceVariant;
+    final rangeButton = Tooltip(
+      message: l.referenceRange,
+      child: TextButton(
+        key: const ValueKey('editReferenceRange'),
+        onPressed: widget.onEditRange,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(44, 44),
+          foregroundColor: colors.onSurface,
+          textStyle: theme.textTheme.labelMedium,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.expand_rounded, size: 16, color: color),
+            const SizedBox(width: 4),
+            Flexible(child: Text(range)),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
     return Padding(
       padding: phone
           ? const EdgeInsets.fromLTRB(20, 6, 16, 4)
@@ -294,6 +333,13 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 style: theme.textTheme.titleLarge,
               ),
             ),
+          if (showRange && showTitle) ...[
+            const SizedBox(width: 14),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 190),
+              child: rangeButton,
+            ),
+          ],
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -340,6 +386,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       color: colors.onSurfaceVariant,
                     ),
                   ),
+                if (showRange && !showTitle) rangeButton,
               ],
             ),
           ),

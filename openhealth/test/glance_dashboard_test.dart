@@ -76,6 +76,27 @@ void main() {
     expect(find.text('Sensor expired'), findsOneWidget);
   });
 
+  testWidgets('both default range limits are inclusive in either unit', (
+    tester,
+  ) async {
+    for (final unit in GlucoseUnit.values) {
+      for (final (mgdl, label) in [
+        (69.0, 'Below range'),
+        (70.0, 'In range'),
+        (120.0, 'In range'),
+        (121.0, 'Above range'),
+      ]) {
+        await tester.pumpWidget(
+          _readout(
+            latest: _reading.copyWith(valueMgdl: mgdl),
+            preferences: DisplayPreferences(unit: unit),
+          ),
+        );
+        expect(find.text(label), findsOneWidget);
+      }
+    }
+  });
+
   testWidgets('a fresh endpoint cannot use a stale sample for its arrow', (
     tester,
   ) async {
@@ -149,7 +170,7 @@ void main() {
       expect(find.text('Above range'), findsOneWidget);
       expect(find.textContaining('Adjusted'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
-      expect(prefs.targetLabel, '3.9–10.0');
+      expect(prefs.targetLabel, '3.9–6.7');
     },
   );
 

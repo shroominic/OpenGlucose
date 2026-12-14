@@ -214,6 +214,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    // Sensor identity stays inside the dedicated detail screen.
+    expect(find.text('AiDEX Demo 07A12'), findsNothing);
+    await tester.tap(find.text('Current sensor'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('AiDEX Demo 07A12'));
     expect(find.text('AiDEX Demo 07A12'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());

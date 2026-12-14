@@ -43,8 +43,8 @@ Hooks are fast local feedback; `make check` and CI remain authoritative.
 
 On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
 open OpenGlucose. Choose **Explore sample data** on first launch to
-try the dashboard without a sensor. The menu-bar item opens the app and shows
-a fresh sensor reading when available. Use `make package-macos` to create a
+try the dashboard without a sensor. Click the menu-bar item for a compact reading panel.
+Choose **Open OpenGlucose** in that panel to show the full window. Use `make package-macos` to create a
 DMG. See the [macOS installation guide](docs/macos-preview.md).
 
 Useful focused commands include:

@@ -132,25 +132,3 @@ class MacosPreviewNotice extends StatelessWidget {
     );
   }
 }
-
-/// Replaces API-key settings that cannot work in this ad-hoc-signed build.
-class MacosPreviewUnavailableAiPane extends StatelessWidget {
-  const MacosPreviewUnavailableAiPane({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: <Widget>[
-        Text(
-          l10n.aiUnavailableInMacosPreview,
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        Text(l10n.macosPreviewAiUnavailableDescription),
-      ],
-    );
-  }
-}

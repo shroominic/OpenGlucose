@@ -11,6 +11,7 @@ import 'app_language_controller.dart';
 import 'cgm_driver_registry.dart';
 import 'demo_driver.dart';
 import 'display_preferences.dart';
+import 'display_preferences_store.dart';
 import 'health_state_store.dart';
 import 'ios_live_activity_bridge.dart';
 import 'live_activity_payload.dart';
@@ -58,7 +59,6 @@ class CgmAppController extends ChangeNotifier {
     }
   }
 
-  static const _displayPreferencesKey = 'openHealth.displayPreferences';
   static const _lastSensorKey = 'openHealth.lastSensor';
   static const _sensorArchiveKey = 'openHealth.sensorArchive';
   static const _bondTransferOutcomeUnknown = 'outcome-unknown';
@@ -454,13 +454,7 @@ class CgmAppController extends ChangeNotifier {
         throw const SensorHistoryRecoveryRequired();
       }
     }
-    final rawPreferences = _preferences.getString(_displayPreferencesKey);
-    if (rawPreferences != null && rawPreferences.isNotEmpty) {
-      final decoded = jsonDecode(rawPreferences);
-      if (decoded is Map<String, Object?>) {
-        _displayPreferences = DisplayPreferences.fromJson(decoded);
-      }
-    }
+    _displayPreferences = DisplayPreferencesStore(_preferences).load();
 
     if (!isMockDriver) {
       await _restoreLiveActivityPrivacyPreference();
@@ -1659,14 +1653,24 @@ class CgmAppController extends ChangeNotifier {
     _scanFailure = null;
   }
 
-  void updateDisplayPreferences(DisplayPreferences preferences) {
+  void reloadDisplayPreferences() {
+    _applyDisplayPreferences(DisplayPreferencesStore(_preferences).load());
+  }
+
+  Future<bool> updateDisplayPreferences(DisplayPreferences preferences) async {
+    try {
+      if (!await DisplayPreferencesStore(_preferences).save(preferences)) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+    if (!_disposed) _applyDisplayPreferences(preferences);
+    return true;
+  }
+
+  void _applyDisplayPreferences(DisplayPreferences preferences) {
     _displayPreferences = preferences;
-    unawaited(
-      _preferences.setString(
-        _displayPreferencesKey,
-        jsonEncode(preferences.toJson()),
-      ),
-    );
     _startPlatformTask(
       _pushLiveActivity(),
       'Updating private lock-screen state',

@@ -20,6 +20,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
 - Use a sidebar on Mac and iPad. Keep the chart window selected when
   the sidebar collapses to icons.
+- Click the Mac menu-bar item to see a compact reading panel. Open the
+  full window from the panel. Settings hides unsupported Mac integrations.
+- The default chart range is 70–120 mg/dL. Upgrades keep saved ranges.
+  Select the range in Now or Trends to edit the limits, units and chart style.
 - **Now** shows the latest eligible glucose reading, direction, age and a
   chart you can inspect. Selecting a gap shows the time and a dash.
 - **Trends** shows the percentage of eligible readings in range and a
@@ -28,10 +32,9 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - **Settings → Design** controls system, light or dark appearance, text size,
   the initial chart window, range shading and status and event colors.
 - **Log** lets you add, edit and delete meals, coffee, exercise, sleep, moods
-  and notes on this device. Icons above the chart link to nearby readings
-  with dotted lines. Sleep and exercise have editable start and end times
-  and appear as blue and violet bars. Meals and coffee share a copper
-  accent. Sample entries are temporary.
+  and notes on this device. Activity icons sit below the glucose trace.
+  Sleep and exercise have editable start and end times. Vertical bands
+  and duration bars mark those intervals. Sample entries are temporary.
 - **Now** can show records from Apple Health on iPhone or Health Connect
   on Android. Choose from 19 categories, including sleep, workouts, food,
   calories, steps and heart rate. Each starts off. Tap **View records** in

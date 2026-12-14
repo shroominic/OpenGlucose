@@ -145,7 +145,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sensorArchiveSubtitle => 'Previous sensor sessions and exports';
 
   @override
-  String get displaySubtitle => 'Units, target range, and chart style';
+  String get displaySubtitle => 'Units, reference range and chart style';
 
   @override
   String get appleHealthSubtitle => 'Sleep, food, workouts and glucose export';
@@ -306,15 +306,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your sensor determines how often readings arrive.';
 
   @override
-  String get targetRangeTitle => 'Set your target range';
+  String get targetRangeTitle => 'Set your reference range';
 
   @override
   String get targetRangeBody =>
-      'Choose the range you want to stay within. You can change this any time in settings.';
+      'The chart and Trends use this range. You can change it any time in Settings.';
 
   @override
   String get targetRangeHint =>
-      'Most people start with 70–180 mg/dL (about 3.9–10 mmol/L).';
+      'The default display range is 70–120 mg/dL (3.9–6.7 mmol/L).';
 
   @override
   String get readyTitle => 'You\'re all set';
@@ -518,7 +518,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get targetHigh => 'Target high (mg/dL)';
 
   @override
-  String get targetRangeInvalid => 'Enter an increasing target glucose range.';
+  String get targetRangeInvalid =>
+      'Enter two positive limits. The upper limit must be higher than the lower limit.';
 
   @override
   String get line => 'Line';
@@ -817,6 +818,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutAppDescription =>
       'A local-first, open-source wellness app for viewing your own glucose data. OpenGlucose is not a medical device and does not provide diagnosis or treatment advice.';
+
+  @override
+  String get referenceRange => 'Reference range';
+
+  @override
+  String get referenceLow => 'Lower limit';
+
+  @override
+  String get referenceHigh => 'Upper limit';
+
+  @override
+  String get referenceReset => 'Use default';
+
+  @override
+  String get displaySaveError => 'Could not save display settings. Try again.';
+
+  @override
+  String get sampleDisplayNote =>
+      'Changes to units, range and chart style apply only to this sample.';
 
   @override
   String get displaySettings => 'Display settings';
@@ -1833,13 +1853,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.';
 
   @override
-  String get aiUnavailableInMacosPreview => 'AI unavailable on Mac';
-
-  @override
-  String get macosPreviewAiUnavailableDescription =>
-      'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.';
-
-  @override
   String get messageWarmupTitle => 'Warming up';
 
   @override
@@ -2000,7 +2013,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get glanceDefaultWindow => 'Default time range';
 
   @override
-  String get glanceRangeBand => 'Shade target range';
+  String get glanceRangeBand => 'Shade reference range';
 
   @override
   String get glanceRangeColors => 'Glucose status colors';

@@ -7,16 +7,37 @@ import 'app_localizations_extension.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
 import 'glance_dashboard.dart';
+import 'glance_display_settings.dart';
+import 'glance_settings.dart';
 
 /// Synthetic glucose and journal entries live only in this route. Design
 /// preferences remain available without connecting a device or opening a store.
-class SampleDashboardScreen extends StatelessWidget {
+class SampleDashboardScreen extends StatefulWidget {
   SampleDashboardScreen({super.key, required this.preferences, DateTime? now})
     : _now = now ?? DateTime.now();
 
   final DisplayPreferences preferences;
   final DateTime _now;
+
+  @override
+  State<SampleDashboardScreen> createState() => _SampleDashboardScreenState();
+}
+
+class _SampleDashboardScreenState extends State<SampleDashboardScreen> {
+  late final DateTime _now = widget._now;
+  late DisplayPreferences _preferences = widget.preferences;
   late final List<CgmReading> _readings = _sampleReadings(_now);
+
+  Future<void> _editRange() => showGlanceDisplaySettings(
+    context,
+    sample: true,
+    initial: _preferences,
+    onSave: (value) async {
+      if (!mounted) return false;
+      setState(() => _preferences = value);
+      return true;
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -26,16 +47,28 @@ class SampleDashboardScreen extends StatelessWidget {
           key: const ValueKey('sampleDashboard'),
           sample: true,
           clock: _now,
-          preferences: preferences,
+          preferences: _preferences,
+          onEditRange: _editRange,
           readings: _readings,
           latest: _readings.last,
           onSettings: DesignScope.maybeOf(context) == null
               ? null
               : () => Navigator.of(context).push<bool>(
                   MaterialPageRoute(
-                    builder: (context) => Scaffold(
-                      appBar: AppBar(title: Text(context.l10n.glanceDesign)),
-                      body: const DesignPane(),
+                    builder: (context) => GlanceSettingsPage(
+                      title: context.l10n.settings,
+                      child: DesignPane(
+                        header: GlanceSettingsGroup(
+                          label: context.l10n.sampleDataNotSensor,
+                          children: [
+                            GlanceSettingsRow(
+                              icon: Icons.show_chart_rounded,
+                              title: context.l10n.glucoseAndDisplay,
+                              onTap: _editRange,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

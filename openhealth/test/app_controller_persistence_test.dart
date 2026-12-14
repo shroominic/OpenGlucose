@@ -255,7 +255,7 @@ void main() {
         'text': '107 mg/dL',
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
-      controller.updateDisplayPreferences(
+      await controller.updateDisplayPreferences(
         const DisplayPreferences(unit: GlucoseUnit.mmolL),
       );
       await _drainEventQueue();
@@ -263,7 +263,7 @@ void main() {
         'text': '5.9 mmol/L',
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
-      controller.updateDisplayPreferences(
+      await controller.updateDisplayPreferences(
         const DisplayPreferences(
           unit: GlucoseUnit.mmolL,
           calibrationScale: 1.1,

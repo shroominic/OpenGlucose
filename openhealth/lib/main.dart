@@ -21,6 +21,8 @@ import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_display_settings.dart';
+import 'package:openglucose/src/glance_settings.dart';
 import 'package:openglucose/src/glance_navigation.dart';
 import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/design_preferences.dart';
@@ -578,12 +580,7 @@ class _OnboardingGateState extends State<_OnboardingGate> {
       store: widget.store,
       unit: widget.unit,
       onFinished: () {
-        widget.controller.updateDisplayPreferences(
-          widget.controller.displayPreferences.copyWith(
-            targetLowMgdl: widget.store.targetLowMgdl,
-            targetHighMgdl: widget.store.targetHighMgdl,
-          ),
-        );
+        widget.controller.reloadDisplayPreferences();
         setState(() => _showOnboarding = false);
       },
     );
@@ -706,6 +703,7 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
                         _ScanView(controller: controller, layout: layout)
                   : null,
               onSettings: () => _showSettings(context, controller),
+              onEditRange: () => _showDisplaySettings(context, controller),
               onRefresh: controller.sync,
               onDemo: controller.isMockDriver
                   ? () => _showDemoScenarios(context, controller)
@@ -1513,7 +1511,7 @@ Future<bool?> _showSettings(
     unawaited(controller.loadCalibrations());
   }
   final healthExport = HealthExportScope.of(context);
-  var working = controller.displayPreferences;
+  final working = controller.displayPreferences;
   final scaleController = TextEditingController(
     text: working.calibrationScale.toStringAsFixed(2),
   );
@@ -1523,13 +1521,6 @@ Future<bool?> _showSettings(
   final cropController = TextEditingController(
     text: working.cropFirstSamples.toString(),
   );
-  final targetLowController = TextEditingController(
-    text: working.targetLowMgdl.toStringAsFixed(0),
-  );
-  final targetHighController = TextEditingController(
-    text: working.targetHighMgdl.toStringAsFixed(0),
-  );
-
   final shouldConnect = await Navigator.of(context).push<bool>(
     MaterialPageRoute<bool>(
       builder: (context) => StatefulBuilder(
@@ -1543,26 +1534,15 @@ Future<bool?> _showSettings(
             final calibrations =
                 snapshot?.calibrations ?? const <CgmCalibrationEntry>[];
 
-            final displayPane = _buildDisplaySettingsPane(
-              context: context,
-              controller: controller,
-              working: working,
-              targetLowController: targetLowController,
-              targetHighController: targetHighController,
-              setState: setState,
-              onWorkingChanged: (next) => working = next,
-            );
-
-            return Scaffold(
-              body: CustomScrollView(
+            return GlanceSettingsPage(
+              title: context.l10n.settings,
+              overview: true,
+              child: CustomScrollView(
                 slivers: <Widget>[
-                  SliverAppBar.large(title: Text(context.l10n.settings)),
                   SliverToBoxAdapter(
                     child: _SettingsOverview(
                       controller: controller,
                       healthExport: healthExport,
-                      displayPane: displayPane,
-                      hasActiveSensor: snapshot != null,
                       developerPane: snapshot == null
                           ? null
                           : _buildDeveloperSettingsPane(
@@ -1593,8 +1573,6 @@ Future<bool?> _showSettings(
   scaleController.dispose();
   offsetController.dispose();
   cropController.dispose();
-  targetLowController.dispose();
-  targetHighController.dispose();
   return shouldConnect;
 }
 
@@ -1602,15 +1580,11 @@ class _SettingsOverview extends StatelessWidget {
   const _SettingsOverview({
     required this.controller,
     required this.healthExport,
-    required this.displayPane,
-    required this.hasActiveSensor,
     this.developerPane,
   });
 
   final CgmAppController controller;
   final HealthExportController healthExport;
-  final Widget displayPane;
-  final bool hasActiveSensor;
   final Widget? developerPane;
 
   @override
@@ -1626,220 +1600,195 @@ class _SettingsOverview extends StatelessWidget {
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
     );
-    return Column(
-      key: const ValueKey<String>('settingsOverview'),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: _SettingsHero(controller: controller),
-        ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.sensor.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              if (hasActiveSensor)
-                _SettingsDestination(
-                  icon: Icons.sensors_rounded,
-                  title: l10n.currentSensor,
-                  subtitle: l10n.sensorStatusSubtitle,
-                  listenable: controller,
-                  builder: (context) {
-                    final snapshot = controller.snapshot;
-                    if (snapshot == null) {
-                      return const _InactiveSensorSettingsPane();
-                    }
-                    return _buildSensorSettingsPane(
-                      context,
-                      controller,
-                      snapshot,
-                    );
-                  },
-                )
-              else
-                _SettingsAction(
-                  icon: Icons.add_circle_outline_rounded,
-                  title: l10n.connectSensor,
-                  subtitle: l10n.noSensorActive,
-                  onTap: () => Navigator.of(context).pop(true),
-                ),
-              _SettingsDestination(
-                icon: Icons.archive_outlined,
-                title: l10n.sensorArchive,
-                subtitle: l10n.archivedSensorsCount(archivedCount),
-                listenable: controller,
-                builder: (_) => _SensorArchivePane(controller: controller),
-              ),
-            ],
+    final showHealth =
+        healthExport.isSupported || (chart?.isSupported ?? false);
+    final hasServices = showHealth || !macosSecureStorageDisabled;
+    final prefs = controller.displayPreferences;
+    final design = DesignScope.of(context);
+    final snapshot = controller.snapshot;
+    final sensor = GlanceSettingsGroup(
+      label: l10n.sensor,
+      children: [
+        if (snapshot != null)
+          _SettingsDestination(
+            icon: Icons.sensors_rounded,
+            title: l10n.currentSensor,
+            value: sensorLifeText(snapshot, language: context.appLanguage),
+            listenable: controller,
+            builder: (context) {
+              final current = controller.snapshot;
+              return current == null
+                  ? const _InactiveSensorSettingsPane()
+                  : _buildSensorSettingsPane(context, controller, current);
+            },
+          )
+        else
+          GlanceSettingsRow(
+            icon: Icons.add_circle_outline_rounded,
+            title: l10n.connectSensor,
+            value: l10n.noActiveSensor,
+            onTap: () => Navigator.of(context).pop(true),
           ),
+        _SettingsDestination(
+          icon: Icons.archive_outlined,
+          title: l10n.sensorArchive,
+          value: archivedCount.toString(),
+          listenable: controller,
+          builder: (_) => _SensorArchivePane(controller: controller),
         ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.preferencesSection.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.contrast_rounded,
-                title: l10n.glanceDesign,
-                subtitle: l10n.glanceDesignCaption,
-                child: const DesignPane(),
-              ),
-              _SettingsDestination(
-                icon: Icons.language_rounded,
-                title: l10n.language,
-                subtitle: _appLanguageSummary(context),
-                builder: (_) => const _AppLanguagePane(),
-              ),
-              _SettingsDestination(
-                icon: Icons.monitor_heart_outlined,
-                title: l10n.glucoseAndDisplay,
-                subtitle:
-                    '${controller.displayPreferences.unit.label} · '
-                    '${controller.displayPreferences.targetLabel}',
-                child: displayPane,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(
-            l10n.dataAndIntegrationsSection.toUpperCase(),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.favorite_outline_rounded,
-                title: healthConnect ? l10n.healthConnect : l10n.appleHealth,
-                subtitle: healthConnect
-                    ? l10n.healthConnectSubtitle
-                    : healthExport.isSupported
-                    ? l10n.appleHealthSubtitle
-                    : l10n.appleHealthOnlyOnIos,
-                child: IntegrationsSettingsPane(
-                  healthExport: healthExport,
-                  controller: controller,
-                ),
-              ),
-              if (macosSecureStorageDisabled)
-                _SettingsDestination(
-                  icon: Icons.auto_awesome_outlined,
-                  title: l10n.aiAndModels,
-                  subtitle: l10n.aiUnavailableInMacosPreview,
-                  child: MacosPreviewUnavailableAiPane(),
-                )
-              else
-                _SettingsDestination(
-                  icon: Icons.auto_awesome_outlined,
-                  title: l10n.aiAndModels,
-                  subtitle: l10n.cloudAiDisabledByDefault,
-                  child: AiSettingsPane(
-                    recentReadings: controller.allHistoricalReadings,
-                    unit: controller.displayPreferences.unit,
-                  ),
-                ),
-              _SettingsDestination(
-                icon: Icons.shield_outlined,
-                title: l10n.privacyAndData,
-                subtitle: l10n.privacySubtitle,
-                child: _PrivacyDataPane(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.appSection.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.info_outline_rounded,
-                title: l10n.aboutOpenGlucose,
-                subtitle: l10n.aboutSubtitle,
-                child: const _AboutPane(),
-              ),
-              if ((kDebugMode || controller.isMockDriver) &&
-                  developerPane != null)
-                _SettingsDestination(
-                  icon: Icons.developer_mode_rounded,
-                  title: l10n.advanced,
-                  subtitle: l10n.advancedSubtitle,
-                  child: developerPane,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 32),
       ],
     );
-  }
-}
-
-class _SettingsHero extends StatelessWidget {
-  const _SettingsHero({required this.controller});
-
-  final CgmAppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final snapshot = controller.snapshot;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: <Widget>[
-          const GlanceMark(),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  snapshot == null
-                      ? context.l10n.noActiveSensor
-                      : snapshot.sensor.displayName,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  snapshot == null
-                      ? context.l10n.previousDataStaysOnThisPhone
-                      : sensorLifeText(
-                          snapshot,
-                          language: context.appLanguage,
-                        ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+    final preferences = GlanceSettingsGroup(
+      label: l10n.preferencesSection,
+      children: [
+        GlanceSettingsRow(
+          icon: Icons.show_chart_rounded,
+          title: l10n.glucoseAndDisplay,
+          value: '${prefs.targetLabel} ${prefs.unit.label}',
+          onTap: () => _showDisplaySettings(context, controller),
+        ),
+        _SettingsDestination(
+          icon: Icons.contrast_rounded,
+          title: l10n.glanceDesign,
+          value:
+              '${switch (design.size) {
+                DesignTextSize.standard => l10n.glanceStandard,
+                DesignTextSize.large => l10n.glanceLarge,
+                DesignTextSize.larger => l10n.glanceLarger,
+              }} · ${l10n.timeframeHoursShort(design.hours)}',
+          builder: (_) => const DesignPane(),
+        ),
+        _SettingsDestination(
+          icon: Icons.language_rounded,
+          title: l10n.language,
+          routeTitle: (context) => context.l10n.language,
+          value: _appLanguageName(
+            context,
+            AppLanguageScope.of(context).resolvedLanguage,
+          ),
+          builder: (_) => const _AppLanguagePane(),
+        ),
+      ],
+    );
+    final privacy = _SettingsDestination(
+      icon: Icons.shield_outlined,
+      title: l10n.privacyAndData,
+      builder: (_) => _PrivacyDataPane(),
+    );
+    final data = GlanceSettingsGroup(
+      label: l10n.dataAndIntegrationsSection,
+      children: [
+        if (showHealth)
+          _SettingsDestination(
+            icon: Icons.favorite_outline_rounded,
+            title: healthConnect ? l10n.healthConnect : l10n.appleHealth,
+            builder: (_) => IntegrationsSettingsPane(
+              healthExport: healthExport,
+              controller: controller,
             ),
           ),
-        ],
-      ),
+        if (!macosSecureStorageDisabled)
+          _SettingsDestination(
+            icon: Icons.auto_awesome_outlined,
+            title: l10n.aiAndModels,
+            builder: (_) => AiSettingsPane(
+              recentReadings: controller.allHistoricalReadings,
+              unit: controller.displayPreferences.unit,
+            ),
+          ),
+        privacy,
+      ],
+    );
+    final app = GlanceSettingsGroup(
+      label: l10n.appSection,
+      children: [
+        if (!hasServices) privacy,
+        _SettingsDestination(
+          icon: Icons.info_outline_rounded,
+          title: l10n.aboutOpenGlucose,
+          value: appBuildLabel,
+          builder: (_) => const _AboutPane(),
+        ),
+        if ((kDebugMode || controller.isMockDriver) && developerPane != null)
+          _SettingsDestination(
+            icon: Icons.developer_mode_rounded,
+            title: l10n.advanced,
+            builder: (_) => developerPane!,
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      key: const ValueKey<String>('settingsOverview'),
+      builder: (context, box) {
+        final wide =
+            box.maxWidth >= 740 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 20;
+        final inset = wide ? 32.0 : 18.0;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 1000 : 640),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(inset, 8, inset, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide)
+                    Row(
+                      children: [
+                        Text(
+                          l10n.glanceMode,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const Spacer(),
+                        const SizedBox(width: 340, child: GlanceAppearance()),
+                      ],
+                    )
+                  else
+                    const GlanceAppearance(),
+                  const SizedBox(height: 28),
+                  if (wide)
+                    Row(
+                      key: const ValueKey('settingsColumns'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              sensor,
+                              const SizedBox(height: 26),
+                              if (hasServices) preferences else app,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 52),
+                        Expanded(
+                          child: hasServices
+                              ? Column(
+                                  children: [
+                                    data,
+                                    const SizedBox(height: 26),
+                                    app,
+                                  ],
+                                )
+                              : preferences,
+                        ),
+                      ],
+                    )
+                  else ...[
+                    sensor,
+                    const SizedBox(height: 20),
+                    preferences,
+                    const SizedBox(height: 20),
+                    if (hasServices) ...[data, const SizedBox(height: 20)],
+                    app,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1849,16 +1798,6 @@ String _appLanguageName(BuildContext context, AppLanguage language) {
     AppLanguage.english => context.l10n.languageEnglish,
     AppLanguage.simplifiedChinese => context.l10n.languageSimplifiedChinese,
   };
-}
-
-String _appLanguageSummary(BuildContext context) {
-  final controller = AppLanguageScope.of(context);
-  final current = context.l10n.languageCurrent(
-    _appLanguageName(context, controller.resolvedLanguage),
-  );
-  return controller.preference == AppLanguagePreference.system
-      ? '${context.l10n.languageSystem} · $current'
-      : current;
 }
 
 class _AppLanguagePane extends StatelessWidget {
@@ -1930,122 +1869,42 @@ class _AppLanguagePane extends StatelessWidget {
   }
 }
 
-class _SettingsSectionLabel extends StatelessWidget {
-  const _SettingsSectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: <Widget>[
-          for (var index = 0; index < children.length; index++) ...<Widget>[
-            children[index],
-            if (index != children.length - 1)
-              const Divider(height: 1, indent: 64),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _SettingsDestination extends StatelessWidget {
   const _SettingsDestination({
     required this.icon,
     required this.title,
-    required this.subtitle,
-    this.child,
-    this.builder,
+    required this.builder,
+    this.value,
+    this.routeTitle,
     this.listenable,
-  }) : assert(
-         child != null || builder != null,
-         'A settings destination needs either a child or a builder.',
-       );
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? child;
-  final WidgetBuilder? builder;
-  final Listenable? listenable;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      minTileHeight: 68,
-      leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (routeContext) {
-            Widget buildBody(BuildContext context) =>
-                builder?.call(context) ?? child!;
-            return Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: listenable == null
-                  ? buildBody(routeContext)
-                  : AnimatedBuilder(
-                      animation: listenable!,
-                      builder: (context, _) => buildBody(context),
-                    ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsAction extends StatelessWidget {
-  const _SettingsAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final String? value;
+  final WidgetBuilder builder;
+  final String Function(BuildContext)? routeTitle;
+  final Listenable? listenable;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      minTileHeight: 68,
-      leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
+    return GlanceSettingsRow(
+      icon: icon,
+      title: title,
+      value: value,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (routeContext) => GlanceSettingsPage(
+            title: routeTitle?.call(routeContext) ?? title,
+            child: listenable == null
+                ? builder(routeContext)
+                : AnimatedBuilder(
+                    animation: listenable!,
+                    builder: (context, _) => builder(context),
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2666,7 +2525,7 @@ class _AboutPane extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          context.l10n.appVersion('0.1.6 (28)'),
+          context.l10n.appVersion(appBuildLabel),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
@@ -2676,127 +2535,14 @@ class _AboutPane extends StatelessWidget {
   }
 }
 
-Widget _buildDisplaySettingsPane({
-  required BuildContext context,
-  required CgmAppController controller,
-  required DisplayPreferences working,
-  required TextEditingController targetLowController,
-  required TextEditingController targetHighController,
-  required void Function(void Function()) setState,
-  required void Function(DisplayPreferences) onWorkingChanged,
-}) {
-  return ListView(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-    children: <Widget>[
-      Text(
-        context.l10n.displaySettings,
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      const SizedBox(height: 16),
-      DropdownButtonFormField<GlucoseUnit>(
-        initialValue: working.unit,
-        decoration: InputDecoration(labelText: context.l10n.unit),
-        items: GlucoseUnit.values
-            .map(
-              (value) => DropdownMenuItem<GlucoseUnit>(
-                value: value,
-                child: Text(_glucoseUnitLabel(context, value)),
-              ),
-            )
-            .toList(growable: false),
-        onChanged: (value) =>
-            setState(() => onWorkingChanged(working.copyWith(unit: value))),
-      ),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<ChartStyle>(
-        initialValue: working.chartStyle,
-        decoration: InputDecoration(labelText: context.l10n.chartStyle),
-        items: ChartStyle.values
-            .map(
-              (value) => DropdownMenuItem<ChartStyle>(
-                value: value,
-                child: Text(_chartStyleLabel(context, value)),
-              ),
-            )
-            .toList(growable: false),
-        onChanged: (value) => setState(
-          () => onWorkingChanged(working.copyWith(chartStyle: value)),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: TextField(
-              controller: targetLowController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: context.l10n.targetLowMgdl,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: targetHighController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: context.l10n.targetHighMgdl,
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 18),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: <Widget>[
-          FilledButton(
-            onPressed: () {
-              final targetLow = double.tryParse(targetLowController.text);
-              final targetHigh = double.tryParse(targetHighController.text);
-              if (targetLow == null ||
-                  targetHigh == null ||
-                  !targetLow.isFinite ||
-                  !targetHigh.isFinite ||
-                  targetLow <= 0 ||
-                  targetHigh <= targetLow) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.targetRangeInvalid)),
-                );
-                return;
-              }
-              controller.updateDisplayPreferences(
-                working.copyWith(
-                  targetLowMgdl: targetLow,
-                  targetHighMgdl: targetHigh,
-                ),
-              );
-              Navigator.of(context).pop();
-            },
-            child: Text(context.l10n.saveSettings),
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-String _glucoseUnitLabel(BuildContext _, GlucoseUnit unit) => unit.label;
-
-String _chartStyleLabel(BuildContext context, ChartStyle style) =>
-    switch (style) {
-      ChartStyle.line => context.l10n.line,
-      ChartStyle.dots => context.l10n.dots,
-      ChartStyle.candles => context.l10n.candles,
-    };
+Future<void> _showDisplaySettings(
+  BuildContext context,
+  CgmAppController controller,
+) => showGlanceDisplaySettings(
+  context,
+  initial: controller.displayPreferences,
+  onSave: controller.updateDisplayPreferences,
+);
 
 Widget _buildSensorSettingsPane(
   BuildContext context,
@@ -2857,6 +2603,10 @@ Widget _buildSensorSettingsPane(
         ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
+      _KeyValueRow(
+        label: context.l10n.sensor,
+        value: snapshot.sensor.displayName,
+      ),
       _KeyValueRow(
         label: context.l10n.serial,
         value: snapshot.sessionInfo.serial,
@@ -3228,7 +2978,7 @@ Widget _buildDeveloperSettingsPane({
         runSpacing: 12,
         children: <Widget>[
           FilledButton(
-            onPressed: () {
+            onPressed: () async {
               final scale = double.tryParse(scaleController.text);
               final offset = double.tryParse(offsetController.text);
               final crop = int.tryParse(cropController.text);
@@ -3246,15 +2996,22 @@ Widget _buildDeveloperSettingsPane({
                 );
                 return;
               }
-              controller.updateDisplayPreferences(
+              final saved = await controller.updateDisplayPreferences(
                 controller.displayPreferences.copyWith(
                   calibrationScale: scale,
                   calibrationOffset: offset,
                   cropFirstSamples: crop,
                 ),
               );
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.l10n.engineeringSettingsSaved)),
+                SnackBar(
+                  content: Text(
+                    saved
+                        ? context.l10n.engineeringSettingsSaved
+                        : context.l10n.displaySaveError,
+                  ),
+                ),
               );
             },
             child: Text(context.l10n.saveEngineeringSettings),

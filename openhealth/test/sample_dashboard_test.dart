@@ -47,6 +47,16 @@ void main() {
       await tester.tap(find.text('Explore sample data'));
       await tester.pumpAndSettle();
       expect(find.text('Sample data — not from a sensor'), findsOneWidget);
+      expect(find.text('82–158 mg/dL'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('editReferenceRange')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use default'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Save settings'));
+      await tester.tap(find.text('Save settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('70–120 mg/dL'), findsOneWidget);
+      expect(preferences.getString(displayKey), savedDisplay);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('OpenGlucose for Mac'), findsOneWidget);

@@ -213,11 +213,49 @@ void main() {
   });
 
   testWidgets(
-    'a badge opens the event while the trace beneath it selects a real sample',
+    'round trace stays within the observed extremes and outlines the endpoint',
+    (tester) async {
+      final readings = [
+        for (final (i, value) in [95.0, 115.0, 77.0, 105.0, 103.0].indexed)
+          _sample(20 - i * 5, value: value),
+      ];
+      await tester.pumpWidget(
+        _app(
+          readings: readings,
+          events: [JournalKind.meal.create(start: _now)],
+          onEventTap: (_) {},
+        ),
+      );
+      final origin = tester.getTopLeft(_trace);
+      final high = tester.getCenter(find.text('120')).dy - origin.dy;
+      final low = tester.getCenter(find.text('70')).dy - origin.dy;
+      double y(int value) => low - (value - 70) * (low - high) / 50;
+      expect(
+        _trace,
+        paints
+          ..something((method, args) {
+            if (method != #drawPath) return false;
+            final bounds = (args.first as Path).getBounds();
+            final paint = args.last as Paint;
+            return (bounds.top - y(115)).abs() < .01 &&
+                (bounds.bottom - y(77)).abs() < .01 &&
+                paint.strokeWidth == 3 &&
+                paint.strokeJoin == StrokeJoin.round &&
+                paint.strokeCap == StrokeCap.round;
+          })
+          ..circle(radius: 6.4)
+          ..circle(radius: 4.5),
+      );
+      expect(_trace, paintsExactlyCountTimes(#clipRect, 0));
+    },
+  );
+
+  testWidgets(
+    'a badge below the plot opens the event without changing the trace',
     (tester) async {
       final readings = List.generate(
         37,
-        (i) => _sample(180 - i * 5, value: 125),
+        (i) => _sample(180 - i * 5, value: 95),
       );
       final meal = JournalKind.meal.create(
         start: _now.subtract(const Duration(minutes: 89)),
@@ -238,31 +276,17 @@ void main() {
       );
       final origin = tester.getTopLeft(_trace);
       expect(
-        tester.getBottomLeft(badge).dy,
-        lessThan(origin.dy + layer.plot.top),
+        tester.getTopLeft(badge).dy,
+        greaterThan(origin.dy + layer.plot.bottom),
       );
-      // 125 is halfway between the target bounds. The closest observation
-      // is at -90 minutes, even though the event happened at -89.
-      expect(_trace, paintsExactlyCountTimes(#drawCircle, 4));
       expect(
-        _trace,
-        paints
-          ..something((method, args) {
-            if (method != #drawLine) return false;
-            final start = args.first as Offset;
-            final end = args[1] as Offset;
-            return (start.dx - layer.plot.center.dx).abs() < .01 &&
-                start.dx == end.dx &&
-                start.dy >= layer.plot.top &&
-                end.dy < layer.plot.center.dy &&
-                (end.dy - start.dy) < 3;
-          })
-          ..something(
-            (method, args) =>
-                method == #drawCircle &&
-                ((args.first as Offset) - layer.plot.center).distance < .01,
-          ),
+        tester.getBottomLeft(badge).dy,
+        lessThan(tester.getTopLeft(find.text('Now')).dy),
       );
+      // Only the two boundaries and the outlined endpoint are on the trace.
+      expect(_trace, paintsExactlyCountTimes(#drawLine, 2));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+      expect(_trace, paintsExactlyCountTimes(#drawRect, 1));
       await tester.tap(badge);
       expect(opened, [meal]);
       expect(selected, isNull);
@@ -277,11 +301,12 @@ void main() {
         _app(
           readings: readings,
           selected: selected,
+          onSelect: (reading) => selected = reading,
           events: [meal],
           onEventTap: (_) {},
         ),
       );
-      // The selection ring replaces the event dot at this reading.
+      // A selected reading has its own ring, independent of activities.
       expect(_trace, paintsExactlyCountTimes(#drawCircle, 4));
     },
   );
@@ -325,7 +350,7 @@ void main() {
   );
 
   testWidgets(
-    'a nearby event dot cannot cover a muted endpoint on a dense chart',
+    'a nearby activity leaves the muted endpoint hollow on a dense chart',
     (tester) async {
       final meal = JournalKind.meal.create(
         start: _now.subtract(const Duration(minutes: 5)),
@@ -343,23 +368,34 @@ void main() {
     },
   );
 
-  test('guides stop immediately at the edges of missing history', () {
-    final series = ChartSeries(
-      now: _now,
-      minutes: 180,
-      preferences: const DisplayPreferences(),
-      readings: [
-        for (final m in [60, 55, 50, 25, 20, 15]) _sample(m),
-      ],
+  testWidgets('a duration spanning a gap leaves two separate trace paths', (
+    tester,
+  ) async {
+    final sleep = JournalKind.sleep.create(
+      start: _now.subtract(const Duration(minutes: 65)),
+      end: _now,
     );
-    int? guide(int m) =>
-        series.eventSample(_sample(m).recordedAt!.microsecondsSinceEpoch);
-    for (final minute in [61, 49, 26, 14]) {
-      expect(guide(minute), isNull);
-    }
-    expect(guide(50), 2);
-    expect(guide(25), 3);
-    expect(guide(24), 3);
+    await tester.pumpWidget(
+      _app(
+        readings: [
+          for (final m in [60, 55, 50, 25, 20, 15]) _sample(m),
+        ],
+        events: [sleep],
+        onEventTap: (_) {},
+      ),
+    );
+    expect(_trace, paintsExactlyCountTimes(#drawLine, 2));
+    expect(_trace, paintsExactlyCountTimes(#drawCircle, 3));
+    expect(
+      _trace,
+      paints..something((method, args) {
+        if (method != #drawPath) return false;
+        final paths = (args.first as Path).computeMetrics().toList();
+        return paths.length == 2 &&
+            paths.first.getTangentForOffset(paths.first.length)!.position.dx <
+                paths.last.getTangentForOffset(0)!.position.dx;
+      }),
+    );
   });
 
   testWidgets(
@@ -394,12 +430,12 @@ void main() {
       expect(opened, [sleep]);
       await tester.tap(food);
       expect(opened, [meal]);
-      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
     },
   );
 
   testWidgets(
-    'meal and coffee share a distinct tint that can be turned off',
+    'meal and coffee use neutral icons with or without event colors',
     (tester) async {
       final events = [
         JournalKind.coffee.create(
@@ -424,15 +460,16 @@ void main() {
       await tester.pumpWidget(
         _app(events: events, onEventTap: (_) {}, eventColors: false),
       );
-      expect(tint(), isNot(accent));
+      expect(tint(), accent);
+      expect(_trace, paintsExactlyCountTimes(#drawRect, 1));
       expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
       expect(find.byIcon(Icons.coffee_outlined), findsOneWidget);
-      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
     },
   );
 
   testWidgets(
-    'an interval spanning the whole window has no visible edge to mark',
+    'an interval spanning the whole window shades the entire plot',
     (tester) async {
       final sleep = JournalKind.sleep.create(
         start: _now.subtract(const Duration(hours: 8)),
@@ -444,6 +481,7 @@ void main() {
       );
       final track = find.byKey(ValueKey(('chart-period', sleep.id)));
       expect(tester.getSize(track).width, closeTo(layer.plot.width, .01));
+      expect(_trace, paints..rect(rect: layer.plot));
       expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
     },
   );
@@ -514,14 +552,37 @@ void main() {
       final sleepIcon = find.byIcon(Icons.bedtime_outlined);
       final runIcon = find.byIcon(Icons.directions_run_rounded);
       expect(
-        tester.getBottomLeft(sleepIcon).dy,
-        lessThan(tester.getTopLeft(sleepTrack).dy),
+        tester.getTopLeft(sleepIcon).dy,
+        greaterThan(tester.getBottomLeft(sleepTrack).dy),
       );
       expect(
-        tester.getBottomLeft(exerciseTrack).dy,
-        lessThanOrEqualTo(tester.getTopLeft(_trace).dy + layer.plot.top),
+        tester.getTopLeft(exerciseTrack).dy,
+        greaterThanOrEqualTo(tester.getTopLeft(_trace).dy + layer.plot.bottom),
       );
-      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+      expect(_trace, paintsExactlyCountTimes(#drawLine, 2));
+      final plot = layer.plot;
+      expect(
+        _trace,
+        paints
+          ..rect(
+            rect: Rect.fromLTRB(
+              plot.left,
+              plot.top,
+              plot.center.dx,
+              plot.bottom,
+            ),
+          )
+          ..rect(
+            rect: Rect.fromLTRB(
+              plot.right - plot.width / 4,
+              plot.top,
+              plot.right,
+              plot.bottom,
+            ),
+          ),
+      );
+      expect(tester.getCenter(sleepIcon).dy, tester.getCenter(runIcon).dy);
       expect(
         tester.getCenter(sleepIcon).dx,
         closeTo(tester.getTopRight(sleepTrack).dx, .01),
@@ -552,6 +613,7 @@ void main() {
         _app(events: events, onEventTap: (_) {}, showEvents: false),
       );
       expect(find.byType(DashboardChartEvents), findsNothing);
+      expect(_trace, paintsExactlyCountTimes(#drawRect, 1));
     },
   );
 

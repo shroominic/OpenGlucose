@@ -151,8 +151,41 @@ class DesignTextScaler extends TextScaler {
   double get textScaleFactor => scale(14) / 14;
 }
 
+class GlanceAppearance extends StatelessWidget {
+  const GlanceAppearance({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = DesignScope.maybeOf(context)!;
+    final l = context.l10n;
+    return Semantics(
+      label: l.glanceMode,
+      child: GlanceSegments<ThemeMode>(
+        values: {
+          ThemeMode.system: l.glanceSystem,
+          ThemeMode.light: l.glanceLight,
+          ThemeMode.dark: l.glanceDark,
+        },
+        selected: controller.value.mode,
+        onChanged: (mode) async {
+          final saved = await controller.save(
+            controller.value.copyWith(mode: mode),
+          );
+          if (!saved && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.glanceSaveError)),
+            );
+          }
+        },
+      ),
+    );
+  }
+}
+
 class DesignPane extends StatelessWidget {
-  const DesignPane({super.key});
+  const DesignPane({this.header, super.key});
+
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -186,16 +219,9 @@ class DesignPane extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
       children: [
+        ?header,
         heading(l.glanceMode),
-        GlanceSegments<ThemeMode>(
-          values: {
-            ThemeMode.system: l.glanceSystem,
-            ThemeMode.light: l.glanceLight,
-            ThemeMode.dark: l.glanceDark,
-          },
-          selected: design.mode,
-          onChanged: (v) => update(design.copyWith(mode: v)),
-        ),
+        const GlanceAppearance(),
         heading(l.glanceText),
         GlanceSegments<DesignTextSize>(
           values: {
