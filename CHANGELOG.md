@@ -10,6 +10,35 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-14
+
+### Fixed
+
+- A Bluetooth search now ends after six seconds even if the radio never
+  signals completion. Results stay visible while the scanner shuts down.
+- Reconnect attempts back off after a lost link. Mobile users can retry
+  after four attempts. An open Mac app checks for the saved sensor every
+  five minutes after those attempts, including with the window closed.
+- Closing a session releases its Bluetooth connection. Foreground checks
+  pause when a mobile app is hidden. Existing background sessions stay open.
+- AiDEX skips a redundant read on an already bonded Android device and
+  releases pending pairing listeners if the connection or write fails.
+- The dashboard and live displays wait for a fresh reading after reconnect.
+  Restored history stays available in charts.
+- Restarting Android notifications and receiving repeated iOS background
+  advertisements no longer refresh saved values. The iOS 16.1 Live Activity
+  stays redacted because scheduled expiry requires iOS 16.2 or later.
+- Apple Health export skips unconfirmed, raw, calibration and future samples.
+  Confirmed replacements can be retried without resending later readings.
+- iOS startup waits for protected data. A failed launch can be retried
+  without exposing private paths. Archive sharing now checks the active
+  presenter and recovers from interrupted share sheets.
+
+### Changed
+
+- Updated the Android Kotlin plugin to 2.4.21 and the pinned GitHub artifact
+  actions to upload 7.0.2 and download 8.0.2.
+
 ## [0.1.7] - 2026-12-14
 
 ### Added

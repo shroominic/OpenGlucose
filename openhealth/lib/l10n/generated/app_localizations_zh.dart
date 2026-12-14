@@ -552,9 +552,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String failedToStart(String error) {
-    return '启动失败：$error';
-  }
+  String get failedToStart => 'OpenGlucose 无法启动。请稍后重试。';
 
   @override
   String counter(int count) {
@@ -1290,7 +1288,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appleHealthExportDescription =>
-      '当你选择启用并点按“立即同步”后，葡萄糖数值和时间戳会作为血糖样本写入 Apple 健康。若同步中断，重试时可能会写入重复样本。';
+      '开启导出并点按“立即同步”，即可将已确认的传感器葡萄糖读数和时间戳发送到 Apple 健康。显示调整不影响导出值。同步中断后重试可能会产生重复样本。';
 
   @override
   String get appleHealthOnlyOnIos => 'Apple 健康仅适用于 iOS。';

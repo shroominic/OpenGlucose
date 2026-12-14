@@ -63,6 +63,8 @@ class CgmAppController extends ChangeNotifier {
   static const _scanTimeout = Duration(seconds: 6);
   static const _historyPersistDebounce = Duration(milliseconds: 900);
   static const _restoredConnectDelay = Duration(milliseconds: 700);
+  static const _maxReconnectAttempts = 4;
+  static const _menuBarRecoveryInterval = Duration(minutes: 5);
   static const _liveRefreshThreshold = Duration(minutes: 2);
   static const _historyCatchUpThreshold = Duration(minutes: 5);
   static const _resumeOffsetMetadataKey = 'resumeOffset';
@@ -81,10 +83,15 @@ class CgmAppController extends ChangeNotifier {
   final List<CgmLogEntry> _logs = <CgmLogEntry>[];
 
   CgmSession? _session;
+  int? _restoredThroughMinute;
+  DateTime? _restoredThroughTime;
   StreamSubscription<CgmSessionSnapshot>? _snapshotSubscription;
   StreamSubscription<CgmLogEntry>? _logSubscription;
   Timer? _historyPersistTimer;
   Timer? _reconnectTimer;
+  Timer? _stabilityTimer;
+  int _reconnectAttempts = 0;
+  bool _reconnectPaused = false;
   CgmSessionSnapshot? _snapshot;
   DiscoveredSensor? _selectedSensor;
   List<CgmReading> _persistedHistory = const <CgmReading>[];
@@ -96,7 +103,7 @@ class CgmAppController extends ChangeNotifier {
   bool _liveActivityPrivacyUpdateInFlight = false;
   bool _scanning = false;
   BleFailure? _scanFailure;
-  int _scanGeneration = 0;
+  Completer<void>? _scanDone;
   bool _disposed = false;
   int _disconnectGeneration = 0;
   int _disconnectsInProgress = 0;
@@ -313,6 +320,59 @@ class CgmAppController extends ChangeNotifier {
     return history.isEmpty ? null : history.last;
   }
 
+  // The merged app snapshot includes disk history. Only a reading from the
+  // selected driver's current connection can establish a live value.
+  CgmSessionSnapshot? get _readySessionSnapshot {
+    final session = _session;
+    final current = _snapshot;
+    if (_disposed ||
+        session == null ||
+        current == null ||
+        current.stage != CgmSyncStage.ready ||
+        !_isSelectedSensor(session.sensor) ||
+        !_isSelectedSensor(current.sensor) ||
+        _lastError != null) {
+      return null;
+    }
+    final live = session.currentSnapshot;
+    return _isSelectedSensor(live.sensor) ? live : null;
+  }
+
+  CgmReading? get dashboardReading {
+    final live = _readySessionSnapshot;
+    if (live == null) return null;
+    final candidate = live.latestReading;
+    final reading = candidate != null && isConfirmedGlucose(candidate)
+        ? candidate
+        : live.history.reversed.where(isConfirmedGlucose).firstOrNull;
+    if (reading == null) return null;
+    final deadline = currentReadingDeadline(
+      snapshot: live,
+      reading: reading,
+      preferences: _displayPreferences,
+      now: DateTime.now(),
+      restoredThroughMinute: _restoredThroughMinute,
+      restoredThroughTime: _restoredThroughTime,
+    );
+    return deadline == null ? null : reading;
+  }
+
+  // This is independent of the driver's resume optimization. A short cache
+  // or a recent reading that has not reached disk can also be replayed.
+  void _markPreviousReadings(Iterable<CgmReading> history) {
+    for (final reading in history) {
+      final minute = reading.sensorMinute;
+      if (minute != null && minute > (_restoredThroughMinute ?? -1)) {
+        _restoredThroughMinute = minute;
+      }
+      final at = reading.recordedAt;
+      if (at != null &&
+          (_restoredThroughTime == null || at.isAfter(_restoredThroughTime!))) {
+        _restoredThroughTime = at;
+      }
+    }
+  }
+
   List<CgmReading> get visibleHistory {
     final current = snapshot;
     if (current == null) {
@@ -448,7 +508,16 @@ class CgmAppController extends ChangeNotifier {
     if (_disposed) {
       return;
     }
-    final generation = ++_scanGeneration;
+    _invalidateScan();
+    final done = _scanDone = Completer<void>();
+    StreamSubscription<DiscoveredSensor>? subscription;
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    // Some radios stop without a final scan event. Use an absolute deadline
+    // so neither a silent stream nor repeated advertisements can extend it.
+    final deadline = Timer(_scanTimeout, finish);
     _scanning = true;
     _scanFailure = null;
     _lastError = null;
@@ -456,17 +525,23 @@ class CgmAppController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await for (final sensor in _driver.scan(timeout: _scanTimeout)) {
-        if (!_ownsScan(generation)) {
-          break;
-        }
-        _sensorsById[sensor.deviceId] = sensor;
-        notifyListeners();
-      }
+      if (done.isCompleted) return;
+      subscription = _driver
+          .scan(timeout: _scanTimeout)
+          .listen(
+            (sensor) {
+              if (done.isCompleted) return;
+              _sensorsById[sensor.deviceId] = sensor;
+              notifyListeners();
+            },
+            onDone: finish,
+            onError: (Object error, StackTrace stack) {
+              if (!done.isCompleted) done.completeError(error, stack);
+            },
+          );
+      await done.future;
     } catch (error) {
-      if (!_ownsScan(generation)) {
-        return;
-      }
+      if (_scanDone != done) return;
       if (error is BleFailure) {
         _scanFailure = error;
         _lastError = userMessageForBleFailure(error, language: _appLanguage);
@@ -478,7 +553,11 @@ class CgmAppController extends ChangeNotifier {
         );
       }
     } finally {
-      if (_ownsScan(generation)) {
+      deadline.cancel();
+      // Never let native cancellation block completion or a later scan.
+      if (subscription != null) Future.sync(subscription.cancel).ignore();
+      if (_scanDone == done) {
+        _scanDone = null;
         _scanning = false;
         notifyListeners();
       }
@@ -488,6 +567,12 @@ class CgmAppController extends ChangeNotifier {
   Future<void> connect(
     DiscoveredSensor sensor, {
     bool allowSessionActivation = true,
+  }) => _connect(sensor, allowSessionActivation: allowSessionActivation);
+
+  Future<void> _connect(
+    DiscoveredSensor sensor, {
+    required bool allowSessionActivation,
+    bool automatic = false,
   }) async {
     _invalidateScan();
     if (_disposed ||
@@ -499,6 +584,7 @@ class CgmAppController extends ChangeNotifier {
     int? generation;
     _connectInProgress = true;
     _cancelReconnect();
+    if (!automatic) _resetReconnectBudget();
     try {
       if (sensor.driverId != _driver.driverId) {
         _lastError = safeOperationFailureText(
@@ -520,6 +606,13 @@ class CgmAppController extends ChangeNotifier {
       final resumeVerifiedSelection =
           _selectionPersisted &&
           _selectedSensor?.storageKey == sensor.storageKey;
+      if (isMockDriver || !_isSelectedSensor(sensor)) {
+        _restoredThroughMinute = null;
+        _restoredThroughTime = null;
+      } else {
+        _markPreviousReadings(_persistedHistory);
+        _markPreviousReadings([?_snapshot?.latestReading]);
+      }
       // Disconnect invalidates earlier attempts before asynchronous teardown.
       // A later user disconnect must also cancel this pending attachment.
       final teardown = disconnect(clearSelection: false);
@@ -532,6 +625,7 @@ class CgmAppController extends ChangeNotifier {
       _persistedHistory = isMockDriver || !resumeVerifiedSelection
           ? const <CgmReading>[]
           : _loadPersistedHistory(sensor.storageKey);
+      _markPreviousReadings(_persistedHistory);
       _snapshot = CgmSessionSnapshot(
         stage: CgmSyncStage.connecting,
         statusText: 'Connecting',
@@ -567,6 +661,13 @@ class CgmAppController extends ChangeNotifier {
         return;
       }
       _session = session;
+      final resumeOffset = int.tryParse(
+        session.sensor.metadata[_resumeOffsetMetadataKey] ?? '',
+      );
+      if (resumeOffset != null &&
+          resumeOffset > (_restoredThroughMinute ?? -1)) {
+        _restoredThroughMinute = resumeOffset;
+      }
       _snapshotSubscription = session.snapshots.listen((nextSnapshot) {
         if (!identical(_session, session) || _disposed) return;
         final isErrorSnapshot = nextSnapshot.stage == CgmSyncStage.error;
@@ -576,15 +677,23 @@ class CgmAppController extends ChangeNotifier {
         final nextHistory = isMockDriver
             ? nextSnapshot.history
             : _mergeHistory(_persistedHistory, nextSnapshot.history);
+        final reconnectingStage =
+            nextSnapshot.stage == CgmSyncStage.disconnected ||
+            nextSnapshot.stage == CgmSyncStage.error;
+        if (reconnectingStage && !isMockDriver) {
+          _cancelStabilityTimer();
+          _markPreviousReadings(nextHistory);
+          _markPreviousReadings([
+            ?_snapshot?.latestReading,
+            ?nextSnapshot.latestReading,
+          ]);
+        }
         _snapshot = nextSnapshot.copyWith(
           history: nextHistory,
           latestReading:
               nextSnapshot.latestReading ??
               (nextHistory.isEmpty ? null : nextHistory.last),
         );
-        final reconnectingStage =
-            nextSnapshot.stage == CgmSyncStage.disconnected ||
-            nextSnapshot.stage == CgmSyncStage.error;
         if (nextSnapshot.lastError != null && reconnectingStage) {
           _lastError =
               primaryErrorTextForSnapshot(
@@ -619,6 +728,7 @@ class CgmAppController extends ChangeNotifier {
           _allowSessionActivation = false;
         }
         if (nextSnapshot.stage == CgmSyncStage.ready) {
+          _observeReadySession(session);
           // Once the sensor has proven that an active session exists, future
           // background reconnects must never be allowed to start a new one.
           _allowSessionActivation = false;
@@ -648,6 +758,10 @@ class CgmAppController extends ChangeNotifier {
       if (initialErrorSnapshot != null &&
           (initialErrorSnapshot.stage == CgmSyncStage.error ||
               initialErrorSnapshot.stage == CgmSyncStage.disconnected)) {
+        if (!isMockDriver) {
+          _markPreviousReadings(initialErrorSnapshot.history);
+          _markPreviousReadings([?initialErrorSnapshot.latestReading]);
+        }
         _lastError = primaryErrorTextForSnapshot(
           initialErrorSnapshot,
           language: _appLanguage,
@@ -657,6 +771,7 @@ class CgmAppController extends ChangeNotifier {
         }
       }
       if (_snapshot?.stage == CgmSyncStage.ready) {
+        _observeReadySession(session);
         _allowSessionActivation = false;
         _promoteVerifiedSelection(sensor);
       }
@@ -726,6 +841,7 @@ class CgmAppController extends ChangeNotifier {
         _disconnectsInProgress > 0 ||
         _bondTransferInFlight ||
         _freshnessInFlight ||
+        _reconnectPaused ||
         _reconnectTimer != null) {
       return;
     }
@@ -788,8 +904,9 @@ class CgmAppController extends ChangeNotifier {
   bool get connectionRequiresUserAction {
     final current = snapshot;
     return current != null &&
-        snapshotHasBleFailure(current) &&
-        !_canAutomaticallyReconnect(current);
+        (_reconnectPaused ||
+            (snapshotHasBleFailure(current) &&
+                !_canAutomaticallyReconnect(current)));
   }
 
   Future<void> retryConnection() async {
@@ -1005,6 +1122,7 @@ class CgmAppController extends ChangeNotifier {
     try {
       await session.refresh();
     } catch (error) {
+      if (_disposed || !identical(session, _session)) return;
       _lastError = _safeError('Refresh', error);
       notifyListeners();
     }
@@ -1048,6 +1166,7 @@ class CgmAppController extends ChangeNotifier {
     try {
       await session.syncHistory();
     } catch (error) {
+      if (_disposed || !identical(session, _session)) return;
       _lastError = _safeError('History refresh', error);
       notifyListeners();
     }
@@ -1061,6 +1180,7 @@ class CgmAppController extends ChangeNotifier {
     try {
       await session.refreshDiagnostics();
     } catch (error) {
+      if (_disposed || !identical(session, _session)) return;
       _lastError = _safeError('Diagnostics refresh', error);
       notifyListeners();
     }
@@ -1074,6 +1194,7 @@ class CgmAppController extends ChangeNotifier {
     try {
       await session.fetchCalibrations();
     } catch (error) {
+      if (_disposed || !identical(session, _session)) return;
       _lastError = _safeError('Calibration load', error);
       notifyListeners();
     }
@@ -1105,6 +1226,8 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     _disconnectGeneration++;
+    _cancelStabilityTimer();
+    if (clearSelection) _resetReconnectBudget();
     _disconnectsInProgress++;
     try {
       await _disconnectSelectedSession(
@@ -1254,6 +1377,7 @@ class CgmAppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _cancelStabilityTimer();
     if (_macosMenuBar != null) {
       removeListener(_updateMacosMenuBar);
       unawaited(_macosMenuBar!.setReading(null));
@@ -1262,15 +1386,22 @@ class CgmAppController extends ChangeNotifier {
     _historyPersistTimer?.cancel();
     _historyPersistTimer = null;
     _cancelReconnect();
-    unawaited(_snapshotSubscription?.cancel());
-    unawaited(_logSubscription?.cancel());
+    final session = _session;
+    _session = null;
+    _snapshotSubscription?.cancel().ignore();
+    _logSubscription?.cancel().ignore();
+    _snapshotSubscription = null;
+    _logSubscription = null;
+    // Dispose is synchronous. Release each resource independently so a
+    // broken subscription cannot prevent GATT teardown. Keep saved state.
+    if (session != null) Future.sync(session.disconnect).ignore();
     super.dispose();
   }
 
-  bool _ownsScan(int generation) => !_disposed && generation == _scanGeneration;
-
   void _invalidateScan() {
-    _scanGeneration += 1;
+    final done = _scanDone;
+    _scanDone = null;
+    if (done != null && !done.isCompleted) done.complete();
     _scanning = false;
     _scanFailure = null;
   }
@@ -1643,7 +1774,7 @@ class CgmAppController extends ChangeNotifier {
         _recordPersistenceFailure('Saving verified sensor selection', error);
       } finally {
         _selectionPromotion = null;
-        notifyListeners();
+        if (!_disposed) notifyListeners();
       }
     }();
   }
@@ -1719,29 +1850,14 @@ class CgmAppController extends ChangeNotifier {
   void _updateMacosMenuBar() {
     final menuBar = _macosMenuBar;
     if (menuBar == null) return;
-    final session = _session;
-    final live = session?.currentSnapshot;
-    final current = _snapshot;
-    final available =
-        !isMockDriver &&
-        session != null &&
-        live != null &&
-        current != null &&
-        current.stage == CgmSyncStage.ready &&
-        _isSelectedSensor(session.sensor) &&
-        _isSelectedSensor(live.sensor) &&
-        _isSelectedSensor(current.sensor) &&
-        _lastError == null;
-    // Read the driver's own snapshot. The UI snapshot can fall back to
-    // persisted history even before a live session has supplied a value.
-    final reading = available
+    final live = isMockDriver ? null : _readySessionSnapshot;
+    final reading = live != null
         ? currentMacosMenuBarReading(
             snapshot: live,
             preferences: _displayPreferences,
             language: _appLanguage,
-            restoredThroughMinute: int.tryParse(
-              session.sensor.metadata[_resumeOffsetMetadataKey] ?? '',
-            ),
+            restoredThroughMinute: _restoredThroughMinute,
+            restoredThroughTime: _restoredThroughTime,
             now: DateTime.now(),
           )
         : null;
@@ -1768,13 +1884,14 @@ class CgmAppController extends ChangeNotifier {
       await AndroidLiveUpdateBridge.end();
       return;
     }
-    final payload = buildLiveActivityPayload(
-      snapshot: snapshot,
-      latestReading: displayLatestReading,
-      preferences: _displayPreferences,
-      language: _appLanguage,
-    );
-    if (_shouldPublishIosLiveActivity(snapshot)) {
+    final latest = dashboardReading;
+    if (shouldPublishLiveActivity(snapshot: snapshot, latestReading: latest)) {
+      final payload = buildLiveActivityPayload(
+        snapshot: snapshot,
+        latestReading: latest,
+        preferences: _displayPreferences,
+        language: _appLanguage,
+      );
       await IosLiveActivityBridge.upsert(payload);
       await AndroidLiveUpdateBridge.upsert(payload);
     } else {
@@ -1797,13 +1914,6 @@ class CgmAppController extends ChangeNotifier {
     );
   }
 
-  bool _shouldPublishIosLiveActivity(CgmSessionSnapshot snapshot) {
-    return shouldPublishLiveActivity(
-      snapshot: snapshot,
-      latestReading: displayLatestReading,
-    );
-  }
-
   void _schedulePersistHistory(String storageKey, List<CgmReading> history) {
     if (isMockDriver) {
       return;
@@ -1814,12 +1924,14 @@ class CgmAppController extends ChangeNotifier {
       unawaited(
         _persistHistory(storageKey, snapshot)
             .then((_) {
+              if (_disposed) return;
               if (_persistenceErrors.containsKey('Saving history')) {
                 _clearPersistenceFailure('Saving history');
                 notifyListeners();
               }
             })
             .catchError((Object error, StackTrace _) {
+              if (_disposed) return;
               _recordPersistenceFailure('Saving history', error);
               notifyListeners();
             }),
@@ -1861,11 +1973,13 @@ class CgmAppController extends ChangeNotifier {
     unawaited(() async {
       try {
         await task;
+        if (_disposed) return;
         if (_persistenceErrors.containsKey(context)) {
           _clearPersistenceFailure(context);
           notifyListeners();
         }
       } catch (error) {
+        if (_disposed) return;
         _recordPersistenceFailure(context, error);
         notifyListeners();
       }
@@ -2033,12 +2147,38 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     final currentSnapshot = snapshot;
-    if (currentSnapshot != null &&
+    if (currentSnapshot == null ||
         !_canAutomaticallyReconnect(currentSnapshot)) {
       return;
     }
+    final exhausted = _reconnectAttempts >= _maxReconnectAttempts;
+    if (exhausted) {
+      // Polls and duplicate disconnect events must not restart the budget.
+      // Keep the selection and expose Try again without permitting activation.
+      _reconnectPaused = true;
+      final failure =
+          BleFailure.fromMetadata(currentSnapshot.metadata) ??
+          BleFailure(
+            kind: BleFailureKind.deviceDisconnected,
+            operation: BleOperation.connect,
+            diagnosticCode: 'app.reconnect.exhausted',
+          );
+      _lastError = userMessageForBleFailure(failure, language: _appLanguage);
+      _snapshot = currentSnapshot.copyWith(
+        stage: CgmSyncStage.error,
+        statusText: 'Disconnected',
+        lastError: _lastError,
+        metadata: {...currentSnapshot.metadata, ...failure.toMetadata()},
+      );
+      // The Mac menu bar has no foreground-resume event when its window
+      // stays closed. Probe a previously verified sensor at a low rate.
+      if (_macosMenuBar == null || !_selectionPersisted) {
+        notifyListeners();
+        return;
+      }
+    }
     final showReconnecting =
-        currentSnapshot != null &&
+        !exhausted &&
         (currentSnapshot.latestReading != null ||
             currentSnapshot.history.isNotEmpty) &&
         (currentSnapshot.stage == CgmSyncStage.disconnected ||
@@ -2050,9 +2190,12 @@ class CgmAppController extends ChangeNotifier {
         clearLastError: true,
       );
     }
-    _reconnectTimer = Timer(_reconnectDelay, () {
+    final delay = exhausted
+        ? _menuBarRecoveryInterval
+        : _reconnectDelay * (1 << _reconnectAttempts);
+    _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
-      if (_selectedSensor?.storageKey != sensor.storageKey) {
+      if (_disposed || _selectedSensor?.storageKey != sensor.storageKey) {
         return;
       }
       final nextSnapshot = snapshot;
@@ -2065,11 +2208,34 @@ class CgmAppController extends ChangeNotifier {
           nextSnapshot.stage != CgmSyncStage.connecting) {
         return;
       }
+      if (!exhausted) _reconnectAttempts++;
+      _reconnectPaused = false;
       unawaited(
-        connect(sensor, allowSessionActivation: false),
+        _connect(sensor, allowSessionActivation: false, automatic: true),
       );
     });
-    if (showReconnecting) notifyListeners();
+    if (showReconnecting || exhausted) notifyListeners();
+  }
+
+  void _observeReadySession(CgmSession session) {
+    _reconnectPaused = false;
+    if (_reconnectAttempts == 0) return;
+    // A successful handshake can be followed immediately by a link loss
+    // during the first sync. Only a stable connection earns a fresh budget.
+    _stabilityTimer ??= Timer(const Duration(minutes: 1), () {
+      _stabilityTimer = null;
+      if (!_disposed && identical(session, _session)) _resetReconnectBudget();
+    });
+  }
+
+  void _cancelStabilityTimer() {
+    _stabilityTimer?.cancel();
+    _stabilityTimer = null;
+  }
+
+  void _resetReconnectBudget() {
+    _reconnectAttempts = 0;
+    _reconnectPaused = false;
   }
 
   void _cancelReconnect() {

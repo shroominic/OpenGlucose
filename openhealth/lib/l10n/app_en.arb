@@ -253,14 +253,7 @@
       }
     }
   },
-  "failedToStart": "Failed to start: {error}",
-  "@failedToStart": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "failedToStart": "OpenGlucose could not start. Please try again.",
   "counter": "Counter {count}",
   "@counter": {
     "placeholders": {
@@ -757,7 +750,7 @@
   "couldNotGenerateAiInsight": "Could not generate the AI insight.",
   "integrations": "Integrations",
   "integrationsIntro": "Send your glucose readings to other apps you control. Nothing leaves your device unless you turn it on.",
-  "appleHealthExportDescription": "When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.",
+  "appleHealthExportDescription": "Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.",
   "appleHealthOnlyOnIos": "Apple Health is only available on iOS.",
   "appleHealthDisabledWithSimulatedData": "Apple Health export is disabled while using simulated or mock sensor data.",
   "exportToAppleHealth": "Export to Apple Health",

@@ -50,7 +50,7 @@ class IntegrationsSettingsPane extends StatelessWidget {
             const SizedBox(height: 16),
             _AppleHealthCard(
               healthExport: healthExport,
-              readingsCount: _readings.length,
+              readingsCount: healthExport.pendingCount(_readings),
               onSyncNow: () => healthExport.syncNow(_readings),
             ),
           ],

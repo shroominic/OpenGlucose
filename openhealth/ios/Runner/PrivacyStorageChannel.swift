@@ -1,5 +1,52 @@
 import Flutter
 import Foundation
+import UIKit
+
+/// Wait on the main queue instead of polling or treating a locked container as
+/// an empty installation. Recheck the condition on every wake-up and request.
+final class ProtectedDataGate {
+  private let isAvailable: () -> Bool
+  private let center: NotificationCenter
+  private var observers: [NSObjectProtocol] = []
+  private var pending: [() -> Void] = []
+
+  init(
+    center: NotificationCenter = .default,
+    isAvailable: @escaping () -> Bool = { UIApplication.shared.isProtectedDataAvailable }
+  ) {
+    self.center = center
+    self.isAvailable = isAvailable
+    for event in [
+      UIApplication.protectedDataDidBecomeAvailableNotification,
+      UIApplication.didBecomeActiveNotification,
+    ] {
+      observers.append(center.addObserver(
+        forName: event, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.resumeIfAvailable()
+      })
+    }
+  }
+
+  deinit {
+    for observer in observers {
+      center.removeObserver(observer)
+    }
+  }
+
+  func whenAvailable(_ action: @escaping () -> Void) {
+    dispatchPrecondition(condition: .onQueue(.main))
+    pending.append(action)
+    resumeIfAvailable()
+  }
+
+  private func resumeIfAvailable() {
+    guard !pending.isEmpty, isAvailable() else { return }
+    let ready = pending
+    pending.removeAll()
+    for action in ready { action() }
+  }
+}
 
 private enum PrivacyStorageError: LocalizedError {
   case invalidArguments
@@ -33,7 +80,11 @@ private enum PrivacyStorageError: LocalizedError {
 final class PrivacyStorageChannel {
   private let channel: FlutterMethodChannel
 
-  init(messenger: FlutterBinaryMessenger) {
+  init(
+    messenger: FlutterBinaryMessenger,
+    protectedData: ProtectedDataGate,
+    prepareStartup: @escaping () throws -> Void
+  ) {
     channel = FlutterMethodChannel(
       name: "com.openglucose.app/privacy_storage",
       binaryMessenger: messenger
@@ -41,6 +92,15 @@ final class PrivacyStorageChannel {
     channel.setMethodCallHandler { call, result in
       do {
         switch call.method {
+        case "prepareStartup":
+          protectedData.whenAvailable {
+            do {
+              try prepareStartup()
+              result(true)
+            } catch {
+              result(Self.storageFailure())
+            }
+          }
         case "excludeFromBackup":
           let arguments = try Self.arguments(call.arguments)
           guard let path = Self.nonEmptyString(arguments["path"]) else {
@@ -69,15 +129,17 @@ final class PrivacyStorageChannel {
           result(FlutterMethodNotImplemented)
         }
       } catch {
-        result(
-          FlutterError(
-            code: "privacy_storage_failed",
-            message: error.localizedDescription,
-            details: nil
-          )
-        )
+        result(Self.storageFailure())
       }
     }
+  }
+
+  private static func storageFailure() -> FlutterError {
+    FlutterError(
+      code: "privacy_storage_failed",
+      message: "Protected storage is unavailable.",
+      details: nil
+    )
   }
 
   private static func arguments(_ value: Any?) throws -> [String: Any] {
@@ -105,6 +167,47 @@ final class PrivacyStorageChannel {
 enum ProtectedHealthDatabaseStorage {
   private static let fileManager = FileManager.default
   private static let sidecarSuffixes = ["", "-wal", "-shm", "-journal"]
+
+  /// Older database setup applied complete protection to intermediate
+  /// directories too. Repair only the shared container. Never change the
+  /// protection of a child, including the database and its sidecars.
+  static func prepareSharedDirectory(applicationSupport: URL? = nil) throws {
+    let support = try applicationSupport ?? fileManager.url(
+      for: .applicationSupportDirectory,
+      in: .userDomainMask,
+      appropriateFor: nil,
+      create: true
+    )
+    let directory = support.appendingPathComponent("OpenGlucose", isDirectory: true)
+    if !fileManager.fileExists(atPath: directory.path) {
+      try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
+    }
+    let attributes = try fileManager.attributesOfItem(atPath: directory.path)
+    guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+      throw PrivacyStorageError.invalidArtifact
+    }
+    #if !targetEnvironment(simulator)
+    // The simulator's host filesystem does not implement iOS Data Protection.
+    try repairSharedProtection(current: attributes[.protectionKey] as? FileProtectionType) {
+      protection in
+      try fileManager.setAttributes([.protectionKey: protection], ofItemAtPath: directory.path)
+      let repaired = try fileManager.attributesOfItem(atPath: directory.path)
+      return repaired[.protectionKey] as? FileProtectionType
+    }
+    #endif
+    try excludeFromBackupAndVerify(directory)
+  }
+
+  static func repairSharedProtection(
+    current: FileProtectionType?,
+    setAndRead: (FileProtectionType) throws -> FileProtectionType?
+  ) throws {
+    let required = FileProtectionType.completeUntilFirstUserAuthentication
+    guard current != required else { return }
+    guard try setAndRead(required) == required else {
+      throw PrivacyStorageError.fileProtectionFailed
+    }
+  }
 
   static func prepare(directoryPath: String, databasePath: String) throws {
     let locations = try validatedLocations(
@@ -175,12 +278,16 @@ enum ProtectedHealthDatabaseStorage {
 
   private static func prepareDirectory(_ directory: URL) throws {
     try fileManager.createDirectory(
-      at: directory,
-      withIntermediateDirectories: true,
-      attributes: [
-        .protectionKey: FileProtectionType.complete,
-      ]
+      at: directory.deletingLastPathComponent(),
+      withIntermediateDirectories: true
     )
+    if !fileManager.fileExists(atPath: directory.path) {
+      try fileManager.createDirectory(
+        at: directory,
+        withIntermediateDirectories: false,
+        attributes: [.protectionKey: FileProtectionType.complete]
+      )
+    }
     let attributes = try fileManager.attributesOfItem(atPath: directory.path)
     guard attributes[.type] as? FileAttributeType == .typeDirectory else {
       throw PrivacyStorageError.invalidArtifact

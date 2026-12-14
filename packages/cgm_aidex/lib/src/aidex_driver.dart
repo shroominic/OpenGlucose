@@ -268,6 +268,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   BleConnection? _connection;
   StreamSubscription<BleConnectionState>? _connectionStateSubscription;
   BleConnectionState _connectionState = BleConnectionState.disconnected;
+  Completer<List<int>>? _pendingPairSeed;
   Completer<AidexVendorResponse>? _pendingVendorResponse;
   Uint8List? _sessionKey;
   Uint8List? _sessionIv;
@@ -471,18 +472,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setSetupPhase(AidexSetupPhase.bond);
       var conn = _connection;
       if (conn == null) throw StateError('Disconnected during setup');
-      // F005 only informs Android's explicit bond-lifecycle recovery. Reading
-      // it on iOS is unnecessary and can trigger protected-link behavior.
-      if (conn.supportsBondLifecycle) {
+      final bondStateBeforeSetup = conn.supportsBondLifecycle
+          ? await conn.currentBondState()
+          : BleBondState.bonded;
+      _throwIfDisconnectingDuringSetup();
+      // F005 only helps diagnose a missing Android bond. Avoid probing a
+      // protected characteristic while a retained link is re-encrypting.
+      if (bondStateBeforeSetup == BleBondState.unbonded) {
         await _capturePreBondSensorPairState();
         _throwIfDisconnectingDuringSetup();
       } else {
         _sensorPairedBeforeBond = null;
       }
-      final bondStateBeforeSetup = conn.supportsBondLifecycle
-          ? await conn.currentBondState()
-          : BleBondState.bonded;
-      _throwIfDisconnectingDuringSetup();
       var debugBmsProbeEnabled = false;
       assert(() {
         debugBmsProbeEnabled = true;
@@ -1411,11 +1412,24 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final crypto = deriveAidexCrypto(serial);
     _sessionIv = crypto.iv;
-    final seedFuture = _f001Notifications.stream.first.timeout(
-      _timings.vendorPairTimeout,
-    );
-    await _write(_characteristic(AidexUuids.f001), crypto.secret);
-    _rawVendorSeed = Uint8List.fromList(await seedFuture);
+    // Subscribe before the write so a fast response cannot be missed. A
+    // rejected write or link loss must release this listener and its timer.
+    final seed = Completer<List<int>>();
+    _pendingPairSeed = seed;
+    seed.future.ignore(); // The write may still be pending on disconnect.
+    final subscription = _f001Notifications.stream.listen((bytes) {
+      if (!seed.isCompleted) seed.complete(bytes);
+    });
+    try {
+      await _write(_characteristic(AidexUuids.f001), crypto.secret);
+      _rawVendorSeed = Uint8List.fromList(
+        await seed.future.timeout(_timings.vendorPairTimeout),
+      );
+    } finally {
+      _pendingPairSeed = null;
+      await subscription.cancel();
+    }
+    _throwIfDisconnectingDuringSetup();
     final pairResponse = await _read(_characteristic(AidexUuids.f002));
     final pairResult = processVendorPairResponse(
       Uint8List.fromList(pairResponse),
@@ -2536,6 +2550,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   );
 
   void _interruptVendorResponse() {
+    final seed = _pendingPairSeed;
+    if (seed != null && !seed.isCompleted) {
+      seed.completeError(_linkLostFailure);
+    }
     final pending = _pendingVendorResponse;
     if (pending != null && !pending.isCompleted) {
       pending.completeError(_linkLostFailure);

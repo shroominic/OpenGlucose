@@ -79,7 +79,13 @@ void main() {
       );
       expect(ios, contains('"sensorName": "OpenGlucose"'));
       expect(ios, contains('let sensorName = displayPayload["sensorName"]'));
-      expect(ios, contains('sensorName: displaySensorName'));
+      expect(ios, contains('brandedPayload["sensorName"] = "OpenGlucose"'));
+      expect(
+        ios,
+        contains(
+          'try persistBackgroundPayload(LiveActivityLockScreenRedaction.redact(displayPayload))',
+        ),
+      );
       final iosWidget = _read(
         'ios/OpenGlucoseLiveActivityWidget/'
         'OpenGlucoseLiveActivityWidget.swift',
@@ -233,6 +239,20 @@ void main() {
           contains('.completeFileProtectionUntilFirstUserAuthentication'),
         );
         expect(backgroundMonitor, isNot(contains('UserDefaults')));
+        expect(
+          backgroundMonitor,
+          contains('expireBackgroundActivityIfNeeded()'),
+        );
+        expect(backgroundMonitor, isNot(contains('valueMgdl')));
+        expect(backgroundMonitor, isNot(contains('observedAt:')));
+        expect(
+          liveActivityController,
+          isNot(contains('upsertBackgroundGlucose')),
+        );
+        expect(
+          liveActivityController,
+          isNot(contains('restrictedState.liveActivityPayload()')),
+        );
         expect(
           backgroundMonitor.indexOf('targetSensorName = nil') <
               backgroundMonitor.indexOf('throw persistenceError'),

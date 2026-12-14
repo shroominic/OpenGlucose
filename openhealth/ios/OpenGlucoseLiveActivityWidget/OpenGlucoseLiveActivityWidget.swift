@@ -244,7 +244,7 @@ private struct GlucoseLiveTrendBadge: View {
 private func liveActivityIsStale(
   _ context: ActivityViewContext<GlucoseLiveActivityAttributes>
 ) -> Bool {
-  if context.state.isStale {
+  if context.state.hasExpiredReading(at: Date()) {
     return true
   }
   if #available(iOS 16.2, *) {

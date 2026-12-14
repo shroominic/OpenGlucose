@@ -1115,8 +1115,8 @@ abstract class AppLocalizations {
   /// No description provided for @failedToStart.
   ///
   /// In en, this message translates to:
-  /// **'Failed to start: {error}'**
-  String failedToStart(String error);
+  /// **'OpenGlucose could not start. Please try again.'**
+  String get failedToStart;
 
   /// No description provided for @counter.
   ///
@@ -2410,7 +2410,7 @@ abstract class AppLocalizations {
   /// No description provided for @appleHealthExportDescription.
   ///
   /// In en, this message translates to:
-  /// **'When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.'**
+  /// **'Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.'**
   String get appleHealthExportDescription;
 
   /// No description provided for @appleHealthOnlyOnIos.

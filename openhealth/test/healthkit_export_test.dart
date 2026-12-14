@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _lastSyncedKey = 'openHealth.healthExport.lastSyncedMs';
 const _watermarkKey = 'openHealth.healthExport.watermarkMs';
+const _progressKey = 'openHealth.healthExport.progress.v1';
 
 Widget _localizedApp(Widget child, {Locale locale = const Locale('en')}) {
   return MaterialApp(
@@ -91,6 +93,7 @@ class _FakeExporter implements GlucoseExporter {
 
 class _MemoryHealthStateStore implements HealthStateStore {
   final Map<String, String> values = <String, String>{};
+  String? failOnKey;
 
   @override
   String? getString(String key) => values[key];
@@ -105,6 +108,7 @@ class _MemoryHealthStateStore implements HealthStateStore {
 
   @override
   Future<void> setString(String key, String value) async {
+    if (key == failOnKey) throw StateError('Synthetic storage failure.');
     values[key] = value;
   }
 }
@@ -115,21 +119,34 @@ class _FakeHealth extends Health {
 
   final Queue<bool> _writeOutcomes;
   final List<DateTime> writtenAt = <DateTime>[];
+  final List<double> writtenValues = <double>[];
+  int configureCalls = 0;
+  int authorizationCalls = 0;
+  bool? writePermission = true;
 
   @override
-  Future<void> configure() async {}
+  Future<void> configure() async {
+    configureCalls += 1;
+  }
 
   @override
   Future<bool?> hasPermissions(
     List<HealthDataType> types, {
     List<HealthDataAccess>? permissions,
-  }) async => true;
+  }) async {
+    expect(types, [HealthDataType.BLOOD_GLUCOSE]);
+    expect(permissions, [HealthDataAccess.WRITE]);
+    return writePermission;
+  }
 
   @override
   Future<bool> requestAuthorization(
     List<HealthDataType> types, {
     List<HealthDataAccess>? permissions,
-  }) async => true;
+  }) async {
+    authorizationCalls += 1;
+    return true;
+  }
 
   @override
   Future<bool> writeHealthData({
@@ -143,6 +160,7 @@ class _FakeHealth extends Health {
     RecordingMethod recordingMethod = RecordingMethod.automatic,
   }) async {
     writtenAt.add(startTime);
+    writtenValues.add(value);
     if (_writeOutcomes.isEmpty) {
       return true;
     }
@@ -155,6 +173,20 @@ CgmReading _reading(double value, DateTime at) => CgmReading(
   source: CgmRecordSource.vendor,
   recordedAt: at,
 );
+
+List<CgmReading> _rejectedReadings(DateTime at) => [
+  const CgmReading(valueMgdl: 100, source: CgmRecordSource.vendor),
+  _reading(100, DateTime.fromMillisecondsSinceEpoch(0)),
+  _reading(100, DateTime.fromMillisecondsSinceEpoch(-1)),
+  _reading(100, DateTime.now().add(const Duration(days: 1))),
+  _reading(100, at).copyWith(isDisplayProvisional: true),
+  _reading(100, at).copyWith(source: CgmRecordSource.raw),
+  _reading(100, at).copyWith(source: CgmRecordSource.calibration),
+  _reading(0, at),
+  _reading(-1, at),
+  _reading(double.nan, at),
+  _reading(double.infinity, at),
+];
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
@@ -202,6 +234,30 @@ void main() {
     expect(controller.enabled, isFalse);
     expect(controller.statusMessage, isNotNull);
   });
+
+  test(
+    'completed iOS sheet cannot grant a denied or unknown write permission',
+    () async {
+      final health = _FakeHealth(writeOutcomes: [])..writePermission = false;
+      final service = HealthKitExportService(
+        health: health,
+        supportCheck: () => true,
+      );
+      final controller = HealthExportController(
+        preferences: await prefs(),
+        healthStateStore: _MemoryHealthStateStore(),
+        service: service,
+      )..initialize();
+      await controller.setEnabled(enabled: true);
+      expect(health.authorizationCalls, 1);
+      expect(controller.enabled, isFalse);
+      health.writePermission = null;
+      final denied = await service.export([_reading(100, DateTime.utc(2025))]);
+      expect(denied.status, HealthExportStatus.notAuthorized);
+      expect(health.authorizationCalls, 2);
+      expect(health.writtenAt, isEmpty);
+    },
+  );
 
   test('syncNow writes readings and records last-synced time', () async {
     final exporter = _FakeExporter();
@@ -404,6 +460,350 @@ void main() {
     expect(retry.status, HealthExportStatus.ok);
     expect(retry.written, 1);
   });
+
+  test(
+    'controller sends only eligible samples and retries corrected data',
+    () async {
+      final exporter = _FakeExporter();
+      final store = _MemoryHealthStateStore();
+      final controller = HealthExportController(
+        preferences: await prefs(),
+        healthStateStore: store,
+        service: exporter,
+      )..initialize();
+      await controller.setEnabled(enabled: true);
+      final first = DateTime.utc(2025, 1, 1);
+      final second = first.add(const Duration(minutes: 1));
+      final confirmed = _reading(104, first);
+      final rejected = _rejectedReadings(second);
+      final empty = await controller.syncNow(rejected);
+      expect(empty.status, HealthExportStatus.noData);
+      expect(store.values[_watermarkKey], isNull);
+      expect(exporter.exported, isEmpty);
+
+      final mixed = await controller.syncNow([confirmed, ...rejected]);
+      expect(mixed.written, 1);
+      expect(exporter.exported, [confirmed]);
+      expect(
+        store.values[_watermarkKey],
+        first.millisecondsSinceEpoch.toString(),
+      );
+
+      final corrected = _reading(109, second);
+      final retry = await controller.syncNow([confirmed, corrected]);
+      expect(retry.written, 1);
+      expect(exporter.exported, [confirmed, corrected]);
+      expect(
+        store.values[_watermarkKey],
+        second.millisecondsSinceEpoch.toString(),
+      );
+    },
+  );
+
+  test(
+    'controller rejects cursors outside the confirmed write prefix',
+    () async {
+      final exporter = _FakeExporter();
+      final store = _MemoryHealthStateStore();
+      final controller = HealthExportController(
+        preferences: await prefs(),
+        healthStateStore: store,
+        service: exporter,
+      )..initialize();
+      await controller.setEnabled(enabled: true);
+      final first = DateTime.utc(2025, 1, 1);
+      final next = first.add(const Duration(minutes: 1));
+      final provisional = next.add(const Duration(minutes: 1));
+      await controller.syncNow([_reading(100, first)]);
+      for (final cursor in [
+        first,
+        next,
+        provisional,
+        DateTime.now().add(const Duration(days: 1)),
+      ]) {
+        exporter.scriptedResults.add(
+          HealthExportResult(
+            status: HealthExportStatus.partial,
+            written: 1,
+            latestReadingAt: cursor,
+          ),
+        );
+        final result = await controller.syncNow([
+          _reading(102, next),
+          _reading(103, next),
+          _reading(110, provisional).copyWith(isDisplayProvisional: true),
+        ]);
+        expect(result.status, HealthExportStatus.failed);
+        expect(
+          store.values[_watermarkKey],
+          first.millisecondsSinceEpoch.toString(),
+        );
+        expect(exporter.sinceValues.last, first);
+      }
+    },
+  );
+
+  group('deferred glucose confirmations', () {
+    final base = DateTime.utc(2025, 1, 1, 0, 0, 0, 0, 100);
+    final first = _reading(102, base);
+    final second = _reading(103, base.add(const Duration(microseconds: 100)));
+    final third = _reading(104, base.add(const Duration(microseconds: 200)));
+    final later = _reading(105, base.add(const Duration(minutes: 1)));
+    final provisional = [
+      first.copyWith(isDisplayProvisional: true),
+      second.copyWith(isDisplayProvisional: true),
+      third,
+    ];
+    late _MemoryHealthStateStore store;
+    late SharedPreferences preferences;
+    late _FakeHealth health;
+    HealthExportController restore() => HealthExportController(
+      preferences: preferences,
+      healthStateStore: store,
+      service: HealthKitExportService(health: health, supportCheck: () => true),
+    )..initialize();
+
+    setUp(() async {
+      store = _MemoryHealthStateStore();
+      preferences = await prefs();
+      health = _FakeHealth(writeOutcomes: []);
+    });
+
+    test(
+      'older confirmations survive restart, incomplete history and partial writes',
+      () async {
+        final initial = restore();
+        await initial.setEnabled(enabled: true);
+        expect(initial.pendingCount(provisional), 1);
+        expect((await initial.syncNow(provisional)).written, 1);
+        expect(initial.pendingCount(provisional), 0);
+        expect(preferences.containsKey(_progressKey), isFalse);
+        expect(jsonDecode(store.values[_progressKey]!), {
+          'watermarkUs': third.recordedAt!.microsecondsSinceEpoch,
+          'deferredUs': [
+            first.recordedAt!.microsecondsSinceEpoch,
+            second.recordedAt!.microsecondsSinceEpoch,
+          ],
+        });
+        // Neither provisional record is present in this snapshot.
+        expect((await initial.syncNow([third, later])).written, 1);
+        final latest = store.values[_watermarkKey];
+        final confirmed = [first, second, third, later];
+        final retry = restore();
+        expect(retry.pendingCount(confirmed), 2);
+        health._writeOutcomes.addAll([true, false]);
+        final partial = await retry.syncNow(confirmed);
+        expect(partial.status, HealthExportStatus.partial);
+        expect(partial.latestReadingAt, first.recordedAt);
+        expect(store.values[_watermarkKey], latest);
+
+        final finalRetry = restore();
+        expect(finalRetry.pendingCount(confirmed), 1);
+        expect((await finalRetry.syncNow(confirmed)).written, 1);
+        expect(store.values[_watermarkKey], latest);
+        expect(restore().pendingCount(confirmed), 0);
+        expect(
+          (await restore().syncNow(confirmed)).status,
+          HealthExportStatus.noData,
+        );
+        // The second reading was attempted twice, once unsuccessfully.
+        expect(health.writtenValues, [104, 105, 102, 103, 103]);
+      },
+    );
+
+    test(
+      'same-time confirmed samples close a provisional slot without replay',
+      () async {
+        final controller = restore();
+        await controller.setEnabled(enabled: true);
+        await controller.syncNow([first, ...provisional]);
+        expect(restore().pendingCount([first, second, third]), 1);
+        await restore().syncNow([first, second, third]);
+        expect(health.writtenValues, [102, 104, 103]);
+        expect(restore().pendingCount([first, second, third]), 0);
+      },
+    );
+
+    test(
+      'opt-out removes deferred timestamps and retains precise progress',
+      () async {
+        final controller = restore();
+        await controller.setEnabled(enabled: true);
+        await controller.syncNow(provisional);
+        await controller.setEnabled(enabled: false);
+        expect(jsonDecode(store.values[_progressKey]!), {
+          'watermarkUs': third.recordedAt!.microsecondsSinceEpoch,
+          'deferredUs': <int>[],
+        });
+        await restore().setEnabled(enabled: true);
+        expect(restore().pendingCount([first, second, third, later]), 1);
+      },
+    );
+
+    test(
+      'interrupted opt-out completes before new consent can persist',
+      () async {
+        final controller = restore();
+        await controller.setEnabled(enabled: true);
+        await controller.syncNow(provisional);
+        store.failOnKey = _progressKey;
+        await controller.setEnabled(enabled: false);
+        expect(restore().enabled, isFalse);
+        await restore().setEnabled(enabled: true);
+        expect(restore().enabled, isFalse);
+        store.failOnKey = null;
+        await restore().setEnabled(enabled: true);
+        expect(restore().enabled, isTrue);
+        expect(restore().pendingCount([first, second, third]), 0);
+      },
+    );
+
+    test(
+      'atomic progress survives interruption before the legacy mirror',
+      () async {
+        final previous = DateTime.utc(2024, 12, 31);
+        store.values[_watermarkKey] = previous.millisecondsSinceEpoch
+            .toString();
+        final controller = restore();
+        await controller.setEnabled(enabled: true);
+        store.failOnKey = _watermarkKey;
+        final result = await controller.syncNow([
+          _reading(100, previous),
+          ...provisional,
+        ]);
+        expect(result.status, HealthExportStatus.failed);
+        expect(controller.lastSyncedAt, isNull);
+        expect(health.writtenValues, [104]);
+        store.failOnKey = null;
+        final restored = restore();
+        expect(restored.pendingCount([first, second, third]), 2);
+        await restored.syncNow([first, second, third]);
+        expect(health.writtenValues, [104, 102, 103]);
+        // A rollback can have advanced the old cursor after this upgrade.
+        final legacyTime = DateTime.utc(2025, 1, 2);
+        store.values[_watermarkKey] = legacyTime.millisecondsSinceEpoch
+            .toString();
+        expect(restore().pendingCount([_reading(105, legacyTime)]), 0);
+      },
+    );
+
+    test('denied writes clear retries and require a new opt-in', () async {
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      await controller.syncNow(provisional);
+      health.writePermission = false;
+      final denied = await controller.syncNow([first, third]);
+      expect(denied.status, HealthExportStatus.notAuthorized);
+      expect(restore().enabled, isFalse);
+      expect(health.writtenValues, [104]);
+      health.writePermission = true;
+      await restore().setEnabled(enabled: true);
+      expect(restore().pendingCount([first, second, third]), 0);
+    });
+
+    test('failed progress save cannot present an up-to-date sync', () async {
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      store.failOnKey = _progressKey;
+      final result = await controller.syncNow(provisional);
+      expect(result.status, HealthExportStatus.failed);
+      expect(controller.lastSyncedAt, isNull);
+      expect(store.values[_watermarkKey], isNull);
+      expect(controller.pendingCount(provisional), 1);
+      expect(restore().pendingCount(provisional), 1);
+    });
+
+    test('malformed progress disables export without overwriting it', () async {
+      const invalid = '{"watermarkUs":100,"deferredUs":[101]}';
+      store.values[_progressKey] = invalid;
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      expect(controller.enabled, isFalse);
+      expect(controller.statusMessage, isNotNull);
+      expect(health.configureCalls, 0);
+      expect(store.values[_progressKey], invalid);
+    });
+
+    test('only the newest 32768 unresolved timestamps are retained', () async {
+      final controller = restore();
+      await controller.setEnabled(enabled: true);
+      final readings = [
+        for (var i = 0; i < 32769; i++)
+          _reading(
+            100,
+            base.add(Duration(seconds: i)),
+          ).copyWith(isDisplayProvisional: true),
+        _reading(101, base.add(const Duration(days: 1))),
+      ];
+      expect((await controller.syncNow(readings)).written, 1);
+      final restored = restore();
+      expect(restored.enabled, isTrue);
+      expect(restored.pendingCount([first]), 0);
+      expect(
+        restored.pendingCount([
+          readings[1].copyWith(isDisplayProvisional: false),
+        ]),
+        1,
+      );
+      expect(
+        restored.pendingCount([
+          readings[32768].copyWith(isDisplayProvisional: false),
+        ]),
+        1,
+      );
+    });
+  });
+
+  test(
+    'service skips ineligible samples before HealthKit authorization',
+    () async {
+      final health = _FakeHealth(writeOutcomes: []);
+      final service = HealthKitExportService(
+        health: health,
+        supportCheck: () => true,
+      );
+      final result = await service.export(
+        _rejectedReadings(DateTime.utc(2025)),
+      );
+
+      expect(result.status, HealthExportStatus.noData);
+      expect(result.latestReadingAt, isNull);
+      expect(health.configureCalls, 0);
+      expect(health.writtenAt, isEmpty);
+    },
+  );
+
+  test(
+    'service writes original confirmed glucose from each sensor source',
+    () async {
+      final health = _FakeHealth(writeOutcomes: []);
+      final service = HealthKitExportService(
+        health: health,
+        supportCheck: () => true,
+      );
+      final since = DateTime.utc(2025);
+      final first = since.add(const Duration(minutes: 1));
+      final second = since.add(const Duration(minutes: 2));
+      final third = since.add(const Duration(minutes: 3));
+      final result = await service.export([
+        _reading(120.5, third).copyWith(source: CgmRecordSource.broadcast),
+        _reading(99, since),
+        ..._rejectedReadings(since.add(const Duration(minutes: 4))),
+        _reading(101.5, first),
+        _reading(110.5, second).copyWith(source: CgmRecordSource.standard),
+      ], since: since);
+
+      expect(result.status, HealthExportStatus.ok);
+      expect(result.latestReadingAt, third);
+      expect(result.written, 3);
+      expect(health.writtenValues, [101.5, 110.5, 120.5]);
+      expect(health.writtenAt, [
+        first.toLocal(),
+        second.toLocal(),
+        third.toLocal(),
+      ]);
+    },
+  );
 
   test(
     'service sorts writes and stops at the first failed timestamp',

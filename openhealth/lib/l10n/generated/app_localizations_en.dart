@@ -611,9 +611,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String failedToStart(String error) {
-    return 'Failed to start: $error';
-  }
+  String get failedToStart => 'OpenGlucose could not start. Please try again.';
 
   @override
   String counter(int count) {
@@ -1478,7 +1476,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appleHealthExportDescription =>
-      'When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.';
+      'Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.';
 
   @override
   String get appleHealthOnlyOnIos => 'Apple Health is only available on iOS.';

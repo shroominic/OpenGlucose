@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Skip the diagnostic pairing-state read when Android already has a bond.
+  Release the pending vendor handshake on failed writes, disconnection or
+  cancellation. Preserve the existing pairing and activation safeguards.
+
 - Decode the packed glucose word in connected broadcasts and calibrated
   history, including samples with a zero high byte. Failed or incomplete
   broadcasts preserve the last live minute. Backfill keeps a live measurement

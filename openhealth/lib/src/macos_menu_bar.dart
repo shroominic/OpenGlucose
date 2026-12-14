@@ -5,7 +5,6 @@ import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'app_language_controller.dart';
 import 'display_preferences.dart';
 import 'live_activity_payload.dart';
-import 'session_presentation.dart';
 
 typedef MacosMenuBarReading = ({String text, int expiresAtMs});
 
@@ -15,50 +14,20 @@ MacosMenuBarReading? currentMacosMenuBarReading({
   required DateTime now,
   AppLanguage language = AppLanguage.english,
   int? restoredThroughMinute,
+  DateTime? restoredThroughTime,
 }) {
   final reading = snapshot.latestReading;
-  final recordedAt = reading?.recordedAt;
-  if (reading == null ||
-      recordedAt == null ||
-      recordedAt.isAfter(now) ||
-      snapshot.stage != CgmSyncStage.ready ||
-      snapshot.lastError != null ||
-      snapshot.health.error ||
-      snapshot.health.malfunction ||
-      snapshot.health.signalLost ||
-      reading.source == CgmRecordSource.raw ||
-      reading.source == CgmRecordSource.calibration ||
-      reading.isDisplayProvisional) {
-    return null;
-  }
-  // Reconnect can seed the driver with recent records from disk. Only a new
-  // sensor minute can establish a current value on that connection.
-  final minute = reading.sensorMinute;
-  if (restoredThroughMinute != null &&
-      (minute == null || minute <= restoredThroughMinute)) {
-    return null;
-  }
-  if (computeWarmupStatus(snapshot, latestReading: reading, now: now) != null ||
-      readingsAfterWarmup(
-        [reading],
-        sessionStart: snapshot.sessionInfo.sessionStart,
-        warmupMinutes: snapshot.sessionInfo.warmupMinutes,
-      ).isEmpty) {
-    return null;
-  }
-  final lifecycle = computeSensorLifecycle(
-    snapshot,
-    latestReading: reading,
+  if (reading == null) return null;
+  final expiresAt = currentReadingDeadline(
+    snapshot: snapshot,
+    reading: reading,
+    preferences: preferences,
     now: now,
+    restoredThroughMinute: restoredThroughMinute,
+    restoredThroughTime: restoredThroughTime,
   );
-  if (lifecycle.isExpired) return null;
-  var expiresAt = recordedAt.add(liveReadingFreshness);
-  final sensorEndsAt = lifecycle.sessionStart?.add(lifecycle.totalLife);
-  if (sensorEndsAt != null && sensorEndsAt.isBefore(expiresAt)) {
-    expiresAt = sensorEndsAt;
-  }
+  if (expiresAt == null) return null;
   final value = reading.displayValue(preferences);
-  if (!expiresAt.isAfter(now) || !value.isFinite || value <= 0) return null;
   var text =
       '${preferences.formatDisplayValue(value)} ${preferences.unit.label}';
   if (preferences.calibrationScale != 1 || preferences.calibrationOffset != 0) {

@@ -5,30 +5,47 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var exportShareChannel: ExportShareChannel?
   private var privacyStorageChannel: PrivacyStorageChannel?
+  private let protectedData = ProtectedDataGate()
+  private var backgroundMonitorStarted = false
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    let restrictedStateReady: Bool
-    do {
-      try NativeRestrictedStateStore.shared.initializeAndPurgeLegacyDefaults()
-      restrictedStateReady = true
-    } catch {
-      // The legacy raw payload is purged before replacement state is loaded;
-      // target keys are also purged on failure. If exclusion cannot be
-      // verified, background health features stay off until the user rescans.
-      restrictedStateReady = false
-    }
     let didFinish = super.application(
       application,
       didFinishLaunchingWithOptions: launchOptions
     )
-    GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
-    if restrictedStateReady {
-      AidexBackgroundMonitor.shared.applicationDidFinishLaunching()
+    if !application.isProtectedDataAvailable {
+      // Do not leave a pre-upgrade Live Activity visible during a locked launch.
+      GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
+    }
+    protectedData.whenAvailable { [weak self] in
+      try? self?.prepareStartup()
     }
     return didFinish
+  }
+
+  private func prepareStartup() throws {
+    guard !backgroundMonitorStarted else { return }
+    do {
+      try NativeRestrictedStateStore.shared.prepareSharedStorage {
+        try ProtectedHealthDatabaseStorage.prepareSharedDirectory()
+      }
+    } catch {
+      GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
+      throw error
+    }
+    do {
+      try NativeRestrictedStateStore.shared.initializeAndPurgeLegacyDefaults()
+    } catch {
+      // Keep native features off if their separate store failed verification.
+      GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
+      return
+    }
+    GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
+    backgroundMonitorStarted = true
+    AidexBackgroundMonitor.shared.applicationDidFinishLaunching()
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -38,6 +55,13 @@ import UIKit
       with: messenger
     )
     exportShareChannel = ExportShareChannel(messenger: messenger)
-    privacyStorageChannel = PrivacyStorageChannel(messenger: messenger)
+    privacyStorageChannel = PrivacyStorageChannel(
+      messenger: messenger,
+      protectedData: protectedData,
+      prepareStartup: { [weak self] in
+        guard let self else { throw NativeRestrictedStateStoreError.notInitialized }
+        try self.prepareStartup()
+      }
+    )
   }
 }

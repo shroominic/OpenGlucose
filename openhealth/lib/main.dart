@@ -16,6 +16,7 @@ import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
+import 'package:openglucose/src/live_activity_payload.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/metrics_section.dart';
 import 'package:openglucose/src/messaging/message_catalog.dart';
@@ -56,53 +57,58 @@ Future<void> main() async {
     return true;
   };
 
-  runApp(const _BootstrapApp());
+  runApp(const OpenGlucoseBootstrap());
 }
 
-Future<_BootstrapResult> _bootstrap() async {
+Future<OpenGlucoseStartup> _bootstrap() async {
+  // On a locked launch, even loading preferences can cache missing values.
+  // Start the Flutter stores only after iOS verifies the shared directory.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+    const privacyStorage = MethodChannel('com.openglucose.app/privacy_storage');
+    if (await privacyStorage.invokeMethod<bool>('prepareStartup') != true) {
+      throw StateError('Protected storage is unavailable.');
+    }
+  }
   try {
     await clearStaleArchivedSensorShareFiles();
   } catch (_) {
     // Share-cache cleanup is privacy hygiene, never a reason to block launch.
   }
   final preferences = await SharedPreferences.getInstance();
-  final languageController = AppLanguageController(preferences: preferences);
   final healthStateStore = createHealthStateStore(preferences);
   final controller = CgmAppController(
     preferences: preferences,
     driver: buildDefaultDriver(),
     healthStateStore: healthStateStore,
   );
-  await controller.initialize();
-  final healthExport = HealthExportController(
-    preferences: preferences,
-    healthStateStore: healthStateStore,
-    writesAllowed: !controller.isMockDriver,
-  )..initialize();
-  final messages = MessageController(
-    preferences: preferences,
-    messages: defaultMessageCatalog,
-  );
-  if (controller.isMockDriver) {
-    // In demo mode (simulator/feature verification) the demo driver only
-    // surfaces its sensor after a scan, so auto-scan and auto-connect to land
-    // directly on the populated dashboard. Strictly gated behind OG_DEMO and
-    // skipped when a previous session was already restored from preferences.
-    unawaited(_autoConnectDemoSensor(controller));
+  late final HealthExportController healthExport;
+  late final MessageController messages;
+  try {
+    await controller.initialize();
+    healthExport = HealthExportController(
+      preferences: preferences,
+      healthStateStore: healthStateStore,
+      writesAllowed: !controller.isMockDriver,
+    )..initialize();
+    messages = MessageController(
+      preferences: preferences,
+      messages: defaultMessageCatalog,
+    );
+  } catch (_) {
+    controller.dispose();
+    rethrow;
   }
   return (
     controller: controller,
-    languageController: languageController,
     preferences: preferences,
     healthExport: healthExport,
     messages: messages,
   );
 }
 
-typedef _BootstrapResult = ({
+typedef OpenGlucoseStartup = ({
   CgmAppController controller,
   HealthExportController healthExport,
-  AppLanguageController languageController,
   MessageController messages,
   SharedPreferences preferences,
 });
@@ -122,33 +128,62 @@ Future<void> _autoConnectDemoSensor(CgmAppController controller) async {
   await controller.connect(sensors.first);
 }
 
-class _BootstrapApp extends StatefulWidget {
-  const _BootstrapApp();
+class OpenGlucoseBootstrap extends StatefulWidget {
+  const OpenGlucoseBootstrap({super.key, this.start = _bootstrap});
+
+  /// The root owns the sensor controller returned by this factory.
+  final Future<OpenGlucoseStartup> Function() start;
 
   @override
-  State<_BootstrapApp> createState() => _BootstrapAppState();
+  State<OpenGlucoseBootstrap> createState() => _BootstrapAppState();
 }
 
-class _BootstrapAppState extends State<_BootstrapApp> {
-  late final Future<_BootstrapResult> _future = _bootstrap();
+class _BootstrapAppState extends State<OpenGlucoseBootstrap> {
+  Future<OpenGlucoseStartup>? _future;
+  CgmAppController? _ownedController;
+
+  Future<OpenGlucoseStartup> _start() async {
+    final result = await widget.start();
+    final controller = result.controller;
+    if (!mounted) {
+      controller.dispose();
+      return result;
+    }
+    _ownedController = controller;
+    if (controller.isMockDriver) {
+      unawaited(_autoConnectDemoSensor(controller));
+    }
+    return result;
+  }
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_BootstrapResult>(
-      future: _future,
+    return FutureBuilder<OpenGlucoseStartup>(
+      // Attach the listener in the same frame, even if a retry fails before
+      // the next frame would have run.
+      future: _future ??= _start(),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const _SplashApp();
         }
         if (snapshot.hasError) {
-          return _SplashApp(error: snapshot.error);
+          return _SplashApp(
+            onRetry: () => setState(() {
+              _future = null;
+            }),
+          );
         }
         final result = snapshot.data!;
         return OpenGlucoseApp(
           controller: result.controller,
           healthExport: result.healthExport,
           preferences: result.preferences,
-          languageController: result.languageController,
           messageController: result.messages,
         );
       },
@@ -157,9 +192,9 @@ class _BootstrapAppState extends State<_BootstrapApp> {
 }
 
 class _SplashApp extends StatelessWidget {
-  const _SplashApp({this.error});
+  const _SplashApp({this.onRetry});
 
-  final Object? error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -177,16 +212,22 @@ class _SplashApp extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const _SpinningLogo(),
-                if (error != null) ...<Widget>[
+                if (onRetry == null)
+                  const _SpinningLogo()
+                else ...<Widget>[
                   const SizedBox(height: 24),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
                     child: Text(
-                      context.l10n.failedToStart(error.runtimeType.toString()),
+                      context.l10n.failedToStart,
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Color(0xFFB24A3B)),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: onRetry,
+                    child: Text(context.l10n.tryAgain),
                   ),
                 ],
               ],
@@ -566,7 +607,22 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _freshnessTimer = Timer.periodic(_foregroundFreshnessInterval, (_) {
+    _updateFreshnessTimer(WidgetsBinding.instance.lifecycleState);
+  }
+
+  void _updateFreshnessTimer(AppLifecycleState? state) {
+    // A hidden Mac window still serves the menu bar. A transient inactive
+    // state (e.g. a permission sheet) leaves the current timer unchanged.
+    if (state == AppLifecycleState.inactive) return;
+    final menuBar = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+    if (state == AppLifecycleState.detached ||
+        state == AppLifecycleState.paused ||
+        (state == AppLifecycleState.hidden && !menuBar)) {
+      _freshnessTimer?.cancel();
+      _freshnessTimer = null;
+      return;
+    }
+    _freshnessTimer ??= Timer.periodic(_foregroundFreshnessInterval, (_) {
       unawaited(widget.controller.ensureFreshData());
     });
   }
@@ -580,6 +636,7 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _updateFreshnessTimer(state);
     if (state != AppLifecycleState.resumed) {
       return;
     }
@@ -1501,20 +1558,29 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
     final theme = Theme.of(context);
     final preferences = widget.controller.displayPreferences;
     final snapshot = widget.snapshot;
-    bool isDisplayReading(CgmReading reading) =>
-        !reading.isDisplayProvisional &&
-        reading.source != CgmRecordSource.raw &&
-        reading.source != CgmRecordSource.calibration &&
-        reading.displayValue(preferences).isFinite;
-    final candidate = widget.controller.displayLatestReading;
-    final latest = candidate == null || isDisplayReading(candidate)
-        ? candidate
-        : widget.controller.visibleHistory.reversed
-              .where(isDisplayReading)
-              .firstOrNull;
-    final warmup = computeWarmupStatus(snapshot, latestReading: latest);
+    final latest = widget.controller.dashboardReading;
+    final previous = snapshot.latestReading;
+    final hasHistory =
+        previous != null &&
+        isConfirmedGlucose(previous) &&
+        readingsAfterWarmup(
+          [previous],
+          sessionStart: snapshot.sessionInfo.sessionStart,
+          warmupMinutes: snapshot.sessionInfo.warmupMinutes,
+        ).isNotEmpty;
+    final now = DateTime.now();
+    final warmup = computeWarmupStatus(
+      snapshot,
+      latestReading: latest ?? (hasHistory ? previous : null),
+      now: now,
+    );
     final showWarmupStage =
         warmup != null && snapshot.stage == CgmSyncStage.ready;
+    final at = previous?.recordedAt;
+    final stale =
+        hasHistory && at != null && now.difference(at) >= liveReadingFreshness;
+    final waitingForUpdate =
+        latest == null && hasHistory && snapshot.stage == CgmSyncStage.ready;
     final primaryError = primaryErrorTextForSnapshot(
       snapshot,
       language: context.appLanguage,
@@ -1529,6 +1595,8 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
     final String subtitle;
     final stageLabel = showWarmupStage
         ? warmupStageLabel(warmup, language: context.appLanguage)
+        : waitingForUpdate
+        ? (stale ? context.l10n.stale : context.l10n.waiting)
         : stageLabelForSnapshot(snapshot, language: context.appLanguage);
     if (warmup != null &&
         (showWarmupStage || warmup.phase == WarmupPhase.warming)) {
@@ -1546,7 +1614,18 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
     } else {
       bigValue = '--';
       unitLabel = '';
-      subtitle = context.l10n.glucoseUnavailable;
+      if (stale) {
+        final lastAt = context.l10n.latestReadingAt(
+          _localizedShortDateTime(context, at),
+        );
+        subtitle = waitingForUpdate
+            ? lastAt
+            : '${context.l10n.stale} · $lastAt';
+      } else if (waitingForUpdate) {
+        subtitle = context.l10n.waitingForGlucoseUpdate;
+      } else {
+        subtitle = context.l10n.glucoseUnavailable;
+      }
     }
 
     return Padding(
@@ -1597,7 +1676,7 @@ class _DashboardHeroCardState extends State<_DashboardHeroCard> {
                     padding: const EdgeInsets.only(top: 4),
                     child: _StagePill(
                       label: stageLabel,
-                      stageCode: showWarmupStage
+                      stageCode: showWarmupStage || waitingForUpdate
                           ? 'progress'
                           : stageCodeForSnapshot(snapshot),
                     ),
@@ -1694,7 +1773,7 @@ class _StagePill extends StatelessWidget {
         child: Text(
           label,
           style: const TextStyle(
-            color: Colors.white,
+            color: Color(0xFF102A2B),
             fontWeight: FontWeight.w800,
             letterSpacing: 0,
           ),
