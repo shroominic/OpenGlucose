@@ -273,6 +273,45 @@ void main() {
     );
   }
 
+  testWidgets(
+    'turning off revokes a key saved after this pane loaded',
+    (tester) async {
+      await showPane(tester);
+      expect(find.text('Remove key'), findsNothing);
+      await store.saveSettings(_provider, apiKey: 'late-key');
+      await tap(tester, 'Enable cloud AI');
+      expect(store.loadSettings().enabled, isFalse);
+      expect(await store.hasApiKey(), isFalse);
+      expect(transport.calls, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Command-Z cannot restore a cancelled key draft',
+    (tester) async {
+      await showPane(tester);
+      await tester.pump(const Duration(seconds: 1));
+      final editable = find.descendant(
+        of: keyField,
+        matching: find.byType(EditableText),
+      );
+      final oldInput = tester.state<EditableTextState>(editable);
+      await tap(tester, 'Save provider');
+      await tap(tester, 'Cancel');
+      await reveal(tester, keyField);
+      await tester.tap(keyField);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(keyField).controller!.text, isEmpty);
+      expect(oldInput.mounted, isFalse);
+      expect(await store.hasApiKey(), isFalse);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   for (final action in ['Remove key', 'Enable cloud AI']) {
     testWidgets('save is local and $action clears active and draft keys', (
       tester,

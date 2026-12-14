@@ -43,6 +43,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   final _baseUrlController = TextEditingController();
   final _modelController = TextEditingController();
   final _apiKeyController = TextEditingController();
+  int _keyFieldRevision = 0;
 
   @override
   void initState() {
@@ -117,16 +118,23 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     if (mounted) setState(() => _status = _AiStatus(kind));
   }
 
-  Future<void> _clearKey() async {
-    setState(() => _busy = true);
+  void _discardKeyDraft() {
+    // A new EditableText also discards the old field's undo history.
     _apiKeyController.clear();
+    _keyFieldRevision++;
+  }
+
+  Future<void> _clearKey() async {
+    final hadKey = _hasKey;
+    setState(() => _busy = true);
+    _discardKeyDraft();
     try {
       await _store.deleteApiKey();
       if (!mounted) return;
       setState(() {
         _hasKey = false;
         if (_store.sessionOnly) _settings = _settings.copyWith(enabled: false);
-        _status = const _AiStatus(_AiStatusKind.apiKeyRemoved);
+        _status = hadKey ? const _AiStatus(_AiStatusKind.apiKeyRemoved) : null;
       });
     } catch (_) {
       _showStatus(_AiStatusKind.storageFailed);
@@ -177,7 +185,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
           final beforeConfirmation = _store.revision;
           final accepted = await _confirmSession(endpoint, send: send);
           if (!mounted) return;
-          _apiKeyController.clear();
+          _discardKeyDraft();
           if (!accepted) return;
           if (beforeConfirmation != _store.revision) {
             _showStatus(_AiStatusKind.providerChanged);
@@ -187,7 +195,8 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       }
       final revision = await _store.saveSettings(draft, apiKey: key);
       if (!mounted || revision != _store.revision) return;
-      _apiKeyController.clear();
+      // Also discard undo history when a blank draft reuses an existing key.
+      if (!_store.sessionOnly || (!send && key.isEmpty)) _discardKeyDraft();
       final hasKey = await _store.hasApiKey();
       if (!mounted || revision != _store.revision) return;
       setState(() {
@@ -250,8 +259,9 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       _status = null;
     });
     if (!value && _store.sessionOnly) {
-      _apiKeyController.clear();
-      if (_hasKey) unawaited(_clearKey());
+      // A reopened pane can predate completion of another pane's save.
+      // Revoke even when this pane hasn't seen the key yet.
+      unawaited(_clearKey());
     }
   }
 
@@ -321,6 +331,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         ),
         const SizedBox(height: 12),
         TextField(
+          key: ValueKey(_keyFieldRevision),
           controller: _apiKeyController,
           enabled: !_busy,
           obscureText: true,
