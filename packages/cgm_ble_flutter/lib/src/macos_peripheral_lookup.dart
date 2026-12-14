@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:flutter/services.dart';
 
+import 'scan_cleanup.dart';
+
 /// Coordinates access to the plugin's single scanner across transport instances.
 class MacosPeripheralLookup {
   Object? _discoveryOwner;
@@ -76,22 +78,25 @@ class MacosPeripheralLookup {
           if (!found.isCompleted) found.completeError(absent);
         },
       );
-      final timer = Timer(timeout, () {
-        if (!found.isCompleted) found.completeError(absent);
-      });
       try {
         // Listen before starting so the first advertisement cannot be missed.
         // The plugin serializes stopScan with a start still in progress.
         await Future.wait<void>([
           found.future,
           Future.sync(() => startScan(deviceId)),
-        ], eagerError: true);
+        ], eagerError: true).timeout(timeout, onTimeout: () => throw absent);
       } finally {
-        timer.cancel();
         try {
-          await subscription.cancel();
-        } finally {
-          await stopScan();
+          await releaseScanResources(
+            stop: stopScan,
+            cancelResults: subscription.cancel,
+          );
+        } on TimeoutException {
+          throw BleFailure(
+            kind: BleFailureKind.operationTimedOut,
+            operation: BleOperation.scan,
+            diagnosticCode: 'macos.lookup.cleanup-timeout',
+          );
         }
       }
     } finally {

@@ -1,5 +1,11 @@
 ## Unreleased
 
+- End discovery at the requested deadline, even when the native scanner
+  stalls during startup or omits its stop event. Bound cancellation, isolate
+  replacement scans and release the macOS lookup on a stalled start or stop.
+- Bound Android bond-state and pre-connect scan waits. Use the native plugin's
+  timeout for characteristic reads so setup recovery waits for its lock.
+
 - On macOS, rediscover a saved CoreBluetooth peripheral by its exact identifier
   when the system lookup misses. A bounded scan and one connection retry let a
   verified sensor return to range while preserving active discovery.

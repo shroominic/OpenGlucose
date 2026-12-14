@@ -1047,7 +1047,7 @@ void main() {
   );
 
   test('a pre-existing Android bond discovers without GATT churn', () async {
-    final transport = _FakeBleTransport();
+    final transport = _FakeBleTransport(initialVendorPairState: 0x01);
     final session =
         await _activationTestDriver(
               transport,
@@ -1074,6 +1074,7 @@ void main() {
     );
     expect(transport.operations, isNot(contains('disconnect')));
     expect(transport.operations, isNot(contains('connect:2')));
+    expect(transport.operations, isNot(contains('read:${AidexUuids.f005}')));
     expect(
       transport.connections.where(
         (connection) => connection.didRequestStartSession,
@@ -1088,6 +1089,66 @@ void main() {
     );
     await session.disconnect();
   });
+
+  for (final reason in ['write failed', 'link lost', 'user cancelled']) {
+    test('paired setup releases the vendor handshake when $reason', () async {
+      final connected = Completer<void>();
+      final resume = Completer<void>();
+      final wrote = Completer<void>();
+      final transport = _FakeBleTransport(
+        initialVendorPairState: 0x01,
+        initialConnectStarted: connected,
+        initialConnectRelease: resume,
+      );
+      final session =
+          await _activationTestDriver(
+                transport,
+              ).connect(_activationTestSensor())
+              as AidexSession;
+      await connected.future;
+      final connection = transport.connections.single;
+      connection.onPairWrite = () {
+        wrote.complete();
+        if (reason == 'write failed') {
+          throw BleFailure(
+            kind: BleFailureKind.bondRejected,
+            operation: BleOperation.write,
+            diagnosticCode: 'fake.write.rejected',
+          );
+        }
+        if (reason == 'link lost') connection.emitDisconnected();
+      };
+      resume.complete();
+      await wrote.future;
+      const limit = Duration(milliseconds: 500);
+      if (reason == 'user cancelled') {
+        await session.disconnect().timeout(limit);
+        expect(session.currentSnapshot.stage, CgmSyncStage.disconnected);
+      } else {
+        await session.initialize().timeout(limit);
+        final metadata = session.currentSnapshot.metadata;
+        expect(
+          metadata[aidexSetupPhaseMetadataKey],
+          AidexSetupPhase.vendorPair,
+        );
+        final failure = BleFailure.fromMetadata(metadata)!;
+        expect(
+          failure.kind,
+          reason == 'write failed'
+              ? BleFailureKind.bondRejected
+              : BleFailureKind.deviceDisconnected,
+        );
+        expect(failure.allowsAutomaticRetry, reason == 'link lost');
+        await session.disconnect();
+      }
+      expect(connection.activeNotificationListenerCount, 0);
+      expect(connection.operations, isNot(contains('read:${AidexUuids.f002}')));
+      expect(connection.didRequestStartSession, isFalse);
+      expect(connection.didRemoveBond, isFalse);
+      expect(connection.didClearBondViaBms, isFalse);
+      expect(connection.didVendorUnpair, isFalse);
+    });
+  }
 
   test('a discovery timeout gets one fresh bonded GATT retry', () async {
     final transport = _FakeBleTransport(
@@ -2171,8 +2232,8 @@ void main() {
       containsAllInOrder(<String>[
         'connect:1',
         'discoverServices',
-        'read:${AidexUuids.f005}',
         'currentBondState',
+        'read:${AidexUuids.f005}',
         'ensureBonded',
         'disconnect',
       ]),
@@ -2236,8 +2297,8 @@ void main() {
         containsAllInOrder(<String>[
           'connect:1',
           'discoverServices',
-          'read:${AidexUuids.f005}',
           'currentBondState',
+          'read:${AidexUuids.f005}',
           'ensureBonded',
           'disconnect',
         ]),
@@ -2402,8 +2463,8 @@ void main() {
           transport.operations,
           containsAllInOrder(<String>[
             'discoverServices',
-            'read:${AidexUuids.f005}',
             'currentBondState',
+            'read:${AidexUuids.f005}',
             'read:${AidexUuids.bondManagementFeature}',
             'ensureBonded',
           ]),
@@ -3584,6 +3645,7 @@ class _FakeBleConnection implements BleConnection {
   final List<int> requestedHistoryIndices = <int>[];
   final List<int> requestedRawHistoryIndices = <int>[];
   bool Function(AidexVendorOpcode)? sendVendorResponse;
+  void Function()? onPairWrite;
   bool returnUnusableHistory = false;
   final Map<int, List<int>> historyPageRecords = {};
   List<int> broadcastPayload = [0x55, 0];
@@ -3794,6 +3856,11 @@ class _FakeBleConnection implements BleConnection {
     }
     if (uuid == AidexUuids.f001) {
       expect(value, _expectedSecret);
+      final injected = onPairWrite;
+      if (injected != null) {
+        injected();
+        return;
+      }
       scheduleMicrotask(() {
         _notifications[AidexUuids.f001]!.add(_rawSeed);
       });
