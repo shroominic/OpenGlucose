@@ -25,7 +25,7 @@
       }
     }
   },
-  "noSensorsFound": "Aún no se han encontrado sensores. Acerca el teléfono al sensor y vuelve a intentarlo.",
+  "noSensorsFound": "Aún no se han encontrado sensores. Acércate al sensor y vuelve a intentarlo.",
   "exploreSampleData": "Explorar datos de ejemplo",
   "sampleDataNotSensor": "Datos de ejemplo que no proceden de un sensor",
   "sensor": "Sensor",
@@ -125,7 +125,7 @@
   "targetRangeBody": "El gráfico y la sección Tendencias usan este intervalo. Puedes cambiarlo en cualquier momento en Ajustes.",
   "targetRangeHint": "El intervalo de visualización predeterminado es de 70 a 120 mg/dL (de 3,9 a 6,7 mmol/L).",
   "readyTitle": "Todo listo",
-  "readyBody": "Mantén el sensor cerca. Para conectarlo, selecciónalo en los resultados de la búsqueda de dispositivos Bluetooth.",
+  "readyBody": "Mantén el sensor cerca. En los resultados de Bluetooth, pulsa Conectar junto a un sensor compatible.",
   "turnOnBluetoothTitle": "Activa Bluetooth",
   "turnOnBluetoothBody": "Mantén el teléfono cerca del sensor durante el enlace.",
   "watchItComeAliveTitle": "Mira cómo se actualiza",
@@ -956,7 +956,7 @@
   "macosWelcomeSaveFailed": "No se pudo guardar tu selección. Vuelve a intentarlo.",
   "macosPreviewLimitations": "Limitaciones de macOS",
   "macosTransportPreview": "Bluetooth en el Mac",
-  "macosTransportPreviewDescription": "La reconexión y las lecturas en vivo de AiDEX se han probado en un solo Mac. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni ejecutar la acción Transferir sensor. Para transferir un sensor desde Android, usa la opción Transferir sensor en ese teléfono.",
+  "macosTransportPreviewDescription": "Solo se ha probado un Mac con un sensor. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni transferir sensores. En Android, usa Transferir sensor si está disponible.",
   "messageWarmupTitle": "En calentamiento",
   "messageWarmupBody": "Las lecturas aparecerán cuando el sensor termine de calentarse.",
   "messageTapReadingTitle": "Consejo",
@@ -1089,5 +1089,54 @@
       }
     }
   },
-  "trendsEmpty": "Se necesita más historial para este periodo."
+  "trendsEmpty": "Se necesita más historial para este periodo.",
+  "betaLabel": "Beta",
+  "betaPossibleSensor": "Posible sensor de {family}",
+  "@betaPossibleSensor": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaServicesOnly": "Solo se puede comprobar la conexión Bluetooth. Las lecturas de glucosa y el historial no están disponibles.",
+  "betaDiscoveryOnly": "Solo detección. Para conectar el sensor hay que configurar el receptor y esta aplicación no permite hacerlo.",
+  "betaCheckConnection": "Comprobar conexión",
+  "betaCheckTitle": "¿Comprobar la conexión con {family}?",
+  "@betaCheckTitle": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaCheckWarning": "Esta función beta puede tener errores e interrumpir la conexión de otro receptor. Comprueba solo tu propio sensor.",
+  "betaCheckScope": "OpenGlucose se conecta brevemente, comprueba los servicios Bluetooth y se desconecta. No lee valores de glucosa ni el historial. No uses esta comprobación para tomar decisiones médicas.",
+  "betaChecking": "Comprobando conexión…",
+  "betaCheckMatched": "Se encontraron los servicios Bluetooth previstos. Esto no confirma el modelo ni permite leer valores de glucosa.",
+  "betaCheckMismatch": "Los servicios Bluetooth no coinciden. Puede que el dispositivo sea de otro modelo.",
+  "betaCheckFailed": "No se pudo completar la comprobación. Revisa Bluetooth y mantén el sensor cerca.",
+  "betaCheckUnavailable": "Ya no se puede comprobar este dispositivo. Vuelve a buscar.",
+  "trendsCoverageHint": "Las tendencias se muestran al alcanzar todos los mínimos.",
+  "trendsCoverageSpan": "De la primera a la última lectura",
+  "trendsCoverageValue": "Valor actual: {current}. Mínimo: {minimum}.",
+  "@trendsCoverageValue": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "minimum": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsCoverageMinutes": "{minutes} {minutes, plural, one{minuto} other{minutos}}",
+  "@trendsCoverageMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "betaMultipleNearby": "Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda."
 }

@@ -37,6 +37,14 @@ sensor market from the phone language. The compound key for a new driver
 is sensitive even when encoded. The on-disk filename remains a digest.
 Activation permission and the resume buffer stay out of the saved selection.
 
+In 0.2.0, the foreground sensor search receives unfiltered Bluetooth
+advertisements for up to six seconds. It ignores unrelated devices. The app
+keeps beta candidate routing IDs in memory and displays only the possible
+family and signal strength. Consent applies to one check. The check inspects
+service and characteristic properties, then requests disconnection. It never
+reads characteristic values or copies candidate data to the archive, health
+stores, menu bar, notifications, exports, AI summaries or a server.
+
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
 `UserDefaults`. The upgrade purges an old raw Live Activity payload before

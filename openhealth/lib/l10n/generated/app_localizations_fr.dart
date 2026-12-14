@@ -66,7 +66,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noSensorsFound =>
-      'Aucun capteur détecté pour le moment. Rapprochez votre téléphone du capteur et réessayez.';
+      'Aucun capteur détecté pour le moment. Rapprochez-vous du capteur et réessayez.';
 
   @override
   String get exploreSampleData => 'Explorer les données d’exemple';
@@ -337,7 +337,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get readyBody =>
-      'Gardez votre capteur à proximité. Sélectionnez-le dans les résultats de la recherche Bluetooth pour le connecter.';
+      'Gardez votre capteur à proximité. Dans les résultats Bluetooth, choisissez « Connecter » à côté d’un capteur compatible.';
 
   @override
   String get turnOnBluetoothTitle => 'Activer le Bluetooth';
@@ -2129,7 +2129,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'La reconnexion et les mesures en direct d’AiDEX ont été testées sur un seul Mac. Les autres configurations n’ont pas été vérifiées. Cette app ne peut ni supprimer un jumelage Bluetooth du système ni exécuter l’action « Transférer le capteur ». Pour transférer un capteur depuis Android, utilisez cette action sur le téléphone Android.';
+      'Tests effectués avec un seul Mac et un seul capteur. Les autres configurations restent à vérifier. Cette app ne peut ni supprimer un jumelage Bluetooth du système ni transférer un capteur. Sur Android, utilisez « Transférer le capteur » si disponible.';
 
   @override
   String get messageWarmupTitle => 'Préchauffage en cours';
@@ -2498,4 +2498,82 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get trendsEmpty =>
       'Il faut plus de données historiques pour cette période.';
+
+  @override
+  String get betaLabel => 'Bêta';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return 'Capteur $family possible';
+  }
+
+  @override
+  String get betaServicesOnly =>
+      'Vérification Bluetooth uniquement. Les mesures de glucose et l’historique sont indisponibles.';
+
+  @override
+  String get betaDiscoveryOnly =>
+      'Détection uniquement. La connexion nécessite de configurer le récepteur, ce que cette app ne permet pas.';
+
+  @override
+  String get betaCheckConnection => 'Vérifier la connexion';
+
+  @override
+  String betaCheckTitle(String family) {
+    return 'Vérifier la connexion à $family ?';
+  }
+
+  @override
+  String get betaCheckWarning =>
+      'Cette fonction bêta peut présenter des erreurs et interrompre la connexion d’un autre récepteur. Vérifiez uniquement votre propre capteur.';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose se connecte brièvement, vérifie les services Bluetooth, puis se déconnecte. L’app ne lit ni les mesures de glucose ni l’historique. N’utilisez pas ce test pour prendre des décisions médicales.';
+
+  @override
+  String get betaChecking => 'Vérification en cours…';
+
+  @override
+  String get betaCheckMatched =>
+      'Les services Bluetooth attendus ont été détectés. Cela ne confirme pas le modèle et ne permet pas de lire les mesures de glucose.';
+
+  @override
+  String get betaCheckMismatch =>
+      'Les services Bluetooth ne correspondent pas. Il peut s’agir d’un autre modèle.';
+
+  @override
+  String get betaCheckFailed =>
+      'La vérification a échoué. Vérifiez le Bluetooth et gardez le capteur à proximité.';
+
+  @override
+  String get betaCheckUnavailable =>
+      'Cet appareil ne peut plus être vérifié. Relancez la recherche.';
+
+  @override
+  String get trendsCoverageHint =>
+      'Les tendances s’affichent dès que tous les seuils sont atteints.';
+
+  @override
+  String get trendsCoverageSpan => 'De la première à la dernière mesure';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return 'Valeur actuelle : $current. Minimum : $minimum.';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'minutes',
+      one: 'minute',
+    );
+    return '$minutes $_temp0';
+  }
+
+  @override
+  String get betaMultipleNearby =>
+      'Plusieurs appareils correspondent. Éloignez-vous des autres capteurs et relancez la recherche.';
 }

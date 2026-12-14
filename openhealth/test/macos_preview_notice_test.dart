@@ -56,12 +56,14 @@ void main() {
     );
 
     expect(find.text('Bluetooth on Mac'), findsOneWidget);
+    expect(find.textContaining('one Mac and one sensor'), findsOneWidget);
+    expect(find.textContaining('AiDEX'), findsNothing);
     expect(find.textContaining('Other setups are unverified'), findsOneWidget);
     expect(
       find.textContaining('cannot remove a system Bluetooth bond'),
       findsOneWidget,
     );
-    expect(find.textContaining('Move sensor action'), findsOneWidget);
+    expect(find.textContaining('Move sensor on Android'), findsOneWidget);
   });
 
   testWidgets('renders macOS safety limits in Simplified Chinese', (
@@ -75,6 +77,7 @@ void main() {
     );
 
     expect(find.text('Mac 上的蓝牙连接'), findsOneWidget);
+    expect(find.textContaining('AiDEX'), findsNothing);
     expect(find.textContaining('其他配置尚未验证'), findsOneWidget);
     expect(find.textContaining('无法移除系统蓝牙绑定'), findsOneWidget);
   });

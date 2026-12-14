@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @noSensorsFound.
   ///
   /// In en, this message translates to:
-  /// **'No sensors found yet. Hold your phone near your sensor and try again.'**
+  /// **'No sensors found yet. Move closer to your sensor and try again.'**
   String get noSensorsFound;
 
   /// No description provided for @exploreSampleData.
@@ -689,7 +689,7 @@ abstract class AppLocalizations {
   /// No description provided for @readyBody.
   ///
   /// In en, this message translates to:
-  /// **'Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.'**
+  /// **'Keep your sensor nearby. Choose Connect next to a supported sensor in the Bluetooth results.'**
   String get readyBody;
 
   /// No description provided for @turnOnBluetoothTitle.
@@ -3424,7 +3424,7 @@ abstract class AppLocalizations {
   /// No description provided for @macosTransportPreviewDescription.
   ///
   /// In en, this message translates to:
-  /// **'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.'**
+  /// **'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.'**
   String get macosTransportPreviewDescription;
 
   /// No description provided for @messageWarmupTitle.
@@ -4104,6 +4104,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More history is needed for this window.'**
   String get trendsEmpty;
+
+  /// No description provided for @betaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Beta'**
+  String get betaLabel;
+
+  /// No description provided for @betaPossibleSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible {family} sensor'**
+  String betaPossibleSensor(String family);
+
+  /// No description provided for @betaServicesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth check only. Glucose readings and history are unavailable.'**
+  String get betaServicesOnly;
+
+  /// No description provided for @betaDiscoveryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery only. Connecting requires receiver setup, which this app does not support.'**
+  String get betaDiscoveryOnly;
+
+  /// No description provided for @betaCheckConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connection'**
+  String get betaCheckConnection;
+
+  /// No description provided for @betaCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the connection to {family}?'**
+  String betaCheckTitle(String family);
+
+  /// No description provided for @betaCheckWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This beta feature may have bugs and could interrupt another receiver’s connection. Only check your own sensor.'**
+  String get betaCheckWarning;
+
+  /// No description provided for @betaCheckScope.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose briefly connects, checks Bluetooth services, then disconnects. It does not read glucose or history. Do not use this check for medical decisions.'**
+  String get betaCheckScope;
+
+  /// No description provided for @betaChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking connection…'**
+  String get betaChecking;
+
+  /// No description provided for @betaCheckMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected Bluetooth services found. This does not confirm the model or enable glucose readings.'**
+  String get betaCheckMatched;
+
+  /// No description provided for @betaCheckMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The Bluetooth services did not match. This device may be a different model.'**
+  String get betaCheckMismatch;
+
+  /// No description provided for @betaCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The check could not finish. Check Bluetooth and keep the sensor nearby.'**
+  String get betaCheckFailed;
+
+  /// No description provided for @betaCheckUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is no longer available for a check. Scan again.'**
+  String get betaCheckUnavailable;
+
+  /// No description provided for @trendsCoverageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trends appear when all requirements are met.'**
+  String get trendsCoverageHint;
+
+  /// No description provided for @trendsCoverageSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'First to last reading'**
+  String get trendsCoverageSpan;
+
+  /// No description provided for @trendsCoverageValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {current}. Minimum {minimum}.'**
+  String trendsCoverageValue(String current, String minimum);
+
+  /// No description provided for @trendsCoverageMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} {minutes, plural, one{minute} other{minutes}}'**
+  String trendsCoverageMinutes(int minutes);
+
+  /// No description provided for @betaMultipleNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Several devices match. Move away from other sensors and scan again.'**
+  String get betaMultipleNearby;
 }
 
 class _AppLocalizationsDelegate

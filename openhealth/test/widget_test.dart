@@ -207,6 +207,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('OpenGlucose'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 288'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+    expect(controller.snapshot, isNull);
+    expect(controller.scanning, isFalse);
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Find my sensor'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -238,7 +246,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('warmup hides every history-derived dashboard section', (
+  testWidgets('warmup allows empty Trends but hides current sensor data', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
@@ -266,10 +274,12 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Trends'));
-    await tester.pump();
     expect(find.text('Warming up'), findsWidgets);
-    expect(find.text('Details'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 288'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+    expect(find.byKey(const ValueKey('trendRangeValue')), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('dashboardHistorySection')),
       findsNothing,
@@ -283,6 +293,9 @@ void main() {
       findsNothing,
     );
 
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
+    expect(find.text('Warming up'), findsWidgets);
     controller.applyMockScenario(MockScenario.activeNormal);
     await tester.pump();
 

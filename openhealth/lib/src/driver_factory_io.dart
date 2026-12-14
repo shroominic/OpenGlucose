@@ -1,6 +1,8 @@
 import 'package:cgm_aidex/cgm_aidex.dart';
+import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_ble_flutter/cgm_ble_flutter.dart';
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_discovery/cgm_discovery.dart';
 import 'package:flutter/foundation.dart';
 
 import 'cgm_driver_registry.dart';
@@ -36,15 +38,20 @@ CgmDriver buildPlatformDriver() {
   if (kOgDemo) {
     return DemoCgmDriver(initialScenario: MockScenario.fromId(kOgScenario));
   }
-  const transport = FlutterBluePlusTransport();
+  return buildNativeRegistry(const FlutterBluePlusTransport());
+}
+
+CgmDriverRegistry buildNativeRegistry(BleTransport transport) {
   final aidex = AidexSensorDriver(transport);
   return CgmDriverRegistry(
     transport: transport,
+    betaFamilies: BetaSensorFamily.values,
     registrations: [
       CgmDriverRegistration(
         driver: aidex,
         scanServiceUuids: AidexDiscovery.scanServiceUuids,
         discover: aidex.discovery.mapScanResult,
+        discoverWithoutServices: aidex.discovery.mapWithoutServices,
         policy: SensorDriverPolicy.aidex,
       ),
     ],

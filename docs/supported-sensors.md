@@ -1,6 +1,6 @@
 # Sensor support in OpenGlucose 0.2.0
 
-**AiDEX and LinX share the only enabled Bluetooth driver.** You can connect
+**AiDEX and LinX support glucose readings and history.** You can connect
 one sensor at a time. Earlier wear sessions stay in **Settings → Sensor
 archive**. Update in place to keep them. If an update fails, keep the
 installed app and its data. See the [upgrade guide](release-notes/v0.2.0.md#keep-your-sensor-history).
@@ -22,20 +22,29 @@ does not select a decoder from the language or region of your phone.
 After reconnecting, the chart can show saved history while **Now** waits
 for a fresh, confirmed reading.
 
-## Other sensors under development
+## Beta discovery
 
-The following work is separate from the app's enabled drivers. None of
-these families can supply live readings or history to the 0.2.0 app.
+Select **Find my sensor** with the display on. Android can defer an
+unfiltered scan when the screen is off. A **Beta** card indicates a
+possible match. If several devices match the same family, move away from
+other sensors and scan again.
 
-The source tree includes an [offline GS1 package](../packages/cgm_cbio/README.md)
-for synthetic tests. It has no Bluetooth transport, and the app does not
-register it. It cannot pair, activate a sensor or produce readings.
+For SIBIONICS or Yuwell Anytime, **Check connection** asks for confirmation
+each time. A brief connection can interrupt another receiver. Only check
+your own sensor. The app inspects Bluetooth service and characteristic
+properties and disconnects. A match does not confirm the model, enable
+glucose readings or add a sensor to your history. Cancel leaves the sensor
+alone. See the [implementation and tests](../packages/cgm_discovery/README.md).
 
-| Family | What the research shows | What still needs verification |
+| Family | What this build can do | Evidence from earlier work |
 | --- | --- | --- |
-| [SIBIONICS / CBio GS1](https://github.com/shroominic/OpenGlucose/pull/209) | GS1 and GS3 share an advertised service. The service alone cannot identify either model. Raw records have no verified glucose scale. | Identify the model and firmware, verify values and units against a reference, and demonstrate complete history and recovery after reconnect and restart. |
-| [FreeStyle Libre 2](https://github.com/shroominic/OpenGlucose/pull/121) | Receiver and NFC work exists on a development branch. Its setup and recovery tests are incomplete. | Resolve the reported app test failures and verify each supported generation, NFC history, Bluetooth reconnect and receiver handoff on physical devices. |
-| [Yuwell Anytime 5P](https://github.com/shroominic/OpenGlucose/pull/106) | A Bluetooth handshake on one unit did not establish a verified glucose decoder. Firmware variants require separate checks. | Verify calibration and decoding against reference readings for each revision, including warm-up, reconnect and the transition from history to live data. |
+| [SIBIONICS / CBio](https://github.com/shroominic/OpenGlucose/pull/209) | Detect the service shared by GS1 and GS3 and check the expected layout. | Configured GS1 builds received live raw records and history. Establishing the link needs vendor material absent from this build. The raw scale and units remain unverified. |
+| [FreeStyle Libre](https://github.com/shroominic/OpenGlucose/pull/121) | Detect a possible family match. The signal cannot establish generation or receiver identity. | A [private Android test](https://github.com/shroominic/OpenGlucose/blob/28480b0/docs/testing/libre2-release-readiness.md#current-sensor-flow-capability-audit) displayed live Libre 2 Gen1 estimates after NFC setup and after restart. The receiver, durable counters and separate calibration decoder are outside this build. |
+| [Yuwell Anytime](https://github.com/shroominic/OpenGlucose/pull/106) | Detect the advertised name and check the CT5 service layout. | The [documented Mac trial](https://github.com/shroominic/OpenGlucose/blob/28480b0/docs/testing/yuwell-anytime-5p-protocol.md#first-physical-observation) reached the firmware check. The private V1150 packed value still needs comparison with reference readings on that firmware. |
+
+These features have synthetic test coverage. They need physical verification
+on each platform. The app does not use experimental data for glucose charts,
+summaries, alerts, exports or live displays.
 
 ## Before enabling another driver
 

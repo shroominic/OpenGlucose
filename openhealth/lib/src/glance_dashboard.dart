@@ -189,25 +189,18 @@ class _GlanceDashboardState extends State<GlanceDashboard>
           now: now,
         ).isWarmingUp;
     final design = DesignScope.of(context);
-    final canShowTrends =
-        widget.loadTrendReadings != null ||
-        (!warmup && (widget.scan == null || widget.readings.isNotEmpty));
-    final tab = _tab == GlanceTab.trends && !canShowTrends
-        ? GlanceTab.now
-        : _tab;
-    final scanning = tab == GlanceTab.now && widget.scan != null;
+    final scanning = _tab == GlanceTab.now && widget.scan != null;
     final phone = layout == GlanceLayout.phone;
     final navigation = GlanceNavigation(
       layout: layout,
-      current: tab,
-      canShowTrends: canShowTrends,
+      current: _tab,
       onSelect: _showTab,
       onAdd: () => _addEvent(design),
       onSettings: widget.onSettings == null ? null : _openSettings,
     );
     final maxWidth = phone
         ? 700.0
-        : scanning || tab == GlanceTab.log
+        : scanning || _tab == GlanceTab.log
         ? 840.0
         : 1200.0;
     return Row(
@@ -219,17 +212,20 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               constraints: BoxConstraints(maxWidth: maxWidth),
               child: Column(
                 children: [
-                  if (!scanning) _header(context, now, tab, layout),
+                  if (!scanning) _header(context, now, _tab, layout),
                   Expanded(
-                    child: switch (tab) {
+                    child: switch (_tab) {
                       GlanceTab.now =>
                         widget.scan?.call(layout) ??
                             _now(context, now, warmup, design, phone: phone),
                       GlanceTab.trends => GlanceTrends(
                         initialTimeframe: _trendPeriod,
                         onTimeframeChanged: (value) => _trendPeriod = value,
+                        // During warmup only the archive loader can supply
+                        // eligible readings from earlier sessions.
                         readings:
-                            widget.loadTrendReadings?.call() ?? widget.readings,
+                            widget.loadTrendReadings?.call() ??
+                            (warmup ? const <CgmReading>[] : widget.readings),
                         preferences: widget.preferences,
                         now: now,
                         isSampleData: widget.sample,

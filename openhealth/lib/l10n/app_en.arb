@@ -25,7 +25,7 @@
       }
     }
   },
-  "noSensorsFound": "No sensors found yet. Hold your phone near your sensor and try again.",
+  "noSensorsFound": "No sensors found yet. Move closer to your sensor and try again.",
   "exploreSampleData": "Explore sample data",
   "sampleDataNotSensor": "Sample data — not from a sensor",
   "sensor": "Sensor",
@@ -125,7 +125,7 @@
   "targetRangeBody": "The chart and Trends use this range. You can change it any time in Settings.",
   "targetRangeHint": "The default display range is 70–120 mg/dL (3.9–6.7 mmol/L).",
   "readyTitle": "You're all set",
-  "readyBody": "Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.",
+  "readyBody": "Keep your sensor nearby. Choose Connect next to a supported sensor in the Bluetooth results.",
   "turnOnBluetoothTitle": "Turn on Bluetooth",
   "turnOnBluetoothBody": "Keep your phone close to the sensor while it pairs.",
   "watchItComeAliveTitle": "Watch it come alive",
@@ -956,7 +956,7 @@
   "macosWelcomeSaveFailed": "Couldn’t save your choice. Please try again.",
   "macosPreviewLimitations": "macOS limitations",
   "macosTransportPreview": "Bluetooth on Mac",
-  "macosTransportPreviewDescription": "AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.",
+  "macosTransportPreviewDescription": "Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.",
   "messageWarmupTitle": "Warming up",
   "messageWarmupBody": "Readings will appear after the sensor finishes warming up.",
   "messageTapReadingTitle": "Tip",
@@ -1089,5 +1089,54 @@
       }
     }
   },
-  "trendsEmpty": "More history is needed for this window."
+  "trendsEmpty": "More history is needed for this window.",
+  "betaLabel": "Beta",
+  "betaPossibleSensor": "Possible {family} sensor",
+  "@betaPossibleSensor": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaServicesOnly": "Bluetooth check only. Glucose readings and history are unavailable.",
+  "betaDiscoveryOnly": "Discovery only. Connecting requires receiver setup, which this app does not support.",
+  "betaCheckConnection": "Check connection",
+  "betaCheckTitle": "Check the connection to {family}?",
+  "@betaCheckTitle": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaCheckWarning": "This beta feature may have bugs and could interrupt another receiver’s connection. Only check your own sensor.",
+  "betaCheckScope": "OpenGlucose briefly connects, checks Bluetooth services, then disconnects. It does not read glucose or history. Do not use this check for medical decisions.",
+  "betaChecking": "Checking connection…",
+  "betaCheckMatched": "Expected Bluetooth services found. This does not confirm the model or enable glucose readings.",
+  "betaCheckMismatch": "The Bluetooth services did not match. This device may be a different model.",
+  "betaCheckFailed": "The check could not finish. Check Bluetooth and keep the sensor nearby.",
+  "betaCheckUnavailable": "This device is no longer available for a check. Scan again.",
+  "trendsCoverageHint": "Trends appear when all requirements are met.",
+  "trendsCoverageSpan": "First to last reading",
+  "trendsCoverageValue": "Recorded {current}. Minimum {minimum}.",
+  "@trendsCoverageValue": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "minimum": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsCoverageMinutes": "{minutes} {minutes, plural, one{minute} other{minutes}}",
+  "@trendsCoverageMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "betaMultipleNearby": "Several devices match. Move away from other sensors and scan again."
 }

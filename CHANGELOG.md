@@ -23,10 +23,15 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   Health and Health Connect records in memory only.
 
 - Register Bluetooth sensor drivers through one scanner. The app routes each
-  connection and its saved history by driver. Only AiDEX/LinX is enabled.
+  connection and its saved history by driver. AiDEX/LinX supplies glucose.
   New drivers can specify a sensor profile, lifetime, warm-up and cadence.
 - Document [sensor support](docs/supported-sensors.md). Add an offline
   GS1 package for testing synthetic frames without connecting to a device.
+- Show possible SIBIONICS, Yuwell Anytime and FreeStyle Libre sensors.
+  Offer a read-only Bluetooth service check for the first two families
+  after confirmation. Keep experimental data out of glucose sessions.
+- Show progress toward the readings, days and elapsed time required for
+  each Trends window. Trends opens before pairing and during warmup.
 - Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
 - Use a sidebar on Mac and iPad. Keep the chart window selected when
   the sidebar collapses to icons.

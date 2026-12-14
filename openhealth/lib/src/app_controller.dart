@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_discovery/cgm_discovery.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,6 +23,8 @@ import 'sensor_driver_policy.dart';
 import 'sensor_history_migration.dart';
 import 'sensor_state.dart';
 import 'session_presentation.dart';
+
+export 'cgm_driver_registry.dart' show BetaCheckResult;
 
 typedef LiveActivityPrivacySetter =
     Future<void> Function({required bool enabled});
@@ -104,6 +107,7 @@ class CgmAppController extends ChangeNotifier {
   AppLanguage _appLanguage;
   bool _liveActivityPrivacyUpdateInFlight = false;
   bool _scanning = false;
+  bool _checkingBetaSensor = false;
   BleFailure? _scanFailure;
   Completer<void>? _scanDone;
   bool _disposed = false;
@@ -143,12 +147,66 @@ class CgmAppController extends ChangeNotifier {
   final Map<String, String> _persistenceErrors = <String, String>{};
 
   List<DiscoveredSensor> get sensors {
-    final values = _sensorsById.values.toList(growable: false);
+    final registry = _driver;
+    final values = _sensorsById.values
+        .where(
+          (sensor) =>
+              registry is! CgmDriverRegistry ||
+              !registry.hasConflictingEvidence(sensor.deviceId),
+        )
+        .toList(growable: false);
     values.sort((left, right) => right.rssi.compareTo(left.rssi));
     return values;
   }
 
   bool get scanning => _scanning;
+
+  bool get checkingBetaSensor => _checkingBetaSensor;
+
+  BetaSensorFamily? betaFamilyFor(DiscoveredSensor sensor) {
+    final registry = _driver;
+    return registry is CgmDriverRegistry
+        ? registry.betaFamilyFor(sensor.driverId)
+        : null;
+  }
+
+  /// A compatibility check never selects a sensor or starts a glucose session.
+  Future<BetaCheckResult> checkBetaSensor(
+    DiscoveredSensor sensor, {
+    required Future<bool> Function() confirm,
+  }) async {
+    final registry = _driver;
+    final generation = _disconnectGeneration;
+    final key = (sensor.driverId, sensor.deviceId);
+    bool available() =>
+        !_disposed &&
+        generation == _disconnectGeneration &&
+        _selectedSensor == null &&
+        _session == null &&
+        !_connectInProgress &&
+        _disconnectsInProgress == 0 &&
+        !_bondTransferInFlight &&
+        _scanFailure == null &&
+        _sensorsById.containsKey(key);
+    if (registry is! CgmDriverRegistry ||
+        _checkingBetaSensor ||
+        !identical(_sensorsById[key], sensor) ||
+        !available()) {
+      return BetaCheckResult.unavailable;
+    }
+    _checkingBetaSensor = true;
+    notifyListeners();
+    try {
+      return await registry.checkBetaSensor(
+        sensor,
+        confirm: confirm,
+        stillCurrent: available,
+      );
+    } finally {
+      _checkingBetaSensor = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   BleFailure? get scanFailure => _scanFailure;
 
@@ -236,8 +294,12 @@ class CgmAppController extends ChangeNotifier {
   /// useful history. Skip whole sessions outside the longest Trends window.
   List<CgmReading> readingsForTrends() {
     final cutoff = DateTime.now().subtract(AnalyticsTimeframe.last14d.duration);
+    final current = _snapshot;
+    final warming =
+        current != null &&
+        computeWarmupStatus(current)?.phase == WarmupPhase.warming;
     final readings = [
-      ...visibleHistory,
+      if (!warming) ...visibleHistory,
       for (final session in _archivedSensors)
         if (session.lastReadingAt?.isBefore(cutoff) != true)
           ...displayReadingsForArchivedSensor(session),
@@ -584,7 +646,7 @@ class CgmAppController extends ChangeNotifier {
   }
 
   Future<void> scan() async {
-    if (_disposed) {
+    if (_disposed || _checkingBetaSensor) {
       return;
     }
     _invalidateScan();
@@ -605,23 +667,36 @@ class CgmAppController extends ChangeNotifier {
 
     try {
       if (done.isCompleted) return;
-      subscription = _driver
-          .scan(timeout: _scanTimeout)
-          .listen(
-            (sensor) {
-              if (done.isCompleted) return;
-              if (_policy(sensor.driverId) == null) return;
-              _sensorsById[(sensor.driverId, sensor.deviceId)] = sensor;
-              notifyListeners();
-            },
-            onDone: finish,
-            onError: (Object error, StackTrace stack) {
-              if (!done.isCompleted) done.completeError(error, stack);
-            },
-          );
+      final registry = _driver;
+      final stream = registry is CgmDriverRegistry
+          ? registry.scan(
+              timeout: _scanTimeout,
+              onConflict: (deviceId) {
+                if (done.isCompleted) return;
+                _sensorsById.removeWhere((key, _) => key.$2 == deviceId);
+                notifyListeners();
+              },
+            )
+          : registry.scan(timeout: _scanTimeout);
+      subscription = stream.listen(
+        (sensor) {
+          if (done.isCompleted) return;
+          if (_policy(sensor.driverId) == null &&
+              betaFamilyFor(sensor) == null) {
+            return;
+          }
+          _sensorsById[(sensor.driverId, sensor.deviceId)] = sensor;
+          notifyListeners();
+        },
+        onDone: finish,
+        onError: (Object error, StackTrace stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+      );
       await done.future;
     } catch (error) {
       if (_scanDone != done) return;
+      _sensorsById.removeWhere((_, sensor) => betaFamilyFor(sensor) != null);
       if (error is BleFailure) {
         _scanFailure = error;
         _lastError = userMessageForBleFailure(error, language: _appLanguage);
@@ -654,6 +729,13 @@ class CgmAppController extends ChangeNotifier {
     required bool allowSessionActivation,
     bool automatic = false,
   }) async {
+    final registry = _driver;
+    if (_checkingBetaSensor ||
+        betaFamilyFor(sensor) != null ||
+        (registry is CgmDriverRegistry &&
+            !registry.permitsSession(sensor.deviceId))) {
+      return;
+    }
     _invalidateScan();
     if (_disposed ||
         _connectInProgress ||

@@ -66,7 +66,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get noSensorsFound =>
-      'Aún no se han encontrado sensores. Acerca el teléfono al sensor y vuelve a intentarlo.';
+      'Aún no se han encontrado sensores. Acércate al sensor y vuelve a intentarlo.';
 
   @override
   String get exploreSampleData => 'Explorar datos de ejemplo';
@@ -335,7 +335,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get readyBody =>
-      'Mantén el sensor cerca. Para conectarlo, selecciónalo en los resultados de la búsqueda de dispositivos Bluetooth.';
+      'Mantén el sensor cerca. En los resultados de Bluetooth, pulsa Conectar junto a un sensor compatible.';
 
   @override
   String get turnOnBluetoothTitle => 'Activa Bluetooth';
@@ -2125,7 +2125,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'La reconexión y las lecturas en vivo de AiDEX se han probado en un solo Mac. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni ejecutar la acción Transferir sensor. Para transferir un sensor desde Android, usa la opción Transferir sensor en ese teléfono.';
+      'Solo se ha probado un Mac con un sensor. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni transferir sensores. En Android, usa Transferir sensor si está disponible.';
 
   @override
   String get messageWarmupTitle => 'En calentamiento';
@@ -2491,4 +2491,82 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trendsEmpty => 'Se necesita más historial para este periodo.';
+
+  @override
+  String get betaLabel => 'Beta';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return 'Posible sensor de $family';
+  }
+
+  @override
+  String get betaServicesOnly =>
+      'Solo se puede comprobar la conexión Bluetooth. Las lecturas de glucosa y el historial no están disponibles.';
+
+  @override
+  String get betaDiscoveryOnly =>
+      'Solo detección. Para conectar el sensor hay que configurar el receptor y esta aplicación no permite hacerlo.';
+
+  @override
+  String get betaCheckConnection => 'Comprobar conexión';
+
+  @override
+  String betaCheckTitle(String family) {
+    return '¿Comprobar la conexión con $family?';
+  }
+
+  @override
+  String get betaCheckWarning =>
+      'Esta función beta puede tener errores e interrumpir la conexión de otro receptor. Comprueba solo tu propio sensor.';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose se conecta brevemente, comprueba los servicios Bluetooth y se desconecta. No lee valores de glucosa ni el historial. No uses esta comprobación para tomar decisiones médicas.';
+
+  @override
+  String get betaChecking => 'Comprobando conexión…';
+
+  @override
+  String get betaCheckMatched =>
+      'Se encontraron los servicios Bluetooth previstos. Esto no confirma el modelo ni permite leer valores de glucosa.';
+
+  @override
+  String get betaCheckMismatch =>
+      'Los servicios Bluetooth no coinciden. Puede que el dispositivo sea de otro modelo.';
+
+  @override
+  String get betaCheckFailed =>
+      'No se pudo completar la comprobación. Revisa Bluetooth y mantén el sensor cerca.';
+
+  @override
+  String get betaCheckUnavailable =>
+      'Ya no se puede comprobar este dispositivo. Vuelve a buscar.';
+
+  @override
+  String get trendsCoverageHint =>
+      'Las tendencias se muestran al alcanzar todos los mínimos.';
+
+  @override
+  String get trendsCoverageSpan => 'De la primera a la última lectura';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return 'Valor actual: $current. Mínimo: $minimum.';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'minutos',
+      one: 'minuto',
+    );
+    return '$minutes $_temp0';
+  }
+
+  @override
+  String get betaMultipleNearby =>
+      'Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda.';
 }

@@ -10,6 +10,7 @@ import '../display_preferences.dart';
 import '../glance_theme.dart';
 import '../metrics_section.dart';
 import '../weekly_recap/weekly_recap_screen.dart';
+import 'coverage_progress.dart';
 import 'daily_profile.dart';
 
 /// Summaries use the core coverage gate for the selected observation window.
@@ -110,23 +111,23 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                         style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 6),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          stats == null
-                              ? '—'
-                              : '${stats.timeInRangePercent.round()}%',
-                          key: const ValueKey('trendRangeValue'),
-                          style: theme.textTheme.displayLarge?.copyWith(
-                            fontSize: 100,
-                            height: 1.05,
-                            letterSpacing: -5,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurface,
+                      if (stats != null) ...[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${stats.timeInRangePercent.round()}%',
+                            key: const ValueKey('trendRangeValue'),
+                            style: theme.textTheme.displayLarge?.copyWith(
+                              fontSize: 100,
+                              height: 1.05,
+                              letterSpacing: -5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
+                        const SizedBox(height: 8),
+                      ],
                       if (widget.onEditRange == null)
                         Text(
                           range,
@@ -149,13 +150,24 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                   ),
                 ),
                 if (stats == null)
-                  SizedBox(
-                    height: plotHeight,
-                    child: Center(
-                      child: Text(
-                        l10n.trendsEmpty,
-                        style: subtitle,
-                        textAlign: TextAlign.center,
+                  Center(
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.trendsCoverageHint,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 18),
+                          TrendCoverageProgress(coverage: coverage),
+                        ],
                       ),
                     ),
                   )

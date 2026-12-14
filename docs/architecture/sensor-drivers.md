@@ -1,9 +1,30 @@
 # Add a sensor driver in 0.2.x
 
-The native app has one BLE scanner and one active session. One driver,
-AiDEX/LinX, is enabled in 0.2.0. The second driver in the
+The native app has one BLE scanner and one active session. AiDEX/LinX
+provides live glucose in 0.2.0. The second session driver in the
 [integration tests](../../openhealth/test/integration/multi_sensor_platform_test.dart)
 is synthetic. Registering a package does not establish device support.
+
+## Beta discovery
+
+The native registry also runs the pure [candidate classifiers](../../packages/cgm_discovery/README.md)
+during the same foreground scan. Yuwell can omit its service UUID, so this
+scan accepts unfiltered advertisements. The adapter passes the advertised
+name without a cached name fallback. The registry reapplies service filters.
+AiDEX can use CGM service data or a full transmitter name with a manufacturer
+frame when the list is absent. Conflicting matches invalidate the device in
+this scan. A new scan invalidates older candidates.
+
+Candidate IDs cannot register a live driver or restore a session. The
+controller requires an idle app and explicit approval for each check.
+The registry verifies an unambiguous current match again after approval
+and scanner shutdown. The user must rescan after a minute. It serializes
+connection, discovery and disconnect, and blocks retries on a peripheral
+with outstanding cleanup. It never calls the glucose session controller
+to switch, pair, activate, subscribe, write, archive or export.
+
+To remove a family, remove it from the beta registration in the native
+factory. A separate live registration still needs the evidence below.
 
 ## What to change
 

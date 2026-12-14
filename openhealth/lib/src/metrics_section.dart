@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'app_localizations_extension.dart';
 import 'display_preferences.dart';
 import 'glance_theme.dart';
+import 'trends/coverage_progress.dart';
 
 /// Explainable, wellness-framed metrics section for the dashboard.
 ///
@@ -76,14 +77,19 @@ class _MetricsSectionState extends State<MetricsSection> {
               Text(_analyticsTimeframeLabel(context, _timeframe)),
             const SizedBox(height: 8),
             Text(
-              l10n.patternsDescription,
+              coverage.isSufficient
+                  ? l10n.patternsDescription
+                  : l10n.trendsCoverageHint,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 14),
             if (!coverage.isSufficient)
-              _InsufficientCoverage(coverage: coverage)
+              TrendCoverageProgress(
+                key: const ValueKey('patternsInsufficientData'),
+                coverage: coverage,
+              )
             else
               Column(
                 children: <Widget>[
@@ -137,52 +143,6 @@ class _MetricsSectionState extends State<MetricsSection> {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _InsufficientCoverage extends StatelessWidget {
-  const _InsufficientCoverage({required this.coverage});
-
-  final AnalyticsCoverage coverage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    return Container(
-      key: const ValueKey<String>('patternsInsufficientData'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Icon(
-            Icons.hourglass_empty_rounded,
-            size: 20,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.patternsInsufficientCoverage(
-                _analyticsTimeframeLabel(context, coverage.timeframe),
-                coverage.readingCount,
-                coverage.activeDays,
-                coverage.minimumReadings,
-                coverage.minimumActiveDays,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

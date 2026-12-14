@@ -1,4 +1,5 @@
 import 'package:cgm_aidex/cgm_aidex.dart';
+import 'package:cgm_discovery/cgm_discovery.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/src/cgm_driver_registry.dart';
 import 'package:openglucose/src/demo_driver.dart';
@@ -23,7 +24,12 @@ void main() {
           expect(registry.driverFor('aidex'), isA<AidexSensorDriver>());
           expect(registry.policyFor('aidex'), same(SensorDriverPolicy.aidex));
           expect(registry.scanServiceUuids, AidexDiscovery.scanServiceUuids);
-          expect(registry.usesUnfilteredScan, isFalse);
+          expect(registry.usesUnfilteredScan, isTrue);
+          for (final family in BetaSensorFamily.values) {
+            expect(registry.betaFamilyFor(family.driverId), family);
+            expect(registry.driverFor(family.driverId), isNull);
+            expect(registry.policyFor(family.driverId), isNull);
+          }
         }
       },
     );

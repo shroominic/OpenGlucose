@@ -9,6 +9,7 @@ sensor vendor and isolates native Bluetooth code from protocol logic.
 ```text
 openhealth (Flutter app, demo driver, platform lifecycle and presentation)
     ├── cgm_core
+    ├── cgm_discovery ── cgm_cbio (classification only)
     ├── cgm_aidex ───────────────┐
     │       ├── cgm_core         │
     │       └── cgm_ble          │
@@ -50,7 +51,13 @@ inside this package.
 
 The [offline GS1 package](../../packages/cgm_cbio/README.md) uses only
 `cgm_core` and `cgm_ble`. Its synthetic tests cover candidate matching and
-frame parsing. It has no transport. The app does not depend on it.
+frame parsing. It has no transport.
+
+### `packages/cgm_discovery`
+
+Identifies potential sensor families from advertisements and inspects
+supplied service tables. It imports the FF30 classifier from `cgm_cbio`.
+It cannot open a connection, authenticate, parse readings or start a session.
 
 ### `packages/cgm_ble_flutter`
 
@@ -63,7 +70,8 @@ physical-device verification on every affected platform.
 Composes drivers, stores presentation preferences/history, owns runtime
 permissions, communicates connection and freshness state, and renders the UI.
 On native platforms it registers AiDEX/LinX with a shared BLE transport.
-Other brands remain disabled. The web demo and sample dashboard use a
+The same scan supplies [optional beta checks](sensor-drivers.md#beta-discovery).
+The web demo and sample dashboard use a
 deterministic driver with no access to the real registry.
 
 ## Runtime flow

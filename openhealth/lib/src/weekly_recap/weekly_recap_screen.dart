@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../app_localizations_extension.dart';
 import '../display_preferences.dart';
 import '../glance_theme.dart';
+import '../trends/coverage_progress.dart';
 
 /// Weekly recap / trends screen.
 ///
@@ -92,7 +93,13 @@ class WeeklyRecapScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 if (!coverage.isSufficient)
-                  _EmptyState(theme: theme, coverage: coverage)
+                  _SectionCard(
+                    title: l10n.dataCoverage,
+                    subtitle: coverage.readingCount < coverage.minimumReadings
+                        ? l10n.notEnoughReadingsYet
+                        : l10n.trendsEmpty,
+                    child: TrendCoverageProgress(coverage: coverage),
+                  )
                 else ...<Widget>[
                   _CoverageCard(coverage: coverage),
                   const SizedBox(height: 14),
@@ -101,7 +108,6 @@ class WeeklyRecapScreen extends StatelessWidget {
                   _TrendCard(
                     recap: recap,
                     screen: this,
-                    theme: theme,
                     previousCoverage: previousCoverage,
                   ),
                   const SizedBox(height: 14),
@@ -328,13 +334,11 @@ class _TrendCard extends StatelessWidget {
   const _TrendCard({
     required this.recap,
     required this.screen,
-    required this.theme,
     required this.previousCoverage,
   });
 
   final WeeklyRecap recap;
   final WeeklyRecapScreen screen;
-  final ThemeData theme;
   final AnalyticsCoverage previousCoverage;
 
   @override
@@ -343,16 +347,11 @@ class _TrendCard extends StatelessWidget {
     if (!previousCoverage.isSufficient) {
       return _SectionCard(
         title: l10n.versusLastWeek,
-        subtitle: l10n.weekOverWeekChange,
-        child: Text(
-          l10n.previousWeekComparisonDescription(
-            previousCoverage.readingCount,
-            previousCoverage.activeDays,
-          ),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        subtitle: l10n.previousWeekComparisonDescription(
+          previousCoverage.readingCount,
+          previousCoverage.activeDays,
         ),
+        child: TrendCoverageProgress(coverage: previousCoverage),
       );
     }
     return _SectionCard(
@@ -736,52 +735,6 @@ class _DeltaRow extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.theme, required this.coverage});
-
-  final ThemeData theme;
-  final AnalyticsCoverage coverage;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(
-              Icons.insights_rounded,
-              size: 36,
-              color: theme.colorScheme.onSurface,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.notEnoughReadingsYet,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.weeklyInsufficientCoverage(
-                coverage.readingCount,
-                coverage.activeDays,
-                coverage.minimumReadings,
-                coverage.minimumActiveDays,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
             ),
           ],
         ),

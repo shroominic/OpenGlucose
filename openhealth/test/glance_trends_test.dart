@@ -286,24 +286,148 @@ void main() {
     expect(find.textContaining('100% above'), findsOneWidget);
   });
 
-  testWidgets('insufficient coverage hides the plot and numeric summary', (
+  testWidgets(
+    'progress counts unique eligible readings in Trends and Details',
+    (tester) async {
+      await tester.pumpWidget(
+        _app([
+          ...List.filled(300, _reading(now, 110)),
+          _reading(now.subtract(const Duration(days: 15)), 120),
+          _reading(now.add(const Duration(minutes: 1)), 100),
+          _reading(
+            now.subtract(const Duration(days: 1)),
+            110,
+          ).copyWith(isDisplayProvisional: true),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('—'), findsNothing);
+      expect(find.byKey(const ValueKey('trendRangeValue')), findsNothing);
+      expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+      expect(find.text('1 / 288'), findsOneWidget);
+      expect(find.text('1 / 10'), findsOneWidget);
+      expect(find.text('0h / 9d'), findsOneWidget);
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('patternsInsufficientData')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('1 reading'), findsWidgets);
+      expect(find.text('1 / 288'), findsOneWidget);
+      expect(find.text('0h / 9d'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the 24h view requires both the exact span and reading count', (
     tester,
   ) async {
-    await tester.pumpWidget(_app(List.filled(300, _reading(now, 110))));
+    final first = now.subtract(const Duration(hours: 12));
+    final recent = [
+      for (var i = 0; i < 23; i++)
+        _reading(now.subtract(Duration(minutes: 30 * i)), 100),
+    ];
+    await tester.pumpWidget(
+      _app([
+        ...recent,
+        _reading(first.add(const Duration(microseconds: 1)), 100),
+      ]),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('—'), findsOneWidget);
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    final bars = find.byType(LinearProgressIndicator);
+    expect(bars, findsNWidgets(2));
+    expect(find.text('24 / 24'), findsOneWidget);
+    expect(find.text('11h 59m / 12h'), findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(bars.last).value,
+      lessThan(1),
+    );
+    final span = tester.getSemantics(
+      find.bySemanticsLabel('First to last reading'),
+    );
+    expect(span.value, 'Recorded 11 hours 59 minutes. Minimum 12 hours.');
     expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
-    expect(
-      find.text('More history is needed for this window.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Details'));
+
+    await tester.pumpWidget(_app([...recent.take(22), _reading(first, 100)]));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('patternsInsufficientData')),
-      findsOneWidget,
-    );
-    expect(find.textContaining('1 reading'), findsWidgets);
+    expect(find.text('23 / 24'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(bars.last).value, 1);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+
+    await tester.pumpWidget(_app([...recent, _reading(first, 100)]));
+    await tester.pumpAndSettle();
+    expect(bars, findsNothing);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+  });
+
+  testWidgets(
+    'dense readings across too few local dates still need more days',
+    (tester) async {
+      final history = [
+        for (final day in [0, 1, 4])
+          for (var i = 0; i < 50; i++)
+            _reading(now.subtract(Duration(days: day, minutes: i)), 100),
+      ];
+      await tester.pumpWidget(_app(history));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('7d'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 / 4'), findsOneWidget);
+      final bars = tester.widgetList<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(bars.map((bar) => bar.value), [1, 0.75, 1]);
+      expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+      await tester.pumpWidget(
+        _app([
+          ...history,
+          _reading(now.subtract(const Duration(days: 2)), 100),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('trendDailyProfile')), findsOneWidget);
+    },
+  );
+
+  testWidgets('empty progress is localized and wraps at large text sizes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 540));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final locale in AppLocalizations.supportedLocales) {
+      await tester.pumpWidget(
+        _app([], locale: locale, brightness: Brightness.dark, textScale: 2),
+      );
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(GlanceTrends)),
+      );
+      expect(find.text(l10n.trendsCoverageHint), findsOneWidget);
+      expect(find.text(l10n.trendsCoverageSpan), findsOneWidget);
+      final bars = tester.widgetList<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator),
+      );
+      expect(bars.map((bar) => bar.value), [0, 0, 0]);
+      await tester.ensureVisible(find.text(l10n.trendsDetails));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.trendsDetails));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l10n.trendsCoverageSpan), 220);
+      expect(find.text('0 / 288'), findsOneWidget);
+      final recap = find.byKey(const ValueKey('dashboardWeeklyRecapSection'));
+      await tester.scrollUntilVisible(recap, -220);
+      await tester.pumpAndSettle();
+      await tester.tap(recap);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text(l10n.trendsCoverageSpan), 220);
+      expect(find.text('0 / 144'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
   });
 
   testWidgets('compact dark recap supports large text across both weeks', (

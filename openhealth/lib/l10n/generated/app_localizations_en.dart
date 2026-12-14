@@ -66,7 +66,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSensorsFound =>
-      'No sensors found yet. Hold your phone near your sensor and try again.';
+      'No sensors found yet. Move closer to your sensor and try again.';
 
   @override
   String get exploreSampleData => 'Explore sample data';
@@ -330,7 +330,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readyBody =>
-      'Keep your sensor nearby. Choose it from the Bluetooth scan results to connect.';
+      'Keep your sensor nearby. Choose Connect next to a supported sensor in the Bluetooth results.';
 
   @override
   String get turnOnBluetoothTitle => 'Turn on Bluetooth';
@@ -2093,7 +2093,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.';
+      'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.';
 
   @override
   String get messageWarmupTitle => 'Warming up';
@@ -2457,4 +2457,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trendsEmpty => 'More history is needed for this window.';
+
+  @override
+  String get betaLabel => 'Beta';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return 'Possible $family sensor';
+  }
+
+  @override
+  String get betaServicesOnly =>
+      'Bluetooth check only. Glucose readings and history are unavailable.';
+
+  @override
+  String get betaDiscoveryOnly =>
+      'Discovery only. Connecting requires receiver setup, which this app does not support.';
+
+  @override
+  String get betaCheckConnection => 'Check connection';
+
+  @override
+  String betaCheckTitle(String family) {
+    return 'Check the connection to $family?';
+  }
+
+  @override
+  String get betaCheckWarning =>
+      'This beta feature may have bugs and could interrupt another receiver’s connection. Only check your own sensor.';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose briefly connects, checks Bluetooth services, then disconnects. It does not read glucose or history. Do not use this check for medical decisions.';
+
+  @override
+  String get betaChecking => 'Checking connection…';
+
+  @override
+  String get betaCheckMatched =>
+      'Expected Bluetooth services found. This does not confirm the model or enable glucose readings.';
+
+  @override
+  String get betaCheckMismatch =>
+      'The Bluetooth services did not match. This device may be a different model.';
+
+  @override
+  String get betaCheckFailed =>
+      'The check could not finish. Check Bluetooth and keep the sensor nearby.';
+
+  @override
+  String get betaCheckUnavailable =>
+      'This device is no longer available for a check. Scan again.';
+
+  @override
+  String get trendsCoverageHint =>
+      'Trends appear when all requirements are met.';
+
+  @override
+  String get trendsCoverageSpan => 'First to last reading';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return 'Recorded $current. Minimum $minimum.';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'minutes',
+      one: 'minute',
+    );
+    return '$minutes $_temp0';
+  }
+
+  @override
+  String get betaMultipleNearby =>
+      'Several devices match. Move away from other sensors and scan again.';
 }

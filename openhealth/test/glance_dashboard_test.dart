@@ -11,6 +11,7 @@ import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:openglucose/src/trends/daily_profile.dart';
+import 'package:openglucose/src/trends/glance_trends.dart';
 
 final _now = DateTime(2026, 2, 2, 10);
 final _reading = CgmReading(
@@ -228,6 +229,86 @@ void main() {
       ).samples.single.reading.isDisplayProvisional,
       isTrue,
     );
+  });
+
+  testWidgets('Trends ignores active readings throughout sensor warmup', (
+    tester,
+  ) async {
+    final warming = MockScenarioCatalog(
+      clock: () => _now,
+    ).buildSnapshot(MockScenario.warmup);
+    final noise = [
+      for (var i = 0; i < 20; i++)
+        _reading.copyWith(
+          sensorMinute: i,
+          recordedAt: _now.subtract(Duration(minutes: 20 - i)),
+        ),
+    ];
+    await tester.pumpWidget(
+      _app(
+        GlanceDashboard(
+          sample: true,
+          clock: _now,
+          preferences: const DisplayPreferences(),
+          latest: noise.last,
+          snapshot: warming.copyWith(history: noise, latestReading: noise.last),
+          readings: noise,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<GlanceTrends>(find.byType(GlanceTrends)).readings,
+      isEmpty,
+    );
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 24'), findsOneWidget);
+    expect(find.text('0h / 12h'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 24'), findsOneWidget);
+    expect(find.text('Average'), findsNothing);
+  });
+
+  testWidgets('Trends can use an eligible archive during warmup', (
+    tester,
+  ) async {
+    final warming = MockScenarioCatalog(
+      clock: () => _now,
+    ).buildSnapshot(MockScenario.warmup);
+    final archive = [
+      for (var hour = 24; hour <= 24 * 13; hour++)
+        _reading.copyWith(recordedAt: _now.subtract(Duration(hours: hour))),
+    ];
+    var loads = 0;
+    await tester.pumpWidget(
+      _app(
+        GlanceDashboard(
+          sample: true,
+          clock: _now,
+          preferences: const DisplayPreferences(),
+          latest: null,
+          snapshot: warming,
+          readings: const [],
+          loadTrendReadings: () {
+            loads++;
+            return archive;
+          },
+        ),
+      ),
+    );
+    expect(loads, 0);
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(loads, greaterThan(0));
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
+    expect(find.text('Warming up'), findsWidgets);
+    expect(find.byType(CgmDashboardChart), findsNothing);
   });
 
   testWidgets(

@@ -25,7 +25,7 @@
       }
     }
   },
-  "noSensorsFound": "Noch keine Sensoren gefunden. Halte dein Smartphone in die Nähe des Sensors und versuche es erneut.",
+  "noSensorsFound": "Noch keine Sensoren gefunden. Geh näher an deinen Sensor und versuche es erneut.",
   "exploreSampleData": "Beispieldaten ansehen",
   "sampleDataNotSensor": "Beispieldaten – keine Sensordaten",
   "sensor": "Sensor",
@@ -125,7 +125,7 @@
   "targetRangeBody": "Das Diagramm und die Trends verwenden diesen Bereich. Du kannst ihn jederzeit in den Einstellungen ändern.",
   "targetRangeHint": "Der Standardbereich für die Anzeige ist 70–120 mg/dL (3,9–6,7 mmol/L).",
   "readyTitle": "Alles bereit",
-  "readyBody": "Halte deinen Sensor in der Nähe. Wähle ihn in den Bluetooth-Suchergebnissen aus, um ihn zu verbinden.",
+  "readyBody": "Halte deinen Sensor in der Nähe. Wähle in den Bluetooth-Ergebnissen neben einem unterstützten Sensor „Verbinden“.",
   "turnOnBluetoothTitle": "Bluetooth einschalten",
   "turnOnBluetoothBody": "Halte dein Smartphone beim Koppeln nahe an den Sensor.",
   "watchItComeAliveTitle": "Messwerte live verfolgen",
@@ -956,7 +956,7 @@
   "macosWelcomeSaveFailed": "Die Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
   "macosPreviewLimitations": "Einschränkungen unter macOS",
   "macosTransportPreview": "Bluetooth auf dem Mac",
-  "macosTransportPreviewDescription": "Die Wiederverbindung und Live-Messwerte mit AiDEX wurden auf einem Mac getestet. Andere Konfigurationen wurden nicht geprüft. Diese App kann weder eine Bluetooth-Kopplung im System löschen noch „Sensor übertragen“ ausführen. Verwende für die Übertragung von einem Android-Smartphone die Funktion „Sensor übertragen“ auf diesem Smartphone.",
+  "macosTransportPreviewDescription": "Getestet mit einem Mac und einem Sensor. Andere Konfigurationen sind ungeprüft. Diese App kann weder Bluetooth-Kopplungen im System löschen noch Sensoren übertragen. Nutze unter Android „Sensor übertragen“, falls verfügbar.",
   "messageWarmupTitle": "Aufwärmphase läuft",
   "messageWarmupBody": "Messwerte erscheinen, sobald die Aufwärmphase des Sensors abgeschlossen ist.",
   "messageTapReadingTitle": "Tipp",
@@ -1089,5 +1089,54 @@
       }
     }
   },
-  "trendsEmpty": "Für diesen Zeitraum sind mehr Verlaufsdaten erforderlich."
+  "trendsEmpty": "Für diesen Zeitraum sind mehr Verlaufsdaten erforderlich.",
+  "betaLabel": "Beta",
+  "betaPossibleSensor": "Möglicher Sensor von {family}",
+  "@betaPossibleSensor": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaServicesOnly": "Nur Bluetooth-Prüfung. Glukosewerte und Verlauf sind nicht verfügbar.",
+  "betaDiscoveryOnly": "Nur Erkennung. Für die Verbindung muss ein Empfänger eingerichtet werden. Das ist in dieser App nicht möglich.",
+  "betaCheckConnection": "Verbindung prüfen",
+  "betaCheckTitle": "Verbindung mit {family} prüfen?",
+  "@betaCheckTitle": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaCheckWarning": "Diese Betafunktion kann Fehler enthalten und die Verbindung zu einem anderen Empfänger unterbrechen. Prüfe nur deinen eigenen Sensor.",
+  "betaCheckScope": "OpenGlucose stellt kurz eine Verbindung her, prüft die Bluetooth-Dienste und trennt die Verbindung wieder. Glukosewerte und Verlauf werden nicht ausgelesen. Verwende die Prüfung nicht für medizinische Entscheidungen.",
+  "betaChecking": "Verbindung wird geprüft…",
+  "betaCheckMatched": "Die erwarteten Bluetooth-Dienste wurden gefunden. Das bestätigt weder das Modell noch ermöglicht es das Auslesen von Glukosewerten.",
+  "betaCheckMismatch": "Die Bluetooth-Dienste stimmen nicht überein. Es könnte sich um ein anderes Modell handeln.",
+  "betaCheckFailed": "Prüfung nicht abgeschlossen. Prüfe Bluetooth und halte den Sensor in der Nähe.",
+  "betaCheckUnavailable": "Dieses Gerät kann nicht mehr geprüft werden. Suche erneut.",
+  "trendsCoverageHint": "Trends erscheinen, sobald alle Mindestwerte erreicht sind.",
+  "trendsCoverageSpan": "Erster bis letzter Messwert",
+  "trendsCoverageValue": "Erfasst: {current}. Mindestens erforderlich: {minimum}.",
+  "@trendsCoverageValue": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "minimum": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsCoverageMinutes": "{minutes} {minutes, plural, one{Minute} other{Minuten}}",
+  "@trendsCoverageMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "betaMultipleNearby": "Mehrere Geräte passen. Entferne dich von anderen Sensoren und suche erneut."
 }

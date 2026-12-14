@@ -27,6 +27,9 @@ void main() {
 
     expect(find.text('趋势'), findsOneWidget);
     expect(find.text('24小时'), findsOneWidget);
-    expect(find.textContaining('读数还不够'), findsOneWidget);
+    expect(find.text('满足所有最低要求后即可查看趋势。'), findsOneWidget);
+    expect(find.text('0 / 24'), findsOneWidget);
+    expect(find.text('0小时 / 12小时'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(2));
   });
 }

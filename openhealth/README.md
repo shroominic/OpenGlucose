@@ -102,8 +102,10 @@ below use an iOS layout without the system status bar.
   eligible readings, so periods with more readings carry more weight. Gaps
   contribute no readings. The profile groups readings into half hours. In
   the multi-day view, each day contributes one median per half hour. Open
-  **Details** for coverage, metrics and the weekly recap. A dash means there
-  is insufficient coverage.
+  **Details** for coverage, metrics and the weekly recap. Before a summary
+  is available, the bars show how many readings and days count and the
+  time from the first reading to the last. You can open Trends before
+  pairing and during warmup. [See an example](../docs/images/glance-coverage.png).
 - In **Trends**, the line or dots show half-hour medians. With **Candles**,
   the center marks the median. Boxes show the middle 50% and whiskers the
   middle 90% of readings for 24 hours or of daily medians for 7 or 14 days.
@@ -230,12 +232,15 @@ For Mac installation and hardware limitations, see
 
 ### Find and reconnect a sensor
 
-Version 0.2.0 supports one active sensor. AiDEX/LinX is the only enabled
-native driver. The [driver guide](../docs/architecture/sensor-drivers.md)
+Version 0.2.0 supports one active glucose session with AiDEX/LinX. It
+also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
+The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
+SIBIONICS and Anytime services after confirmation. Libre is discovery only.
+The [driver guide](../docs/architecture/sensor-drivers.md)
 explains how other integrations can use the same screens and archive.
 No additional hardware or regional variants are claimed as tested.
 
-A search takes up to six seconds. Keep the sensor nearby. If you need to
+A search takes up to six seconds. Keep the screen on and the sensor nearby. If you need to
 retry, start a new search. The previous search cannot add late results.
 
 After a temporary link failure, the app waits 3, 6, 12 and 24 seconds

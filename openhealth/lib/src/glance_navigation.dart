@@ -51,7 +51,6 @@ class GlanceNavigation extends StatelessWidget {
     super.key,
     required this.layout,
     required this.current,
-    required this.canShowTrends,
     required this.onSelect,
     required this.onAdd,
     required this.onSettings,
@@ -59,7 +58,6 @@ class GlanceNavigation extends StatelessWidget {
 
   final GlanceLayout layout;
   final GlanceTab current;
-  final bool canShowTrends;
   final ValueChanged<GlanceTab> onSelect;
   final VoidCallback onAdd;
   final VoidCallback? onSettings;
@@ -74,12 +72,7 @@ class GlanceNavigation extends StatelessWidget {
 
     Widget destination(GlanceTab tab) {
       final selected = current == tab;
-      final enabled = tab != GlanceTab.trends || canShowTrends;
-      final color = !enabled
-          ? theme.disabledColor
-          : selected
-          ? colors.onSurface
-          : colors.onSurfaceVariant;
+      final color = selected ? colors.onSurface : colors.onSurfaceVariant;
       final title = tab.title(context);
       final icon = Icon(tab.icon, size: phone ? 25 : 21, color: color);
       final label = Text(
@@ -95,11 +88,11 @@ class GlanceNavigation extends StatelessWidget {
         label: layout == GlanceLayout.rail ? title : null,
         button: true,
         selected: selected,
-        enabled: enabled,
+        enabled: true,
         child: InkWell(
           key: ValueKey('glance-${tab.name}'),
           borderRadius: BorderRadius.circular(12),
-          onTap: enabled ? () => onSelect(tab) : null,
+          onTap: () => onSelect(tab),
           child: phone
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 9),

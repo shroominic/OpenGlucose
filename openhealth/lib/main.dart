@@ -10,6 +10,7 @@ import 'package:openglucose/src/ai/ai_summary_readings.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/beta_sensor_card.dart';
 import 'package:openglucose/src/health_chart_scope.dart';
 import 'package:openglucose/src/health_chart.dart';
 import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
@@ -779,6 +780,16 @@ Future<void> _showDemoScenarios(
   }
 }
 
+/// Preserve the correct result when signal strength reorders the scan list.
+/// Keep native identifiers out of widget descriptions.
+class _BetaCandidateKey extends ValueKey<(String, String)> {
+  _BetaCandidateKey(DiscoveredSensor sensor)
+    : super((sensor.driverId, sensor.deviceId));
+
+  @override
+  String toString() => 'Beta sensor candidate';
+}
+
 class _ScanView extends StatelessWidget {
   const _ScanView({
     required this.controller,
@@ -795,6 +806,8 @@ class _ScanView extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final archivedSensors = controller.archivedSensors;
+    final sensors = controller.sensors;
+    final checking = controller.checkingBetaSensor;
     final latestArchived = archivedSensors.isEmpty
         ? null
         : archivedSensors.first;
@@ -853,7 +866,7 @@ class _ScanView extends StatelessWidget {
                       children: <Widget>[
                         FilledButton.icon(
                           key: const ValueKey<String>('scanSensorsButton'),
-                          onPressed: controller.scanning
+                          onPressed: controller.scanning || checking
                               ? null
                               : () => unawaited(controller.scan()),
                           icon: controller.scanning
@@ -929,7 +942,7 @@ class _ScanView extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  l10n.sensorsFound(controller.sensors.length),
+                  l10n.sensorsFound(sensors.length),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -938,18 +951,18 @@ class _ScanView extends StatelessWidget {
             ),
           ),
         ),
-        if (controller.sensors.isNotEmpty &&
+        if (sensors.isNotEmpty &&
             !controller.scanning &&
             controller.scanFailure != null)
           SliverToBoxAdapter(child: _ScanFailureBanner(controller: controller)),
-        if (controller.sensors.isEmpty &&
+        if (sensors.isEmpty &&
             !controller.scanning &&
             controller.scanFailure != null)
           SliverFillRemaining(
             hasScrollBody: false,
             child: _ScanFailureState(controller: controller),
           )
-        else if (controller.sensors.isEmpty && !controller.scanning)
+        else if (sensors.isEmpty && !controller.scanning)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
@@ -963,9 +976,32 @@ class _ScanView extends StatelessWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             sliver: SliverList.separated(
-              itemCount: controller.sensors.length,
+              itemCount: sensors.length,
+              findItemIndexCallback: (key) {
+                if (key is! _BetaCandidateKey) return null;
+                final index = sensors.indexWhere(
+                  (sensor) => key.value == (sensor.driverId, sensor.deviceId),
+                );
+                return index < 0 ? null : index;
+              },
               itemBuilder: (context, index) {
-                final sensor = controller.sensors[index];
+                final sensor = sensors[index];
+                final family = controller.betaFamilyFor(sensor);
+                if (family != null) {
+                  return BetaSensorCard(
+                    key: _BetaCandidateKey(sensor),
+                    family: family,
+                    rssi: sensor.rssi,
+                    busy: checking,
+                    multipleNearby: sensors.any(
+                      (other) =>
+                          other.deviceId != sensor.deviceId &&
+                          controller.betaFamilyFor(other) == family,
+                    ),
+                    onCheck: (confirm) =>
+                        controller.checkBetaSensor(sensor, confirm: confirm),
+                  );
+                }
                 final advertisement = sensor.advertisement;
                 final serial = sensor.metadata['serial'];
                 final hasInterruptedTransfer = controller
@@ -1013,7 +1049,9 @@ class _ScanView extends StatelessWidget {
                                       'resolveInterruptedMove-'
                                       '${sensor.deviceId}',
                                     ),
-                                    onPressed: canAcknowledgeInterruptedTransfer
+                                    onPressed:
+                                        canAcknowledgeInterruptedTransfer &&
+                                            !checking
                                         ? () => unawaited(
                                             _confirmInterruptedSensorTransferRecovery(
                                               context,
@@ -1034,6 +1072,7 @@ class _ScanView extends StatelessWidget {
                                   ),
                                   onPressed:
                                       sensor.capabilities.supportsDirectBle &&
+                                          !checking &&
                                           !hasInterruptedTransfer
                                       ? () => unawaited(
                                           controller.connect(sensor),
@@ -1067,15 +1106,6 @@ class _ScanView extends StatelessWidget {
                             l10n.unknownSensorResponse,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: Theme.of(context).colorScheme.error,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                        if (sensor.notes?.isNotEmpty == true) ...<Widget>[
-                          const SizedBox(height: 12),
-                          Text(
-                            sensor.notes!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
                               height: 1.35,
                             ),
                           ),
@@ -1175,7 +1205,7 @@ class _ScanFailureState extends StatelessWidget {
             const SizedBox(height: 18),
             FilledButton.icon(
               key: const ValueKey<String>('retrySensorScanButton'),
-              onPressed: controller.scanning
+              onPressed: controller.scanning || controller.checkingBetaSensor
                   ? null
                   : () => unawaited(controller.scan()),
               icon: const Icon(Icons.refresh_rounded),
@@ -1234,7 +1264,9 @@ class _ScanFailureBanner extends StatelessWidget {
               const SizedBox(height: 10),
               FilledButton.tonalIcon(
                 key: const ValueKey<String>('retryPartialSensorScanButton'),
-                onPressed: () => unawaited(controller.scan()),
+                onPressed: controller.scanning || controller.checkingBetaSensor
+                    ? null
+                    : () => unawaited(controller.scan()),
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(context.l10n.scanAgain),
               ),

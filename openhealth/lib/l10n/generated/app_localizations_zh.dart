@@ -65,7 +65,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noSensorsFound => '尚未找到传感器。请将手机靠近传感器，然后重试。';
+  String get noSensorsFound => '尚未找到传感器。请靠近传感器后重试。';
 
   @override
   String get exploreSampleData => '查看示例数据';
@@ -310,7 +310,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readyTitle => '已准备就绪';
 
   @override
-  String get readyBody => '请将传感器放在附近，然后从蓝牙扫描结果中选择它进行连接。';
+  String get readyBody => '请将传感器放在附近，在蓝牙扫描结果中选择受支持的传感器旁的“连接”。';
 
   @override
   String get turnOnBluetoothTitle => '打开蓝牙';
@@ -1814,7 +1814,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      '已在一台 Mac 上测试 AiDEX 重新连接和实时读数。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能运行“迁移传感器”。如需从 Android 手机迁移传感器，请在该手机上使用“迁移传感器”操作。';
+      '仅在一台 Mac 上使用一个传感器进行了测试。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能迁移传感器。如 Android 手机提供“迁移传感器”功能，请在该手机上操作。';
 
   @override
   String get messageWarmupTitle => '预热中';
@@ -2161,4 +2161,67 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trendsEmpty => '此时间段内的历史数据还不够。';
+
+  @override
+  String get betaLabel => '测试版';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return '可能是 $family 传感器';
+  }
+
+  @override
+  String get betaServicesOnly => '仅可检查蓝牙连接，无法读取葡萄糖读数或历史记录。';
+
+  @override
+  String get betaDiscoveryOnly => '仅可发现设备。连接前需设置接收器，此应用暂不支持该设置。';
+
+  @override
+  String get betaCheckConnection => '检查连接';
+
+  @override
+  String betaCheckTitle(String family) {
+    return '检查与 $family 的连接？';
+  }
+
+  @override
+  String get betaCheckWarning => '此功能尚在测试中，可能存在错误，也可能中断其他接收器的连接。请仅检查自己的传感器。';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose 会短暂连接设备，检查蓝牙服务后断开。不会读取葡萄糖读数或历史记录。请勿将检查结果用于医疗决策。';
+
+  @override
+  String get betaChecking => '正在检查连接…';
+
+  @override
+  String get betaCheckMatched => '已找到预期的蓝牙服务。这并不能确认设备型号，也不表示可以读取葡萄糖读数。';
+
+  @override
+  String get betaCheckMismatch => '蓝牙服务不匹配。此设备可能是其他型号。';
+
+  @override
+  String get betaCheckFailed => '未能完成检查。请检查蓝牙并将传感器放在附近。';
+
+  @override
+  String get betaCheckUnavailable => '此设备已无法检查。请重新扫描。';
+
+  @override
+  String get trendsCoverageHint => '满足所有最低要求后即可查看趋势。';
+
+  @override
+  String get trendsCoverageSpan => '首条至末条读数的时间跨度';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return '已记录 $current，最低要求为 $minimum。';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get betaMultipleNearby => '发现多个匹配的设备。请远离其他传感器，然后重新扫描。';
 }

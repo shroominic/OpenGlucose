@@ -55,6 +55,42 @@ void _checkSidebar(WidgetTester tester, Size size) {
 
 void main() {
   testWidgets(
+    'Trends is accessible from an empty scan and returns to Now',
+    (tester) async {
+      _screen(tester, const Size(390, 844));
+      await tester.pumpWidget(
+        _app(
+          home: Scaffold(
+            body: GlanceDashboard(
+              sample: true,
+              clock: _now,
+              readings: const [],
+              latest: null,
+              preferences: const DisplayPreferences(),
+              scan: (_) => const Text('Scan view'),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Scan view'), findsOneWidget);
+      final trends = find.byKey(const ValueKey('glance-trends'));
+      expect(tester.widget<InkWell>(trends).onTap, isNotNull);
+      await tester.tap(trends);
+      await tester.pumpAndSettle();
+      expect(find.text('0 / 288'), findsOneWidget);
+      expect(find.text('Scan view'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('glance-now')));
+      await tester.pumpAndSettle();
+      expect(find.text('Scan view'), findsOneWidget);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+    }),
+  );
+
+  testWidgets(
     'All survives a tab change and resets on a new chart default or sensor',
     (tester) async {
       _screen(tester, const Size(1024, 768));

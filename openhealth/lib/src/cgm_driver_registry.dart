@@ -3,10 +3,13 @@ import 'dart:convert';
 
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_discovery/cgm_discovery.dart';
 
 import 'sensor_driver_policy.dart';
 
 typedef CgmDiscoveryMapper = DiscoveredSensor? Function(BleScanResult result);
+
+enum BetaCheckResult { cancelled, unavailable, matched, mismatch, failed }
 
 /// A vendor driver and the pure classifier it uses for shared BLE discovery.
 final class CgmDriverRegistration {
@@ -14,6 +17,7 @@ final class CgmDriverRegistration {
     required this.driver,
     required Iterable<String> scanServiceUuids,
     required this.discover,
+    this.discoverWithoutServices,
     this.policy = const SensorDriverPolicy(),
     this.prepareDiscovery,
     this.requiresUnfilteredScan = false,
@@ -31,6 +35,7 @@ final class CgmDriverRegistration {
   final SensorDriverPolicy policy;
   final List<String> scanServiceUuids;
   final CgmDiscoveryMapper discover;
+  final CgmDiscoveryMapper? discoverWithoutServices;
 
   /// Optional read-only restoration before discovery. A failed restoration
   /// or one taking more than a second excludes this driver from the scan.
@@ -47,10 +52,14 @@ final class CgmDriverRegistry implements CgmDriver {
   CgmDriverRegistry({
     required BleTransport transport,
     required Iterable<CgmDriverRegistration> registrations,
+    Iterable<BetaSensorFamily> betaFamilies = const [],
   }) : _transport = transport {
+    for (final family in betaFamilies) {
+      _betaFamilies[family.driverId] = family;
+    }
     for (final registration in registrations) {
       final id = registration.driver.driverId;
-      if (_registrations.containsKey(id)) {
+      if (_registrations.containsKey(id) || _betaFamilies.containsKey(id)) {
         throw ArgumentError('Driver IDs must be unique.');
       }
       _registrations[id] = registration;
@@ -61,13 +70,24 @@ final class CgmDriverRegistry implements CgmDriver {
     scanServiceUuids = _normalizeServices(
       _registrations.values.expand((entry) => entry.scanServiceUuids),
     );
-    usesUnfilteredScan = _registrations.values.any(
-      (entry) => entry.requiresUnfilteredScan,
-    );
+    usesUnfilteredScan =
+        _betaFamilies.isNotEmpty ||
+        _registrations.values.any(
+          (entry) => entry.requiresUnfilteredScan,
+        );
   }
 
   final BleTransport _transport;
   final _registrations = <String, CgmDriverRegistration>{};
+  // Candidates deliberately have no session driver, restore policy or commands.
+  final _betaFamilies = <String, BetaSensorFamily>{};
+  final _candidates = <String, DiscoveredSensor>{};
+  final _conflicts = <String>{};
+  final _observations = <String, String>{};
+  final _pendingCleanup = <String>{};
+  final _scanAge = Stopwatch();
+  int _scanNumber = 0;
+  bool _checking = false;
   late final List<String> scanServiceUuids;
   late final bool usesUnfilteredScan;
 
@@ -83,14 +103,23 @@ final class CgmDriverRegistry implements CgmDriver {
   CgmDriver? driverFor(String driverId) => _registrations[driverId]?.driver;
   SensorDriverPolicy? policyFor(String driverId) =>
       _registrations[driverId]?.policy;
+  BetaSensorFamily? betaFamilyFor(String driverId) => _betaFamilies[driverId];
 
   @override
   Stream<DiscoveredSensor> scan({
     Duration? timeout,
     bool allowDuplicates = true,
+    void Function(String deviceId)? onConflict,
   }) {
-    final scan = _SharedScan();
+    final scan = _SharedScan(onConflict);
     scan.results.onListen = () {
+      scan.number = ++_scanNumber;
+      _candidates.clear();
+      _conflicts.clear();
+      _observations.clear();
+      _scanAge
+        ..reset()
+        ..start();
       if (timeout != null) {
         scan.deadline = Timer(timeout, () => unawaited(_cancel(scan)));
       }
@@ -118,13 +147,19 @@ final class CgmDriverRegistry implements CgmDriver {
   ) async {
     try {
       final prepared = await Future.wait(_registrations.values.map(_prepare));
-      if (scan.results.isClosed || _active != scan) return;
+      if (scan.results.isClosed ||
+          _active != scan ||
+          scan.number != _scanNumber) {
+        return;
+      }
       final available = prepared.whereType<CgmDriverRegistration>().toList();
-      if (available.isEmpty) {
+      if (available.isEmpty && _betaFamilies.isEmpty) {
         _finish(scan);
         return;
       }
-      final unfiltered = available.any((entry) => entry.requiresUnfilteredScan);
+      final unfiltered =
+          _betaFamilies.isNotEmpty ||
+          available.any((entry) => entry.requiresUnfilteredScan);
       final services = unfiltered
           ? const <String>[]
           : _normalizeServices(
@@ -148,7 +183,7 @@ final class CgmDriverRegistry implements CgmDriver {
       );
       final subscription = source.listen(
         (result) {
-          if (scan.results.isClosed) return;
+          if (scan.results.isClosed || scan.number != _scanNumber) return;
           final sensor = _identify(result, available, filters);
           if (sensor == null) return;
           if (!allowDuplicates) {
@@ -163,10 +198,17 @@ final class CgmDriverRegistry implements CgmDriver {
             if (seen[key] == signature) return;
             seen[key] = signature;
           }
+          if (_betaFamilies.containsKey(sensor.driverId)) {
+            if (scan.failed) return;
+            _candidates[sensor.deviceId] = sensor;
+          }
           scan.results.add(sensor);
         },
         onError: (Object error, StackTrace trace) {
-          if (!scan.results.isClosed) scan.results.addError(error, trace);
+          if (scan.results.isClosed || scan.number != _scanNumber) return;
+          scan.failed = true;
+          _candidates.clear();
+          scan.results.addError(error, trace);
         },
         onDone: () => _finish(scan),
       );
@@ -194,21 +236,32 @@ final class CgmDriverRegistry implements CgmDriver {
     }
   }
 
-  static DiscoveredSensor? _identify(
+  DiscoveredSensor? _identify(
     BleScanResult result,
     List<CgmDriverRegistration> registrations,
     Map<CgmDriverRegistration, Set<String>> filters,
   ) {
+    final id = result.deviceId;
+    if (_conflicts.contains(id)) return null;
     DiscoveredSensor? match;
+    for (final family in _betaFamilies.values) {
+      final candidate = family.discover(result);
+      if (candidate == null) continue;
+      if (match != null) return _discardConflict(id);
+      match = candidate;
+    }
     for (final registration in registrations) {
       final filter = filters[registration];
+      var discover = registration.discover;
       if (filter != null &&
           !result.serviceUuids.map(_serviceIdentity).any(filter.contains)) {
-        continue;
+        final fallback = registration.discoverWithoutServices;
+        if (fallback == null || result.serviceUuids.isNotEmpty) continue;
+        discover = fallback;
       }
       final DiscoveredSensor? sensor;
       try {
-        sensor = registration.discover(result);
+        sensor = discover(result);
       } on Object {
         // A malformed vendor packet must not break every other driver.
         continue;
@@ -221,16 +274,139 @@ final class CgmDriverRegistry implements CgmDriver {
         continue;
       }
       // Never choose a writable protocol by registration order.
-      if (match != null) return null;
+      if (match != null) return _discardConflict(id);
       match = sensor;
     }
+    if (match != null && _betaFamilies.isNotEmpty) {
+      final previous = _observations[id];
+      if (previous != null && previous != match.driverId) {
+        return _discardConflict(id);
+      }
+      _observations[id] = match.driverId;
+    }
     return match;
+  }
+
+  DiscoveredSensor? _discardConflict(String id) {
+    if (_betaFamilies.isNotEmpty) {
+      _candidates.remove(id);
+      if (_conflicts.add(id) && _observations.containsKey(id)) {
+        _active?.onConflict?.call(id);
+      }
+    }
+    return null;
+  }
+
+  bool hasConflictingEvidence(String deviceId) => _conflicts.contains(deviceId);
+
+  bool permitsSession(String deviceId) =>
+      !_checking &&
+      !_pendingCleanup.contains(deviceId) &&
+      (_scanAge.elapsed >= const Duration(minutes: 1) ||
+          (!_conflicts.contains(deviceId) &&
+              !_candidates.containsKey(deviceId)));
+
+  /// Confirmation is per attempt and cannot be restored from sensor metadata.
+  /// Keep the dialog outside the BLE queue. Check the same scan again after
+  /// confirmation and after scanner teardown, including any newer packets.
+  Future<BetaCheckResult> checkBetaSensor(
+    DiscoveredSensor sensor, {
+    required Future<bool> Function() confirm,
+    required bool Function() stillCurrent,
+  }) async {
+    final family = betaFamilyFor(sensor.driverId);
+    final id = sensor.deviceId;
+    final number = _scanNumber;
+    bool valid() =>
+        number == _scanNumber &&
+        _scanAge.elapsed < const Duration(minutes: 1) &&
+        _candidates[id]?.driverId == sensor.driverId &&
+        !_candidates.values.any(
+          (other) => other.deviceId != id && other.driverId == sensor.driverId,
+        ) &&
+        stillCurrent();
+    if (family == null ||
+        !family.canCheck ||
+        _checking ||
+        _pendingCleanup.contains(id) ||
+        !identical(sensor, _candidates[id]) ||
+        !valid()) {
+      return BetaCheckResult.unavailable;
+    }
+    _checking = true;
+    try {
+      if (!await confirm()) return BetaCheckResult.cancelled;
+      if (!valid()) return BetaCheckResult.unavailable;
+      return await _serialize(() async {
+        if (!valid()) return BetaCheckResult.unavailable;
+        await _stopForConnection();
+        if (!valid()) return BetaCheckResult.unavailable;
+        final pending = _transport.connect(id);
+        final connection = await pending.timeout(
+          const Duration(seconds: 15),
+          onTimeout: () {
+            // Future.timeout cannot cancel native work. Close a late link too.
+            _trackCleanup(
+              id,
+              pending.then((lateLink) => lateLink.disconnect()),
+            );
+            throw TimeoutException('Bluetooth connection timed out');
+          },
+        );
+        try {
+          if (connection.deviceId != id || !valid()) {
+            return BetaCheckResult.unavailable;
+          }
+          final services = await connection.discoverServices().timeout(
+            const Duration(seconds: 12),
+          );
+          if (!valid()) return BetaCheckResult.unavailable;
+          return family.matchesServices(services)
+              ? BetaCheckResult.matched
+              : BetaCheckResult.mismatch;
+        } finally {
+          final closing = connection.disconnect();
+          await closing.timeout(
+            const Duration(seconds: 5),
+            onTimeout: () {
+              _trackCleanup(id, closing);
+              throw TimeoutException('Bluetooth disconnect timed out');
+            },
+          );
+        }
+      });
+    } on Object {
+      return BetaCheckResult.failed;
+    } finally {
+      _checking = false;
+    }
+  }
+
+  void _trackCleanup(String id, Future<void> cleanup) {
+    // A late disconnect operates on the peripheral, so retrying this ID
+    // before cleanup settles could tear down a newer connection.
+    _pendingCleanup.add(id);
+    cleanup.whenComplete(() => _pendingCleanup.remove(id)).ignore();
+  }
+
+  Future<void> _stopForConnection() async {
+    _retireActiveScan();
+    await _pendingStop?.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => throw BleFailure(
+        kind: BleFailureKind.operationTimedOut,
+        operation: BleOperation.scan,
+        diagnosticCode: 'registry.scan.stop-timeout',
+      ),
+    );
+    _pendingStop = null;
   }
 
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
     final driver = driverFor(sensor.driverId);
     if (driver == null ||
+        !permitsSession(sensor.deviceId) ||
         sensor.deviceId.trim().isEmpty ||
         sensor.storageKey.trim().isEmpty) {
       throw ArgumentError(
@@ -238,17 +414,11 @@ final class CgmDriverRegistry implements CgmDriver {
       );
     }
     return _serialize(() async {
-      _retireActiveScan();
-      // A direct connection must not race an unconfirmed scanner stop.
-      await _pendingStop?.timeout(
-        const Duration(seconds: 2),
-        onTimeout: () => throw BleFailure(
-          kind: BleFailureKind.operationTimedOut,
-          operation: BleOperation.scan,
-          diagnosticCode: 'registry.scan.stop-timeout',
-        ),
-      );
-      _pendingStop = null;
+      await _stopForConnection();
+      if (!permitsSession(sensor.deviceId)) {
+        throw StateError('The scan did not identify a unique sensor.');
+      }
+      _candidates.clear();
       final session = await driver.connect(sensor);
       bool matches(DiscoveredSensor actual) =>
           actual.driverId == sensor.driverId &&
@@ -298,6 +468,10 @@ final class CgmDriverRegistry implements CgmDriver {
 }
 
 final class _SharedScan {
+  _SharedScan(this.onConflict);
+  final void Function(String deviceId)? onConflict;
+  late final int number;
+  bool failed = false;
   final results = StreamController<DiscoveredSensor>();
   Future<void> Function()? cancelSource;
   Timer? deadline;
@@ -327,6 +501,7 @@ List<String> _normalizeServices(Iterable<String> services) {
 
 String _serviceIdentity(String value) {
   final id = value.trim().toLowerCase();
+  if (id.length == 8 && id.startsWith('0000')) return id.substring(4);
   if (id.length == 36 &&
       id.startsWith('0000') &&
       id.endsWith('-0000-1000-8000-00805f9b34fb')) {
