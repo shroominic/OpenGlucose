@@ -844,5 +844,96 @@
   "scenarioSignalLossDescription": "Connected but signal lost — readings are stale.",
   "scenarioDisconnectedDescription": "Disconnected with last-known data.",
   "scenarioMultiSensorHistoryDescription": "Current sensor with carried-over previous-sensor history.",
-  "scenarioErrorDescription": "Hard error with no usable data."
+  "scenarioErrorDescription": "Hard error with no usable data.",
+  "glanceNow": "Now",
+  "glanceTrends": "Trends",
+  "glanceLog": "Log",
+  "glanceInRange": "In range",
+  "glanceHigh": "Above range",
+  "glanceLow": "Below range",
+  "glanceDelayed": "Reading delayed",
+  "glanceUnknownTime": "Time unavailable",
+  "glanceFuture": "Check reading time",
+  "glanceHistory": "History",
+  "glanceDesign": "Design",
+  "glanceDesignCaption": "Appearance, text and chart",
+  "glanceMode": "Appearance",
+  "glanceLight": "Light",
+  "glanceDark": "Dark",
+  "glanceSystem": "System",
+  "glanceText": "Text size",
+  "glanceStandard": "Standard",
+  "glanceLarge": "Large",
+  "glanceLarger": "Larger",
+  "glanceDefaultWindow": "Default time range",
+  "glanceRangeBand": "Shade target range",
+  "glanceRangeColors": "Glucose status colors",
+  "glanceEventColors": "Event colors",
+  "glanceEvents": "Show events on chart",
+  "glanceSaveError": "Could not save design changes.",
+  "glanceAdjusted": "Adjusted",
+  "glanceDemo": "Demo",
+  "glanceReturn": "Back to latest",
+  "glanceSteady": "Steady",
+  "glanceRising": "Rising",
+  "glanceFalling": "Falling",
+  "glanceSample": "Sample data",
+  "glanceReset": "Reset design",
+  "glanceSyncing": "Syncing",
+  "chartNoReadings": "No readings in this period",
+  "chartMorePeriods": "More time ranges",
+  "chartProvisional": "Provisional",
+  "chartEventGroup": "{count} events",
+  "@chartEventGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalAddEvent": "Add event",
+  "journalMeal": "Meal",
+  "journalExercise": "Exercise",
+  "journalSleep": "Sleep",
+  "journalCoffee": "Coffee",
+  "journalMood": "Mood",
+  "journalNote": "Note",
+  "journalEvent": "Event",
+  "journalEvents": "Events",
+  "journalDelete": "Delete",
+  "journalDeleteQuestion": "Delete this event?",
+  "journalLoadError": "Unable to open your log.",
+  "journalSaveError": "Could not save the event. Try again.",
+  "journalDeleteError": "Could not delete the event. Try again.",
+  "journalEmpty": "No events yet",
+  "journalStart": "Start",
+  "journalEnd": "End",
+  "journalTime": "Time",
+  "journalInvalidRange": "End must be after start.",
+  "journalFuture": "Choose a time that has already passed.",
+  "journalToday": "Today",
+  "journalSample": "Sample only · Changes are temporary",
+  "journalMoodPrompt": "How do you feel?",
+  "journalNotePrompt": "Write a note",
+  "journalInvalidTime": "That local time does not exist. Choose another time.",
+  "trendsProfile": "Daily profile",
+  "trendsDetails": "Details",
+  "trendsDailyDescription": "Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.",
+  "trendsDayDescription": "Median glucose for each half hour in the last 24 hours. Gaps mark missing data.",
+  "trendsAdjusted": "Display adjustment applied",
+  "trendsRangeSummary": "{below}% below · {inside}% in range · {above}% above",
+  "@trendsRangeSummary": {
+    "placeholders": {
+      "below": {
+        "type": "int"
+      },
+      "inside": {
+        "type": "int"
+      },
+      "above": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsEmpty": "More history is needed for this window."
 }

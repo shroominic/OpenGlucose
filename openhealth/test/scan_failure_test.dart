@@ -136,9 +136,10 @@ void main() {
     expect(find.textContaining('StateError'), findsNothing);
     expect(find.textContaining('BleFailure'), findsNothing);
 
-    await tester.tap(
-      find.byKey(const ValueKey<String>('retrySensorScanButton')),
-    );
+    final retry = find.byKey(const ValueKey<String>('retrySensorScanButton'));
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(driver.scanCalls, 2);
 

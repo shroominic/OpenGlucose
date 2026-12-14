@@ -104,7 +104,7 @@ class MacosPreviewNotice extends StatelessWidget {
       label: l10n.macosPreviewLimitations,
       child: Card(
         key: const ValueKey<String>('macosPreviewNotice'),
-        color: const Color(0xFFFFF3D6),
+        color: theme.colorScheme.surfaceContainerHigh,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -113,15 +113,15 @@ class MacosPreviewNotice extends StatelessWidget {
               Text(
                 l10n.macosTransportPreview,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  color: const Color(0xFF704C00),
-                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 l10n.macosTransportPreviewDescription,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF704C00),
+                  color: theme.colorScheme.onSurface,
                   height: 1.35,
                 ),
               ),
@@ -146,9 +146,7 @@ class MacosPreviewUnavailableAiPane extends StatelessWidget {
       children: <Widget>[
         Text(
           l10n.aiUnavailableInMacosPreview,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
+          style: theme.textTheme.titleLarge,
         ),
         const SizedBox(height: 12),
         Text(l10n.macosPreviewAiUnavailableDescription),

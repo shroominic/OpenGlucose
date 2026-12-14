@@ -124,16 +124,12 @@ void main() {
       }, preferencesBefore);
       expect(healthStateStore.snapshot, restrictedStateBefore);
 
-      await tester.scrollUntilVisible(
-        find.text('Open sample weekly recap'),
-        500,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const ValueKey<String>('sampleDashboard')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
+      await tester.tap(find.text('Trends'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Details'));
+      await tester.tap(find.text('Details'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Open sample weekly recap'));
       await tester.tap(find.text('Open sample weekly recap'));
       await tester.pumpAndSettle();
 

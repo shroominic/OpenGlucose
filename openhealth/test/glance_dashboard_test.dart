@@ -1,0 +1,215 @@
+import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/l10n/generated/app_localizations.dart';
+import 'package:openglucose/src/dashboard_chart.dart';
+import 'package:openglucose/src/dashboard_chart_series.dart';
+import 'package:openglucose/src/display_preferences.dart';
+import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_readout.dart';
+import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/mock_scenarios.dart';
+import 'package:openglucose/src/sample_dashboard_screen.dart';
+import 'package:openglucose/src/trends/daily_profile.dart';
+
+final _now = DateTime(2026, 2, 2, 10);
+final _reading = CgmReading(
+  valueMgdl: 108,
+  recordedAt: _now,
+  source: CgmRecordSource.vendor,
+);
+final CgmSessionSnapshot _ready = MockScenarioCatalog(
+  clock: () => _now,
+).buildSnapshot(MockScenario.activeNormal);
+
+Widget _app(Widget child) => MaterialApp(
+  theme: glanceTheme(Brightness.dark),
+  supportedLocales: AppLocalizations.supportedLocales,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  home: Scaffold(body: child),
+);
+
+Widget _readout({
+  CgmReading? latest,
+  CgmSessionSnapshot? snapshot,
+  CgmReading? previous,
+  DisplayPreferences preferences = const DisplayPreferences(),
+}) => _app(
+  GlanceReadout(
+    now: _now,
+    latest: latest ?? _reading,
+    snapshot: snapshot,
+    readings: [?previous, latest ?? _reading],
+    preferences: preferences,
+    selected: null,
+    showRangeColors: true,
+    onReturn: () {},
+  ),
+);
+
+void main() {
+  testWidgets('the current value and direction require a reliable connection', (
+    tester,
+  ) async {
+    final previous = _reading.copyWith(
+      recordedAt: _now.subtract(const Duration(minutes: 1)),
+    );
+    await tester.pumpWidget(_readout(snapshot: _ready, previous: previous));
+    expect(find.text('108'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
+    for (final session in [
+      _ready.copyWith(stage: CgmSyncStage.error),
+      _ready.copyWith(stage: CgmSyncStage.disconnected),
+      _ready.copyWith(health: const CgmHealthSnapshot(signalLost: true)),
+      _ready.copyWith(health: const CgmHealthSnapshot(malfunction: true)),
+      _ready.copyWith(health: const CgmHealthSnapshot(error: true)),
+      _ready.copyWith(lastError: 'internal test error'),
+      _ready.copyWith(health: const CgmHealthSnapshot(expired: true)),
+      _ready.copyWith(sessionInfo: const CgmSessionInfo(sessionStopped: true)),
+    ]) {
+      await tester.pumpWidget(_readout(snapshot: session, previous: previous));
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('In range'), findsNothing);
+      expect(find.textContaining('internal test'), findsNothing);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+    }
+    expect(find.text('Sensor expired'), findsOneWidget);
+  });
+
+  testWidgets('a missing, future or delayed time never looks current', (
+    tester,
+  ) async {
+    final cutoff = _now.subtract(const Duration(minutes: 10));
+    await tester.pumpWidget(
+      _readout(latest: _reading.copyWith(recordedAt: cutoff)),
+    );
+    expect(find.text('108'), findsOneWidget);
+    for (final (reading, label) in [
+      (
+        _reading.copyWith(
+          recordedAt: cutoff.subtract(const Duration(microseconds: 1)),
+        ),
+        'Reading delayed',
+      ),
+      (
+        _reading.copyWith(recordedAt: _now.add(const Duration(seconds: 1))),
+        'Check reading time',
+      ),
+      (
+        const CgmReading(valueMgdl: 108, source: CgmRecordSource.standard),
+        'Time unavailable',
+      ),
+      (_reading.copyWith(isDisplayProvisional: true), 'Glucose unavailable'),
+    ]) {
+      await tester.pumpWidget(_readout(latest: reading));
+      expect(find.text(label), findsOneWidget);
+      expect(find.text('108'), findsNothing);
+    }
+  });
+
+  testWidgets(
+    'units and adjustments agree with the selected range and suppress trend across gaps',
+    (tester) async {
+      const prefs = DisplayPreferences(
+        unit: GlucoseUnit.mmolL,
+        calibrationOffset: 90,
+      );
+      await tester.pumpWidget(
+        _readout(
+          preferences: prefs,
+          previous: _reading.copyWith(
+            recordedAt: _now.subtract(const Duration(minutes: 6)),
+          ),
+        ),
+      );
+      expect(find.text('11.0'), findsOneWidget);
+      expect(find.text('Above range'), findsOneWidget);
+      expect(find.textContaining('Adjusted'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+      expect(prefs.targetLabel, '3.9–10.0');
+    },
+  );
+
+  test('only eligible samples enter analytics and the chart', () {
+    final history = [
+      _reading.copyWith(source: CgmRecordSource.calibration),
+      _reading.copyWith(source: CgmRecordSource.raw),
+      _reading.copyWith(valueMgdl: -1),
+      _reading.copyWith(valueMgdl: double.infinity),
+      _reading.copyWith(isDisplayProvisional: true),
+    ];
+    const prefs = DisplayPreferences(calibrationOffset: 5);
+    expect(trendReadings(history, prefs, _now), isEmpty);
+    expect(
+      ChartSeries(
+        readings: history,
+        preferences: prefs,
+        minutes: 180,
+        now: _now,
+      ).samples.single.reading.isDisplayProvisional,
+      isTrue,
+    );
+  });
+
+  testWidgets('a pinned observation clears when history replaces it', (
+    tester,
+  ) async {
+    final history = [
+      for (var i = 0; i <= 36; i++)
+        _reading.copyWith(
+          recordedAt: _now.subtract(Duration(minutes: (36 - i) * 5)),
+        ),
+    ];
+    Widget screen() => _app(
+      GlanceDashboard(
+        sample: true,
+        clock: _now,
+        preferences: const DisplayPreferences(),
+        latest: history.last,
+        readings: List.of(history),
+      ),
+    );
+    await tester.pumpWidget(screen());
+    final chart = tester.getRect(find.byType(CgmDashboardChart));
+    await tester.tapAt(chart.topLeft + Offset((chart.width - 35) / 2, 90));
+    await tester.pump();
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Back to latest'), findsOneWidget);
+    expect(find.text('In range'), findsNothing);
+    final selected = tester
+        .widget<GlanceReadout>(find.byType(GlanceReadout))
+        .selected!;
+    final index = history.indexOf(selected);
+    history[index] = selected.copyWith(valueMgdl: 120);
+    await tester.pumpWidget(screen());
+    expect(find.text('Back to latest'), findsNothing);
+    expect(find.text('In range'), findsOneWidget);
+  });
+
+  testWidgets('quick add on an older sample clock stays in the chart window', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _app(
+        SampleDashboardScreen(
+          preferences: const DisplayPreferences(),
+          now: _now,
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('glance-add')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Coffee'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coffee'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.coffee_outlined), findsOneWidget);
+    final chart = tester.widget<CgmDashboardChart>(
+      find.byType(CgmDashboardChart),
+    );
+    expect(chart.events.first.timestamp.isAtSameMomentAs(_now), isTrue);
+  });
+}

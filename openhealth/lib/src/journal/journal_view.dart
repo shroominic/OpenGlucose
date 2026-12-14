@@ -1,0 +1,548 @@
+import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/material.dart';
+
+import '../app_localizations_extension.dart';
+import 'journal_controller.dart';
+import 'journal_event.dart';
+
+class JournalView extends StatelessWidget {
+  const JournalView({
+    super.key,
+    required this.controller,
+    this.eventColors = true,
+  });
+
+  final JournalController controller;
+  final bool eventColors;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (controller.loadFailed) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.journalLoadError),
+                TextButton(
+                  onPressed: controller.load,
+                  child: Text(l10n.tryAgain),
+                ),
+              ],
+            ),
+          );
+        }
+        if (!controller.ready) {
+          return const Center(child: CircularProgressIndicator.adaptive());
+        }
+        final events = controller.events;
+        if (events.isEmpty) {
+          return Center(child: Text(l10n.journalEmpty));
+        }
+        final today = DateTime.now();
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          itemCount: events.length,
+          itemBuilder: (context, index) {
+            final event = events[index];
+            final date = event.timestamp.toLocal();
+            final startsDay =
+                index == 0 ||
+                !DateUtils.isSameDay(
+                  date,
+                  events[index - 1].timestamp.toLocal(),
+                );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (startsDay)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24, bottom: 16),
+                    child: Text(
+                      DateUtils.isSameDay(date, today)
+                          ? l10n.journalToday
+                          : MaterialLocalizations.of(
+                              context,
+                            ).formatMediumDate(date),
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                _EventRow(
+                  event: event,
+                  eventColors: eventColors,
+                  onTap: () => showJournalEvents(
+                    context,
+                    controller,
+                    [event],
+                    eventColors: eventColors,
+                  ),
+                ),
+                const Divider(height: 1),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _EventRow extends StatelessWidget {
+  const _EventRow({
+    required this.event,
+    required this.eventColors,
+    required this.onTap,
+    this.showDate = false,
+  });
+
+  final HealthEvent event;
+  final bool eventColors;
+  final VoidCallback onTap;
+  final bool showDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = event.timestamp.toLocal();
+    final end = journalEventEnd(event)?.toLocal();
+    final localizations = MaterialLocalizations.of(context);
+    String format(DateTime time, {bool date = false}) {
+      final hour = TimeOfDay.fromDateTime(time).format(context);
+      return date ? '${localizations.formatShortDate(time)} · $hour' : hour;
+    }
+
+    final time = [
+      format(start, date: showDate),
+      if (end != null) format(end, date: !DateUtils.isSameDay(start, end)),
+    ].join(' – ');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        journalEventIcon(event),
+        color: eventColors ? journalEventColor(context, event) : null,
+      ),
+      title: Text(journalEventLabel(context, event)),
+      subtitle: Text(time),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+  }
+}
+
+Future<T?> _sheet<T>(
+  BuildContext context,
+  WidgetBuilder builder,
+) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        0,
+        24,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: builder(context),
+    ),
+  ),
+);
+
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader(this.title, {this.icon});
+
+  final String title;
+  final Widget? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (icon != null) ...[icon!, const SizedBox(width: 12)],
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        const CloseButton(),
+      ],
+    );
+  }
+}
+
+Future<HealthEvent?> showJournalQuickAdd(
+  BuildContext context,
+  JournalController controller, {
+  DateTime? timestamp,
+  bool eventColors = true,
+}) async {
+  final kind = await _sheet<JournalKind>(context, (context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SheetHeader(context.l10n.journalAddEvent),
+        if (controller.isSample)
+          Text(context.l10n.journalSample, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textSize = MediaQuery.textScalerOf(context).scale(14);
+            final columns = (constraints.maxWidth / (textSize * 6.3))
+                .floor()
+                .clamp(1, 3);
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final kind in JournalKind.values)
+                  SizedBox(
+                    width:
+                        (constraints.maxWidth - 10 * (columns - 1)) / columns,
+                    child: Material(
+                      color: theme.colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => Navigator.pop(context, kind),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 4,
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                kind.icon,
+                                color: eventColors ? kind.color(context) : null,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                kind.label(context),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  });
+  if (!context.mounted || kind == null) return null;
+  final anchor = (timestamp ?? DateTime.now()).toLocal();
+  if (kind.hasInterval || kind.hasText || anchor.isAfter(DateTime.now())) {
+    return _sheet<HealthEvent>(
+      context,
+      (_) => _Editor(
+        controller: controller,
+        kind: kind,
+        anchor: anchor,
+        eventColors: eventColors,
+      ),
+    );
+  }
+  final event = kind.create(start: anchor);
+  if (await controller.save(event)) return event;
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.journalSaveError)),
+    );
+  }
+  return null;
+}
+
+Future<void> showJournalEvents(
+  BuildContext context,
+  JournalController controller,
+  List<HealthEvent> events, {
+  bool eventColors = true,
+}) async {
+  if (events.isEmpty) return;
+  final event = events.length == 1
+      ? events.single
+      : await _sheet<HealthEvent>(
+          context,
+          (context) => Column(
+            children: [
+              _SheetHeader(context.l10n.journalEvents),
+              for (final event in events)
+                _EventRow(
+                  event: event,
+                  showDate: true,
+                  eventColors: eventColors,
+                  onTap: () => Navigator.pop(context, event),
+                ),
+            ],
+          ),
+        );
+  if (!context.mounted || event == null) return;
+  final kind = JournalKind.of(event);
+  if (kind == null || event.source != DataSource.manual) return;
+  await _sheet<HealthEvent>(
+    context,
+    (_) => _Editor(
+      controller: controller,
+      kind: kind,
+      anchor: event.timestamp.toLocal(),
+      existing: event,
+      eventColors: eventColors,
+    ),
+  );
+}
+
+class _Editor extends StatefulWidget {
+  const _Editor({
+    required this.controller,
+    required this.kind,
+    required this.anchor,
+    required this.eventColors,
+    this.existing,
+  });
+
+  final JournalController controller;
+  final JournalKind kind;
+  final DateTime anchor;
+  final HealthEvent? existing;
+  final bool eventColors;
+
+  @override
+  State<_Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<_Editor> {
+  late DateTime _start;
+  DateTime? _end;
+  late String _text;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    final payload = existing?.payload;
+    _text = payload is NotePayload ? payload.text : '';
+    _start = widget.anchor;
+    if (widget.kind.hasInterval) {
+      if (existing != null) {
+        _end = journalEventEnd(existing)?.toLocal() ?? _start;
+      } else {
+        _end = widget.anchor;
+        _start = widget.anchor.subtract(
+          widget.kind == JournalKind.sleep
+              ? const Duration(hours: 8)
+              : const Duration(minutes: 30),
+        );
+      }
+    }
+  }
+
+  Future<void> _delete() async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.journalDeleteQuestion),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.journalDelete),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => _saving = true);
+    final success = await widget.controller.delete(widget.existing!);
+    if (!mounted) return;
+    if (success) {
+      Navigator.pop(context);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = l10n.journalDeleteError;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final event = widget.kind.create(
+      start: _start,
+      end: _end,
+      id: widget.existing?.id,
+      text: _text,
+    );
+    setState(() => _saving = true);
+    final saved = await widget.controller.save(event);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.pop(context, event);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = context.l10n.journalSaveError;
+      });
+    }
+  }
+
+  Future<void> _pick(
+    DateTime value, {
+    required bool date,
+    required bool start,
+  }) async {
+    var day = value;
+    var time = TimeOfDay.fromDateTime(value);
+    if (date) {
+      final now = DateTime.now();
+      final selected = await showDatePicker(
+        context: context,
+        initialDate: value,
+        firstDate: DateTime(value.year < 1900 ? value.year : 1900),
+        lastDate: value.isAfter(now) ? value : now,
+      );
+      if (selected == null) return;
+      day = selected;
+    } else {
+      final selected = await showTimePicker(
+        context: context,
+        initialTime: time,
+      );
+      if (selected == null) return;
+      time = selected;
+    }
+    if (!mounted) return;
+    final selected = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    );
+    // A local clock can skip an hour during a daylight-saving transition.
+    if (!DateUtils.isSameDay(selected, day) ||
+        TimeOfDay.fromDateTime(selected) != time) {
+      setState(() => _error = context.l10n.journalInvalidTime);
+      return;
+    }
+    setState(() {
+      _error = null;
+      if (start) {
+        _start = selected;
+      } else {
+        _end = selected;
+      }
+    });
+  }
+
+  Widget _timeRow(String label, DateTime value, {required bool start}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleSmall),
+          TextButton(
+            key: ValueKey(start ? 'journalStartDate' : 'journalEndDate'),
+            onPressed: () => _pick(value, date: true, start: start),
+            child: Text(
+              MaterialLocalizations.of(context).formatShortDate(value),
+            ),
+          ),
+          TextButton(
+            key: ValueKey(start ? 'journalStartTime' : 'journalEndTime'),
+            onPressed: () => _pick(value, date: false, start: start),
+            child: Text(TimeOfDay.fromDateTime(value).format(context)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final kind = widget.kind;
+    final end = _end;
+    final validation = end != null && !end.isAfter(_start)
+        ? l10n.journalInvalidRange
+        : (end ?? _start).isAfter(DateTime.now())
+        ? l10n.journalFuture
+        : null;
+    final canSave =
+        !_saving &&
+        validation == null &&
+        (!kind.hasText || _text.trim().isNotEmpty);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SheetHeader(
+          kind.label(context),
+          icon: Icon(
+            kind.icon,
+            color: widget.eventColors ? kind.color(context) : null,
+          ),
+        ),
+        if (widget.controller.isSample)
+          Text(
+            l10n.journalSample,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        if (kind.hasText)
+          TextFormField(
+            autofocus: widget.existing == null,
+            initialValue: _text,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 500,
+            enableSuggestions: false,
+            autocorrect: false,
+            decoration: InputDecoration(
+              hintText: kind == JournalKind.mood
+                  ? l10n.journalMoodPrompt
+                  : l10n.journalNotePrompt,
+            ),
+            onChanged: (text) => setState(() => _text = text),
+          ),
+        _timeRow(
+          end == null ? l10n.journalTime : l10n.journalStart,
+          _start,
+          start: true,
+        ),
+        if (end != null) _timeRow(l10n.journalEnd, end, start: false),
+        if (validation != null || _error != null)
+          Text(
+            validation ?? _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: canSave ? _save : null,
+          child: Text(l10n.save),
+        ),
+        if (widget.existing != null)
+          TextButton(
+            onPressed: _saving ? null : _delete,
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: Text(l10n.journalDelete),
+          ),
+      ],
+    );
+  }
+}

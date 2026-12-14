@@ -1471,4 +1471,222 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scenarioErrorDescription => '严重错误，没有可用数据。';
+
+  @override
+  String get glanceNow => '当前';
+
+  @override
+  String get glanceTrends => '趋势';
+
+  @override
+  String get glanceLog => '日志';
+
+  @override
+  String get glanceInRange => '范围内';
+
+  @override
+  String get glanceHigh => '高于范围';
+
+  @override
+  String get glanceLow => '低于范围';
+
+  @override
+  String get glanceDelayed => '读数延迟';
+
+  @override
+  String get glanceUnknownTime => '时间未知';
+
+  @override
+  String get glanceFuture => '请检查读数时间';
+
+  @override
+  String get glanceHistory => '历史';
+
+  @override
+  String get glanceDesign => '外观设计';
+
+  @override
+  String get glanceDesignCaption => '外观、文字和图表';
+
+  @override
+  String get glanceMode => '外观';
+
+  @override
+  String get glanceLight => '浅色';
+
+  @override
+  String get glanceDark => '深色';
+
+  @override
+  String get glanceSystem => '跟随系统';
+
+  @override
+  String get glanceText => '文字大小';
+
+  @override
+  String get glanceStandard => '标准';
+
+  @override
+  String get glanceLarge => '大';
+
+  @override
+  String get glanceLarger => '更大';
+
+  @override
+  String get glanceDefaultWindow => '默认时间范围';
+
+  @override
+  String get glanceRangeBand => '突出显示目标范围';
+
+  @override
+  String get glanceRangeColors => '葡萄糖状态颜色';
+
+  @override
+  String get glanceEventColors => '事件颜色';
+
+  @override
+  String get glanceEvents => '在图表中显示事件';
+
+  @override
+  String get glanceSaveError => '无法保存外观设置。';
+
+  @override
+  String get glanceAdjusted => '已调整';
+
+  @override
+  String get glanceDemo => '演示';
+
+  @override
+  String get glanceReturn => '返回最新读数';
+
+  @override
+  String get glanceSteady => '平稳';
+
+  @override
+  String get glanceRising => '上升';
+
+  @override
+  String get glanceFalling => '下降';
+
+  @override
+  String get glanceSample => '示例数据';
+
+  @override
+  String get glanceReset => '重置外观设置';
+
+  @override
+  String get glanceSyncing => '同步中';
+
+  @override
+  String get chartNoReadings => '此时段暂无读数';
+
+  @override
+  String get chartMorePeriods => '更多时间范围';
+
+  @override
+  String get chartProvisional => '暂定读数';
+
+  @override
+  String chartEventGroup(int count) {
+    return '$count 个事件';
+  }
+
+  @override
+  String get journalAddEvent => '添加事件';
+
+  @override
+  String get journalMeal => '用餐';
+
+  @override
+  String get journalExercise => '运动';
+
+  @override
+  String get journalSleep => '睡眠';
+
+  @override
+  String get journalCoffee => '咖啡';
+
+  @override
+  String get journalMood => '心情';
+
+  @override
+  String get journalNote => '备注';
+
+  @override
+  String get journalEvent => '事件';
+
+  @override
+  String get journalEvents => '事件';
+
+  @override
+  String get journalDelete => '删除';
+
+  @override
+  String get journalDeleteQuestion => '删除此事件？';
+
+  @override
+  String get journalLoadError => '无法打开日志。';
+
+  @override
+  String get journalSaveError => '无法保存事件，请重试。';
+
+  @override
+  String get journalDeleteError => '无法删除事件，请重试。';
+
+  @override
+  String get journalEmpty => '暂无事件';
+
+  @override
+  String get journalStart => '开始';
+
+  @override
+  String get journalEnd => '结束';
+
+  @override
+  String get journalTime => '时间';
+
+  @override
+  String get journalInvalidRange => '结束时间必须晚于开始时间。';
+
+  @override
+  String get journalFuture => '请选择已过去的时间。';
+
+  @override
+  String get journalToday => '今天';
+
+  @override
+  String get journalSample => '仅供演示 · 更改不会保存';
+
+  @override
+  String get journalMoodPrompt => '此刻心情如何？';
+
+  @override
+  String get journalNotePrompt => '写备注';
+
+  @override
+  String get journalInvalidTime => '本地时间无效，请选择其他时间。';
+
+  @override
+  String get trendsProfile => '每日概况';
+
+  @override
+  String get trendsDetails => '详情';
+
+  @override
+  String get trendsDailyDescription =>
+      '按当地时间每半小时统计中位数。阴影表示每日数据中居中的 50% 和 90%，空白表示缺少数据。';
+
+  @override
+  String get trendsDayDescription => '过去 24 小时内每半小时的葡萄糖中位数。空白表示缺少数据。';
+
+  @override
+  String get trendsAdjusted => '已应用显示校正';
+
+  @override
+  String trendsRangeSummary(int below, int inside, int above) {
+    return '低于范围 $below% · 范围内 $inside% · 高于范围 $above%';
+  }
+
+  @override
+  String get trendsEmpty => '此时间段内的历史数据还不够。';
 }

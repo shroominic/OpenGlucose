@@ -17,7 +17,9 @@ import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
-import 'package:openglucose/src/metrics_section.dart';
+import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/messaging/message_catalog.dart';
 import 'package:openglucose/src/messaging/message_context_builder.dart';
 import 'package:openglucose/src/messaging/message_controller.dart';
@@ -31,6 +33,7 @@ import 'package:openglucose/src/sensor_archive_export.dart';
 import 'package:openglucose/src/sensor_archive_share_file.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:openglucose/src/session_presentation.dart';
+import 'package:openglucose/src/trends/daily_profile.dart';
 import 'package:openglucose/src/weekly_recap/weekly_recap_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -170,9 +173,10 @@ class _SplashApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       debugShowCheckedModeBanner: false,
+      theme: glanceTheme(Brightness.light),
+      darkTheme: glanceTheme(Brightness.dark),
       home: Builder(
         builder: (context) => Scaffold(
-          backgroundColor: Colors.white,
           body: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -352,6 +356,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
   late final AppLanguageController _languageController =
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
+  late final _design = DesignController(widget.preferences);
   late final bool _ownsLanguageController = widget.languageController == null;
 
   @override
@@ -369,6 +374,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   void dispose() {
+    _design.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
       _languageController.dispose();
@@ -378,71 +384,53 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF0B6E69);
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.light,
-      surface: const Color(0xFFFFF8F1),
-    );
-    return AnimatedBuilder(
-      animation: _languageController,
-      builder: (context, _) => AppLanguageScope(
-        controller: _languageController,
-        child: _ArchivedSensorShareScope(
-          share: widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
-          child: HealthExportScope(
-            controller: widget.healthExport,
-            child: MaterialApp(
-              title: 'OpenGlucose',
-              locale: _languageController.resolvedLocale,
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: colorScheme,
-                scaffoldBackgroundColor: const Color(0xFFF6EFE6),
-                useMaterial3: true,
-                appBarTheme: const AppBarTheme(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  surfaceTintColor: Colors.transparent,
-                ),
-                cardTheme: CardThemeData(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                inputDecorationTheme: InputDecorationTheme(
-                  filled: true,
-                  fillColor: const Color(0xFFF4F6F2),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8E3DE)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8E3DE)),
-                  ),
-                ),
-              ),
-              // --- TASK-007 onboarding gate ---
-              // First-run only: show the skippable onboarding flow, then hand
-              // off to the existing scan/connect home. Persisted via
-              // OnboardingStore; once completed/skipped the gate falls straight
-              // through on later launches.
-              home: _OnboardingGate(
-                store: OnboardingStore(widget.preferences),
-                controller: widget.controller,
-                unit: widget.controller.displayPreferences.unit,
-                home: CgmHomePage(
+    return DesignScope(
+      controller: _design,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_languageController, _design]),
+        builder: (context, _) => AppLanguageScope(
+          controller: _languageController,
+          child: _ArchivedSensorShareScope(
+            share: widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
+            child: HealthExportScope(
+              controller: widget.healthExport,
+              child: MaterialApp(
+                title: 'OpenGlucose',
+                locale: _languageController.resolvedLocale,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                debugShowCheckedModeBanner: false,
+                theme: glanceTheme(Brightness.light),
+                darkTheme: glanceTheme(Brightness.dark),
+                themeMode: _design.value.mode,
+                builder: (context, child) {
+                  final media = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: media.copyWith(
+                      textScaler: DesignTextScaler(
+                        media.textScaler,
+                        _design.value.size,
+                      ),
+                    ),
+                    child: child!,
+                  );
+                },
+                // --- TASK-007 onboarding gate ---
+                // First-run only: show the skippable onboarding flow, then hand
+                // off to the existing scan/connect home. Persisted via
+                // OnboardingStore; once completed/skipped the gate falls straight
+                // through on later launches.
+                home: _OnboardingGate(
+                  store: OnboardingStore(widget.preferences),
                   controller: widget.controller,
-                  messageController: widget.messageController,
+                  unit: widget.controller.displayPreferences.unit,
+                  home: CgmHomePage(
+                    controller: widget.controller,
+                    messageController: widget.messageController,
+                  ),
                 ),
+                // --- end TASK-007 onboarding gate ---
               ),
-              // --- end TASK-007 onboarding gate ---
             ),
           ),
         ),
@@ -603,32 +591,70 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
             );
           });
         }
+        final controller = widget.controller;
+        final history = snapshot == null
+            ? controller.allHistoricalReadings
+            : controller.visibleHistory;
         return Scaffold(
-          body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  Color(0xFFF7F0E4),
-                  Color(0xFFE9F3EF),
-                  Color(0xFFF7F5EE),
-                ],
-              ),
-            ),
-            child: SafeArea(
-              child: snapshot == null
-                  ? _ScanView(controller: widget.controller)
-                  : _DashboardView(
-                      controller: widget.controller,
+          body: SafeArea(
+            child: GlanceDashboard(
+              sample: controller.isMockDriver,
+              preferences: controller.displayPreferences,
+              readings: history,
+              latest: controller.dashboardReading,
+              snapshot: snapshot,
+              scan: snapshot == null ? _ScanView(controller: controller) : null,
+              onSettings: () => _showSettings(context, controller),
+              onRefresh: controller.sync,
+              onDemo: controller.isMockDriver
+                  ? () => _showDemoScenarios(context, controller)
+                  : null,
+              feedback: snapshot == null
+                  ? null
+                  : _DashboardFeedback(
+                      controller: controller,
                       snapshot: snapshot,
-                      messageController: widget.messageController,
+                    ),
+              messages: messageController == null
+                  ? null
+                  : MessageHost(
+                      controller: messageController,
+                      padding: const EdgeInsets.only(top: 16),
+                      messageTextResolver: localizedCatalogMessageText,
                     ),
             ),
           ),
         );
       },
     );
+  }
+}
+
+Future<void> _showDemoScenarios(
+  BuildContext context,
+  CgmAppController controller,
+) async {
+  if (!controller.isMockDriver) return;
+  final scenario = await showModalBottomSheet<MockScenario>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (context) => ListView(
+      shrinkWrap: true,
+      children: [
+        for (final option in MockScenario.values)
+          ListTile(
+            title: Text(_mockScenarioLabel(context, option)),
+            trailing: controller.mockScenario == option
+                ? const Icon(Icons.check_rounded)
+                : null,
+            onTap: () => Navigator.pop(context, option),
+          ),
+      ],
+    ),
+  );
+  if (context.mounted && scenario != null && controller.isMockDriver) {
+    controller.applyMockScenario(scenario);
   }
 }
 
@@ -657,7 +683,7 @@ class _ScanView extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: Card(
-              color: const Color(0xFF103B3C),
+              color: theme.colorScheme.surfaceContainerLow,
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -669,15 +695,15 @@ class _ScanView extends StatelessWidget {
                           child: Text(
                             l10n.appTitle,
                             style: theme.textTheme.headlineSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         IconButton(
                           tooltip: l10n.settings,
                           onPressed: () => _showSettings(context, controller),
-                          color: Colors.white,
+                          color: theme.colorScheme.onSurface,
                           icon: const Icon(Icons.settings_outlined),
                         ),
                       ],
@@ -686,7 +712,7 @@ class _ScanView extends StatelessWidget {
                     Text(
                       inactiveMessage,
                       style: theme.textTheme.bodyLarge?.copyWith(
-                        color: const Color(0xFFD8EEE8),
+                        color: theme.colorScheme.onSurfaceVariant,
                         height: 1.35,
                       ),
                     ),
@@ -725,10 +751,6 @@ class _ScanView extends StatelessWidget {
                             ),
                             icon: const Icon(Icons.visibility_outlined),
                             label: Text(l10n.exploreSampleData),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Color(0xFF9CC9C1)),
-                            ),
                           ),
                       ],
                     ),
@@ -738,7 +760,7 @@ class _ScanView extends StatelessWidget {
                       Text(
                         controller.lastError!,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFFFFC4AA),
+                          color: theme.colorScheme.error,
                         ),
                       ),
                     ],
@@ -765,19 +787,21 @@ class _ScanView extends StatelessWidget {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: <Widget>[
                 Text(
                   l10n.nearbySensors,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Spacer(),
                 Text(
                   l10n.sensorsFound(controller.sensors.length),
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF5E726D),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -835,7 +859,7 @@ class _ScanView extends StatelessWidget {
                                   Text(
                                     sensor.displayName,
                                     style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                        ?.copyWith(fontWeight: FontWeight.w600),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -843,7 +867,9 @@ class _ScanView extends StatelessWidget {
                                         ? serial!
                                         : sensor.deviceId,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: const Color(0xFF5E726D),
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -915,7 +941,7 @@ class _ScanView extends StatelessWidget {
                           Text(
                             l10n.unknownSensorResponse,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: const Color(0xFF9A4D00),
+                              color: Theme.of(context).colorScheme.error,
                               height: 1.35,
                             ),
                           ),
@@ -1001,7 +1027,6 @@ class _ScanFailureState extends StatelessWidget {
             const Icon(
               Icons.bluetooth_disabled_rounded,
               size: 48,
-              color: Color(0xFF0B6E69),
             ),
             const SizedBox(height: 14),
             Text(
@@ -1010,7 +1035,7 @@ class _ScanFailureState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
@@ -1018,7 +1043,7 @@ class _ScanFailureState extends StatelessWidget {
               key: const ValueKey<String>('sensorScanFailureMessage'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: const Color(0xFF5B6E6A),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 height: 1.35,
               ),
             ),
@@ -1050,7 +1075,7 @@ class _ScanFailureBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
       child: Card(
         key: const ValueKey<String>('sensorScanInlineFailure'),
-        color: const Color(0xFFFFF3E8),
+        color: Theme.of(context).colorScheme.errorContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -1060,14 +1085,13 @@ class _ScanFailureBanner extends StatelessWidget {
                 children: <Widget>[
                   const Icon(
                     Icons.bluetooth_disabled_rounded,
-                    color: Color(0xFF9A4D00),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _scanFailureTitle(context, failure),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1078,7 +1102,7 @@ class _ScanFailureBanner extends StatelessWidget {
                 controller.scanFailureMessage ??
                     context.l10n.scanSensorHelpShort,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF6B5542),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.35,
                 ),
               ),
@@ -1106,6 +1130,22 @@ String _scanFailureTitle(
   BleFailureKind.bluetoothUnavailable => context.l10n.bluetoothUnavailableTitle,
   _ => context.l10n.scanSensorsFailedTitle,
 };
+
+WeeklyRecapScreen _archivedRecap(
+  BuildContext context,
+  List<CgmReading> readings,
+  DisplayPreferences preferences,
+  DateTime? anchor,
+) {
+  final now = anchor ?? DateTime.now();
+  return WeeklyRecapScreen(
+    readings: trendReadings(readings, preferences, now),
+    preferences: preferences,
+    isAdjusted: preferences.adjusted,
+    showRangeColors: DesignScope.of(context).showRangeColors,
+    now: now,
+  );
+}
 
 class _HistoricalOverviewCard extends StatelessWidget {
   const _HistoricalOverviewCard({required this.controller});
@@ -1137,13 +1177,13 @@ class _HistoricalOverviewCard extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Icon(Icons.history_rounded, color: Color(0xFF0B6E69)),
+                  const Icon(Icons.history_rounded),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l10n.yourGlucoseHistory,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1158,7 +1198,7 @@ class _HistoricalOverviewCard extends StatelessWidget {
                     l10n.lastAt(_localizedShortDateTime(context, latest)),
                 ].join(' · '),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF5B6E6A),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               if (timestampedReadings.isNotEmpty) ...<Widget>[
@@ -1167,7 +1207,7 @@ class _HistoricalOverviewCard extends StatelessWidget {
                   key: const ValueKey<String>('historicalTimestampSummary'),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F4),
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -1186,7 +1226,9 @@ class _HistoricalOverviewCard extends StatelessWidget {
                       ),
                       Text(
                         l10n.historySessionSeparation,
-                        style: TextStyle(color: Color(0xFF5B6E6A)),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -1197,10 +1239,11 @@ class _HistoricalOverviewCard extends StatelessWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => WeeklyRecapScreen(
-                          readings: readings,
-                          preferences: controller.displayPreferences,
-                          now: latest,
+                        builder: (context) => _archivedRecap(
+                          context,
+                          readings,
+                          controller.displayPreferences,
+                          latest,
                         ),
                       ),
                     ),
@@ -1217,218 +1260,6 @@ class _HistoricalOverviewCard extends StatelessWidget {
   }
 }
 
-class _DashboardView extends StatelessWidget {
-  const _DashboardView({
-    required this.controller,
-    required this.snapshot,
-    this.messageController,
-  });
-
-  final CgmAppController controller;
-  final CgmSessionSnapshot snapshot;
-  final MessageController? messageController;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    final preferences = controller.displayPreferences;
-    final history = controller.visibleHistory;
-    final warmup = computeWarmupStatus(
-      snapshot,
-      latestReading: controller.displayLatestReading,
-    );
-    final isWarmingUp = warmup?.phase == WarmupPhase.warming;
-    final remainingLife = sensorLifeText(
-      snapshot.sessionInfo.sessionStart,
-      language: context.appLanguage,
-    );
-
-    return RefreshIndicator(
-      onRefresh: controller.sync,
-      edgeOffset: 8,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: <Widget>[
-          if (controller.isMockDriver)
-            SliverToBoxAdapter(
-              child: ColoredBox(
-                color: Color(0xFFFFD166),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  child: Text(
-                    l10n.demoDataWarning,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFF4A2B00),
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'OpenGlucose',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          key: const ValueKey<String>('sensorExpiryIndicator'),
-                          children: <Widget>[
-                            const Icon(
-                              Icons.event_outlined,
-                              size: 16,
-                              color: Color(0xFF5B6E6A),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                remainingLife,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: const Color(0xFF5B6E6A),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    onPressed: () => _showSettings(context, controller),
-                    icon: const Icon(Icons.tune_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Contextual messaging host (TASK-004). Self-contained; renders the
-          // current top tip/info/alert as a dismissible card, or nothing.
-          if (messageController != null)
-            SliverToBoxAdapter(
-              child: MessageHost(
-                controller: messageController!,
-                messageTextResolver: localizedCatalogMessageText,
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: _DashboardHeroCard(
-              controller: controller,
-              snapshot: snapshot,
-            ),
-          ),
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardHistorySection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                l10n.history,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              l10n.readingCount(history.length),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: const Color(0xFF5B6E6A),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (history.isNotEmpty)
-                          SizedBox(
-                            height: 336,
-                            child: CgmDashboardChart(
-                              readings: history,
-                              preferences: preferences,
-                              historySync: snapshot.historySync,
-                            ),
-                          )
-                        else if (snapshot.historySync.inProgress &&
-                            snapshot.stage != CgmSyncStage.error &&
-                            snapshot.stage != CgmSyncStage.disconnected) ...[
-                          const ExcludeSemantics(
-                            child: LinearProgressIndicator(),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(l10n.syncingSensorHistory),
-                        ] else
-                          Text(l10n.noPostWarmupHistory),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // History-derived UI stays hidden until the sensor finishes warmup;
-          // early equilibration values are excluded from its shared input.
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardPatternsSection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: MetricsSection(
-                  readings: history,
-                  preferences: preferences,
-                ),
-              ),
-            ),
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardWeeklyRecapSection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => WeeklyRecapScreen(
-                        readings: history,
-                        preferences: preferences,
-                      ),
-                    ),
-                  ),
-                  icon: const Icon(Icons.insights_rounded),
-                  label: Text(l10n.weeklyRecap),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-              ),
-            ),
-          // --- end TASK-028 weekly recap entry point ---
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      ),
-    );
-  }
-}
-
 class _MetricChip extends StatelessWidget {
   const _MetricChip({required this.label});
 
@@ -1438,7 +1269,7 @@ class _MetricChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFE6EFEA),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
@@ -1446,7 +1277,7 @@ class _MetricChip extends StatelessWidget {
         child: Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF24443F),
+            color: Theme.of(context).colorScheme.onSurface,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1455,250 +1286,64 @@ class _MetricChip extends StatelessWidget {
   }
 }
 
-class _DashboardHeroCard extends StatefulWidget {
-  const _DashboardHeroCard({required this.controller, required this.snapshot});
-
+class _DashboardFeedback extends StatelessWidget {
+  const _DashboardFeedback({required this.controller, required this.snapshot});
   final CgmAppController controller;
   final CgmSessionSnapshot snapshot;
 
   @override
-  State<_DashboardHeroCard> createState() => _DashboardHeroCardState();
-}
-
-class _DashboardHeroCardState extends State<_DashboardHeroCard> {
-  Timer? _ticker;
-
-  Future<void> _copySupportCode(String supportCode) async {
-    await Clipboard.setData(ClipboardData(text: supportCode));
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.supportCodeCopied)));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    _ticker = null;
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final preferences = widget.controller.displayPreferences;
-    final snapshot = widget.snapshot;
-    bool isDisplayReading(CgmReading reading) =>
-        !reading.isDisplayProvisional &&
-        reading.source != CgmRecordSource.raw &&
-        reading.source != CgmRecordSource.calibration &&
-        reading.displayValue(preferences).isFinite;
-    final candidate = widget.controller.displayLatestReading;
-    final latest = candidate == null || isDisplayReading(candidate)
-        ? candidate
-        : widget.controller.visibleHistory.reversed
-              .where(isDisplayReading)
-              .firstOrNull;
-    final warmup = computeWarmupStatus(snapshot, latestReading: latest);
-    final showWarmupStage =
-        warmup != null && snapshot.stage == CgmSyncStage.ready;
-    final primaryError = primaryErrorTextForSnapshot(
+    final error = primaryErrorTextForSnapshot(
       snapshot,
       language: context.appLanguage,
     );
-    final privateSupportCode =
+    final supportCode =
         kOgPrivateSupport && shouldOfferPrivateBleSupportCode(snapshot)
         ? privateBleSupportCodeForSnapshot(snapshot)
         : null;
-
-    final String bigValue;
-    final String unitLabel;
-    final String subtitle;
-    final stageLabel = showWarmupStage
-        ? warmupStageLabel(warmup, language: context.appLanguage)
-        : stageLabelForSnapshot(snapshot, language: context.appLanguage);
-    if (warmup != null &&
-        (showWarmupStage || warmup.phase == WarmupPhase.warming)) {
-      bigValue = warmupBigValueText(warmup);
-      unitLabel = warmupUnitText(warmup, language: context.appLanguage);
-      subtitle = warmupSubtext(warmup, language: context.appLanguage);
-    } else if (latest != null && warmup == null) {
-      bigValue = preferences.formatDisplayValue(
-        latest.displayValue(preferences),
-      );
-      unitLabel = preferences.unit.label;
-      subtitle = context.l10n.latestReadingAt(
-        readingTimeText(latest, language: context.appLanguage),
-      );
-    } else {
-      bigValue = '--';
-      unitLabel = '';
-      subtitle = context.l10n.glucoseUnavailable;
-    }
-
+    if (error == null && supportCode == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Card(
-        color: const Color(0xFF113437),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            bigValue,
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            softWrap: false,
-                            style: theme.textTheme.displayMedium?.copyWith(
-                              color: Colors.white,
-                              height: 0.92,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            unitLabel,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: const Color(0xFFC7E4DD),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: _StagePill(
-                      label: stageLabel,
-                      stageCode: showWarmupStage
-                          ? 'progress'
-                          : stageCodeForSnapshot(snapshot),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: const Color(0xFFD6ECE7),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          if (error != null)
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (error != null && controller.connectionRequiresUserAction)
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonal(
+                  key: const ValueKey('retryBleSetupButton'),
+                  onPressed: () => unawaited(controller.retryConnection()),
+                  child: Text(context.l10n.tryAgain),
                 ),
-              ),
-              if (primaryError != null) ...<Widget>[
-                const SizedBox(height: 12),
-                Text(
-                  primaryError,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFFFFC4AA),
-                  ),
-                ),
-                if (widget.controller.connectionRequiresUserAction) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: <Widget>[
-                      FilledButton.tonal(
-                        key: const ValueKey<String>('retryBleSetupButton'),
-                        onPressed: () =>
-                            unawaited(widget.controller.retryConnection()),
-                        child: Text(context.l10n.tryAgain),
-                      ),
-                      OutlinedButton(
-                        key: const ValueKey<String>(
-                          'chooseAnotherSensorButton',
-                        ),
-                        onPressed: () =>
-                            unawaited(widget.controller.chooseAnotherSensor()),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF9CC9C1)),
-                        ),
-                        child: Text(context.l10n.chooseAnotherSensor),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-              if (privateSupportCode != null) ...<Widget>[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('copyBleSupportCodeButton'),
-                  onPressed: () =>
-                      unawaited(_copySupportCode(privateSupportCode)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFD6ECE7),
-                    side: const BorderSide(color: Color(0xFF9CC9C1)),
-                  ),
-                  icon: const Icon(Icons.copy_rounded),
-                  label: Text(context.l10n.copySupportCode),
+                OutlinedButton(
+                  key: const ValueKey('chooseAnotherSensorButton'),
+                  onPressed: () => unawaited(controller.chooseAnotherSensor()),
+                  child: Text(context.l10n.chooseAnotherSensor),
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StagePill extends StatelessWidget {
-  const _StagePill({required this.label, required this.stageCode});
-
-  final String label;
-  final String stageCode;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (stageCode) {
-      'live' => const Color(0xFF2AB67D),
-      'error' => const Color(0xFFF26D5B),
-      'progress' => const Color(0xFFF2A65A),
-      _ => const Color(0xFF78A5A3),
-    };
-    return DecoratedBox(
-      key: const ValueKey<String>('sessionStagePill'),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0,
-          ),
-        ),
+            ),
+          if (supportCode != null)
+            OutlinedButton.icon(
+              key: const ValueKey('copyBleSupportCodeButton'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: supportCode));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.l10n.supportCodeCopied)),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_rounded),
+              label: Text(context.l10n.copySupportCode),
+            ),
+        ],
       ),
     );
   }
@@ -1749,7 +1394,7 @@ String _localizedShortDateTime(BuildContext context, DateTime? value) {
   return DateFormat.MMMd(locale).add_Hm().format(value.toLocal());
 }
 
-Future<void> _showSettings(
+Future<bool?> _showSettings(
   BuildContext context,
   CgmAppController controller,
 ) async {
@@ -1775,8 +1420,8 @@ Future<void> _showSettings(
     text: working.targetHighMgdl.toStringAsFixed(0),
   );
 
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
+  final shouldConnect = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AnimatedBuilder(
           animation: controller,
@@ -1840,6 +1485,7 @@ Future<void> _showSettings(
   cropController.dispose();
   targetLowController.dispose();
   targetHighController.dispose();
+  return shouldConnect;
 }
 
 class _SettingsOverview extends StatelessWidget {
@@ -1904,7 +1550,7 @@ class _SettingsOverview extends StatelessWidget {
                   icon: Icons.add_circle_outline_rounded,
                   title: l10n.connectSensor,
                   subtitle: l10n.noSensorActive,
-                  onTap: () => Navigator.of(context).pop(),
+                  onTap: () => Navigator.of(context).pop(true),
                 ),
               _SettingsDestination(
                 icon: Icons.archive_outlined,
@@ -1926,6 +1572,12 @@ class _SettingsOverview extends StatelessWidget {
           child: _SettingsGroup(
             children: <Widget>[
               _SettingsDestination(
+                icon: Icons.contrast_rounded,
+                title: l10n.glanceDesign,
+                subtitle: l10n.glanceDesignCaption,
+                child: const DesignPane(),
+              ),
+              _SettingsDestination(
                 icon: Icons.language_rounded,
                 title: l10n.language,
                 subtitle: _appLanguageSummary(context),
@@ -1936,8 +1588,7 @@ class _SettingsOverview extends StatelessWidget {
                 title: l10n.glucoseAndDisplay,
                 subtitle:
                     '${controller.displayPreferences.unit.label} · '
-                    '${controller.displayPreferences.targetLowMgdl.toStringAsFixed(0)}–'
-                    '${controller.displayPreferences.targetHighMgdl.toStringAsFixed(0)}',
+                    '${controller.displayPreferences.targetLabel}',
                 child: displayPane,
               ),
             ],
@@ -2033,20 +1684,12 @@ class _SettingsHero extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF103B3C),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: const BoxDecoration(
-              color: Color(0xFF245756),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.water_drop_rounded, color: Colors.white),
-          ),
+          const GlanceMark(),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -2057,8 +1700,8 @@ class _SettingsHero extends StatelessWidget {
                       ? context.l10n.noActiveSensor
                       : snapshot.sensor.displayName,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
+                    color: theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -2070,7 +1713,7 @@ class _SettingsHero extends StatelessWidget {
                           language: context.appLanguage,
                         ),
                   style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFFD8EEE8),
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -2115,12 +1758,15 @@ class _AppLanguagePane extends StatelessWidget {
             l10n.appLanguage,
             style: Theme.of(
               context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Text(
             l10n.languageChangeDescription,
-            style: const TextStyle(color: Color(0xFF5B6E6A), height: 1.35),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 16),
           Card(
@@ -2177,8 +1823,8 @@ class _SettingsSectionLabel extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: const Color(0xFF5B6E6A),
-          fontWeight: FontWeight.w800,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
           letterSpacing: 0.8,
         ),
       ),
@@ -2194,7 +1840,7 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white.withValues(alpha: 0.96),
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -2235,7 +1881,7 @@ class _SettingsDestination extends StatelessWidget {
     return ListTile(
       minTileHeight: 68,
       leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () => Navigator.of(context).push(
@@ -2277,7 +1923,7 @@ class _SettingsAction extends StatelessWidget {
     return ListTile(
       minTileHeight: 68,
       leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
@@ -2296,10 +1942,14 @@ class _SettingsIcon extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: const Color(0xFFE6EFEA),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icon, size: 20, color: const Color(0xFF0B6E69)),
+      child: Icon(
+        icon,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
     );
   }
 }
@@ -2318,7 +1968,6 @@ class _InactiveSensorSettingsPane extends StatelessWidget {
             const Icon(
               Icons.sensors_off_rounded,
               size: 42,
-              color: Color(0xFF0B6E69),
             ),
             const SizedBox(height: 14),
             Text(
@@ -2326,7 +1975,7 @@ class _InactiveSensorSettingsPane extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2379,7 +2028,7 @@ class _SensorArchivePane extends StatelessWidget {
             leading: const _SettingsIcon(Icons.sensors_off_rounded),
             title: Text(
               session.serial.isEmpty ? session.displayName : session.serial,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               context.l10n.archiveSessionSummary(
@@ -2467,6 +2116,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final session = widget.session;
+    final design = DesignScope.of(context);
     final rawReadings = controller.readingsForArchivedSensor(session);
     final readings = controller.displayReadingsForArchivedSensor(session);
     final theme = Theme.of(context);
@@ -2487,7 +2137,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
           Text(
             session.serial.isEmpty ? session.displayName : session.serial,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
@@ -2496,7 +2146,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
               _archiveReasonLabel(context, session.reason),
             ),
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFF5B6E6A),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 16),
@@ -2532,12 +2182,17 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
           ),
           if (readings.isNotEmpty) ...<Widget>[
             const SizedBox(height: 16),
+            if (controller.displayPreferences.adjusted)
+              Text(context.l10n.trendsAdjusted),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: SizedBox(
                   height: 300,
                   child: CgmDashboardChart(
+                    initialHours: design.hours,
+                    showRangeBand: design.showRangeBand,
+                    showRangeColors: design.showRangeColors,
                     readings: readings,
                     preferences: controller.displayPreferences,
                     historySync: const CgmHistorySyncState(),
@@ -2549,10 +2204,11 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
             FilledButton.tonalIcon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => WeeklyRecapScreen(
-                    readings: readings,
-                    preferences: controller.displayPreferences,
-                    now: recapAnchor,
+                  builder: (context) => _archivedRecap(
+                    context,
+                    readings,
+                    controller.displayPreferences,
+                    recapAnchor,
                   ),
                 ),
               ),
@@ -2651,7 +2307,7 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
               const SizedBox(height: 18),
               Text(
                 context.l10n.fileFormat,
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -2695,7 +2351,7 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
               const SizedBox(height: 18),
               Text(
                 context.l10n.includedInFile,
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Text(context.l10n.exportIncludesGlucose),
@@ -2709,7 +2365,6 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
                   Icon(
                     Icons.privacy_tip_outlined,
                     size: 20,
-                    color: Color(0xFF0B6E69),
                   ),
                   SizedBox(width: 8),
                   Expanded(child: Text(context.l10n.exportExcludesIdentity)),
@@ -2881,7 +2536,6 @@ class _AboutPane extends StatelessWidget {
         const Icon(
           Icons.water_drop_rounded,
           size: 56,
-          color: Color(0xFF0B6E69),
         ),
         const SizedBox(height: 12),
         Text(
@@ -2889,7 +2543,7 @@ class _AboutPane extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(
             context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
         Text(
@@ -2919,7 +2573,7 @@ Widget _buildDisplaySettingsPane({
         context.l10n.displaySettings,
         style: Theme.of(
           context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 16),
       DropdownButtonFormField<GlucoseUnit>(
@@ -3077,7 +2731,7 @@ Widget _buildSensorSettingsPane(
         context.l10n.sensorDetails,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       _KeyValueRow(
@@ -3159,7 +2813,10 @@ Widget _buildSensorSettingsPane(
         const SizedBox(height: 12),
         Text(
           context.l10n.unknownSensorResponse,
-          style: TextStyle(color: Color(0xFF9A4D00), height: 1.35),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            height: 1.35,
+          ),
         ),
       ],
     ],
@@ -3350,7 +3007,7 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.developer,
         style: Theme.of(
           context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 16),
       if (controller.isMockDriver) ...<Widget>[
@@ -3358,7 +3015,7 @@ Widget _buildDeveloperSettingsPane({
           context.l10n.mockScenario,
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<MockScenario>(
@@ -3388,9 +3045,12 @@ Widget _buildDeveloperSettingsPane({
             context,
             controller.mockScenario ?? MockScenario.activeNormal,
           ),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF5B6E6A)),
+          style:
+              Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
         ),
         const Divider(height: 28),
       ],
@@ -3398,12 +3058,12 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.engineeringControls,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 6),
       Text(
         context.l10n.engineeringControlsDescription,
-        style: TextStyle(color: Color(0xFF5B6E6A)),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -3475,7 +3135,9 @@ Widget _buildDeveloperSettingsPane({
         const SizedBox(height: 8),
         Text(
           context.l10n.clearActiveSensorCacheDescription,
-          style: TextStyle(color: Color(0xFF5B6E6A)),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
       const Divider(height: 28),
@@ -3483,7 +3145,7 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.metadata,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       for (final entry in metadataEntries) _MetadataRow(entry: entry),
@@ -3492,14 +3154,14 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.diagnostics,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       if (diagnostics.isEmpty)
         Text(context.l10n.noDiagnosticsLoaded)
       else
         for (final item in diagnostics) ...<Widget>[
-          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
           if (item.summary.isNotEmpty) ...<Widget>[
             const SizedBox(height: 4),
             Text(item.summary),
@@ -3525,7 +3187,7 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.calibrations,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       if (calibrations.isEmpty)
@@ -3543,7 +3205,7 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.logs,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       if (logs.isEmpty)
@@ -3564,7 +3226,9 @@ Widget _buildDeveloperSettingsPane({
                 width: 72,
                 child: Text(
                   entry.level.name.toUpperCase(),
-                  style: const TextStyle(color: Color(0xFF5B6E6A)),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               Expanded(child: Text(entry.message)),

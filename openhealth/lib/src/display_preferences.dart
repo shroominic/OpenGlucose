@@ -25,6 +25,14 @@ class DisplayPreferences {
   final double targetLowMgdl;
   final double targetHighMgdl;
 
+  bool get adjusted => calibrationScale != 1 || calibrationOffset != 0;
+
+  String get targetLabel {
+    String limit(double value) =>
+        formatDisplayValue(unit.convertFromMgdl(value));
+    return '${limit(targetLowMgdl)}–${limit(targetHighMgdl)}';
+  }
+
   GlucoseRangeBounds get targetRange =>
       GlucoseRangeBounds(lowMgdl: targetLowMgdl, highMgdl: targetHighMgdl);
 
@@ -96,6 +104,19 @@ class DisplayPreferences {
 }
 
 extension CgmReadingPresentation on CgmReading {
+  /// Keep diagnostic records and invalid values off the glucose display.
+  /// Provisional values may be inspected on the trace, never as current.
+  bool isChartReading(DisplayPreferences preferences) {
+    if (source == CgmRecordSource.raw ||
+        source == CgmRecordSource.calibration ||
+        !valueMgdl.isFinite ||
+        valueMgdl <= 0) {
+      return false;
+    }
+    final value = displayValue(preferences);
+    return value.isFinite && value > 0;
+  }
+
   double displayValue(DisplayPreferences preferences) {
     return preferences.unit.convertFromMgdl(preferences.calibrate(valueMgdl));
   }

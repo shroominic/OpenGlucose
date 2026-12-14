@@ -8,6 +8,42 @@ package name are OpenGlucose and `openglucose`.
 > This early-stage wellness/reference app is not a medical device. Do not use it
 > for diagnosis, dosing, treatment, or emergency decisions.
 
+## Dashboard
+
+Choose **Explore sample data** to try the dashboard without a sensor. These
+Flutter renders use synthetic readings and events in a 393 × 852 point iOS
+layout. They omit the system status bar.
+
+| Now in light mode | Now in dark mode | Design |
+| --- | --- | --- |
+| ![Light glucose chart with sleep, meal and exercise](../docs/images/glance-light.png) | ![Dark glucose chart with duration tracks](../docs/images/glance-dark.png) | ![Design preferences](../docs/images/glance-design.png) |
+
+| Trends | Log | Add an event |
+| --- | --- | --- |
+| ![Time in range and daily profile](../docs/images/glance-trends.png) | ![Sample events and time spans](../docs/images/glance-log.png) | ![Six event types](../docs/images/glance-quick.png) |
+
+- Tap or drag across **Now** to inspect a reading. **Back to latest** clears
+  the selection. Gaps remain blank. The current value disappears during
+  connection faults, after sensor expiry, and when more than ten minutes
+  old. A hollow dot indicates a muted or provisional endpoint.
+- Tap **+** to log an event at the selected time or the current time. For
+  sleep or exercise, review both dates and times before saving. A blue moon
+  marks sleep and a violet runner marks exercise. Each bar shows the part of
+  the interval inside the chart window. Tap an icon or bar for details.
+  Open **Log** to edit an entry or confirm its deletion.
+- Use **Trends** for 24 hours, 7 days or 14 days. The profile summarizes
+  half-hour periods. Open **Details** for coverage, metrics and the weekly
+  recap. A dash means there is insufficient coverage.
+- In **Settings → Design**, choose System (default), Light or Dark. Change
+  the text size, initial chart window, target shading, status colors, event
+  visibility and event colors. Icons and times remain available with colors
+  off. **Reset design** preserves glucose units, target limits and records.
+  The gear in the sample dashboard opens Design directly. Appearance changes
+  persist, while sample readings and events stay in memory.
+
+See [privacy and data handling](../docs/privacy/data-handling.md) for journal
+retention and device verification limits.
+
 ## Driver selection
 
 - iOS and Android builds create `AidexSensorDriver` with the

@@ -6,11 +6,7 @@ import 'package:openglucose/src/app_localizations_extension.dart';
 
 import 'onboarding_store.dart';
 
-const Color _kAccent = Color(0xFF0B6E69);
-const Color _kInk = Color(0xFF103B3C);
-const Color _kMuted = Color(0xFF5B6E6A);
-
-/// Light, skippable first-run onboarding.
+/// Skippable first-run onboarding.
 ///
 /// A short sequence of intro screens: welcome, how it works, a target-range
 /// picker, and a "connect your sensor" handoff. On completion (or skip) it
@@ -87,53 +83,40 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[
-              Color(0xFFF7F0E4),
-              Color(0xFFE9F3EF),
-              Color(0xFFF7F5EE),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              _TopBar(
-                onSkip: _page < _lastPage && !_finishing
-                    ? () => _finish(targetRange: false)
-                    : null,
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            _TopBar(
+              onSkip: _page < _lastPage && !_finishing
+                  ? () => _finish(targetRange: false)
+                  : null,
+            ),
+            Expanded(
+              child: PageView(
+                key: const ValueKey<String>('onboardingPageView'),
+                controller: _pageController,
+                onPageChanged: (value) => setState(() => _page = value),
+                children: <Widget>[
+                  _WelcomeStep(),
+                  _HowItWorksStep(),
+                  _TargetRangeStep(
+                    unit: widget.unit,
+                    rangeMgdl: _rangeMgdl,
+                    onChanged: (value) => setState(() => _rangeMgdl = value),
+                  ),
+                  _ConnectStep(),
+                ],
               ),
-              Expanded(
-                child: PageView(
-                  key: const ValueKey<String>('onboardingPageView'),
-                  controller: _pageController,
-                  onPageChanged: (value) => setState(() => _page = value),
-                  children: <Widget>[
-                    _WelcomeStep(),
-                    _HowItWorksStep(),
-                    _TargetRangeStep(
-                      unit: widget.unit,
-                      rangeMgdl: _rangeMgdl,
-                      onChanged: (value) => setState(() => _rangeMgdl = value),
-                    ),
-                    _ConnectStep(),
-                  ],
-                ),
-              ),
-              _Footer(
-                page: _page,
-                pageCount: _lastPage + 1,
-                finishing: _finishing,
-                accent: _kAccent,
-                onNext: _finishing ? null : _next,
-                isLast: _page == _lastPage,
-              ),
-            ],
-          ),
+            ),
+            _Footer(
+              page: _page,
+              pageCount: _lastPage + 1,
+              finishing: _finishing,
+              accent: Theme.of(context).colorScheme.primary,
+              onNext: _finishing ? null : _next,
+              isLast: _page == _lastPage,
+            ),
+          ],
         ),
       ),
     );
@@ -153,13 +136,17 @@ class _TopBar extends StatelessWidget {
         children: <Widget>[
           const Spacer(),
           SizedBox(
-            height: 40,
+            height: 48,
             child: onSkip == null
                 ? null
                 : TextButton(
                     key: const ValueKey<String>('onboardingSkipButton'),
                     onPressed: onSkip,
-                    style: TextButton.styleFrom(foregroundColor: _kMuted),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurfaceVariant,
+                    ),
                     child: Text(context.l10n.skip),
                   ),
           ),
@@ -196,32 +183,33 @@ class _Footer extends StatelessWidget {
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
-            height: 54,
             child: FilledButton(
               key: const ValueKey<String>('onboardingPrimaryButton'),
               onPressed: onNext,
               style: FilledButton.styleFrom(
                 backgroundColor: accent,
+                minimumSize: const Size(48, 54),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               child: finishing
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onPrimary,
                       ),
                     )
                   : Text(
                       isLast
                           ? context.l10n.connectMySensor
                           : context.l10n.continueLabel,
+                      textAlign: TextAlign.center,
                     ),
             ),
           ),
@@ -293,17 +281,17 @@ class _StepScaffold extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: _kAccent.withValues(alpha: 0.12),
+              color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Icon(icon, size: 36, color: _kAccent),
+            child: Icon(icon, size: 36, color: theme.colorScheme.primary),
           ),
           const SizedBox(height: 28),
           Text(
             title,
             style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: _kInk,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
               height: 1.1,
             ),
           ),
@@ -311,7 +299,7 @@ class _StepScaffold extends StatelessWidget {
           Text(
             body,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: _kMuted,
+              color: theme.colorScheme.onSurfaceVariant,
               height: 1.45,
             ),
           ),
@@ -327,7 +315,7 @@ class _StepScaffold extends StatelessWidget {
             Text(
               footnote!,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: _kMuted,
+                color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
                 fontStyle: FontStyle.italic,
               ),
@@ -362,11 +350,11 @@ class _BulletRow extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFDCE7E2)),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
-          child: Icon(bullet.icon, size: 20, color: _kAccent),
+          child: Icon(bullet.icon, size: 20, color: theme.colorScheme.primary),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -376,15 +364,15 @@ class _BulletRow extends StatelessWidget {
               Text(
                 bullet.title,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: _kInk,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 bullet.body,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: _kMuted,
+                  color: theme.colorScheme.onSurfaceVariant,
                   height: 1.4,
                 ),
               ),
@@ -492,17 +480,21 @@ class _TargetRangeStep extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: _kAccent.withValues(alpha: 0.12),
+              color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Icon(Icons.tune_rounded, size: 36, color: _kAccent),
+            child: Icon(
+              Icons.tune_rounded,
+              size: 36,
+              color: theme.colorScheme.primary,
+            ),
           ),
           const SizedBox(height: 28),
           Text(
             l10n.targetRangeTitle,
             style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: _kInk,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurface,
               height: 1.1,
             ),
           ),
@@ -510,7 +502,7 @@ class _TargetRangeStep extends StatelessWidget {
           Text(
             l10n.targetRangeBody,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: _kMuted,
+              color: theme.colorScheme.onSurfaceVariant,
               height: 1.45,
             ),
           ),
@@ -518,54 +510,57 @@ class _TargetRangeStep extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: theme.colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFDCE7E2)),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
             child: Column(
               children: <Widget>[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: <Widget>[
-                    Text(
-                      _format(rangeMgdl.start),
-                      key: const ValueKey<String>('onboardingRangeLow'),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: _kInk,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text(
-                        '–',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: _kMuted,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: <Widget>[
+                      Text(
+                        _format(rangeMgdl.start),
+                        key: const ValueKey<String>('onboardingRangeLow'),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
-                    ),
-                    Text(
-                      _format(rangeMgdl.end),
-                      key: const ValueKey<String>('onboardingRangeHigh'),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: _kInk,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        unit.label,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: _kMuted,
-                          fontWeight: FontWeight.w700,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          '–',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      Text(
+                        _format(rangeMgdl.end),
+                        key: const ValueKey<String>('onboardingRangeHigh'),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          unit.label,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 RangeSlider(
@@ -574,8 +569,10 @@ class _TargetRangeStep extends StatelessWidget {
                   min: _minMgdl,
                   max: _maxMgdl,
                   divisions: divisions,
-                  activeColor: _kAccent,
-                  inactiveColor: _kAccent.withValues(alpha: 0.18),
+                  activeColor: theme.colorScheme.primary,
+                  inactiveColor: theme.colorScheme.primary.withValues(
+                    alpha: 0.18,
+                  ),
                   labels: RangeLabels(
                     _format(rangeMgdl.start),
                     _format(rangeMgdl.end),
@@ -595,7 +592,7 @@ class _TargetRangeStep extends StatelessWidget {
           Text(
             l10n.targetRangeHint,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: _kMuted,
+              color: theme.colorScheme.onSurfaceVariant,
               height: 1.4,
             ),
           ),

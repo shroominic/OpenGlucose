@@ -1698,4 +1698,224 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scenarioErrorDescription => 'Hard error with no usable data.';
+
+  @override
+  String get glanceNow => 'Now';
+
+  @override
+  String get glanceTrends => 'Trends';
+
+  @override
+  String get glanceLog => 'Log';
+
+  @override
+  String get glanceInRange => 'In range';
+
+  @override
+  String get glanceHigh => 'Above range';
+
+  @override
+  String get glanceLow => 'Below range';
+
+  @override
+  String get glanceDelayed => 'Reading delayed';
+
+  @override
+  String get glanceUnknownTime => 'Time unavailable';
+
+  @override
+  String get glanceFuture => 'Check reading time';
+
+  @override
+  String get glanceHistory => 'History';
+
+  @override
+  String get glanceDesign => 'Design';
+
+  @override
+  String get glanceDesignCaption => 'Appearance, text and chart';
+
+  @override
+  String get glanceMode => 'Appearance';
+
+  @override
+  String get glanceLight => 'Light';
+
+  @override
+  String get glanceDark => 'Dark';
+
+  @override
+  String get glanceSystem => 'System';
+
+  @override
+  String get glanceText => 'Text size';
+
+  @override
+  String get glanceStandard => 'Standard';
+
+  @override
+  String get glanceLarge => 'Large';
+
+  @override
+  String get glanceLarger => 'Larger';
+
+  @override
+  String get glanceDefaultWindow => 'Default time range';
+
+  @override
+  String get glanceRangeBand => 'Shade target range';
+
+  @override
+  String get glanceRangeColors => 'Glucose status colors';
+
+  @override
+  String get glanceEventColors => 'Event colors';
+
+  @override
+  String get glanceEvents => 'Show events on chart';
+
+  @override
+  String get glanceSaveError => 'Could not save design changes.';
+
+  @override
+  String get glanceAdjusted => 'Adjusted';
+
+  @override
+  String get glanceDemo => 'Demo';
+
+  @override
+  String get glanceReturn => 'Back to latest';
+
+  @override
+  String get glanceSteady => 'Steady';
+
+  @override
+  String get glanceRising => 'Rising';
+
+  @override
+  String get glanceFalling => 'Falling';
+
+  @override
+  String get glanceSample => 'Sample data';
+
+  @override
+  String get glanceReset => 'Reset design';
+
+  @override
+  String get glanceSyncing => 'Syncing';
+
+  @override
+  String get chartNoReadings => 'No readings in this period';
+
+  @override
+  String get chartMorePeriods => 'More time ranges';
+
+  @override
+  String get chartProvisional => 'Provisional';
+
+  @override
+  String chartEventGroup(int count) {
+    return '$count events';
+  }
+
+  @override
+  String get journalAddEvent => 'Add event';
+
+  @override
+  String get journalMeal => 'Meal';
+
+  @override
+  String get journalExercise => 'Exercise';
+
+  @override
+  String get journalSleep => 'Sleep';
+
+  @override
+  String get journalCoffee => 'Coffee';
+
+  @override
+  String get journalMood => 'Mood';
+
+  @override
+  String get journalNote => 'Note';
+
+  @override
+  String get journalEvent => 'Event';
+
+  @override
+  String get journalEvents => 'Events';
+
+  @override
+  String get journalDelete => 'Delete';
+
+  @override
+  String get journalDeleteQuestion => 'Delete this event?';
+
+  @override
+  String get journalLoadError => 'Unable to open your log.';
+
+  @override
+  String get journalSaveError => 'Could not save the event. Try again.';
+
+  @override
+  String get journalDeleteError => 'Could not delete the event. Try again.';
+
+  @override
+  String get journalEmpty => 'No events yet';
+
+  @override
+  String get journalStart => 'Start';
+
+  @override
+  String get journalEnd => 'End';
+
+  @override
+  String get journalTime => 'Time';
+
+  @override
+  String get journalInvalidRange => 'End must be after start.';
+
+  @override
+  String get journalFuture => 'Choose a time that has already passed.';
+
+  @override
+  String get journalToday => 'Today';
+
+  @override
+  String get journalSample => 'Sample only · Changes are temporary';
+
+  @override
+  String get journalMoodPrompt => 'How do you feel?';
+
+  @override
+  String get journalNotePrompt => 'Write a note';
+
+  @override
+  String get journalInvalidTime =>
+      'That local time does not exist. Choose another time.';
+
+  @override
+  String get trendsProfile => 'Daily profile';
+
+  @override
+  String get trendsDetails => 'Details';
+
+  @override
+  String get trendsDailyDescription =>
+      'Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.';
+
+  @override
+  String get trendsDayDescription =>
+      'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.';
+
+  @override
+  String get trendsAdjusted => 'Display adjustment applied';
+
+  @override
+  String trendsRangeSummary(int below, int inside, int above) {
+    return '$below% below · $inside% in range · $above% above';
+  }
+
+  @override
+  String get trendsEmpty => 'More history is needed for this window.';
 }

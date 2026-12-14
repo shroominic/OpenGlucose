@@ -65,6 +65,28 @@ item receives display text and an expiry time in memory. It clears the value
 on expiry or session loss, and hides it while the Mac is locked or the user
 session is inactive. Screen sharing can expose this part of the desktop.
 
+## Manual journal
+
+The native app stores manually entered event types, times, durations and
+optional note or mood text in `OpenGlucose/HealthDatabase/openhealth_journal.db`
+under Application Support. Each entry has a random ID. The chart and Log use
+these records locally across sensor changes. The journal is separate from the
+optional AI database. Entries do not go to AI providers, Apple Health, sensor
+exports, notifications or platform preferences.
+
+The journal uses the existing SQLite repository. Before opening it on iOS,
+the native storage gate must confirm protection and backup exclusion. If open
+or read fails, Log offers a retry. There is no fallback to unprotected storage.
+The Android backup policy still applies. Physical backup and restore checks
+for this new file and sidecars remain open, including macOS backup behavior.
+The app supplies no additional database encryption. Sample and demo events,
+including web events, stay in memory and disappear when that session ends.
+
+Entries remain until individually deleted in Log or the app data is removed.
+Sensor disconnect, cache clearing, event visibility and design reset leave
+them in place. Confirmed deletion removes a row, with no promise of secure
+erasure from filesystem copies. There is no automatic journal retention limit.
+
 ## Retention and deletion
 
 Glucose history is retained locally while a sensor is selected so reconnection

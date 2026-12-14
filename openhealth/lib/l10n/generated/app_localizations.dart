@@ -2748,6 +2748,432 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hard error with no usable data.'**
   String get scenarioErrorDescription;
+
+  /// No description provided for @glanceNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get glanceNow;
+
+  /// No description provided for @glanceTrends.
+  ///
+  /// In en, this message translates to:
+  /// **'Trends'**
+  String get glanceTrends;
+
+  /// No description provided for @glanceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get glanceLog;
+
+  /// No description provided for @glanceInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'In range'**
+  String get glanceInRange;
+
+  /// No description provided for @glanceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Above range'**
+  String get glanceHigh;
+
+  /// No description provided for @glanceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Below range'**
+  String get glanceLow;
+
+  /// No description provided for @glanceDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading delayed'**
+  String get glanceDelayed;
+
+  /// No description provided for @glanceUnknownTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time unavailable'**
+  String get glanceUnknownTime;
+
+  /// No description provided for @glanceFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Check reading time'**
+  String get glanceFuture;
+
+  /// No description provided for @glanceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get glanceHistory;
+
+  /// No description provided for @glanceDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Design'**
+  String get glanceDesign;
+
+  /// No description provided for @glanceDesignCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance, text and chart'**
+  String get glanceDesignCaption;
+
+  /// No description provided for @glanceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get glanceMode;
+
+  /// No description provided for @glanceLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get glanceLight;
+
+  /// No description provided for @glanceDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get glanceDark;
+
+  /// No description provided for @glanceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get glanceSystem;
+
+  /// No description provided for @glanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get glanceText;
+
+  /// No description provided for @glanceStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get glanceStandard;
+
+  /// No description provided for @glanceLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get glanceLarge;
+
+  /// No description provided for @glanceLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger'**
+  String get glanceLarger;
+
+  /// No description provided for @glanceDefaultWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Default time range'**
+  String get glanceDefaultWindow;
+
+  /// No description provided for @glanceRangeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Shade target range'**
+  String get glanceRangeBand;
+
+  /// No description provided for @glanceRangeColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose status colors'**
+  String get glanceRangeColors;
+
+  /// No description provided for @glanceEventColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Event colors'**
+  String get glanceEventColors;
+
+  /// No description provided for @glanceEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Show events on chart'**
+  String get glanceEvents;
+
+  /// No description provided for @glanceSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save design changes.'**
+  String get glanceSaveError;
+
+  /// No description provided for @glanceAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get glanceAdjusted;
+
+  /// No description provided for @glanceDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get glanceDemo;
+
+  /// No description provided for @glanceReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to latest'**
+  String get glanceReturn;
+
+  /// No description provided for @glanceSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Steady'**
+  String get glanceSteady;
+
+  /// No description provided for @glanceRising.
+  ///
+  /// In en, this message translates to:
+  /// **'Rising'**
+  String get glanceRising;
+
+  /// No description provided for @glanceFalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Falling'**
+  String get glanceFalling;
+
+  /// No description provided for @glanceSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample data'**
+  String get glanceSample;
+
+  /// No description provided for @glanceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset design'**
+  String get glanceReset;
+
+  /// No description provided for @glanceSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get glanceSyncing;
+
+  /// No description provided for @chartNoReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'No readings in this period'**
+  String get chartNoReadings;
+
+  /// No description provided for @chartMorePeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'More time ranges'**
+  String get chartMorePeriods;
+
+  /// No description provided for @chartProvisional.
+  ///
+  /// In en, this message translates to:
+  /// **'Provisional'**
+  String get chartProvisional;
+
+  /// No description provided for @chartEventGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} events'**
+  String chartEventGroup(int count);
+
+  /// No description provided for @journalAddEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add event'**
+  String get journalAddEvent;
+
+  /// No description provided for @journalMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal'**
+  String get journalMeal;
+
+  /// No description provided for @journalExercise.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise'**
+  String get journalExercise;
+
+  /// No description provided for @journalSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get journalSleep;
+
+  /// No description provided for @journalCoffee.
+  ///
+  /// In en, this message translates to:
+  /// **'Coffee'**
+  String get journalCoffee;
+
+  /// No description provided for @journalMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood'**
+  String get journalMood;
+
+  /// No description provided for @journalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get journalNote;
+
+  /// No description provided for @journalEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get journalEvent;
+
+  /// No description provided for @journalEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get journalEvents;
+
+  /// No description provided for @journalDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get journalDelete;
+
+  /// No description provided for @journalDeleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this event?'**
+  String get journalDeleteQuestion;
+
+  /// No description provided for @journalLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open your log.'**
+  String get journalLoadError;
+
+  /// No description provided for @journalSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the event. Try again.'**
+  String get journalSaveError;
+
+  /// No description provided for @journalDeleteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the event. Try again.'**
+  String get journalDeleteError;
+
+  /// No description provided for @journalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No events yet'**
+  String get journalEmpty;
+
+  /// No description provided for @journalStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get journalStart;
+
+  /// No description provided for @journalEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get journalEnd;
+
+  /// No description provided for @journalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get journalTime;
+
+  /// No description provided for @journalInvalidRange.
+  ///
+  /// In en, this message translates to:
+  /// **'End must be after start.'**
+  String get journalInvalidRange;
+
+  /// No description provided for @journalFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time that has already passed.'**
+  String get journalFuture;
+
+  /// No description provided for @journalToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get journalToday;
+
+  /// No description provided for @journalSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample only · Changes are temporary'**
+  String get journalSample;
+
+  /// No description provided for @journalMoodPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you feel?'**
+  String get journalMoodPrompt;
+
+  /// No description provided for @journalNotePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note'**
+  String get journalNotePrompt;
+
+  /// No description provided for @journalInvalidTime.
+  ///
+  /// In en, this message translates to:
+  /// **'That local time does not exist. Choose another time.'**
+  String get journalInvalidTime;
+
+  /// No description provided for @trendsProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily profile'**
+  String get trendsProfile;
+
+  /// No description provided for @trendsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get trendsDetails;
+
+  /// No description provided for @trendsDailyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.'**
+  String get trendsDailyDescription;
+
+  /// No description provided for @trendsDayDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.'**
+  String get trendsDayDescription;
+
+  /// No description provided for @trendsAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Display adjustment applied'**
+  String get trendsAdjusted;
+
+  /// No description provided for @trendsRangeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{below}% below · {inside}% in range · {above}% above'**
+  String trendsRangeSummary(int below, int inside, int above);
+
+  /// No description provided for @trendsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'More history is needed for this window.'**
+  String get trendsEmpty;
 }
 
 class _AppLocalizationsDelegate

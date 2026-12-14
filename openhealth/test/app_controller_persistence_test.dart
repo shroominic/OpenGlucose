@@ -23,6 +23,51 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test(
+    'dashboard waits for a confirmed minute past the restored cache',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final sensor = _testSensor(metadata: const {'resumeOffset': '100'});
+      final restored = _reading(
+        valueMgdl: 110,
+        sensorMinute: 100,
+        recordedAt: DateTime.utc(2026, 1, 5, 10),
+      );
+      final current = restored.copyWith(
+        sensorMinute: 101,
+        recordedAt: restored.recordedAt!.add(const Duration(minutes: 1)),
+      );
+      CgmSessionSnapshot snapshot(List<CgmReading> history) =>
+          _testSnapshot(sensor, stage: CgmSyncStage.ready, history: history);
+      final session = _ControlledSession(snapshot([restored]));
+      final driver = _ControlledDriver([session]);
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: driver,
+        healthStateStore: _ControllableHealthStateStore(),
+      );
+      await controller.initialize();
+      await controller.connect(sensor);
+      expect(controller.visibleHistory, isNotEmpty);
+      expect(controller.dashboardReading, isNull);
+      for (final invalid in [
+        current.copyWith(isDisplayProvisional: true),
+        current.copyWith(source: CgmRecordSource.raw),
+        current.copyWith(source: CgmRecordSource.calibration),
+        current.copyWith(valueMgdl: 0),
+      ]) {
+        session.emit(snapshot([restored, invalid]));
+        await _drainEventQueue();
+        expect(controller.dashboardReading, isNull);
+      }
+      session.emit(snapshot([restored, current]));
+      await _drainEventQueue();
+      expect(controller.dashboardReading?.sensorMinute, 101);
+      controller.dispose();
+      await driver.close();
+    },
+  );
+
+  test(
     'macOS menu bar follows only the current real session and display unit',
     () async {
       TestWidgetsFlutterBinding.ensureInitialized();
@@ -992,7 +1037,8 @@ void main() {
       );
       await tester.pump();
       expect(find.text('104'), findsOneWidget);
-      expect(find.text('Connected'), findsOneWidget);
+      expect(controller.snapshot?.stage, CgmSyncStage.ready);
+      expect(find.text('In range'), findsOneWidget);
       expect(chart, findsOneWidget);
       expect(find.text('No readings after warmup yet.'), findsNothing);
       session.emit(
@@ -1282,6 +1328,7 @@ void main() {
 
       expect(controller.latestReading?.sensorMinute, 59);
       expect(controller.displayLatestReading, isNull);
+      expect(controller.dashboardReading, isNull);
       final waitingContext = buildMessageContext(controller, now: boundary);
       expect(waitingContext.isWarmingUp, isFalse);
       expect(waitingContext.hasReadings, isFalse);
@@ -1297,6 +1344,7 @@ void main() {
       await _drainEventQueue();
 
       expect(controller.displayLatestReading?.sensorMinute, 60);
+      expect(controller.dashboardReading?.sensorMinute, 60);
       expect(
         buildMessageContext(controller, now: boundary).hasReadings,
         isTrue,

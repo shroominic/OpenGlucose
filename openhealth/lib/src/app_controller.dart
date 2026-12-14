@@ -313,6 +313,30 @@ class CgmAppController extends ChangeNotifier {
     return history.isEmpty ? null : history.last;
   }
 
+  /// A restored cache can populate the chart before the current connection
+  /// has received any new glucose. Only the driver's session can establish
+  /// a current reading. Freshness and fault status are evaluated by the UI.
+  CgmReading? get dashboardReading {
+    final session = _session;
+    if (session == null || !_isSelectedSensor(session.sensor)) return null;
+    final live = session.currentSnapshot;
+    final restored = int.tryParse(
+      session.sensor.metadata[_resumeOffsetMetadataKey] ?? '',
+    );
+    bool eligible(CgmReading reading) =>
+        !reading.isDisplayProvisional &&
+        reading.isChartReading(_displayPreferences) &&
+        (restored == null || (reading.sensorMinute ?? -1) > restored) &&
+        readingsAfterWarmup(
+          [reading],
+          sessionStart: live.sessionInfo.sessionStart,
+          warmupMinutes: live.sessionInfo.warmupMinutes,
+        ).isNotEmpty;
+    final candidate = live.latestReading;
+    if (candidate != null && eligible(candidate)) return candidate;
+    return live.history.reversed.where(eligible).firstOrNull;
+  }
+
   List<CgmReading> get visibleHistory {
     final current = snapshot;
     if (current == null) {

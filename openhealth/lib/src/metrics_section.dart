@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
 import 'display_preferences.dart';
+import 'glance_theme.dart';
 
 /// Explainable, wellness-framed metrics section for the dashboard.
 ///
@@ -16,20 +17,23 @@ class MetricsSection extends StatefulWidget {
     required this.readings,
     required this.preferences,
     this.now,
+    this.fixedTimeframe,
   });
 
   final List<CgmReading> readings;
   final DisplayPreferences preferences;
   final DateTime? now;
 
+  /// In a profile drill-down the parent owns the selected window.
+  final AnalyticsTimeframe? fixedTimeframe;
+
   @override
   State<MetricsSection> createState() => _MetricsSectionState();
 }
 
 class _MetricsSectionState extends State<MetricsSection> {
-  AnalyticsTimeframe _timeframe = AnalyticsTimeframe.last24h;
-
-  static const Color _muted = Color(0xFF5B6E6A);
+  AnalyticsTimeframe _selected = AnalyticsTimeframe.last24h;
+  AnalyticsTimeframe get _timeframe => widget.fixedTimeframe ?? _selected;
 
   String _formatGlucose(double mgdl) {
     final value = widget.preferences.unit.convertFromMgdl(mgdl);
@@ -59,26 +63,21 @@ class _MetricsSectionState extends State<MetricsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    l10n.patterns,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                _TimeframeSelector(
-                  value: _timeframe,
-                  onChanged: (value) => setState(() => _timeframe = value),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
+            Text(l10n.patterns, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 10),
+            if (widget.fixedTimeframe == null)
+              _TimeframeSelector(
+                value: _timeframe,
+                onChanged: (value) => setState(() => _selected = value),
+              )
+            else
+              Text(_analyticsTimeframeLabel(context, _timeframe)),
+            const SizedBox(height: 8),
             Text(
               l10n.patternsDescription,
-              style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 14),
             if (!coverage.isSufficient)
@@ -154,16 +153,16 @@ class _InsufficientCoverage extends StatelessWidget {
       key: const ValueKey<String>('patternsInsufficientData'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F4),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.hourglass_empty_rounded,
             size: 20,
-            color: _MetricsSectionState._muted,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -176,7 +175,7 @@ class _InsufficientCoverage extends StatelessWidget {
                 coverage.minimumActiveDays,
               ),
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: _MetricsSectionState._muted,
+                color: theme.colorScheme.onSurfaceVariant,
                 height: 1.35,
               ),
             ),
@@ -195,21 +194,13 @@ class _TimeframeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<AnalyticsTimeframe>(
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      segments: <ButtonSegment<AnalyticsTimeframe>>[
+    return GlanceSegments<AnalyticsTimeframe>(
+      selected: value,
+      onChanged: onChanged,
+      values: {
         for (final timeframe in AnalyticsTimeframe.values)
-          ButtonSegment<AnalyticsTimeframe>(
-            value: timeframe,
-            label: Text(_analyticsTimeframeLabel(context, timeframe)),
-          ),
-      ],
-      selected: <AnalyticsTimeframe>{value},
-      showSelectedIcon: false,
-      onSelectionChanged: (selection) => onChanged(selection.first),
+          timeframe: _analyticsTimeframeLabel(context, timeframe),
+      },
     );
   }
 }
@@ -239,9 +230,6 @@ class _MetricRow extends StatelessWidget {
   final String explanation;
   final bool isLast;
 
-  static const Color _muted = Color(0xFF5B6E6A);
-  static const Color _accent = Color(0xFF24443F);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -262,11 +250,14 @@ class _MetricRow extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                value,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: _accent,
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -274,7 +265,9 @@ class _MetricRow extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             explanation,
-            style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

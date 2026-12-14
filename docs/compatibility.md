@@ -101,6 +101,15 @@ last-verified release/date. A shared name, service UUID, or demo-driver result
 alone is not compatibility evidence. Protocol changes should remain tolerant
 of unknown data while failing safely on malformed or unauthenticated input.
 
+The dashboard adds two independent, optional stores. The versioned
+`openHealth.design.v1` preference holds presentation choices only. Missing
+or invalid fields use their defaults. The journal creates a separate SQLite
+file using the existing health repository schema and event codec. Sleep is
+a custom event tagged `journal.sleep` with a UTC `journal.end:` timestamp.
+Exercise uses the existing duration payload. The start is a UTC instant.
+Older builds ignore both stores. No sensor data migrates. Preserve the app
+container when reverting and roll forward to regain access to journal entries.
+
 Restricted health-state schema three changes history-blob filenames from a
 reversible base64 storage key to `history-<sha256>.blob`. Schema-zero/one
 embedded histories and schema-two filenames migrate automatically. The rename

@@ -844,5 +844,96 @@
   "scenarioSignalLossDescription": "已连接但信号丢失——读数已过时。",
   "scenarioDisconnectedDescription": "已断开连接，但保留最后已知数据。",
   "scenarioMultiSensorHistoryDescription": "当前传感器与此前传感器保留的历史记录。",
-  "scenarioErrorDescription": "严重错误，没有可用数据。"
+  "scenarioErrorDescription": "严重错误，没有可用数据。",
+  "glanceNow": "当前",
+  "glanceTrends": "趋势",
+  "glanceLog": "日志",
+  "glanceInRange": "范围内",
+  "glanceHigh": "高于范围",
+  "glanceLow": "低于范围",
+  "glanceDelayed": "读数延迟",
+  "glanceUnknownTime": "时间未知",
+  "glanceFuture": "请检查读数时间",
+  "glanceHistory": "历史",
+  "glanceDesign": "外观设计",
+  "glanceDesignCaption": "外观、文字和图表",
+  "glanceMode": "外观",
+  "glanceLight": "浅色",
+  "glanceDark": "深色",
+  "glanceSystem": "跟随系统",
+  "glanceText": "文字大小",
+  "glanceStandard": "标准",
+  "glanceLarge": "大",
+  "glanceLarger": "更大",
+  "glanceDefaultWindow": "默认时间范围",
+  "glanceRangeBand": "突出显示目标范围",
+  "glanceRangeColors": "葡萄糖状态颜色",
+  "glanceEventColors": "事件颜色",
+  "glanceEvents": "在图表中显示事件",
+  "glanceSaveError": "无法保存外观设置。",
+  "glanceAdjusted": "已调整",
+  "glanceDemo": "演示",
+  "glanceReturn": "返回最新读数",
+  "glanceSteady": "平稳",
+  "glanceRising": "上升",
+  "glanceFalling": "下降",
+  "glanceSample": "示例数据",
+  "glanceReset": "重置外观设置",
+  "glanceSyncing": "同步中",
+  "chartNoReadings": "此时段暂无读数",
+  "chartMorePeriods": "更多时间范围",
+  "chartProvisional": "暂定读数",
+  "chartEventGroup": "{count} 个事件",
+  "@chartEventGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalAddEvent": "添加事件",
+  "journalMeal": "用餐",
+  "journalExercise": "运动",
+  "journalSleep": "睡眠",
+  "journalCoffee": "咖啡",
+  "journalMood": "心情",
+  "journalNote": "备注",
+  "journalEvent": "事件",
+  "journalEvents": "事件",
+  "journalDelete": "删除",
+  "journalDeleteQuestion": "删除此事件？",
+  "journalLoadError": "无法打开日志。",
+  "journalSaveError": "无法保存事件，请重试。",
+  "journalDeleteError": "无法删除事件，请重试。",
+  "journalEmpty": "暂无事件",
+  "journalStart": "开始",
+  "journalEnd": "结束",
+  "journalTime": "时间",
+  "journalInvalidRange": "结束时间必须晚于开始时间。",
+  "journalFuture": "请选择已过去的时间。",
+  "journalToday": "今天",
+  "journalSample": "仅供演示 · 更改不会保存",
+  "journalMoodPrompt": "此刻心情如何？",
+  "journalNotePrompt": "写备注",
+  "journalInvalidTime": "本地时间无效，请选择其他时间。",
+  "trendsProfile": "每日概况",
+  "trendsDetails": "详情",
+  "trendsDailyDescription": "按当地时间每半小时统计中位数。阴影表示每日数据中居中的 50% 和 90%，空白表示缺少数据。",
+  "trendsDayDescription": "过去 24 小时内每半小时的葡萄糖中位数。空白表示缺少数据。",
+  "trendsAdjusted": "已应用显示校正",
+  "trendsRangeSummary": "低于范围 {below}% · 范围内 {inside}% · 高于范围 {above}%",
+  "@trendsRangeSummary": {
+    "placeholders": {
+      "below": {
+        "type": "int"
+      },
+      "inside": {
+        "type": "int"
+      },
+      "above": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsEmpty": "此时间段内的历史数据还不够。"
 }

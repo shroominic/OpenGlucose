@@ -110,7 +110,7 @@ void main() {
     expect(controller.mockScenario, MockScenario.activeNormal);
 
     // Open settings -> Advanced route.
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('settingsOverview')),
@@ -140,6 +140,7 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 900));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Glucose & display'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Glucose & display'));
     await tester.pumpAndSettle();
     expect(find.text('Calibration scale'), findsNothing);
@@ -202,13 +203,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Connected'), findsOneWidget);
-    expect(find.text('OpenGlucose'), findsOneWidget);
+    expect(find.byKey(const ValueKey('glanceReading')), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('AiDEX Demo 07A12'), findsNothing);
-    expect(find.text('History'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboardHistorySection')),
+      findsOneWidget,
+    );
     expect(find.text('DEMO DATA — NOT REAL GLUCOSE'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('AiDEX Demo 07A12'), findsOneWidget);
 
@@ -244,7 +248,10 @@ void main() {
     );
     await tester.pump();
 
+    await tester.tap(find.text('Trends'));
+    await tester.pump();
     expect(find.text('Warming up'), findsWidgets);
+    expect(find.text('Details'), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('dashboardHistorySection')),
       findsNothing,
@@ -265,6 +272,10 @@ void main() {
       find.byKey(const ValueKey<String>('dashboardHistorySection')),
       findsOneWidget,
     );
+    await tester.tap(find.text('Trends'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('dashboardPatternsSection')),
       findsOneWidget,
@@ -385,7 +396,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Current sensor'));
     await tester.tap(find.text('Current sensor'));
@@ -469,7 +480,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Current sensor'));
       await tester.tap(find.text('Current sensor'));
@@ -597,7 +608,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Current sensor'));
     await tester.tap(find.text('Current sensor'));

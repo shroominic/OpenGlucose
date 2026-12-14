@@ -36,15 +36,13 @@ class IntegrationsSettingsPane extends StatelessWidget {
           children: <Widget>[
             Text(
               l10n.integrations,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
-              ),
+              style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
               l10n.integrationsIntro,
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: const Color(0xFF5B6E6A),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
@@ -96,14 +94,15 @@ class _AppleHealthCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.favorite_rounded, color: Color(0xFFE0537A)),
+                Icon(
+                  Icons.favorite_rounded,
+                  color: theme.colorScheme.onSurface,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     l10n.appleHealth,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
               ],
@@ -112,7 +111,7 @@ class _AppleHealthCard extends StatelessWidget {
             Text(
               l10n.appleHealthExportDescription,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: const Color(0xFF5B6E6A),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 8),
@@ -122,7 +121,7 @@ class _AppleHealthCard extends StatelessWidget {
                 child: Text(
                   l10n.appleHealthOnlyOnIos,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF8A6D3B),
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               )
@@ -131,7 +130,7 @@ class _AppleHealthCard extends StatelessWidget {
                 Text(
                   l10n.appleHealthDisabledWithSimulatedData,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF8A6D3B),
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -146,7 +145,10 @@ class _AppleHealthCard extends StatelessWidget {
                     : (value) => healthExport.setEnabled(enabled: value),
               ),
               const SizedBox(height: 4),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   FilledButton.icon(
                     onPressed:
@@ -164,11 +166,10 @@ class _AppleHealthCard extends StatelessWidget {
                         : const Icon(Icons.sync_rounded, size: 18),
                     label: Text(l10n.syncNow),
                   ),
-                  const SizedBox(width: 12),
                   Text(
                     l10n.readingCount(readingsCount),
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: const Color(0xFF5B6E6A),
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -181,7 +182,7 @@ class _AppleHealthCard extends StatelessWidget {
                     healthExport.statusMessage!,
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF0B6E69),
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ],
