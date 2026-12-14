@@ -92,6 +92,9 @@ class _ChartContextCard extends StatelessWidget {
       final last = chart.lastSyncedAt(kind);
       final text = switch (chart.status(kind)) {
         HealthChartStatus.off => null,
+        HealthChartStatus.authorizing => l.healthChartAuthorizing,
+        HealthChartStatus.authorizationTimeout =>
+          l.healthChartAuthorizationTimeout,
         HealthChartStatus.loading => l.healthChartRefreshing,
         HealthChartStatus.ready =>
           last == null

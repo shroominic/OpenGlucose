@@ -1453,6 +1453,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthChartRefreshing => '正在刷新…';
 
   @override
+  String get healthChartAuthorizing => '正在等待授权…';
+
+  @override
+  String get healthChartAuthorizationTimeout => '授权请求超时。请检查健康数据访问权限后重试。';
+
+  @override
   String get healthChartRefresh => '刷新图表';
 
   @override

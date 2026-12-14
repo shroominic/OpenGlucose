@@ -2731,6 +2731,18 @@ abstract class AppLocalizations {
   /// **'Refreshing…'**
   String get healthChartRefreshing;
 
+  /// No description provided for @healthChartAuthorizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for permission…'**
+  String get healthChartAuthorizing;
+
+  /// No description provided for @healthChartAuthorizationTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The permission request timed out. Check your health permissions and try again.'**
+  String get healthChartAuthorizationTimeout;
+
   /// No description provided for @healthChartRefresh.
   ///
   /// In en, this message translates to:

@@ -811,6 +811,8 @@
   "healthChartSleep": "Sleep",
   "healthChartWorkout": "Workouts",
   "healthChartRefreshing": "Refreshing…",
+  "healthChartAuthorizing": "Waiting for permission…",
+  "healthChartAuthorizationTimeout": "The permission request timed out. Check your health permissions and try again.",
   "healthChartRefresh": "Refresh chart",
   "healthChartEmpty": "No accessible data in the last 24 hours. Check your sharing settings.",
   "healthChartUnavailable": "Apple Health is unavailable on this device.",

@@ -1649,6 +1649,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get healthChartRefreshing => 'Refreshing…';
 
   @override
+  String get healthChartAuthorizing => 'Waiting for permission…';
+
+  @override
+  String get healthChartAuthorizationTimeout =>
+      'The permission request timed out. Check your health permissions and try again.';
+
+  @override
   String get healthChartRefresh => 'Refresh chart';
 
   @override

@@ -76,10 +76,20 @@ final class AppleHealthChartChannel: NSObject {
       }
       // A permission sheet can itself make the app inactive. It is independent
       // of chart reads and must still report its completion after dismissal.
-      store.requestAuthorization(toShare: [], read: Set<HKObjectType>(types)) { completed, error in
+      let authorization = AppleHealthChartAuthorization { outcome in
+        switch outcome {
+        case .completed(let completed): result(completed)
+        case .timedOut: result(Self.failure("authorization_timeout"))
+        }
+      }
+      store.requestAuthorization(toShare: [], read: Set<HKObjectType>(types)) {
+        [weak authorization] completed, error in
         // This tells us only whether the authorization request completed.
         // HealthKit intentionally does not disclose a person's read decision.
-        DispatchQueue.main.async { result(completed && error == nil) }
+        let success = completed && error == nil
+        DispatchQueue.main.async { [weak authorization] in
+          authorization?.complete(success)
+        }
       }
       return
     }
@@ -221,6 +231,40 @@ final class AppleHealthChartChannel: NSObject {
 
   fileprivate static func failure(_ code: String) -> FlutterError {
     FlutterError(code: code, message: "Apple Health request failed.", details: nil)
+  }
+}
+
+/// One main-run-loop deadline per permission sheet. HealthKit cannot cancel
+/// its prompt, so its callback must not retain the Flutter reply after timeout.
+final class AppleHealthChartAuthorization {
+  enum Outcome: Equatable {
+    case completed(Bool)
+    case timedOut
+  }
+
+  private var reply: ((Outcome) -> Void)?
+  private weak var timer: Timer?
+
+  init(reply: @escaping (Outcome) -> Void) {
+    self.reply = reply
+    // The run loop owns the timer, which keeps this request alive until one
+    // path finishes. Do not tie its lifetime to UIApplication active state.
+    let deadline = Timer(fire: Date(timeIntervalSinceNow: 90), interval: 0, repeats: false) {
+      [self] _ in timeout()
+    }
+    timer = deadline
+    RunLoop.main.add(deadline, forMode: .common)
+  }
+
+  func complete(_ success: Bool) { finish(.completed(success)) }
+  func timeout() { finish(.timedOut) }
+
+  private func finish(_ outcome: Outcome) {
+    guard let reply else { return }
+    self.reply = nil
+    timer?.invalidate()
+    timer = nil
+    reply(outcome)
   }
 }
 

@@ -114,6 +114,11 @@ reads from Health Connect. These optional records appear on **Now** and in
 start off. Each has a separate switch. The app requests access when you
 enable a category. Refreshing never opens a permission prompt.
 
+If the system does not answer a permission request within 90 seconds,
+the app leaves that category off. A late reply cannot enable it. Check
+system permissions and retry the switch. Opening the sample dashboard
+also cancels a pending opt-in.
+
 ### What the phone permits
 
 - On iPhone, **Food & calories** requests six quantities together. You can

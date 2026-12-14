@@ -811,6 +811,8 @@
   "healthChartSleep": "睡眠",
   "healthChartWorkout": "体能训练",
   "healthChartRefreshing": "正在刷新…",
+  "healthChartAuthorizing": "正在等待授权…",
+  "healthChartAuthorizationTimeout": "授权请求超时。请检查健康数据访问权限后重试。",
   "healthChartRefresh": "刷新图表",
   "healthChartEmpty": "过去 24 小时内没有可访问的数据。请检查共享设置。",
   "healthChartUnavailable": "此设备无法使用 Apple 健康。",

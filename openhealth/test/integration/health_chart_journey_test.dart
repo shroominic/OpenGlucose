@@ -1,6 +1,7 @@
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/app_controller.dart';
@@ -31,6 +32,7 @@ class _Reader implements HealthChartReader {
   final requests = <HealthChartKind>[];
   final queries = <HealthChartKind>[];
   bool hasSleep = true;
+  bool stallNext = false;
   bool opened = false;
   @override
   DataSource get source => defaultTargetPlatform == TargetPlatform.android
@@ -49,6 +51,10 @@ class _Reader implements HealthChartReader {
   @override
   Future<bool> authorize(HealthChartKind kind) async {
     requests.add(kind);
+    if (stallNext) {
+      stallNext = false;
+      throw PlatformException(code: 'authorization_timeout');
+    }
     return true;
   }
 
@@ -188,8 +194,23 @@ void main() {
       expect(reader.queries, periods);
       expect(export.enabled, isFalse);
       final nutrition = find.byKey(const ValueKey('health-chart-nutrition'));
+      reader.stallNext = true;
       await tap(nutrition);
+      expect(
+        find.textContaining('permission request timed out'),
+        findsOneWidget,
+      );
+      expect(tester.widget<SwitchListTile>(nutrition).onChanged, isNotNull);
+      expect(reader.queries, periods);
+      expect(health.enabled(HealthChartKind.nutrition), isFalse);
       expect(reader.requests, [...periods, HealthChartKind.nutrition]);
+      await tap(nutrition);
+      const requested = [
+        ...periods,
+        HealthChartKind.nutrition,
+        HealthChartKind.nutrition,
+      ];
+      expect(reader.requests, requested);
       final android = reader.source == DataSource.healthConnect;
       final source = android ? 'Health Connect' : 'Apple Health';
       if (android) {
@@ -272,7 +293,7 @@ void main() {
       await tap(workout);
       await tap(sleep);
       expect(health.events, isEmpty);
-      expect(reader.requests, [...selected, HealthChartKind.activeEnergy]);
+      expect(reader.requests, [...requested, HealthChartKind.activeEnergy]);
       expect(prefs.getKeys().map(prefs.get).join(), isNot(contains('Oatmeal')));
       expect(prefs.getKeys().where((k) => k.contains('journal')), isEmpty);
       expect(prefs.getKeys().where((k) => k.contains('healthExport')), isEmpty);

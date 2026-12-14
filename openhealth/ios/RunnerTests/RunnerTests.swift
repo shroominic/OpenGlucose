@@ -822,6 +822,43 @@ final class AppleHealthChartTests: XCTestCase {
     XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
   }
 
+  func testAuthorizationCompletesOnceIndependentlyOfChartSuspension() {
+    let reads = AppleHealthChartReads(active: true)
+    for success in [true, false] {
+      var outcomes: [AppleHealthChartAuthorization.Outcome] = []
+      let sheet = AppleHealthChartAuthorization { outcomes.append($0) }
+      reads.setActive(false)
+      sheet.complete(success)
+      sheet.timeout()
+      reads.setActive(true)
+      sheet.complete(!success)
+      XCTAssertEqual(outcomes, [.completed(success)])
+    }
+  }
+
+  func testAuthorizationTimeoutReleasesReplyAndIgnoresLateHealthKitCallback() {
+    var outcomes: [AppleHealthChartAuthorization.Outcome] = []
+    weak var retainedByReply: NSMutableArray?
+    let first: AppleHealthChartAuthorization
+    do {
+      let marker = NSMutableArray()
+      retainedByReply = marker
+      first = AppleHealthChartAuthorization { outcome in
+        marker.add("replied")
+        outcomes.append(outcome)
+      }
+    }
+    XCTAssertNotNil(retainedByReply)
+    first.timeout()
+    XCTAssertNil(retainedByReply)
+    let retry = AppleHealthChartAuthorization { outcomes.append($0) }
+    first.complete(true)
+    first.timeout()
+    XCTAssertEqual(outcomes, [.timedOut])
+    retry.complete(true)
+    XCTAssertEqual(outcomes, [.timedOut, .completed(true)])
+  }
+
   private func sampleQuery(_ identifier: HKQuantityTypeIdentifier) throws -> HKSampleQuery {
     let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier))
     return HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: nil) {

@@ -13,6 +13,8 @@ export 'health_chart_reader.dart';
 
 enum HealthChartStatus {
   off,
+  authorizing,
+  authorizationTimeout,
   loading,
   ready,
   empty,
@@ -120,6 +122,16 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
   void setSampleMode({required bool sample}) {
     if (_disposed || _sample == sample) return;
     _sample = sample;
+    if (sample) {
+      // A platform sheet can outlive the preview. Its reply must never
+      // enable a category, even if the user has already left the preview.
+      for (final category in _categories.values) {
+        if (category.status != HealthChartStatus.authorizing) continue;
+        ++category.change;
+        category.changing = false;
+        category.status = HealthChartStatus.off;
+      }
+    }
     _updateActivity();
   }
 
@@ -168,13 +180,17 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
       category.status = HealthChartStatus.off;
       _updateTimer();
     } else {
-      category.status = HealthChartStatus.loading;
+      category.status = HealthChartStatus.authorizing;
     }
     notifyListeners();
 
     try {
       if (enabled) {
-        final completed = await _reader.authorize(kind);
+        // The native sheet gets 90 seconds. Also recover if the channel
+        // never replies. A timed-out Future cannot deliver a late opt-in.
+        final completed = await _reader
+            .authorize(kind)
+            .timeout(const Duration(seconds: 95));
         if (_disposed || category.change != change) return;
         if (!completed || _sample) {
           category.status = !completed && source == DataSource.healthConnect
@@ -182,6 +198,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
               : HealthChartStatus.failed;
           return;
         }
+        category.status = HealthChartStatus.loading;
       }
       final saved = await _save(category, enabled);
       if (_disposed || category.change != change) return;
@@ -193,7 +210,13 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
       _updateTimer();
     } catch (error) {
       if (!_disposed && category.change == change) {
-        category.status = _failure(error);
+        category.status = switch (error) {
+          TimeoutException() ||
+          PlatformException(
+            code: 'authorization_timeout',
+          ) => HealthChartStatus.authorizationTimeout,
+          _ => _failure(error),
+        };
       }
     } finally {
       if (!_disposed && category.change == change) {

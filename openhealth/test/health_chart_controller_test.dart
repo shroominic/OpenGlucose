@@ -333,6 +333,76 @@ void main() {
     expect(preferences.getKeys(), isEmpty);
   });
 
+  testWidgets(
+    'stalled consent unlocks controls and a late grant cannot enable a retry',
+    (
+      tester,
+    ) async {
+      for (final source in [DataSource.appleHealth, DataSource.healthConnect]) {
+        reader = _Reader()..source = source;
+        final chart = create();
+        try {
+          final pending = reader.requesting = Completer<bool>();
+          final attempt = chart.setEnabled(_sleep, enabled: true);
+          expect(chart.status(_sleep), HealthChartStatus.authorizing);
+          expect(chart.busy, isTrue);
+          await tester.pump(const Duration(seconds: 95));
+          await attempt;
+          expect(chart.busy, isFalse);
+          expect(chart.status(_sleep), HealthChartStatus.authorizationTimeout);
+          expect(chart.enabled(_sleep), isFalse);
+          final next = reader.requesting = Completer<bool>();
+          final retry = chart.setEnabled(_sleep, enabled: true);
+          pending.complete(true);
+          await tester.pump();
+          expect(chart.status(_sleep), HealthChartStatus.authorizing);
+          expect(chart.enabled(_sleep), isFalse);
+          expect(preferences.getKeys(), isEmpty);
+          expect(reader.reads, isEmpty);
+          next.complete(true);
+          await retry;
+          expect(reader.requests, [_sleep, _sleep]);
+          expect(reader.reads, [_sleep]);
+          expect(chart.busy, isFalse);
+          expect(chart.enabled(_sleep), isTrue);
+        } finally {
+          chart.dispose();
+          await preferences.clear();
+        }
+      }
+    },
+  );
+
+  test(
+    'sample preview invalidates consent even after returning to live data',
+    () async {
+      final chart = create();
+      addTearDown(chart.dispose);
+      final pending = reader.requesting = Completer<bool>();
+      final attempt = chart.setEnabled(_sleep, enabled: true);
+      chart.setSampleMode(sample: true);
+      chart.setSampleMode(sample: false);
+      pending.complete(true);
+      await attempt;
+      expect(chart.status(_sleep), HealthChartStatus.off);
+      expect(chart.busy, isFalse);
+      expect(chart.enabled(_sleep), isFalse);
+      expect(reader.reads, isEmpty);
+      expect(preferences.getKeys(), isEmpty);
+    },
+  );
+
+  test('a permission reply after disposal cannot save or read', () async {
+    final chart = create();
+    final pending = reader.requesting = Completer<bool>();
+    final attempt = chart.setEnabled(_sleep, enabled: true);
+    chart.dispose();
+    pending.complete(true);
+    await attempt;
+    expect(reader.reads, isEmpty);
+    expect(preferences.getKeys(), isEmpty);
+  });
+
   test('Android reads only Android flags and handles revoked access', () async {
     const androidKey = 'openHealth.healthConnectChart.v1.workout';
     await preferences.setBool(_sleepKey, true);
