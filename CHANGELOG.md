@@ -17,9 +17,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   and a weekly recap when enough readings are available.
 - **Settings → Design** controls system, light or dark appearance, text size,
   the initial chart window, range shading and status and event colors.
-- **Log** records local events. Sleep and exercise have editable start and
-  end times and appear as blue and violet periods on the chart. Sample
-  entries are temporary.
+- **Log** records local events. Icons above the chart link to nearby
+  readings with dotted lines. Sleep and exercise have editable start and
+  end times and appear as blue and violet bars. Meals and coffee share a
+  copper accent. Sample entries are temporary.
 
 ## [0.1.7] - 2026-12-14
 

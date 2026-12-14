@@ -66,6 +66,13 @@ Widget _app({
   ),
 );
 
+Finder get _trace => find
+    .descendant(
+      of: find.byType(CgmDashboardChart),
+      matching: find.byType(CustomPaint),
+    )
+    .first;
+
 void main() {
   test(
     'orders raw timestamps and leaves outages, stale tails and future readings unselectable',
@@ -184,12 +191,7 @@ void main() {
       _sample(5),
       _sample(0, value: 202),
     ];
-    final plot = find
-        .descendant(
-          of: find.byType(CgmDashboardChart),
-          matching: find.byType(CustomPaint),
-        )
-        .first;
+    final plot = _trace;
     await tester.pumpWidget(_app(readings: readings));
     expect(plot, paintsExactlyCountTimes(#clipRect, 2));
     expect(plot, paintsExactlyCountTimes(#drawCircle, 2));
@@ -211,11 +213,277 @@ void main() {
   });
 
   testWidgets(
+    'a badge opens the event while the trace beneath it selects a real sample',
+    (tester) async {
+      final readings = List.generate(
+        37,
+        (i) => _sample(180 - i * 5, value: 125),
+      );
+      final meal = JournalKind.meal.create(
+        start: _now.subtract(const Duration(minutes: 89)),
+      );
+      CgmReading? selected;
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(
+          readings: readings,
+          events: [meal],
+          onSelect: (reading) => selected = reading,
+          onEventTap: (items) => opened = items,
+        ),
+      );
+      final badge = find.byIcon(Icons.restaurant_rounded);
+      final layer = tester.widget<DashboardChartEvents>(
+        find.byType(DashboardChartEvents),
+      );
+      final origin = tester.getTopLeft(_trace);
+      expect(
+        tester.getBottomLeft(badge).dy,
+        lessThan(origin.dy + layer.plot.top),
+      );
+      // 125 is halfway between the target bounds. The closest observation
+      // is at -90 minutes, even though the event happened at -89.
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 4));
+      expect(
+        _trace,
+        paints
+          ..something((method, args) {
+            if (method != #drawLine) return false;
+            final start = args.first as Offset;
+            final end = args[1] as Offset;
+            return (start.dx - layer.plot.center.dx).abs() < .01 &&
+                start.dx == end.dx &&
+                start.dy >= layer.plot.top &&
+                end.dy < layer.plot.center.dy &&
+                (end.dy - start.dy) < 3;
+          })
+          ..something(
+            (method, args) =>
+                method == #drawCircle &&
+                ((args.first as Offset) - layer.plot.center).distance < .01,
+          ),
+      );
+      await tester.tap(badge);
+      expect(opened, [meal]);
+      expect(selected, isNull);
+      opened = null;
+      await tester.tapAt(tester.getCenter(badge) + const Offset(65, 0));
+      expect(selected, isNull);
+      expect(opened, isNull);
+      await tester.tapAt(origin + layer.plot.center);
+      expect(selected, same(readings[18]));
+      expect(opened, isNull);
+      await tester.pumpWidget(
+        _app(
+          readings: readings,
+          selected: selected,
+          events: [meal],
+          onEventTap: (_) {},
+        ),
+      );
+      // The selection ring replaces the event dot at this reading.
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 4));
+    },
+  );
+
+  testWidgets(
+    'gaps, provisional samples, groups and the final endpoint get no extra dot',
+    (tester) async {
+      final meal = JournalKind.meal.create(
+        start: _now.subtract(const Duration(minutes: 90)),
+      );
+      final coffee = JournalKind.coffee.create(start: meal.timestamp);
+      final now = JournalKind.meal.create(start: _now);
+      final readings = List.generate(37, (i) => _sample(180 - i * 5));
+      final gap = [...readings.take(16), ...readings.skip(21)];
+      final provisional = [...readings];
+      provisional[18] = provisional[18].copyWith(isDisplayProvisional: true);
+      for (final (history, events) in [
+        (gap, [meal]),
+        (provisional, [meal]),
+        (readings, [meal, coffee]),
+        (readings, [now]),
+      ]) {
+        await tester.pumpWidget(
+          _app(readings: history, events: events, onEventTap: (_) {}),
+        );
+        expect(find.byType(DashboardChartEvents), findsOneWidget);
+        expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+      }
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(
+          readings: const [],
+          events: [meal],
+          onEventTap: (items) => opened = items,
+        ),
+      );
+      expect(find.text('No readings in this period'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.restaurant_rounded));
+      expect(opened, [meal]);
+    },
+  );
+
+  testWidgets(
+    'a nearby event dot cannot cover a muted endpoint on a dense chart',
+    (tester) async {
+      final meal = JournalKind.meal.create(
+        start: _now.subtract(const Duration(minutes: 5)),
+      );
+      await tester.pumpWidget(
+        _app(
+          initialHours: 24,
+          muted: true,
+          events: [meal],
+          onEventTap: (_) {},
+        ),
+      );
+      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 3));
+    },
+  );
+
+  test('guides stop immediately at the edges of missing history', () {
+    final series = ChartSeries(
+      now: _now,
+      minutes: 180,
+      preferences: const DisplayPreferences(),
+      readings: [
+        for (final m in [60, 55, 50, 25, 20, 15]) _sample(m),
+      ],
+    );
+    int? guide(int m) =>
+        series.eventSample(_sample(m).recordedAt!.microsecondsSinceEpoch);
+    for (final minute in [61, 49, 26, 14]) {
+      expect(guide(minute), isNull);
+    }
+    expect(guide(50), 2);
+    expect(guide(25), 3);
+    expect(guide(24), 3);
+  });
+
+  testWidgets(
+    'small badge offsets preserve separate taps and exact duration bars',
+    (tester) async {
+      final sleep = JournalKind.sleep.create(
+        start: _now.subtract(const Duration(hours: 6)),
+        end: _now.subtract(const Duration(minutes: 90)),
+      );
+      final meal = JournalKind.meal.create(
+        start: _now.subtract(const Duration(minutes: 64)),
+      );
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(events: [meal, sleep], onEventTap: (items) => opened = items),
+      );
+      final moon = find.byIcon(Icons.bedtime_outlined);
+      final food = find.byIcon(Icons.restaurant_rounded);
+      final bar = find.byKey(ValueKey(('chart-period', sleep.id)));
+      final plot = tester
+          .widget<DashboardChartEvents>(
+            find.byType(DashboardChartEvents),
+          )
+          .plot;
+      expect(tester.getSize(bar).width, closeTo(plot.width / 2, .01));
+      expect(tester.getCenter(moon).dx, lessThan(tester.getTopRight(bar).dx));
+      expect(
+        tester.getCenter(food).dx - tester.getCenter(moon).dx,
+        closeTo(44, .01),
+      );
+      await tester.tap(moon);
+      expect(opened, [sleep]);
+      await tester.tap(food);
+      expect(opened, [meal]);
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+    },
+  );
+
+  testWidgets(
+    'meal and coffee share a distinct tint that can be turned off',
+    (tester) async {
+      final events = [
+        JournalKind.coffee.create(
+          start: _now.subtract(const Duration(minutes: 45)),
+        ),
+        JournalKind.meal.create(
+          start: _now.subtract(const Duration(minutes: 135)),
+        ),
+      ];
+      Color? tint() => tester
+          .widget<CircleAvatar>(find.byType(CircleAvatar).first)
+          .foregroundColor;
+      await tester.pumpWidget(_app(events: events, onEventTap: (_) {}));
+      final accent = tint();
+      expect(accent, isNotNull);
+      expect(
+        tester
+            .widget<CircleAvatar>(find.byType(CircleAvatar).last)
+            .foregroundColor,
+        accent,
+      );
+      await tester.pumpWidget(
+        _app(events: events, onEventTap: (_) {}, eventColors: false),
+      );
+      expect(tint(), isNot(accent));
+      expect(find.byIcon(Icons.restaurant_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.coffee_outlined), findsOneWidget);
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+    },
+  );
+
+  testWidgets(
+    'an interval spanning the whole window has no visible edge to mark',
+    (tester) async {
+      final sleep = JournalKind.sleep.create(
+        start: _now.subtract(const Duration(hours: 8)),
+        end: _now.add(const Duration(minutes: 30)),
+      );
+      await tester.pumpWidget(_app(events: [sleep], onEventTap: (_) {}));
+      final layer = tester.widget<DashboardChartEvents>(
+        find.byType(DashboardChartEvents),
+      );
+      final track = find.byKey(ValueKey(('chart-period', sleep.id)));
+      expect(tester.getSize(track).width, closeTo(layer.plot.width, .01));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+    },
+  );
+
+  testWidgets(
+    'nearby interval edges share a badge but keep both duration tracks',
+    (tester) async {
+      final sleep = JournalKind.sleep.create(
+        start: _now.subtract(const Duration(hours: 8)),
+        end: _now.subtract(const Duration(minutes: 60)),
+        id: 'sleep',
+      );
+      final exercise = JournalKind.exercise.create(
+        start: _now.subtract(const Duration(minutes: 45)),
+        end: _now.add(const Duration(minutes: 5)),
+        id: 'exercise',
+      );
+      final events = [exercise, sleep];
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(events: events, onEventTap: (items) => opened = items),
+      );
+      for (final event in events) {
+        expect(
+          find.byKey(ValueKey(('chart-period', event.id))),
+          findsOneWidget,
+        );
+      }
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+      await tester.tap(find.byIcon(Icons.layers_outlined));
+      expect(opened, unorderedEquals(events));
+    },
+  );
+
+  testWidgets(
     'sleep and exercise duration tracks clip at opposite ends of the window',
     (tester) async {
       final sleep = JournalKind.sleep.create(
         start: _now.subtract(const Duration(hours: 8)),
-        end: _now.subtract(const Duration(hours: 1)),
+        end: _now.subtract(const Duration(minutes: 90)),
         id: 'sleep',
       );
       final exercise = JournalKind.exercise.create(
@@ -237,15 +505,34 @@ void main() {
       );
       expect(
         tester.getSize(sleepTrack).width,
-        closeTo(layer.plot.width * 2 / 3, .01),
+        closeTo(layer.plot.width / 2, .01),
       );
       expect(
         tester.getSize(exerciseTrack).width,
         closeTo(layer.plot.width / 4, .01),
       );
+      final sleepIcon = find.byIcon(Icons.bedtime_outlined);
+      final runIcon = find.byIcon(Icons.directions_run_rounded);
+      expect(
+        tester.getBottomLeft(sleepIcon).dy,
+        lessThan(tester.getTopLeft(sleepTrack).dy),
+      );
+      expect(
+        tester.getBottomLeft(exerciseTrack).dy,
+        lessThanOrEqualTo(tester.getTopLeft(_trace).dy + layer.plot.top),
+      );
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 6));
+      expect(
+        tester.getCenter(sleepIcon).dx,
+        closeTo(tester.getTopRight(sleepTrack).dx, .01),
+      );
+      expect(
+        tester.getCenter(runIcon).dx,
+        closeTo(tester.getTopLeft(exerciseTrack).dx, .01),
+      );
       await tester.tapAt(tester.getCenter(sleepTrack));
       expect(opened, [sleep]);
-      await tester.tap(find.byIcon(Icons.directions_run_rounded));
+      await tester.tap(runIcon);
       expect(opened, [exercise]);
       final avatars = tester.widgetList<CircleAvatar>(
         find.byType(CircleAvatar),

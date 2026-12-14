@@ -114,15 +114,23 @@ class _EventRow extends StatelessWidget {
       return date ? '${localizations.formatShortDate(time)} · $hour' : hour;
     }
 
+    final tint = eventColors ? journalEventColor(context, event) : null;
     final time = [
       format(start, date: showDate),
       if (end != null) format(end, date: !DateUtils.isSameDay(start, end)),
     ].join(' – ');
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        journalEventIcon(event),
-        color: eventColors ? journalEventColor(context, event) : null,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color:
+              tint?.withValues(alpha: .14) ??
+              Theme.of(context).colorScheme.surfaceContainer,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(journalEventIcon(event), color: tint, size: 21),
       ),
       title: Text(journalEventLabel(context, event)),
       subtitle: Text(time),

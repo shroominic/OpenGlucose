@@ -191,7 +191,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         widget.showEvents &&
         series.usesClock &&
         widget.onEventTap != null &&
-        widget.events.any((e) => DashboardChartEvents.inWindow(e, series));
+        widget.events.any((e) => ChartEventLayout.inWindow(e, series));
     final selected = _selection;
     final index = selected == null
         ? -1
@@ -225,20 +225,26 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final size = constraints.biggest;
         final labelHeight = scaler.scale(textStyle.fontSize!) * 1.5;
         final right = math.max(33, scaler.scale(29) + 6);
+        final eventHeight = showEvents ? DashboardChartEvents.height : 0.0;
         final plot = Rect.fromLTWH(
           5,
-          8,
+          8 + eventHeight,
           math.max(1, size.width - right - 5),
           math.max(
             1,
-            size.height -
-                24 -
-                labelHeight -
-                (showEvents ? DashboardChartEvents.height : 0),
+            size.height - 24 - labelHeight - eventHeight,
           ),
         );
+        final layout = showEvents
+            ? ChartEventLayout(
+                series: series,
+                plot: plot,
+                events: widget.events,
+              )
+            : null;
         final paints = _ChartPainter(
           plot: plot,
+          guides: layout?.guides ?? const [],
           series: series,
           low: low,
           high: high,
@@ -310,24 +316,26 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               top: 0,
               height: plot.bottom + 6,
               child: points.isEmpty
-                  ? Center(
-                      child: Text(
-                        l10n.chartNoReadings,
-                        style: theme.textTheme.bodyMedium,
+                  ? Padding(
+                      padding: EdgeInsets.only(top: eventHeight),
+                      child: Center(
+                        child: Text(
+                          l10n.chartNoReadings,
+                          style: theme.textTheme.bodyMedium,
+                        ),
                       ),
                     )
                   : slider,
             ),
-            if (showEvents)
+            if (layout != null)
               Positioned(
                 left: 0,
                 right: 0,
-                top: plot.bottom + 7,
-                height: DashboardChartEvents.height,
+                top: 0,
+                height: eventHeight,
                 child: DashboardChartEvents(
                   plot: plot,
-                  series: series,
-                  events: widget.events,
+                  layout: layout,
                   colors: widget.eventColors,
                   onTap: widget.onEventTap!,
                 ),
@@ -417,6 +425,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
     required this.plot,
+    required this.guides,
     required this.series,
     required this.low,
     required this.high,
@@ -433,6 +442,7 @@ class _ChartPainter extends CustomPainter {
   });
 
   final Rect plot;
+  final List<({double x, int index})> guides;
   final ChartSeries series;
   final double low;
   final double high;
@@ -508,6 +518,22 @@ class _ChartPainter extends CustomPainter {
     bool joined(int i) =>
         i > 0 &&
         samples[i].position - samples[i - 1].position <= series.maxStep;
+    // Draw behind the glucose trace, never across the rest of the plot.
+    // Only the short shoulder below the badge shifts to the sample's x.
+    final guidePaint = Paint()
+      ..color = scheme.onSurfaceVariant.withValues(alpha: .58)
+      ..strokeWidth = 1
+      ..strokeCap = StrokeCap.round;
+    for (final guide in guides) {
+      if (guide.index == selectedIndex) continue;
+      final point = points[guide.index];
+      const start = ChartEventLayout.target - 2;
+      for (var dy = start; dy < point.dy - 7; dy += 5) {
+        final t = ((dy - start) / (plot.top - start)).clamp(0.0, 1.0);
+        final dx = guide.x + (point.dx - guide.x) * t;
+        canvas.drawLine(Offset(dx, dy), Offset(dx, dy + 1.5), guidePaint);
+      }
+    }
     final paint = Paint()..strokeCap = StrokeCap.round;
     if (style == ChartStyle.line) {
       final path = Path();
@@ -584,6 +610,18 @@ class _ChartPainter extends CustomPainter {
         }
       }
     }
+    // Keep the selection ring and endpoint distinct from event markers.
+    for (final guide in guides) {
+      final i = guide.index;
+      final point = points[i];
+      // On a dense chart even different samples can share the same pixel.
+      if (i == selectedIndex || (point - points.last).distance < 11) continue;
+      final background = showRangeBand && point.dy >= top && point.dy <= bottom
+          ? scheme.surfaceContainer
+          : scheme.surface;
+      canvas.drawCircle(point, 5.5, paint..color = background);
+      canvas.drawCircle(point, 3.4, paint..color = color(i));
+    }
     if (selectedIndex >= 0) {
       final point = points[selectedIndex];
       paint
@@ -600,6 +638,7 @@ class _ChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ChartPainter oldDelegate) =>
       oldDelegate.series != series ||
+      oldDelegate.guides != guides ||
       oldDelegate.plot != plot ||
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.scheme != scheme ||

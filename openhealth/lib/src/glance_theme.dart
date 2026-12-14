@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Brand neutrals are shared across the app. Accent hues communicate state or
-/// distinguish intervals. Each has a text or icon equivalent.
+/// distinguish events. Each has a text or icon equivalent.
 abstract final class GlanceColors {
   static Color _pair(BuildContext context, int light, int dark) =>
       Color(Theme.of(context).brightness == Brightness.dark ? dark : light);
@@ -12,6 +12,8 @@ abstract final class GlanceColors {
       _pair(context, 0xFFA75E00, 0xFFF9B956);
   static Color low(BuildContext context) =>
       _pair(context, 0xFFC12235, 0xFFFF777C);
+  static Color food(BuildContext context) =>
+      _pair(context, 0xFF914523, 0xFFFFB38E);
   static Color sleep(BuildContext context) =>
       _pair(context, 0xFF265EAF, 0xFF8FBCFF);
   static Color exercise(BuildContext context) =>

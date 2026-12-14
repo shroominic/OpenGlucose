@@ -245,6 +245,11 @@ class DesignPane extends StatelessWidget {
             children: [
               for (final (icon, text, color) in [
                 (
+                  Icons.restaurant_rounded,
+                  l.journalMeal,
+                  GlanceColors.food(context),
+                ),
+                (
                   Icons.bedtime_outlined,
                   l.journalSleep,
                   GlanceColors.sleep(context),

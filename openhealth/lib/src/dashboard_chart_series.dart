@@ -106,6 +106,28 @@ class ChartSeries {
   double fraction(int position) =>
       start == end ? 0.5 : (position - start) / (end - start);
 
+  /// Event guides require a recorded point or a continuous segment on
+  /// both sides of the event. Even a short distance into a gap is blank.
+  int? eventSample(int time) {
+    if (samples.isEmpty ||
+        time < samples.first.position ||
+        time > samples.last.position) {
+      return null;
+    }
+    final index = nearest(fraction(time));
+    if (index == null || samples[index].reading.isDisplayProvisional) {
+      return null;
+    }
+    final position = samples[index].position;
+    if (position == time) return index;
+    final other = samples[time < position ? index - 1 : index + 1];
+    if (other.reading.isDisplayProvisional ||
+        (other.position - position).abs() > maxStep) {
+      return null;
+    }
+    return index;
+  }
+
   /// Lookup uses original observations, including short excursions on dense
   /// charts. A pointer inside a recording gap must not select a distant value.
   int? nearest(double fraction) {

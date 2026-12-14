@@ -36,6 +36,7 @@ enum JournalKind {
   }
 
   Color? color(BuildContext context) => switch (this) {
+    meal || coffee => GlanceColors.food(context),
     exercise => GlanceColors.exercise(context),
     sleep => GlanceColors.sleep(context),
     _ => null,

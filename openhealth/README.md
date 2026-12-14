@@ -26,11 +26,14 @@ layout. They omit the system status bar.
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
   old. A hollow dot indicates a muted or provisional endpoint.
-- Tap **+** to log an event at the selected time or the current time. For
-  sleep or exercise, review both dates and times before saving. A blue moon
-  marks sleep and a violet runner marks exercise. Each bar shows the part of
-  the interval inside the chart window. Tap an icon or bar for details.
-  Open **Log** to edit an entry or confirm its deletion.
+- Tap **+** to log an event at the selected time or the current time. Check
+  both dates and times for sleep or exercise. Blue and violet bars show
+  the part of each activity inside the chart window. Copper icons mark
+  meals and coffee.
+- Tap an icon above the chart or a duration bar for details. A dotted line
+  points to the nearest recorded reading at the event start, or at the end
+  if the start is offscreen. Groups, gaps and provisional data have no
+  line. Open **Log** to edit an entry or confirm its deletion.
 - Use **Trends** for 24 hours, 7 days or 14 days. The profile summarizes
   half-hour periods. Open **Details** for coverage, metrics and the weekly
   recap. A dash means there is insufficient coverage.
