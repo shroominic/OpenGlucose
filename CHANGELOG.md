@@ -14,6 +14,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Added
 
+- Select Spanish, German or French in **Settings → Language**. The app,
+  Android notifications, iOS Live Activities and Mac menu-bar panel follow
+  the choice. System uses the first supported device language.
+- Reject conflicting warmup and reading fields on the lock screen.
 - The local repository can reconcile repeated activity, sleep and heart-rate
   records by source. Existing rows stay intact. The chart still keeps Apple
   Health and Health Connect records in memory only.

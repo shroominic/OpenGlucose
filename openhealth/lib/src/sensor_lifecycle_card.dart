@@ -2,6 +2,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'app_language_controller.dart';
 import 'app_localizations_extension.dart';
 import 'glance_theme.dart';
 import 'session_presentation.dart';
@@ -557,7 +558,7 @@ String sensorStartLabel(
   if (sessionStart == null) {
     return '--';
   }
-  final localeName = locale.languageCode.toLowerCase() == 'zh' ? 'zh' : 'en';
+  final localeName = AppLanguage.fromLocale(locale).locale.languageCode;
   return DateFormat.MMMd(localeName).add_Hm().format(sessionStart.toLocal());
 }
 

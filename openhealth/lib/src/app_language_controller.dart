@@ -1,54 +1,51 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The user's explicit language choice.
-///
-/// [system] is the default: OpenGlucose uses Simplified Chinese for a Chinese
-/// device locale and English for every other locale until more translations
-/// are available. This preference contains stable identifiers only; display
-/// labels always come from the active localization catalog.
+/// Stable preference identifiers. Device language order is never persisted.
 enum AppLanguagePreference {
-  system,
-  english,
-  simplifiedChinese
+  system('system', null),
+  english('en', AppLanguage.english),
+  simplifiedChinese('zh-Hans', AppLanguage.simplifiedChinese),
+  spanish('es', AppLanguage.spanish),
+  german('de', AppLanguage.german),
+  french('fr', AppLanguage.french)
   ;
 
-  String get storageValue => switch (this) {
-    AppLanguagePreference.system => 'system',
-    AppLanguagePreference.english => 'en',
-    AppLanguagePreference.simplifiedChinese => 'zh-Hans',
-  };
+  const AppLanguagePreference(this.storageValue, this.language);
 
-  static AppLanguagePreference fromStorageValue(String? value) {
-    return switch (value) {
-      'en' => AppLanguagePreference.english,
-      'zh-Hans' => AppLanguagePreference.simplifiedChinese,
-      _ => AppLanguagePreference.system,
-    };
-  }
+  final String storageValue;
+  final AppLanguage? language;
+
+  static AppLanguagePreference fromStorageValue(String? value) =>
+      values.firstWhere(
+        (preference) => preference.storageValue == value,
+        orElse: () => system,
+      );
 }
 
 /// A supported rendered language, distinct from the user's preference.
 enum AppLanguage {
-  english,
-  simplifiedChinese
+  english(Locale('en')),
+  simplifiedChinese(Locale('zh')),
+  spanish(Locale('es')),
+  german(Locale('de')),
+  french(Locale('fr'))
   ;
 
-  Locale get locale => switch (this) {
-    AppLanguage.english => const Locale('en'),
-    AppLanguage.simplifiedChinese => const Locale('zh'),
-  };
+  const AppLanguage(this.locale);
 
-  String get nativePayloadCode => switch (this) {
-    AppLanguage.english => 'en',
-    AppLanguage.simplifiedChinese => 'zh',
-  };
+  final Locale locale;
+  String get nativePayloadCode => locale.languageCode;
 
-  static AppLanguage fromLocale(Locale locale) {
-    return locale.languageCode.toLowerCase() == 'zh'
-        ? AppLanguage.simplifiedChinese
-        : AppLanguage.english;
+  static AppLanguage? _match(Locale locale) {
+    final code = locale.languageCode.toLowerCase();
+    for (final language in values) {
+      if (language.locale.languageCode == code) return language;
+    }
+    return null;
   }
+
+  static AppLanguage fromLocale(Locale locale) => _match(locale) ?? english;
 }
 
 /// Resolves and persists the app language without storing a device locale.
@@ -78,11 +75,8 @@ class AppLanguageController extends ChangeNotifier with WidgetsBindingObserver {
 
   AppLanguagePreference get preference => _preference;
 
-  AppLanguage get resolvedLanguage => switch (_preference) {
-    AppLanguagePreference.english => AppLanguage.english,
-    AppLanguagePreference.simplifiedChinese => AppLanguage.simplifiedChinese,
-    AppLanguagePreference.system => resolveDeviceLocales(_deviceLocales),
-  };
+  AppLanguage get resolvedLanguage =>
+      _preference.language ?? resolveDeviceLocales(_deviceLocales);
 
   Locale get resolvedLocale => resolvedLanguage.locale;
 
@@ -92,12 +86,8 @@ class AppLanguageController extends ChangeNotifier with WidgetsBindingObserver {
   /// Unsupported locales are skipped, and English is the final fallback.
   static AppLanguage resolveDeviceLocales(Iterable<Locale> locales) {
     for (final locale in locales) {
-      switch (locale.languageCode.toLowerCase()) {
-        case 'en':
-          return AppLanguage.english;
-        case 'zh':
-          return AppLanguage.simplifiedChinese;
-      }
+      final language = AppLanguage._match(locale);
+      if (language != null) return language;
     }
     return AppLanguage.english;
   }

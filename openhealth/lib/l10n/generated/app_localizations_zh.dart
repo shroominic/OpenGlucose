@@ -113,7 +113,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSystem => '跟随设备语言';
 
   @override
-  String get languageSystemDescription => '中文设备使用简体中文，其他设备使用英语。';
+  String get languageSystemDescription => '使用设备语言列表中第一种受支持的语言。默认使用英语。';
+
+  @override
+  String get languageSpanish => '西班牙语';
+
+  @override
+  String get languageGerman => '德语';
+
+  @override
+  String get languageFrench => '法语';
 
   @override
   String get languageEnglish => '英语';
@@ -252,8 +261,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storedLocallyTitle => '默认存储在本机';
 
   @override
-  String get storedLocallyBody =>
-      '历史记录保留在此设备上。只有在你启用时，可选的 Apple 健康或 AI 功能才会共享数据。';
+  String get storedLocallyBody => '历史记录保留在此设备上。可选的集成和 AI 功能只有在你允许时才会共享数据。';
 
   @override
   String get openSourceTitle => '开源且可扩展';
@@ -420,6 +428,119 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get glucoseUnavailable => '暂无葡萄糖读数';
+
+  @override
+  String get warmupWaitingUnit => '正在等待首次读数';
+
+  @override
+  String get scanFailed => '无法完成传感器扫描。请检查蓝牙后重试。';
+
+  @override
+  String get sensorConnectionFailed => '无法连接传感器。请检查蓝牙，将手机靠近传感器后重试。';
+
+  @override
+  String get sensorRefreshFailed => '无法刷新传感器数据。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorSyncFailed => '无法更新传感器数据。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorHistoryRefreshFailed => '无法更新传感器历史记录。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorDetailsFailed => '无法加载传感器详情。请重试。';
+
+  @override
+  String get sensorMoveCheckFailed => '无法安全检查传感器迁移。请先检查蓝牙设置，再重试。';
+
+  @override
+  String get sensorMoveStopped => '传感器迁移已停止。请先检查蓝牙设置，暂勿重试。';
+
+  @override
+  String get sessionCleanupFailed => '传感器已断开连接，但应用未能完成本地清理。请检查设置后再试。';
+
+  @override
+  String get localHistoryFailed => '无法更新本地传感器历史记录。请重试。';
+
+  @override
+  String get clearSelectionFailed => '无法安全清除所选传感器。请重试。';
+
+  @override
+  String get clearSensorMoveFailed => '无法清除传感器迁移状态。请检查设置后重试。';
+
+  @override
+  String get lockPrivacyFailed => '无法更新锁定屏幕隐私设置。敏感数值仍会保持隐藏。';
+
+  @override
+  String get lockDisplayFailed => '无法更新锁定屏幕显示。敏感数值仍会保持隐藏。';
+
+  @override
+  String get saveSelectionFailed => '无法将此传感器保存在手机上。请保持应用打开后重试。';
+
+  @override
+  String get saveSensorHistoryFailed => '无法将最新传感器数据保存在手机上。应用将稍后重试。';
+
+  @override
+  String get clearLockStateFailed => '无法清除锁定屏幕上的私密状态。请在设置中重试。';
+
+  @override
+  String get appActionFailed => '应用无法完成此操作。请重试。';
+
+  @override
+  String get moveAndroidOnly => '只有 Android 设备可以将传感器移至另一部手机。';
+
+  @override
+  String get moveConnectFirst => '请先将这部手机连接到传感器，再迁移传感器。';
+
+  @override
+  String get moveUnauthenticated => '传感器连接尚未完成身份验证。';
+
+  @override
+  String get moveNoLocalBond => '这部手机不持有传感器的有效蓝牙绑定。';
+
+  @override
+  String get moveBondUnconfirmed => 'Android 无法确认传感器的蓝牙绑定。';
+
+  @override
+  String get moveUnsupported => '该传感器未提供安全的手机迁移流程。';
+
+  @override
+  String get moveCodeRequired => '该传感器需要应用当前没有的授权码。';
+
+  @override
+  String get moveFeatureChanged => '传感器迁移功能已改变。请重新打开设置后再试。';
+
+  @override
+  String get moveSaveFailed => '应用无法安全保存迁移状态。请勿重试。';
+
+  @override
+  String get moveUnknownResponse => '传感器的响应未知。请勿重试。请检查蓝牙设置。';
+
+  @override
+  String get moveRejected => '传感器未接受迁移请求。';
+
+  @override
+  String get moveDisconnectUnconfirmed => '传感器已接受请求，但未确认已断开连接。请勿重试。';
+
+  @override
+  String get moveOldBondRemains =>
+      '传感器已接受请求，但 Android 仍保留旧的绑定。请在 Android 蓝牙设置中忽略此传感器。请勿重试。';
+
+  @override
+  String get interruptedMoveUnknown =>
+      '传感器对迁移的响应未知。请勿重新连接、忽略 Android 绑定、断开连接或重试。请联系支持人员进行审核后的恢复。';
+
+  @override
+  String get interruptedMoveAccepted =>
+      '传感器已接受迁移，但应用清理被中断。请勿重试。请检查 Android 蓝牙设置；如仍列出旧绑定，请将其忽略。然后在设置中检查迁移。';
+
+  @override
+  String get interruptedMoveReview => '传感器迁移需要检查。请先检查 Android 蓝牙设置，暂勿重试。';
+
+  @override
+  String timeframeMinutesShort(int minutes) {
+    return '$minutes分钟';
+  }
 
   @override
   String get bluetoothPermissionRequired =>
@@ -722,14 +843,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storedInMacAppContainer => '存储在此 Mac 的应用容器中';
 
   @override
-  String get storedOnIphone => '存储在此 iPhone 上';
+  String get storedOnDevice => '存储在此设备上';
 
   @override
   String get localDataMacDescription =>
       '传感器身份和葡萄糖历史记录仅保留在本机。此预览版尚未验证备份排除设置；请检查此 Mac 的备份策略。';
 
   @override
-  String get localDataIphoneDescription => '传感器身份和葡萄糖历史记录仅保留在本机，且不会包含在设备备份中。';
+  String get localDataDeviceDescription => '传感器身份和葡萄糖历史记录仅保留在本机，且不会包含在设备备份中。';
 
   @override
   String get noOpenGlucoseCloud => '没有 OpenGlucose 云端服务';

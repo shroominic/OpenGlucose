@@ -133,9 +133,22 @@ void main() {
       findsOneWidget,
     );
 
+    // A comma keyboard must not change the scale's magnitude.
+    final scale = find.byKey(
+      const ValueKey<String>('advancedCalibrationScale'),
+    );
+    await tester.ensureVisible(scale);
+    await tester.enterText(scale, '1,01');
+    final save = find.text('Save engineering settings');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(controller.displayPreferences.calibrationScale, 1.01);
+
     // Return to Settings, then prove it reacts to a sensor change that occurs
     // inside a nested destination without requiring the route to be reopened.
-    Navigator.of(tester.element(picker)).pop();
+    Navigator.of(tester.element(save)).pop();
     await tester.pumpAndSettle();
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 900));
     await tester.pumpAndSettle();

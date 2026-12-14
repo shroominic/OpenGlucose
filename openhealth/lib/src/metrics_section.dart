@@ -37,8 +37,10 @@ class _MetricsSectionState extends State<MetricsSection> {
 
   String _formatGlucose(double mgdl) {
     final value = widget.preferences.unit.convertFromMgdl(mgdl);
-    final digits = widget.preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    return '${value.toStringAsFixed(digits)} ${widget.preferences.unit.label}';
+    final text = context.localizeDecimal(
+      widget.preferences.formatDisplayValue(value),
+    );
+    return '$text ${widget.preferences.unit.label}';
   }
 
   @override
@@ -120,7 +122,7 @@ class _MetricsSectionState extends State<MetricsSection> {
                     _MetricRow(
                       label: l10n.estimatedGmi,
                       value:
-                          '~${stats.estimatedGmiPercent!.toStringAsFixed(1)}%',
+                          '~${context.localizeDecimal(stats.estimatedGmiPercent!.toStringAsFixed(1))}%',
                       explanation: l10n.estimatedGmiExplanation,
                     ),
                   _MetricRow(

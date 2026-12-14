@@ -73,13 +73,17 @@ void main() {
     expect(documentation, contains('one Mac and one AiDEX sensor'));
   });
 
-  test('Mac temporary API-key warning is available in both languages', () {
-    final pane = _read('lib/src/ai/ai_settings_pane.dart');
-    expect(pane, contains('l10n.aiSessionWarning'));
-    for (final locale in ['en', 'zh']) {
-      final catalog =
-          jsonDecode(_read('lib/l10n/app_$locale.arb')) as Map<String, dynamic>;
-      expect((catalog['aiSessionWarning'] as String).trim(), isNotEmpty);
-    }
-  });
+  test(
+    'Mac temporary API-key warning is available in all supported languages',
+    () {
+      final pane = _read('lib/src/ai/ai_settings_pane.dart');
+      expect(pane, contains('l10n.aiSessionWarning'));
+      for (final locale in ['en', 'zh', 'es', 'de', 'fr']) {
+        final catalog =
+            jsonDecode(_read('lib/l10n/app_$locale.arb'))
+                as Map<String, dynamic>;
+        expect((catalog['aiSessionWarning'] as String).trim(), isNotEmpty);
+      }
+    },
+  );
 }

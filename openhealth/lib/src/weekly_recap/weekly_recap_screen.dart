@@ -31,19 +31,20 @@ class WeeklyRecapScreen extends StatelessWidget {
   /// Injectable clock for deterministic tests; defaults to [DateTime.now].
   final DateTime? now;
 
-  String _formatGlucose(double mgdl, {bool withUnit = true}) {
+  String _formatGlucose(
+    BuildContext context,
+    double mgdl, {
+    bool withUnit = true,
+  }) {
     final value = preferences.unit.convertFromMgdl(mgdl);
-    final digits = preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    final text = value.toStringAsFixed(digits);
+    final text = context.localizeDecimal(preferences.formatDisplayValue(value));
     return withUnit ? '$text ${preferences.unit.label}' : text;
   }
 
   /// Signed glucose delta in the user's unit, e.g. "+12 mg/dL" / "-0.7 mmol/L".
-  String _formatGlucoseDelta(double mgdl) {
-    final value = preferences.unit.convertFromMgdl(mgdl);
-    final digits = preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    final sign = value > 0 ? '+' : '';
-    return '$sign${value.toStringAsFixed(digits)} ${preferences.unit.label}';
+  String _formatGlucoseDelta(BuildContext context, double mgdl) {
+    final sign = mgdl > 0 ? '+' : '';
+    return '$sign${_formatGlucose(context, mgdl)}';
   }
 
   @override
@@ -57,7 +58,7 @@ class WeeklyRecapScreen extends StatelessWidget {
     );
     final coverage = recap.thisWeekCoverage;
     final previousCoverage = recap.lastWeekCoverage;
-    final dateFormat = DateFormat.MMMd(_dateLocaleName(context));
+    final dateFormat = DateFormat.MMMd(context.l10n.localeName);
     final dateRange =
         '${dateFormat.format(recap.weekStart)} – '
         '${dateFormat.format(recap.days.last.date)}';
@@ -239,8 +240,8 @@ class _OverviewCard extends StatelessWidget {
             label: l10n.timeInRange,
             value: '${stats.timeInRangePercent.round()}%',
             explanation: l10n.timeInRangeExplanation(
-              screen._formatGlucose(stats.bounds.lowMgdl),
-              screen._formatGlucose(stats.bounds.highMgdl),
+              screen._formatGlucose(context, stats.bounds.lowMgdl),
+              screen._formatGlucose(context, stats.bounds.highMgdl),
             ),
           ),
           _StatRow(
@@ -252,14 +253,14 @@ class _OverviewCard extends StatelessWidget {
           ),
           _StatRow(
             label: l10n.average,
-            value: screen._formatGlucose(stats.averageMgdl!),
+            value: screen._formatGlucose(context, stats.averageMgdl!),
             explanation: l10n.weeklyAverageExplanation,
           ),
           _StatRow(
             label: l10n.lowestHighest,
             value:
-                '${screen._formatGlucose(stats.minMgdl!, withUnit: false)} / '
-                '${screen._formatGlucose(stats.maxMgdl!)}',
+                '${screen._formatGlucose(context, stats.minMgdl!, withUnit: false)} / '
+                '${screen._formatGlucose(context, stats.maxMgdl!)}',
             explanation: l10n.observedRangeExplanation,
           ),
           _StatRow(
@@ -272,7 +273,7 @@ class _OverviewCard extends StatelessWidget {
             label: l10n.spikes,
             value: '${stats.spikeCount}',
             explanation: l10n.spikesExplanation(
-              screen._formatGlucose(stats.bounds.highMgdl),
+              screen._formatGlucose(context, stats.bounds.highMgdl),
             ),
             isLast: true,
           ),
@@ -292,7 +293,9 @@ class _CoverageCard extends StatelessWidget {
     final l10n = context.l10n;
     final hours = coverage.observedSpan.inHours;
     final spanText = hours >= 24
-        ? l10n.durationDays((hours / 24).toStringAsFixed(1))
+        ? l10n.durationDays(
+            context.localizeDecimal((hours / 24).toStringAsFixed(1)),
+          )
         : l10n.durationHours(hours);
     return _SectionCard(
       title: l10n.dataCoverage,
@@ -369,8 +372,8 @@ class _TrendCard extends StatelessWidget {
           _DeltaRow(
             label: l10n.average,
             delta: recap.averageDelta,
-            format: screen._formatGlucose,
-            formatDelta: screen._formatGlucoseDelta,
+            format: (v) => screen._formatGlucose(context, v),
+            formatDelta: (v) => screen._formatGlucoseDelta(context, v),
             higherIsBetter: null,
             screen: screen,
           ),
@@ -403,11 +406,11 @@ class _BestWorstCard extends StatelessWidget {
   final ThemeData theme;
 
   String _dayLine(BuildContext context, DailyRecap day) {
-    final name = DateFormat.EEEE(_dateLocaleName(context)).format(day.date);
+    final name = DateFormat.EEEE(context.l10n.localeName).format(day.date);
     return context.l10n.weekdayRangeSummary(
       name,
       day.stats.timeInRangePercent.round(),
-      screen._formatGlucose(day.stats.averageMgdl!),
+      screen._formatGlucose(context, day.stats.averageMgdl!),
     );
   }
 
@@ -457,7 +460,9 @@ class _SpikesCard extends StatelessWidget {
         title: l10n.topSpikes,
         subtitle: l10n.topSpikesDescription,
         child: Text(
-          l10n.noSpikesThisWeek(screen._formatGlucose(recap.bounds.highMgdl)),
+          l10n.noSpikesThisWeek(
+            screen._formatGlucose(context, recap.bounds.highMgdl),
+          ),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -472,12 +477,18 @@ class _SpikesCard extends StatelessWidget {
           for (var i = 0; i < recap.topSpikes.length; i++)
             _StatRow(
               label: DateFormat.MMMEd(
-                _dateLocaleName(context),
+                context.l10n.localeName,
               ).add_Hm().format(recap.topSpikes[i].at.toLocal()),
-              value: screen._formatGlucose(recap.topSpikes[i].peakMgdl),
+              value: screen._formatGlucose(
+                context,
+                recap.topSpikes[i].peakMgdl,
+              ),
               explanation: l10n.spikeRiseExplanation(
-                screen._formatGlucose(recap.topSpikes[i].amplitudeMgdl),
-                screen._formatGlucose(recap.topSpikes[i].riseFromMgdl),
+                screen._formatGlucose(
+                  context,
+                  recap.topSpikes[i].amplitudeMgdl,
+                ),
+                screen._formatGlucose(context, recap.topSpikes[i].riseFromMgdl),
               ),
               isLast: i == recap.topSpikes.length - 1,
             ),
@@ -519,13 +530,14 @@ class _DayPatternCard extends StatelessWidget {
               // 2024-01-01 was a Monday. [dayOfWeekAverages] is always
               // Monday through Sunday, independently of the recap window.
               label: DateFormat.E(
-                _dateLocaleName(context),
+                context.l10n.localeName,
               ).format(DateTime(2024, 1, entries[i].weekday)),
               averageMgdl: entries[i].averageMgdl,
               maxMgdl: maxAvg,
               valueText: entries[i].averageMgdl == null
                   ? '—'
                   : screen._formatGlucose(
+                      context,
                       entries[i].averageMgdl!,
                       withUnit: false,
                     ),
@@ -813,10 +825,4 @@ class _DisclaimerCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _dateLocaleName(BuildContext context) {
-  return Localizations.localeOf(context).languageCode.toLowerCase() == 'zh'
-      ? 'zh'
-      : 'en';
 }

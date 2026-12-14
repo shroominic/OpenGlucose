@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:openglucose/l10n/generated/app_localizations.dart';
 
 import 'app_language_controller.dart';
 import 'display_preferences.dart';
@@ -96,7 +97,7 @@ class LiveActivityPayload {
   final String deltaText;
   final bool isStale;
 
-  /// Explicit app-language override for native surfaces (`en` or `zh`).
+  /// Resolved app language for native surfaces.
   final String languageCode;
 
   /// Semantic state. Native redaction must never infer this from translated
@@ -263,19 +264,14 @@ LiveActivityPayload buildLiveActivityPayload({
   );
   final stageCode = stageCodeForSnapshot(snapshot);
   final stageLabel = stageLabelForSnapshot(snapshot, language: language);
+  final l10n = lookupAppLocalizations(language.locale);
   final detailText = snapshot.lastError != null
-      ? (language == AppLanguage.simplifiedChinese
-            ? '需要注意'
-            : 'Attention needed')
+      ? l10n.attentionNeeded
       : readingTime == '--'
       ? (snapshot.historySync.inProgress
-            ? (language == AppLanguage.simplifiedChinese
-                  ? '正在等待首次读数'
-                  : 'Waiting for first reading')
+            ? l10n.waitingForFirstReading
             : stageLabel)
-      : (language == AppLanguage.simplifiedChinese
-            ? '更新于 $readingTime'
-            : 'Updated $readingTime');
+      : l10n.updatedAt(readingTime);
 
   return LiveActivityPayload(
     sensorName: liveSurfaceBrandName,

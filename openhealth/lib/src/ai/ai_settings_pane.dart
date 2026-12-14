@@ -120,7 +120,9 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
               Text(send ? l10n.aiSendDetails : l10n.aiSessionLocal),
               if (send) ...[
                 const SizedBox(height: 8),
-                Text('${l10n.referenceRange} · $referenceRange'),
+                Text(
+                  '${l10n.referenceRange} · ${context.localizeDecimal(referenceRange)}',
+                ),
               ],
             ],
           ),
@@ -573,7 +575,7 @@ class _SummaryEvidence extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${l10n.referenceRange} · ${_referenceRange(summary.bounds, summary.unit)}',
+              '${l10n.referenceRange} · ${context.localizeDecimal(_referenceRange(summary.bounds, summary.unit))}',
             ),
             Text(
               l10n.readingCount(summary.readingCount),
@@ -582,7 +584,10 @@ class _SummaryEvidence extends StatelessWidget {
             for (final entry in summary.highlights.entries) ...[
               const SizedBox(height: 12),
               Text(label(entry.key)),
-              Text(entry.value, style: theme.textTheme.titleMedium),
+              Text(
+                context.localizeDecimal(entry.value),
+                style: theme.textTheme.titleMedium,
+              ),
             ],
             const SizedBox(height: 12),
             Text(l10n.aiSummaryDisclaimer, style: theme.textTheme.bodySmall),

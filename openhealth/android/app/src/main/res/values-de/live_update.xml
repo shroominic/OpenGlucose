@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_channel_name">Live-Glukosewerte</string>
+    <string name="live_channel_description">Zeigt während einer aktiven CGM-Sitzung aktuelle Glukosewerte an.</string>
+    <string name="live_open_app">Öffne die App, um deine Glukosewerte zu sehen</string>
+    <string name="live_sensor_warming_up">Sensor in der Aufwärmphase</string>
+    <string name="live_minutes">%1$d Min.</string>
+    <string name="live_stale">Veraltet</string>
+    <string name="live_updated">Aktualisiert um %1$s</string>
+    <string name="live_error">Fehler</string>
+    <string name="live_connecting">Verbindungsaufbau</string>
+    <string name="live_waiting_for_glucose">Warten auf neuen Glukosewert</string>
+    <string name="live_waiting_for_sensor">Warten auf Sensor</string>
+</resources>

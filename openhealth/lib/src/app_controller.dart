@@ -41,7 +41,7 @@ class CgmAppController extends ChangeNotifier {
     required CgmDriver driver,
     HealthStateStore? healthStateStore,
     Duration reconnectDelay = const Duration(seconds: 3),
-    @visibleForTesting AppLanguage initialAppLanguage = AppLanguage.english,
+    AppLanguage initialAppLanguage = AppLanguage.english,
     @visibleForTesting LiveActivityPrivacySetter? liveActivityPrivacySetter,
     @visibleForTesting Future<void> Function()? liveActivityPrivacyRefresh,
   }) : _preferences = preferences,

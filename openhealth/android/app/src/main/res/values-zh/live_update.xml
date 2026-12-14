@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_channel_name">实时葡萄糖</string>
+    <string name="live_channel_description">CGM 会话进行期间显示实时葡萄糖更新。</string>
+    <string name="live_open_app">打开应用查看你的葡萄糖读数</string>
+    <string name="live_sensor_warming_up">传感器预热中</string>
+    <string name="live_minutes">%1$d 分钟</string>
+    <string name="live_stale">数据已过时</string>
+    <string name="live_updated">更新于 %1$s</string>
+    <string name="live_error">出错</string>
+    <string name="live_connecting">正在连接</string>
+    <string name="live_waiting_for_glucose">正在等待葡萄糖更新</string>
+    <string name="live_waiting_for_sensor">正在等待传感器</string>
+</resources>

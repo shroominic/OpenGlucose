@@ -36,6 +36,7 @@ struct OpenGlucoseLiveActivityWidget: Widget {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
             }
           }
           .padding(.leading, 8)
@@ -53,45 +54,49 @@ struct OpenGlucoseLiveActivityWidget: Widget {
         }
         DynamicIslandExpandedRegion(.bottom) {
           HStack(alignment: .bottom, spacing: 14) {
-            HStack(alignment: .bottom, spacing: 8) {
-              Text(
-                visibleValueText(
-                  for: context.state,
-                  isStale: liveActivityIsStale(context)
-                )
-              )
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-              VStack(alignment: .leading, spacing: 3) {
+            if let prompt = context.state.redactedPrompt(isActivityStale: liveActivityIsStale(context)) {
+              GlucoseLiveRedactedPrompt(text: prompt)
+            } else {
+              HStack(alignment: .bottom, spacing: 8) {
                 Text(
-                  visibleUnitText(
+                  visibleValueText(
                     for: context.state,
                     isStale: liveActivityIsStale(context)
                   )
                 )
-                  .font(.headline.weight(.semibold))
-                if let trendText = trendText(
-                  for: context.state,
-                  isStale: liveActivityIsStale(context)
-                ) {
-                  Text(trendText)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                  .font(.system(size: 36, weight: .bold, design: .rounded))
+                  .monospacedDigit()
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.72)
+                VStack(alignment: .leading, spacing: 3) {
+                  Text(
+                    visibleUnitText(
+                      for: context.state,
+                      isStale: liveActivityIsStale(context)
+                    )
+                  )
+                    .font(.headline.weight(.semibold))
+                  if let trendText = trendText(
+                    for: context.state,
+                    isStale: liveActivityIsStale(context)
+                  ) {
+                    Text(trendText)
+                      .font(.caption.weight(.semibold))
+                      .foregroundStyle(.secondary)
+                  }
                 }
               }
-            }
-            Spacer(minLength: 0)
-            if let updatedText = updatedText(
-              for: context.state,
-              isStale: liveActivityIsStale(context)
-            ) {
-              Text(updatedText)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
+              Spacer(minLength: 0)
+              if let updatedText = updatedText(
+                for: context.state,
+                isStale: liveActivityIsStale(context)
+              ) {
+                Text(updatedText)
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.secondary)
+                  .lineLimit(1)
+                  .minimumScaleFactor(0.85)
+              }
             }
           }
           .padding(.horizontal, 8)
@@ -160,8 +165,10 @@ private struct GlucoseLiveCompactTrailingView: View {
       Text(compactStatusText(for: state, isStale: isStale))
         .font(.caption2.weight(.semibold))
         .lineLimit(1)
+        .minimumScaleFactor(0.65)
       if let recordedAt = state.recordedAt {
         Text(recordedAt, style: .relative)
+          .environment(\.locale, liveActivityLanguage(for: state).dateFormatterLocale)
           .font(.system(size: 8, weight: .medium))
           .foregroundStyle(.secondary)
           .lineLimit(1)
@@ -198,25 +205,30 @@ private struct GlucoseLiveActivityLockScreenView: View {
             .padding(.vertical, 7)
             .background(Color.white.opacity(0.12), in: Capsule())
             .lineLimit(1)
+            .minimumScaleFactor(0.75)
         }
       }
 
-      HStack(alignment: .bottom, spacing: 12) {
-        Text(visibleValueText(for: context.state, isStale: isStale))
-          .font(.system(size: 52, weight: .bold, design: .rounded))
-          .monospacedDigit()
-          .lineLimit(1)
-          .minimumScaleFactor(0.72)
-        VStack(alignment: .leading, spacing: 4) {
-          Text(visibleUnitText(for: context.state, isStale: isStale))
-            .font(.title3.weight(.semibold))
-          if let trendText = trendText(
-            for: context.state,
-            isStale: isStale
-          ) {
-            Text(trendText)
-              .font(.caption.weight(.semibold))
-              .foregroundStyle(.white.opacity(0.8))
+      if let prompt = context.state.redactedPrompt(isActivityStale: isStale) {
+        GlucoseLiveRedactedPrompt(text: prompt)
+      } else {
+        HStack(alignment: .bottom, spacing: 12) {
+          Text(visibleValueText(for: context.state, isStale: isStale))
+            .font(.system(size: 52, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.72)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(visibleUnitText(for: context.state, isStale: isStale))
+              .font(.title3.weight(.semibold))
+            if let trendText = trendText(
+              for: context.state,
+              isStale: isStale
+            ) {
+              Text(trendText)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.8))
+            }
           }
         }
       }
@@ -224,6 +236,19 @@ private struct GlucoseLiveActivityLockScreenView: View {
     .padding(.horizontal, 18)
     .padding(.vertical, 16)
     .foregroundStyle(.white)
+  }
+}
+
+private struct GlucoseLiveRedactedPrompt: View {
+  let text: String
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.subheadline.weight(.medium))
+      .lineLimit(2)
+      .minimumScaleFactor(0.8)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityLabel(Text(verbatim: text))
   }
 }
 
@@ -276,7 +301,8 @@ private func trendText(
   guard !isStale else {
     return nil
   }
-  let parts = [state.trendSymbol, state.deltaText].filter { !$0.isEmpty }
+  let delta = liveActivityLanguage(for: state).displayNumber(state.deltaText)
+  let parts = [state.trendSymbol, delta].filter { !$0.isEmpty }
   guard !parts.isEmpty else {
     return nil
   }
@@ -297,7 +323,8 @@ private func visibleValueText(
   if let minutes = warmupMinutes(for: state) {
     return String(minutes)
   }
-  return hasVisibleGlucoseValue(state, isStale: isStale) ? state.valueText : "--"
+  guard hasVisibleGlucoseValue(state, isStale: isStale) else { return "--" }
+  return liveActivityLanguage(for: state).displayNumber(state.valueText)
 }
 
 private func visibleUnitText(
@@ -325,12 +352,10 @@ private func hasGlucoseValue(
 private func warmupMinutes(
   for state: GlucoseLiveActivityAttributes.ContentState
 ) -> Int? {
-  guard state.isWarmup,
-        let minutes = Int(state.valueText),
-        (1...180).contains(minutes) else {
-    return nil
-  }
-  return minutes
+  LiveActivityWarmup.minutes(
+    stageCode: state.stageCode, isWarmup: state.isWarmup, value: state.valueText,
+    unit: state.unitText, lastReading: state.lastReadingText, hasTimestamp: state.recordedAt != nil
+  )
 }
 
 private func liveActivityLanguage(
@@ -344,7 +369,7 @@ private func compactLeadingText(
   isStale: Bool
 ) -> String {
   if hasVisibleGlucoseValue(state, isStale: isStale) {
-    return state.valueText
+    return liveActivityLanguage(for: state).displayNumber(state.valueText)
   }
   if let minutes = warmupMinutes(for: state) {
     return "\(minutes)\(LiveActivityText.compactMinuteSuffix(for: liveActivityLanguage(for: state)))"

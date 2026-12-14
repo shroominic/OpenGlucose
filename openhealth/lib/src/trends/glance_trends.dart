@@ -80,7 +80,8 @@ class _GlanceTrendsState extends State<GlanceTrends> {
       _timeframe,
       prefs.chartStyle,
     );
-    final range = '${prefs.targetLabel} ${prefs.unit.label}';
+    final range =
+        '${context.localizeDecimal(prefs.targetLabel)} ${prefs.unit.label}';
     final subtitle = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
     );
@@ -177,8 +178,10 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                                   prefs.chartStyle == ChartStyle.candles,
                             ),
                             bounds: prefs.targetRange,
-                            low: prefs.targetLowLabel,
-                            high: prefs.targetHighLabel,
+                            low: context.localizeDecimal(prefs.targetLowLabel),
+                            high: context.localizeDecimal(
+                              prefs.targetHighLabel,
+                            ),
                             times: _axisTimes(now, _timeframe),
                             lineColor: colors.onSurface,
                             scheme: colors,

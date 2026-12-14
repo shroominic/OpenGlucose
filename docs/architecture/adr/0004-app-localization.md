@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-08-31
 - Owners: `@shroominic`
+- Proposed extension for 0.2.0 — [ADR 0008](0008-additional-app-languages.md)
 
 ## Context
 

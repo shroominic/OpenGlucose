@@ -211,7 +211,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     String description(ChartSample sample) {
       final timestamp = sample.reading.recordedAt;
       return [
-        '${preferences.formatDisplayValue(sample.value)} ${unit.label}',
+        '${context.localizeDecimal(preferences.formatDisplayValue(sample.value))} ${unit.label}',
         if (sample.reading.isDisplayProvisional) l10n.chartProvisional,
         if (timestamp != null)
           date.format(timestamp.toLocal())
@@ -299,7 +299,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final slider = Semantics(
           label: l10n.glucoseHistory,
           hint:
-              '${l10n.referenceRange} ${preferences.targetLabel} ${unit.label}',
+              '${l10n.referenceRange} ${context.localizeDecimal(preferences.targetLabel)} ${unit.label}',
           slider: points.length > 1,
           value: widget.selectedGap != null
               ? l10n.chartMissingReading
@@ -366,7 +366,9 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
                         child: Text(
-                          preferences.formatReferenceValue(tick.value),
+                          context.localizeDecimal(
+                            preferences.formatReferenceValue(tick.value),
+                          ),
                           style: textStyle,
                         ),
                       ),

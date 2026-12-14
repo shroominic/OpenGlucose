@@ -186,7 +186,7 @@ class GlanceReadout extends StatelessWidget {
     } else if (reading != null) {
       final value = reading.displayValue(preferences);
       number = value.isFinite
-          ? value.toStringAsFixed(preferences.unit == GlucoseUnit.mgdl ? 0 : 1)
+          ? language.localizeDecimal(preferences.formatDisplayValue(value))
           : '—';
       unit = preferences.unit.label;
       if (historical) {

@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/live_activity_payload.dart';
 import 'package:openglucose/src/session_presentation.dart';
@@ -122,6 +123,26 @@ void main() {
     expect(payload.stageCode, 'progress');
     expect(payload.sensorName, liveSurfaceBrandName);
     expect(payload.stageLabel, 'WARMUP');
+    for (final (language, title, detail) in const [
+      (AppLanguage.spanish, 'CALENTAMIENTO', 'En calentamiento'),
+      (AppLanguage.german, 'AUFWÄRMPHASE', 'Aufwärmphase läuft'),
+      (AppLanguage.french, 'PRÉCHAUFFAGE', 'Préchauffage en cours'),
+    ]) {
+      final localized = buildLiveActivityPayload(
+        snapshot: snapshot,
+        latestReading: null,
+        preferences: const DisplayPreferences(),
+        language: language,
+        now: now,
+      );
+      expect(localized.toMap()['languageCode'], language.locale.languageCode);
+      expect(localized.stageLabel, title);
+      expect(localized.detailText, detail);
+      expect(localized.isWarmup, isTrue);
+      expect(localized.valueText, payload.valueText);
+      expect(localized.stageCode, payload.stageCode);
+      expect(localized.recordedAtIso8601, isNull);
+    }
     expect(payload.valueText, '57');
     expect(payload.unitText, 'min');
     expect(payload.lastReadingText, '--');

@@ -1,25 +1,15 @@
 package com.aidex.aidex_flutter
 
 import android.app.Activity
-import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.Locale
 
 /** Health Connect can open this page without starting Flutter or a sensor session. */
 class HealthPrivacyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val language = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
-            .getString("flutter.openHealth.appLanguage", null)
-        val localized = when (language) {
-            "zh-Hans" -> Locale.SIMPLIFIED_CHINESE
-            "en" -> Locale.ENGLISH
-            else -> resources.configuration.locales[0]
-        }
-        val config = Configuration(resources.configuration).apply { setLocale(localized) }
-        val strings = createConfigurationContext(config)
+        val strings = NativeStrings.inLanguage(this, NativeStrings.preferredLanguage(this))
         title = strings.getString(R.string.health_privacy_title)
         actionBar?.setDisplayHomeAsUpEnabled(true)
         val inset = (24 * resources.displayMetrics.density).toInt()

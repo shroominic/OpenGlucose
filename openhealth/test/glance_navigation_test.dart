@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
@@ -318,6 +319,37 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  for (final code in ['es', 'de', 'fr']) {
+    testWidgets(
+      'large $code labels stay on one line on a small phone',
+      (tester) async {
+        _screen(tester, const Size(320, 568));
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(_app(locale: Locale(code)));
+        await tester.pumpAndSettle();
+        for (final tab in ['now', 'trends', 'log']) {
+          final item = find.byKey(ValueKey('glance-$tab'));
+          expect(item.hitTestable(), findsOneWidget);
+          final label = find.descendant(
+            of: find.descendant(of: item, matching: find.byType(Text)),
+            matching: find.byType(RichText),
+          );
+          final paragraph = tester.renderObject<RenderParagraph>(label);
+          final text = paragraph.text.toPlainText();
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: text.length),
+          );
+          expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+          await tester.tap(item);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+  }
 
   testWidgets(
     'large type and Chinese labels stay usable in a short Mac window',

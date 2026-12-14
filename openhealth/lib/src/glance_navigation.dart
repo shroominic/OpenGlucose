@@ -105,7 +105,14 @@ class GlanceNavigation extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [icon, const SizedBox(height: 4), label],
+                    children: [
+                      icon,
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: label),
+                      ),
+                    ],
                   ),
                 )
               : Ink(

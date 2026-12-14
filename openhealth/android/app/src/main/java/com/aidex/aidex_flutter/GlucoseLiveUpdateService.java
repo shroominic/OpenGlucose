@@ -46,7 +46,8 @@ public final class GlucoseLiveUpdateService extends Service {
   private final Handler expiryHandler = new Handler(Looper.getMainLooper());
   private final Runnable expiry = this::redactCurrentReading;
   private long expiresAtMillis;
-  private LiveUpdateLanguage activeLanguage = LiveUpdateLanguage.ENGLISH;
+  // Recreated from the resolved app language on every update, including service restarts.
+  private Context strings;
   private final BroadcastReceiver clockReceiver = new BroadcastReceiver() {
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -63,135 +64,18 @@ public final class GlucoseLiveUpdateService extends Service {
     }
   };
 
-  /**
-   * The payload carries the app's resolved language so a manual in-app
-   * language override also applies to an Android system notification.
-   */
-  private enum LiveUpdateLanguage {
-    ENGLISH("en"),
-    SIMPLIFIED_CHINESE("zh");
-
-    final String code;
-
-    LiveUpdateLanguage(String code) {
-      this.code = code;
+  /** Translate semantic states only. A translated stage label is never a protocol state. */
+  private String fallbackDetail(
+      String stageCode, boolean isWarmup, String lastReadingText, boolean isStale) {
+    if (isWarmup) return strings.getString(R.string.live_sensor_warming_up);
+    if (isStale) return strings.getString(R.string.live_stale);
+    if (lastReadingText != null && !"--".equals(lastReadingText) && !lastReadingText.isEmpty()) {
+      return strings.getString(R.string.live_updated, lastReadingText);
     }
-
-    static LiveUpdateLanguage fromPayload(Map<String, Object> payload) {
-      final Object rawValue = payload.get("languageCode");
-      if (rawValue != null && "zh".equalsIgnoreCase(rawValue.toString().trim())) {
-        return SIMPLIFIED_CHINESE;
-      }
-      return ENGLISH;
-    }
-  }
-
-  /**
-   * Native fallback copy. Keep this separate from Flutter's display labels:
-   * stageLabel is translated display text, not a protocol state.
-   */
-  private static final class LiveUpdateText {
-    private LiveUpdateText() {}
-
-    static String channelName(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "实时葡萄糖" : "Live glucose";
-    }
-
-    static String channelDescription(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE
-          ? "CGM 会话进行期间显示实时葡萄糖更新。"
-          : "Live glucose updates while the CGM session is active.";
-    }
-
-    static String sensorWarmingUp(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "传感器预热中" : "Sensor warming up";
-    }
-
-    static String waitingForSensor(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "正在等待传感器" : "Waiting for sensor";
-    }
-
-    static String waitingForGlucoseUpdate(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE
-          ? "正在等待葡萄糖更新"
-          : "Waiting for glucose update";
-    }
-
-    static String connecting(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "正在连接" : "Connecting";
-    }
-
-    static String error(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "出错" : "Error";
-    }
-
-    static String stale(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "数据已过时" : "Stale";
-    }
-
-    static String liveGlucose(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "实时葡萄糖" : "Live glucose";
-    }
-
-    static String openAppToViewGlucose(LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE
-          ? "打开应用查看你的葡萄糖读数"
-          : "Open the app to view your glucose";
-    }
-
-    static String updated(String time, LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE ? "更新于 " + time : "Updated " + time;
-    }
-
-    static String warmupTitle(int minutes, LiveUpdateLanguage language) {
-      return language == LiveUpdateLanguage.SIMPLIFIED_CHINESE
-          ? minutes + " 分钟"
-          : minutes + " min";
-    }
-
-    static String stageLabel(
-        String stageCode, boolean isWarmup, LiveUpdateLanguage language) {
-      if (isWarmup) {
-        return sensorWarmingUp(language);
-      }
-      if ("live".equals(stageCode)) {
-        return liveGlucose(language);
-      }
-      if ("error".equals(stageCode)) {
-        return error(language);
-      }
-      if ("progress".equals(stageCode)) {
-        return connecting(language);
-      }
-      return waitingForSensor(language);
-    }
-
-    static String fallbackDetail(
-        String stageCode,
-        boolean isWarmup,
-        String lastReadingText,
-        boolean isStale,
-        LiveUpdateLanguage language) {
-      if (isWarmup) {
-        return sensorWarmingUp(language);
-      }
-      if (isStale) {
-        return stale(language);
-      }
-      if (lastReadingText != null && !"--".equals(lastReadingText) && !lastReadingText.isEmpty()) {
-        return updated(lastReadingText, language);
-      }
-      if ("error".equals(stageCode)) {
-        return error(language);
-      }
-      if ("progress".equals(stageCode)) {
-        return connecting(language);
-      }
-      if ("live".equals(stageCode)) {
-        return waitingForGlucoseUpdate(language);
-      }
-      return waitingForSensor(language);
-    }
+    if ("error".equals(stageCode)) return strings.getString(R.string.live_error);
+    if ("progress".equals(stageCode)) return strings.getString(R.string.live_connecting);
+    if ("live".equals(stageCode)) return strings.getString(R.string.live_waiting_for_glucose);
+    return strings.getString(R.string.live_waiting_for_sensor);
   }
 
   @Override
@@ -227,7 +111,7 @@ public final class GlucoseLiveUpdateService extends Service {
       try {
         manager.notify(
             NOTIFICATION_ID,
-            buildGenericRedactedNotification(this, CHANNEL_ID, buildLaunchIntent(), activeLanguage));
+            buildGenericRedactedNotification(strings, CHANNEL_ID, buildLaunchIntent()));
         return;
       } catch (SecurityException denied) {
         // Notification permission can change while the app is in the background.
@@ -263,8 +147,8 @@ public final class GlucoseLiveUpdateService extends Service {
       return START_NOT_STICKY;
     }
 
-    activeLanguage = LiveUpdateLanguage.fromPayload(payload);
-    ensureNotificationChannel(activeLanguage);
+    strings = NativeStrings.inLanguage(this, NativeLanguage.fromPayload(payload));
+    ensureNotificationChannel();
 
     if (!persistPayload(this, payload)) {
       stopForegroundCompat();
@@ -322,17 +206,17 @@ public final class GlucoseLiveUpdateService extends Service {
   }
 
   private Notification buildNotification(Map<String, Object> payload, long remainingMillis) {
-    final LiveUpdateLanguage language = LiveUpdateLanguage.fromPayload(payload);
-    final String valueText = stringValue(payload, "valueText", "--");
+    final NativeLanguage language = NativeLanguage.fromPayload(payload);
+    final String valueText = language.displayNumber(stringValue(payload, "valueText", "--"));
     final String unitText = stringValue(payload, "unitText", "mg/dL");
     final String detailText = stringValue(payload, "detailText", "");
     final String stageCode = stringValue(payload, "stageCode", "pending");
     final String lastReadingText = stringValue(payload, "lastReadingText", "--");
     final String trendSymbol = stringValue(payload, "trendSymbol", "");
-    final String deltaText = stringValue(payload, "deltaText", "");
+    final String deltaText = language.displayNumber(stringValue(payload, "deltaText", ""));
     final boolean isWarmup = booleanValue(payload, "isWarmup");
     final boolean isStale = booleanValue(payload, "isStale");
-    final Integer warmupMinutes = validatedWarmupMinutes(payload);
+    final Integer warmupMinutes = LiveReadingPolicy.validatedWarmupMinutes(payload);
 
     // Fail closed until the reviewed Flutter settings flow records consent.
     final SharedPreferences preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -348,13 +232,12 @@ public final class GlucoseLiveUpdateService extends Service {
             && !valueText.isEmpty();
     final String title =
         warmupMinutes != null
-            ? LiveUpdateText.warmupTitle(warmupMinutes, language)
+            ? strings.getString(R.string.live_minutes, warmupMinutes)
             : hasValue ? valueText + " " + unitText : BRAND_NAME;
     final String text =
         !isStale && detailText != null && !detailText.isEmpty()
             ? detailText
-            : LiveUpdateText.fallbackDetail(
-                stageCode, isWarmup, lastReadingText, isStale, language);
+            : fallbackDetail(stageCode, isWarmup, lastReadingText, isStale);
     final String subText = BRAND_NAME;
     final String bigText = buildBigText(BRAND_NAME, text, trendSymbol, deltaText);
     final Notification publicVersion = buildRedactedNotification(payload);
@@ -398,24 +281,21 @@ public final class GlucoseLiveUpdateService extends Service {
   static Notification buildRedactedNotificationForTest(
       Context context, String channelId, PendingIntent contentIntent, String stageLabel) {
     return buildGenericRedactedNotification(
-        context, channelId, contentIntent, LiveUpdateLanguage.ENGLISH);
+        NativeStrings.inLanguage(context, NativeLanguage.ENGLISH), channelId, contentIntent);
   }
 
   private static Notification buildGenericRedactedNotification(
-      Context context,
-      String channelId,
-      PendingIntent contentIntent,
-      LiveUpdateLanguage language) {
+      Context strings, String channelId, PendingIntent contentIntent) {
     final Notification.Builder builder;
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      builder = new Notification.Builder(context, channelId);
+      builder = new Notification.Builder(strings, channelId);
     } else {
-      builder = new Notification.Builder(context);
+      builder = new Notification.Builder(strings);
     }
     return builder
         .setSmallIcon(R.drawable.ic_glucose_notification)
         .setContentTitle(BRAND_NAME)
-        .setContentText(LiveUpdateText.openAppToViewGlucose(language))
+        .setContentText(strings.getString(R.string.live_open_app))
         .setSubText(BRAND_NAME)
         .setContentIntent(contentIntent)
         .setCategory(Notification.CATEGORY_STATUS)
@@ -428,8 +308,7 @@ public final class GlucoseLiveUpdateService extends Service {
   }
 
   private Notification buildRedactedNotification(Map<String, Object> payload) {
-    final LiveUpdateLanguage language = LiveUpdateLanguage.fromPayload(payload);
-    final Integer remainingMinutes = validatedWarmupMinutes(payload);
+    final Integer remainingMinutes = LiveReadingPolicy.validatedWarmupMinutes(payload);
     if (remainingMinutes != null) {
       final Notification.Builder builder;
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -439,8 +318,8 @@ public final class GlucoseLiveUpdateService extends Service {
       }
       return builder
           .setSmallIcon(R.drawable.ic_glucose_notification)
-          .setContentTitle(LiveUpdateText.warmupTitle(remainingMinutes, language))
-          .setContentText(LiveUpdateText.sensorWarmingUp(language))
+          .setContentTitle(strings.getString(R.string.live_minutes, remainingMinutes))
+          .setContentText(strings.getString(R.string.live_sensor_warming_up))
           .setSubText(BRAND_NAME)
           .setContentIntent(buildLaunchIntent())
           .setCategory(Notification.CATEGORY_STATUS)
@@ -451,21 +330,7 @@ public final class GlucoseLiveUpdateService extends Service {
           .setColor(COLOR_TEAL)
           .build();
     }
-    return buildGenericRedactedNotification(
-        this, CHANNEL_ID, buildLaunchIntent(), language);
-  }
-
-  static Integer validatedWarmupMinutes(Map<String, Object> payload) {
-    if (!booleanValue(payload, "isWarmup")) {
-      return null;
-    }
-    final String valueText = stringValue(payload, "valueText", "");
-    try {
-      final int remainingMinutes = Integer.parseInt(valueText);
-      return remainingMinutes >= 1 && remainingMinutes <= 180 ? remainingMinutes : null;
-    } catch (NumberFormatException ignored) {
-      return null;
-    }
+    return buildGenericRedactedNotification(strings, CHANNEL_ID, buildLaunchIntent());
   }
 
   private PendingIntent buildLaunchIntent() {
@@ -483,7 +348,7 @@ public final class GlucoseLiveUpdateService extends Service {
     return PendingIntent.getActivity(this, 0, launchIntent, flags);
   }
 
-  private void ensureNotificationChannel(LiveUpdateLanguage language) {
+  private void ensureNotificationChannel() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
       return;
     }
@@ -497,14 +362,14 @@ public final class GlucoseLiveUpdateService extends Service {
       channel =
           new NotificationChannel(
               CHANNEL_ID,
-              LiveUpdateText.channelName(language),
+              strings.getString(R.string.live_channel_name),
               NotificationManager.IMPORTANCE_LOW);
     } else {
       // Android keeps a channel's delivery behavior under user control, while
       // its app-provided name and description can follow a language change.
-      channel.setName(LiveUpdateText.channelName(language));
+      channel.setName(strings.getString(R.string.live_channel_name));
     }
-    channel.setDescription(LiveUpdateText.channelDescription(language));
+    channel.setDescription(strings.getString(R.string.live_channel_description));
     channel.setShowBadge(false);
     manager.createNotificationChannel(channel);
   }
@@ -575,18 +440,9 @@ public final class GlucoseLiveUpdateService extends Service {
     if (configuredSensorName == null || configuredSensorName.isEmpty()) {
       return Collections.emptyMap();
     }
-    final HashMap<String, Object> payload = new HashMap<>();
-    payload.put("sensorName", BRAND_NAME);
-    payload.put("languageCode", LiveUpdateLanguage.ENGLISH.code);
-    payload.put("stageCode", "live");
-    payload.put("isWarmup", false);
-    payload.put("valueText", "--");
-    payload.put("unitText", "mg/dL");
-    payload.put("stageLabel", LiveUpdateText.liveGlucose(LiveUpdateLanguage.ENGLISH));
-    payload.put(
-        "detailText",
-        LiveUpdateText.waitingForGlucoseUpdate(LiveUpdateLanguage.ENGLISH));
-    return payload;
+    // Without a current reading, only the language is needed for the redacted notification.
+    return Collections.singletonMap(
+        "languageCode", NativeStrings.preferredLanguage(this).locale.getLanguage());
   }
 
   static boolean clearPersistedPayload(Context context) {

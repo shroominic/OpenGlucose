@@ -476,11 +476,11 @@ class _TargetRangeStep extends StatelessWidget {
   static const double _maxMgdl = 250;
   static const double _stepMgdl = 5;
 
-  String _format(double mgdl) {
+  String _format(BuildContext context, double mgdl) {
     final value = unit.convertFromMgdl(mgdl);
-    return unit == GlucoseUnit.mgdl
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(1);
+    return context.localizeDecimal(
+      value.toStringAsFixed(unit == GlucoseUnit.mgdl ? 0 : 1),
+    );
   }
 
   @override
@@ -547,7 +547,7 @@ class _TargetRangeStep extends StatelessWidget {
                     textBaseline: TextBaseline.alphabetic,
                     children: <Widget>[
                       Text(
-                        _format(rangeMgdl.start),
+                        _format(context, rangeMgdl.start),
                         key: const ValueKey<String>('onboardingRangeLow'),
                         style: theme.textTheme.displaySmall?.copyWith(
                           fontWeight: FontWeight.w600,
@@ -564,7 +564,7 @@ class _TargetRangeStep extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        _format(rangeMgdl.end),
+                        _format(context, rangeMgdl.end),
                         key: const ValueKey<String>('onboardingRangeHigh'),
                         style: theme.textTheme.displaySmall?.copyWith(
                           fontWeight: FontWeight.w600,
@@ -597,8 +597,8 @@ class _TargetRangeStep extends StatelessWidget {
                     alpha: 0.18,
                   ),
                   labels: RangeLabels(
-                    _format(rangeMgdl.start),
-                    _format(rangeMgdl.end),
+                    _format(context, rangeMgdl.start),
+                    _format(context, rangeMgdl.end),
                   ),
                   onChanged: (values) {
                     // Keep a minimum gap between handles.

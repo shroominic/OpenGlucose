@@ -1026,12 +1026,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "isWarmup": true,
       "valueText": "57",
       "unitText": "分钟",
-      "lastReadingText": "14:55",
+      "lastReadingText": "--",
       "lifeText": "15 days left",
       "detailText": "Warming up",
-      "trendSymbol": "up",
-      "deltaText": "+12",
-      "isStale": true,
+      "trendSymbol": "",
+      "deltaText": "",
+      "isStale": false,
     ])
 
     XCTAssertEqual(redacted["sensorName"] as? String, "OpenGlucose")
@@ -1049,31 +1049,34 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
   }
 
   func testWarmupRequiresTheSemanticFlagAndValidatedMinutes() throws {
-    for payload in [
-      [
-        "stageCode": "progress",
-        "stageLabel": "预热中",
-        "valueText": "123",
-        "unitText": "分钟",
-        "isWarmup": false,
-      ],
-      [
-        "stageCode": "progress",
-        "stageLabel": "Warmup",
-        "valueText": "181",
-        "isWarmup": true,
-      ],
-      [
-        "stageCode": "progress",
-        "stageLabel": "WARMUP",
-        "valueText": "glucose: 123",
-        "isWarmup": true,
-      ],
-    ] {
+    let countdown: [String: Any] = [
+      "stageCode": "progress", "stageLabel": "Warmup", "isWarmup": true,
+      "unitText": "min", "valueText": "42", "lastReadingText": "--",
+    ]
+    for minutes in ["1", "180"] {
+      var payload = countdown
+      payload["valueText"] = minutes
       let redacted = LiveActivityLockScreenRedaction.redact(payload)
-
-      XCTAssertEqual(redacted["valueText"] as? String, "--")
-      XCTAssertEqual(redacted["unitText"] as? String, "")
+      XCTAssertEqual(redacted["valueText"] as? String, minutes)
+      // The controller redacts the display payload again before persistence.
+      XCTAssertEqual(LiveActivityLockScreenRedaction.redact(redacted)["valueText"] as? String, minutes)
+    }
+    let conflicts: [(String, Any?)] = [
+      ("stageCode", "live"), ("stageCode", nil), ("isWarmup", false), ("isWarmup", nil),
+      ("unitText", "mg/dL"), ("unitText", "mmol/L"), ("unitText", "unknown"), ("unitText", nil),
+      ("recordedAtIso8601", "2026-01-01T00:00:00Z"), ("recordedAtIso8601", "invalid"),
+      ("lastReadingText", "14:55"), ("lastReadingText", nil),
+      ("valueText", "0"), ("valueText", "181"), ("valueText", "5.5"),
+      ("valueText", "glucose: 123"), ("valueText", "+42"), ("valueText", 42),
+    ]
+    for (field, replacement) in conflicts {
+      var payload = countdown
+      payload[field] = replacement
+      let redacted = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(redacted["valueText"] as? String, "--", field)
+      XCTAssertEqual(redacted["unitText"] as? String, "", field)
+      XCTAssertEqual(redacted["isWarmup"] as? Bool, false, field)
+      XCTAssertNil(redacted["recordedAtIso8601"], field)
     }
   }
 
@@ -1096,7 +1099,8 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "languageCode": "zh",
       "isWarmup": true,
       "valueText": "42",
-      "unitText": "anything",
+      "unitText": "分钟",
+      "lastReadingText": "--",
     ])
     XCTAssertEqual(warmup["stageLabel"] as? String, "传感器预热中")
     XCTAssertEqual(warmup["detailText"] as? String, "传感器预热中")
@@ -1106,8 +1110,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
   func testLiveActivityTextUsesOnlySupportedPayloadLanguages() throws {
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "zh"), .simplifiedChinese)
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "ZH"), .simplifiedChinese)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: " ES "), .spanish)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "de"), .german)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "fr"), .french)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: nil), .english)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "it"), .english)
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "zh-Hant"), .english)
-    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "fr"), .english)
     XCTAssertEqual(
       LiveActivityText.updated("14:55", for: .simplifiedChinese),
       "更新于 14:55"
@@ -1116,6 +1124,119 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       LiveActivityText.warmupRemaining(42, for: .simplifiedChinese),
       "传感器预热中，还剩 42 分钟"
     )
+  }
+
+  func testLocalizedLiveActivityPreservesRedactionAndWarmup() {
+    let cases: [(language: LiveActivityLanguage, prompt: String, warmup: String)] = [
+      (.spanish, "Abre la aplicación para ver tu glucosa", "Sensor en calentamiento"),
+      (.german, "Öffne die App, um deine Glukosewerte zu sehen", "Sensor in der Aufwärmphase"),
+      (.french, "Ouvrez l’app pour voir votre taux de glucose", "Préchauffage du capteur en cours"),
+    ]
+    for (language, prompt, warmup) in cases {
+      var payload: [String: Any] = [
+        "languageCode": language.rawValue,
+        "stageCode": "progress",
+        "stageLabel": warmup,
+        "isWarmup": false,
+        "valueText": "42",
+        "unitText": "mg/dL",
+        "lastReadingText": "14:55",
+      ]
+      let hidden = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(hidden["languageCode"] as? String, language.rawValue)
+      XCTAssertEqual(hidden["stageLabel"] as? String, LiveActivityText.connecting(for: language))
+      XCTAssertEqual(hidden["detailText"] as? String, prompt)
+      XCTAssertEqual(hidden["valueText"] as? String, "--")
+      XCTAssertEqual(hidden["lastReadingText"] as? String, "--")
+      XCTAssertEqual(hidden["unitText"] as? String, "")
+
+      payload["isWarmup"] = true
+      XCTAssertEqual(LiveActivityLockScreenRedaction.redact(payload)["valueText"] as? String, "--")
+      payload["unitText"] = LiveActivityText.minuteUnit(for: language)
+      payload["lastReadingText"] = "--"
+      let countdown = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(countdown["stageLabel"] as? String, warmup)
+      XCTAssertEqual(countdown["detailText"] as? String, warmup)
+      XCTAssertEqual(countdown["valueText"] as? String, "42")
+      XCTAssertEqual(countdown["unitText"] as? String, "min")
+    }
+  }
+
+  func testRedactedPromptUsesNativeCopyOnlyForHiddenCurrentValues() throws {
+    guard #available(iOS 16.1, *) else {
+      throw XCTSkip("Live Activities require iOS 16.1 or later.")
+    }
+    let controller = GlucoseLiveActivityController.shared
+    for language: LiveActivityLanguage in [.english, .simplifiedChinese, .spanish, .german, .french] {
+      let payload: [String: Any] = [
+        "stageCode": "live", "languageCode": language.rawValue, "valueText": "99",
+        "unitText": "mg/dL", "lastReadingText": "14:55", "isStale": false,
+        "recordedAtIso8601": "2026-01-01T00:00:00Z",
+      ]
+      let hidden = LiveActivityLockScreenRedaction.redact(payload)
+      var state = controller.contentState(from: hidden)
+      state.detailText = "Private legacy details"
+      state.stageLabel = "Private legacy label"
+      XCTAssertEqual(
+        state.redactedPrompt(isActivityStale: false),
+        LiveActivityText.openAppToViewGlucose(for: language)
+      )
+      XCTAssertNil(state.redactedPrompt(isActivityStale: true))
+      state.isStale = true
+      XCTAssertNil(state.redactedPrompt(isActivityStale: false))
+      state.isStale = false
+      state.isWarmup = true
+      XCTAssertNil(state.redactedPrompt(isActivityStale: false))
+      XCTAssertNil(controller.contentState(from: payload).redactedPrompt(isActivityStale: false))
+    }
+  }
+
+  func testLocalizedWatchAccessibilityAndFallbackText() {
+    let cases: [(LiveActivityLanguage, String, String, String, String, String)] = [
+      (.spanish, "miligramos por decilitro", "milimoles por litro",
+       "queda 1 minuto", "quedan 2 minutos", "Actualizado a las 14:55"),
+      (.german, "Milligramm pro Deziliter", "Millimol pro Liter",
+       "noch 1 Minute", "noch 2 Minuten", "Aktualisiert um 14:55"),
+      (.french, "milligrammes par décilitre", "millimoles par litre",
+       "encore 1 minute", "encore 2 minutes", "Mise à jour à 14:55"),
+    ]
+    for (language, mgdl, mmol, singular, plural, updated) in cases {
+      XCTAssertTrue(LiveActivityText.glucoseValue("100", unit: "mg/dL", for: language)
+        .hasSuffix("100 \(mgdl)"))
+      XCTAssertTrue(LiveActivityText.glucoseValue("5.6", unit: "mmol/L", for: language)
+        .hasSuffix("5,6 \(mmol)"))
+      XCTAssertTrue(LiveActivityText.warmupRemaining(1, for: language).hasSuffix(singular))
+      XCTAssertTrue(LiveActivityText.warmupRemaining(2, for: language).hasSuffix(plural))
+      XCTAssertNotEqual(
+        LiveActivityText.staleGlucoseUnavailable(for: language),
+        LiveActivityText.staleGlucoseUnavailable(for: .english)
+      )
+      XCTAssertEqual(
+        LiveActivityText.fallbackDetail(
+          stageCode: "live", isWarmup: false, lastReadingText: "14:55", for: language
+        ),
+        updated
+      )
+    }
+  }
+
+  func testPermissionDescriptionsAreBundledForEveryAppLanguage() throws {
+    let keys = [
+      "NSBluetoothAlwaysUsageDescription", "NSBluetoothPeripheralUsageDescription",
+      "NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription",
+    ]
+    for language in ["en", "zh-Hans", "es", "de", "fr"] {
+      let directory = try XCTUnwrap(Bundle.main.resourceURL)
+        .appendingPathComponent("\(language).lproj")
+      let data = try Data(contentsOf: directory.appendingPathComponent("InfoPlist.strings"))
+      let strings = try XCTUnwrap(
+        PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
+      )
+      for key in keys {
+        let message = try XCTUnwrap(strings[key], "\(language): \(key)")
+        XCTAssertTrue(message.contains("OpenGlucose"), "\(language): \(key)")
+      }
+    }
   }
 
   func testLegacyLiveActivityStateDecodesWithSafeLanguageAndWarmupDefaults() throws {

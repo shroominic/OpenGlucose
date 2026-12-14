@@ -95,7 +95,7 @@ class _MealGlucoseCard extends StatelessWidget {
   final MealResponse? response;
   final bool overlap;
 
-  String _value(double mgdl, {bool signed = false}) {
+  String _value(BuildContext context, double mgdl, {bool signed = false}) {
     final unit = preferences.unit;
     final magnitude = preferences.formatDisplayValue(
       unit.convertFromMgdl(mgdl.abs()),
@@ -105,7 +105,7 @@ class _MealGlucoseCard extends StatelessWidget {
         : mgdl < 0
         ? '−'
         : '+';
-    return '$prefix$magnitude ${unit.label}';
+    return '$prefix${context.localizeDecimal(magnitude)} ${unit.label}';
   }
 
   String _peakTime(BuildContext context, MealResponse result) {
@@ -162,11 +162,14 @@ class _MealGlucoseCard extends StatelessWidget {
               style: muted,
             ),
             const SizedBox(height: 8),
-            metric(l.mealGlucoseBaseline, _value(result.baselineMgdl!)),
-            metric(l.mealGlucosePeak, _value(result.peakMgdl!)),
+            metric(
+              l.mealGlucoseBaseline,
+              _value(context, result.baselineMgdl!),
+            ),
+            metric(l.mealGlucosePeak, _value(context, result.peakMgdl!)),
             metric(
               l.mealGlucoseChange,
-              _value(result.peakDeltaMgdl!, signed: true),
+              _value(context, result.peakDeltaMgdl!, signed: true),
             ),
             metric(l.mealGlucoseAtPeak, _peakTime(context, result)),
             const SizedBox(height: 8),

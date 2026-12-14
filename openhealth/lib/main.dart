@@ -86,12 +86,14 @@ Future<OpenGlucoseStartup> _bootstrap(ValueChanged<Locale> onLocale) async {
   }
   final preferences = await SharedPreferences.getInstance();
   final languageController = AppLanguageController(preferences: preferences);
-  onLocale(languageController.resolvedLocale);
+  final initialLanguage = languageController.resolvedLanguage;
+  onLocale(initialLanguage.locale);
   languageController.dispose();
   final healthStateStore = createHealthStateStore(preferences);
   final controller = CgmAppController(
     preferences: preferences,
     driver: buildDefaultDriver(),
+    initialAppLanguage: initialLanguage,
     healthStateStore: healthStateStore,
   );
   late final HealthExportController healthExport;
@@ -1508,9 +1510,7 @@ class _KeyValueRow extends StatelessWidget {
 }
 
 String _localizedDateTime(BuildContext context, DateTime value) {
-  final locale = context.appLanguage == AppLanguage.simplifiedChinese
-      ? 'zh'
-      : 'en';
+  final locale = context.l10n.localeName;
   return DateFormat.yMMMd(locale).add_Hm().format(value.toLocal());
 }
 
@@ -1518,9 +1518,7 @@ String _localizedShortDateTime(BuildContext context, DateTime? value) {
   if (value == null) {
     return '--';
   }
-  final locale = context.appLanguage == AppLanguage.simplifiedChinese
-      ? 'zh'
-      : 'en';
+  final locale = context.l10n.localeName;
   return DateFormat.MMMd(locale).add_Hm().format(value.toLocal());
 }
 
@@ -1539,10 +1537,10 @@ Future<bool?> _showSettings(
   final healthExport = HealthExportScope.of(context);
   final working = controller.displayPreferences;
   final scaleController = TextEditingController(
-    text: working.calibrationScale.toStringAsFixed(2),
+    text: context.localizeDecimal(working.calibrationScale.toStringAsFixed(2)),
   );
   final offsetController = TextEditingController(
-    text: working.calibrationOffset.toStringAsFixed(1),
+    text: context.localizeDecimal(working.calibrationOffset.toStringAsFixed(1)),
   );
   final cropController = TextEditingController(
     text: working.cropFirstSamples.toString(),
@@ -1668,7 +1666,8 @@ class _SettingsOverview extends StatelessWidget {
         GlanceSettingsRow(
           icon: Icons.show_chart_rounded,
           title: l10n.glucoseAndDisplay,
-          value: '${prefs.targetLabel} ${prefs.unit.label}',
+          value:
+              '${context.localizeDecimal(prefs.targetLabel)} ${prefs.unit.label}',
           onTap: () => _showDisplaySettings(context, controller),
         ),
         _SettingsDestination(
@@ -1824,6 +1823,9 @@ String _appLanguageName(BuildContext context, AppLanguage language) {
   return switch (language) {
     AppLanguage.english => context.l10n.languageEnglish,
     AppLanguage.simplifiedChinese => context.l10n.languageSimplifiedChinese,
+    AppLanguage.spanish => context.l10n.languageSpanish,
+    AppLanguage.german => context.l10n.languageGerman,
+    AppLanguage.french => context.l10n.languageFrench,
   };
 }
 
@@ -1834,6 +1836,17 @@ class _AppLanguagePane extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = AppLanguageScope.of(context);
     final l10n = context.l10n;
+
+    Widget choice(String key, AppLanguagePreference preference, String native) {
+      final translated = _appLanguageName(context, preference.language!);
+      return RadioListTile<AppLanguagePreference>(
+        key: ValueKey<String>('appLanguage$key'),
+        value: preference,
+        title: Text(native),
+        subtitle: translated == native ? null : Text(translated),
+      );
+    }
+
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) => ListView(
@@ -1874,18 +1887,19 @@ class _AppLanguagePane extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  RadioListTile<AppLanguagePreference>(
-                    key: const ValueKey<String>('appLanguageEnglish'),
-                    value: AppLanguagePreference.english,
-                    title: Text(l10n.languageEnglish),
+                  choice('English', AppLanguagePreference.english, 'English'),
+                  const Divider(height: 1),
+                  choice(
+                    'Chinese',
+                    AppLanguagePreference.simplifiedChinese,
+                    l10n.languageSimplifiedChineseNative,
                   ),
                   const Divider(height: 1),
-                  RadioListTile<AppLanguagePreference>(
-                    key: const ValueKey<String>('appLanguageChinese'),
-                    value: AppLanguagePreference.simplifiedChinese,
-                    title: Text(l10n.languageSimplifiedChineseNative),
-                    subtitle: Text(l10n.languageSimplifiedChinese),
-                  ),
+                  choice('Spanish', AppLanguagePreference.spanish, 'Español'),
+                  const Divider(height: 1),
+                  choice('German', AppLanguagePreference.german, 'Deutsch'),
+                  const Divider(height: 1),
+                  choice('French', AppLanguagePreference.french, 'Français'),
                 ],
               ),
             ),
@@ -2502,10 +2516,10 @@ class _PrivacyDataPane extends StatelessWidget {
         !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
     final storageTitle = isMacosPreview
         ? context.l10n.storedInMacAppContainer
-        : context.l10n.storedOnIphone;
+        : context.l10n.storedOnDevice;
     final storageDescription = isMacosPreview
         ? context.l10n.localDataMacDescription
-        : context.l10n.localDataIphoneDescription;
+        : context.l10n.localDataDeviceDescription;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: <Widget>[
@@ -3006,8 +3020,12 @@ Widget _buildDeveloperSettingsPane({
         children: <Widget>[
           FilledButton(
             onPressed: () async {
-              final scale = double.tryParse(scaleController.text);
-              final offset = double.tryParse(offsetController.text);
+              final scale = double.tryParse(
+                scaleController.text.replaceAll(',', '.'),
+              );
+              final offset = double.tryParse(
+                offsetController.text.replaceAll(',', '.'),
+              );
               final crop = int.tryParse(cropController.text);
               if (scale == null ||
                   offset == null ||
@@ -3126,7 +3144,7 @@ Widget _buildDeveloperSettingsPane({
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
-                '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : DateFormat('MMM d, HH:mm').format(entry.recordedAt!.toLocal())}',
+                '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : _localizedShortDateTime(context, entry.recordedAt)}',
               ),
             ),
       ],

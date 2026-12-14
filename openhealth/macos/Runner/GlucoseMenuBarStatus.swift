@@ -67,6 +67,47 @@ final class GlucoseMenuBarStatus: NSObject, NSPopoverDelegate {
   }
 }
 
+/// The popover follows the in-app choice even when macOS uses a different language.
+enum MenuBarLanguage: String, CaseIterable {
+  case english = "en"
+  case simplifiedChinese = "zh-Hans"
+  case german = "de"
+  case spanish = "es"
+  case french = "fr"
+
+  static func resolve(preference: String?, languages: [String]) -> Self {
+    if let preference, let selected = Self(rawValue: preference) { return selected }
+    for language in languages {
+      guard let code = Locale(identifier: language).languageCode else { continue }
+      if code == "zh" { return .simplifiedChinese }
+      if let supported = Self(rawValue: code) { return supported }
+    }
+    return .english
+  }
+
+  static var current: Self {
+    resolve(
+      preference: UserDefaults.standard.string(forKey: "flutter.openHealth.appLanguage"),
+      languages: Locale.preferredLanguages
+    )
+  }
+
+  var labels: (open: String, quit: String, quitLabel: String, current: String, unavailable: String) {
+    switch self {
+    case .english:
+      return ("Open OpenGlucose", "Quit", "Quit OpenGlucose", "Current reading", "No current reading")
+    case .simplifiedChinese:
+      return ("打开 OpenGlucose", "退出", "退出 OpenGlucose", "当前读数", "暂无当前读数")
+    case .german:
+      return ("OpenGlucose öffnen", "Beenden", "OpenGlucose beenden", "Aktueller Messwert", "Kein aktueller Messwert")
+    case .spanish:
+      return ("Abrir OpenGlucose", "Salir", "Salir de OpenGlucose", "Lectura actual", "Sin lectura actual")
+    case .french:
+      return ("Ouvrir OpenGlucose", "Quitter", "Quitter OpenGlucose", "Mesure actuelle", "Aucune mesure actuelle")
+    }
+  }
+}
+
 /// An ephemeral view of the same approved string as the status button.
 /// No second reading cache, history request, or sensor connection.
 final class MenuBarSummary: NSViewController {
@@ -102,30 +143,12 @@ final class MenuBarSummary: NSViewController {
     view = stack
   }
 
-  static func usesChinese(preference: String?, languages: [String]) -> Bool {
-    switch preference {
-    case "zh-Hans": return true
-    case "en": return false
-    default:
-      for language in languages {
-        switch Locale(identifier: language).languageCode {
-        case "zh": return true
-        case "en": return false
-        default: continue
-        }
-      }
-      return false
-    }
-  }
-
-  func render(_ text: String?) {
-    let chinese = Self.usesChinese(
-      preference: UserDefaults.standard.string(forKey: "flutter.openHealth.appLanguage"),
-      languages: Locale.preferredLanguages
-    )
-    openButton.title = chinese ? "打开 OpenGlucose" : "Open OpenGlucose"
-    quitButton.title = chinese ? "退出" : "Quit"
-    quitButton.setAccessibilityLabel(chinese ? "退出 OpenGlucose" : "Quit OpenGlucose")
+  func render(_ text: String?, language: MenuBarLanguage = .current) {
+    let labels = language.labels
+    openButton.title = labels.open
+    openButton.setAccessibilityLabel(labels.open)
+    quitButton.title = labels.quit
+    quitButton.setAccessibilityLabel(labels.quitLabel)
 
     // Keep the selected unit and any localized adjustment marker visible.
     let parts = (text ?? "—").split(separator: " ", maxSplits: 1)
@@ -140,9 +163,7 @@ final class MenuBarSummary: NSViewController {
       ]))
     }
     reading.attributedStringValue = value
-    freshness.stringValue = text == nil
-      ? (chinese ? "暂无当前读数" : "No current reading")
-      : (chinese ? "当前读数" : "Current reading")
+    freshness.stringValue = text == nil ? labels.unavailable : labels.current
   }
 }
 
@@ -226,7 +247,7 @@ final class MenuBarReadingDisplay: NSObject {
     reading = nil
     if let fields = arguments as? [String: Any],
        let text = fields["text"] as? String, text.count <= 32,
-       text.range(of: #"\A[0-9]+(?:[.,][0-9]+)? (?:mg/dL|mmol/L)(?: · (?:Adjusted|已调整))?\z"#,
+       text.range(of: #"\A[0-9]+(?:[.,][0-9]+)? (?:mg/dL|mmol/L)(?: · (?:Adjusted|已调整|Angepasst|Ajustado|Ajusté))?\z"#,
                   options: .regularExpression) != nil,
        let timestamp = fields["expiresAtMs"] as? NSNumber,
        timestamp.doubleValue.isFinite {

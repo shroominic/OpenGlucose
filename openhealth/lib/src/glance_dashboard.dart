@@ -305,7 +305,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         widget.readings.isNotEmpty &&
         widget.onEditRange != null;
     final range =
-        '${widget.preferences.targetLabel} ${widget.preferences.unit.label}';
+        '${context.localizeDecimal(widget.preferences.targetLabel)} ${widget.preferences.unit.label}';
     final color = colors.onSurfaceVariant;
     final rangeButton = Tooltip(
       message: l.referenceRange,

@@ -60,6 +60,36 @@ void main() {
     );
 
     expect(stageLabelForSnapshot(snapshot), 'Reconnecting');
+    for (final (language, reconnecting, stop, scan) in const [
+      (
+        AppLanguage.spanish,
+        'Reconectando',
+        'No vuelvas a conectarlo',
+        'búsqueda de sensores',
+      ),
+      (
+        AppLanguage.german,
+        'Erneuter Verbindungsaufbau',
+        'Stelle die Verbindung nicht wieder her',
+        'Sensorsuche',
+      ),
+      (
+        AppLanguage.french,
+        'Reconnexion',
+        'Ne vous reconnectez pas',
+        'recherche de capteurs',
+      ),
+    ]) {
+      expect(stageLabelForSnapshot(snapshot, language: language), reconnecting);
+      expect(
+        interruptedBondTransferText('outcome-unknown', language: language),
+        contains(stop),
+      );
+      expect(
+        safeOperationFailureText('Sensor scan', language: language),
+        contains(scan),
+      );
+    }
     expect(stageLabelForSnapshot(snapshot), isNot('Connected'));
     expect(stageCodeForSnapshot(snapshot), 'progress');
   });

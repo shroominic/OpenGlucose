@@ -45,6 +45,18 @@ does not offer sensor transfer there. See the
 Changes to a platform floor require a user-impact assessment, updated manifests
 and docs, affected platform builds, and an entry in the root changelog.
 
+## App language compatibility
+
+From 0.2.0, System uses the first supported language in device order.
+Spanish, German and French join English and Simplified Chinese. Regional
+variants use the base language. All Chinese variants use Simplified Chinese.
+The final fallback is English. Previously saved language choices still work.
+
+The same local preference key accepts three more values, `es`, `de` and
+`fr`. Older builds interpret these as System. To use the previous behavior,
+select English or Simplified Chinese in Settings. No sensor record, export
+format or unit changes. See [ADR 0008](architecture/adr/0008-additional-app-languages.md).
+
 ## Package contracts
 
 The public API of a package is the surface exported from its top-level library:

@@ -274,12 +274,19 @@ void main() {
         'text': '6.5 mmol/L · Adjusted',
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
-      await controller.updateAppLanguage(AppLanguage.simplifiedChinese);
-      await _drainEventQueue();
-      expect(calls.last.arguments, {
-        'text': '6.5 mmol/L · 已调整',
-        'expiresAtMs': expiry.millisecondsSinceEpoch,
-      });
+      for (final (language, number, marker) in const [
+        (AppLanguage.simplifiedChinese, '6.5', '已调整'),
+        (AppLanguage.spanish, '6,5', 'Ajustado'),
+        (AppLanguage.german, '6,5', 'Angepasst'),
+        (AppLanguage.french, '6,5', 'Ajusté'),
+      ]) {
+        await controller.updateAppLanguage(language);
+        await _drainEventQueue();
+        expect(calls.last.arguments, {
+          'text': '$number mmol/L · $marker',
+          'expiresAtMs': expiry.millisecondsSinceEpoch,
+        });
+      }
       session.emit(
         ready.copyWith(stage: CgmSyncStage.error, lastError: 'test'),
       );

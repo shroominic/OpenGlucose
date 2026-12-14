@@ -71,6 +71,26 @@ void main() {
       expect(find.text('Language'), findsOneWidget);
       expect(find.text('App language'), findsOneWidget);
 
+      for (final (key, label, code, title) in const [
+        ('Spanish', 'Español', 'es', 'Idioma'),
+        ('German', 'Deutsch', 'de', 'Sprache'),
+        ('French', 'Français', 'fr', 'Langue'),
+        ('System', 'Utiliser la langue de l’appareil', 'zh', '语言'),
+      ]) {
+        final tile = find.byKey(ValueKey('appLanguage$key'));
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: tile, matching: find.text(label)),
+          findsOneWidget,
+        );
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(languageController.resolvedLocale, Locale(code));
+        expect(find.text(title), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+      expect(preferences.getString('openHealth.appLanguage'), 'system');
       await tester.pumpWidget(const SizedBox.shrink());
       languageController.dispose();
       controller.dispose();

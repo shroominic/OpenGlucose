@@ -361,6 +361,7 @@ case "$command_name" in
     classes=build/android-notification-tests
     mkdir -p "$classes"
     javac --release 17 -d "$classes" \
+      android/app/src/main/java/com/aidex/aidex_flutter/NativeLanguage.java \
       android/app/src/main/java/com/aidex/aidex_flutter/LiveReadingPolicy.java \
       android/app/src/test/java/com/aidex/aidex_flutter/LiveReadingPolicyTest.java
     java -cp "$classes" com.aidex.aidex_flutter.LiveReadingPolicyTest

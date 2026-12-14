@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Aidex CGM connects directly to nearby sensors over Bluetooth.</string>
+	<string>OpenGlucose uses Bluetooth to connect directly to nearby glucose sensors.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Aidex CGM connects directly to nearby sensors over Bluetooth.</string>
+	<string>OpenGlucose uses Bluetooth to connect directly to nearby glucose sensors.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>OpenGlucose reads only the categories you select for your glucose chart. You can show sleep, workouts and activity, mindfulness, nutrition and food names, water, caffeine, heart and breathing measurements, blood oxygen, weight and body fat.</string>
 	<key>NSHealthUpdateUsageDescription</key>

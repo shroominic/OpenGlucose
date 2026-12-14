@@ -59,7 +59,16 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(button.title, "—")
     status.setReading(["text": "unexpected text", "expiresAtMs": future])
     XCTAssertEqual(button.title, "—")
-    for text in ["99 mg/dL · Adjusted", "5.5 mmol/L · 已调整"] {
+    for text in ["99 mg/dL · Ajuste", "99 mg/dL · Ajustado extra", "99 mg/dL · Angepasst\n"] {
+      status.setReading(["text": text, "expiresAtMs": future])
+      XCTAssertEqual(button.title, "—")
+      XCTAssertEqual(summary.reading.stringValue, "—")
+      XCTAssertEqual(button.accessibilityLabel(), "OpenGlucose")
+    }
+    for text in [
+      "99 mg/dL · Adjusted", "5.5 mmol/L · 已调整", "5,5 mmol/L · Angepasst",
+      "99 mg/dL · Ajustado", "5,5 mmol/L · Ajusté",
+    ] {
       status.setReading(["text": text, "expiresAtMs": future])
       XCTAssertEqual(button.title, text)
       XCTAssertEqual(summary.reading.stringValue, text)
@@ -116,11 +125,38 @@ class RunnerTests: XCTestCase {
 
   @MainActor
   func testSummaryFollowsAppLanguageAndFirstSupportedSystemLanguage() {
-    XCTAssertTrue(MenuBarSummary.usesChinese(preference: "zh-Hans", languages: ["en"]))
-    XCTAssertFalse(MenuBarSummary.usesChinese(preference: "en", languages: ["zh-Hans"]))
-    XCTAssertTrue(MenuBarSummary.usesChinese(preference: "system", languages: ["de", "zh-TW", "en"]))
-    XCTAssertFalse(MenuBarSummary.usesChinese(preference: nil, languages: ["en-US", "zh"]))
-    XCTAssertFalse(MenuBarSummary.usesChinese(preference: nil, languages: ["de"]))
+    for language in MenuBarLanguage.allCases {
+      let device = language == .english ? "zh-Hans" : "en"
+      XCTAssertEqual(MenuBarLanguage.resolve(preference: language.rawValue, languages: [device]), language)
+    }
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: "system", languages: ["it", "zh-TW", "en"]), .simplifiedChinese)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: nil, languages: ["en-US", "zh"]), .english)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: "system", languages: ["de-AT", "fr"]), .german)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: "system", languages: ["it", "es-MX", "de"]), .spanish)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: nil, languages: ["fr-CA", "en"]), .french)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: "unknown", languages: ["it"]), .english)
+    XCTAssertEqual(MenuBarLanguage.resolve(preference: nil, languages: []), .english)
+  }
+
+  @MainActor
+  func testLocalizedSummaryButtonsAndVoiceOver() {
+    let summary = MenuBarSummary()
+    let cases: [(MenuBarLanguage, String, String, String, String, String)] = [
+      (.german, "OpenGlucose öffnen", "Beenden", "OpenGlucose beenden", "Aktueller Messwert", "Kein aktueller Messwert"),
+      (.spanish, "Abrir OpenGlucose", "Salir", "Salir de OpenGlucose", "Lectura actual", "Sin lectura actual"),
+      (.french, "Ouvrir OpenGlucose", "Quitter", "Quitter OpenGlucose", "Mesure actuelle", "Aucune mesure actuelle"),
+    ]
+    for (language, open, quit, quitLabel, current, unavailable) in cases {
+      summary.render("99 mg/dL", language: language)
+      XCTAssertEqual(summary.openButton.title, open)
+      XCTAssertEqual(summary.openButton.accessibilityLabel(), open)
+      XCTAssertEqual(summary.quitButton.title, quit)
+      XCTAssertEqual(summary.quitButton.accessibilityLabel(), quitLabel)
+      XCTAssertEqual(summary.freshness.stringValue, current)
+      summary.render(nil, language: language)
+      XCTAssertEqual(summary.freshness.stringValue, unavailable)
+      XCTAssertEqual(summary.reading.stringValue, "—")
+    }
   }
 
   @MainActor
@@ -142,8 +178,8 @@ class RunnerTests: XCTestCase {
     XCTAssertEqual(status.popover.behavior, .transient)
     XCTAssertFalse(window.isVisible)
     XCTAssertEqual(summary.reading.stringValue, "—")
-    XCTAssertTrue(["No current reading", "暂无当前读数"].contains(summary.freshness.stringValue))
-    XCTAssertTrue(["Open OpenGlucose", "打开 OpenGlucose"].contains(summary.openButton.title))
+    XCTAssertEqual(summary.freshness.stringValue, MenuBarLanguage.current.labels.unavailable)
+    XCTAssertEqual(summary.openButton.title, MenuBarLanguage.current.labels.open)
     XCTAssertEqual(summary.openButton.keyEquivalent, "\r")
     XCTAssertTrue(summary.quitButton.target === NSApp)
     XCTAssertEqual(summary.quitButton.action, #selector(NSApplication.terminate(_:)))
@@ -202,19 +238,31 @@ class RunnerTests: XCTestCase {
     if element.accessibilityRole() == .button,
        element.isAccessibilityEnabled(),
        let label = element.accessibilityLabel(),
-       ["Continue to OpenGlucose", "继续使用 OpenGlucose"].contains(label) {
+       ["Continue to OpenGlucose", "继续使用 OpenGlucose", "Weiter zu OpenGlucose",
+        "Continuar a OpenGlucose", "Accéder à OpenGlucose"].contains(label) {
       return true
     }
     return element.accessibilityChildren()?.contains(where: containsWelcomeButton) ?? false
   }
 
-  func testRunnerDeclaresBluetoothPurpose() {
+  func testRunnerDeclaresBluetoothPurpose() throws {
     let purpose = Bundle.main.object(
       forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription"
     ) as? String
 
     XCTAssertNotNil(purpose)
     XCTAssertFalse(purpose?.isEmpty ?? true)
+    var localizedPurposes = Set<String>()
+    for language in MenuBarLanguage.allCases {
+      let url = try XCTUnwrap(Bundle.main.resourceURL)
+        .appendingPathComponent("\(language.rawValue).lproj/InfoPlist.strings")
+      let contents = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil)
+      let strings = try XCTUnwrap(contents as? [String: String])
+      let localized = try XCTUnwrap(strings["NSBluetoothAlwaysUsageDescription"])
+      XCTAssertTrue(localized.contains(language == .simplifiedChinese ? "蓝牙" : "Bluetooth"))
+      XCTAssertTrue(localized.contains("OpenGlucose"))
+      XCTAssertTrue(localizedPurposes.insert(localized).inserted)
+    }
   }
 
 }

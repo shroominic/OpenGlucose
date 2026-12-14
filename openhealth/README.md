@@ -19,6 +19,21 @@ Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
 chart limit does not delete older history.
 
+## Choose a language
+
+Open **Settings → Language** and choose **English**, **简体中文**, **Español**,
+**Deutsch** or **Français**. To follow your device again, select the first
+option. The app uses the first supported language in your device list and
+falls back to English. Your choice stays on this device.
+
+The app, Android notifications, iOS Live Activities and Mac menu-bar panel
+use the same language. The operating system chooses the language for system
+permission prompts and standard Mac menus.
+
+| Español · Registro | Deutsch · Jetzt | Français · Tendances |
+| --- | --- | --- |
+| ![Spanish log with sample events](../docs/images/glance-es.png) | ![German chart with sample readings](../docs/images/glance-de.png) | ![French trends with sample readings](../docs/images/glance-fr.png) |
+
 ## Dashboard
 
 Choose **Explore sample data** to try the dashboard without a sensor.

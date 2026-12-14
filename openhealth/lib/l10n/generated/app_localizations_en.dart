@@ -115,7 +115,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageSystemDescription =>
-      'Uses Simplified Chinese on Chinese devices and English on other devices.';
+      'Uses the first supported device language. Defaults to English.';
+
+  @override
+  String get languageSpanish => 'Spanish';
+
+  @override
+  String get languageGerman => 'German';
+
+  @override
+  String get languageFrench => 'French';
 
   @override
   String get languageEnglish => 'English';
@@ -264,7 +273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'History stays on this device. Optional Apple Health or AI features share data only when you enable them.';
+      'History stays on this device. Optional integrations and AI features share data only with your permission.';
 
   @override
   String get openSourceTitle => 'Open source & hackable';
@@ -464,6 +473,147 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get glucoseUnavailable => 'Glucose unavailable';
+
+  @override
+  String get warmupWaitingUnit => 'waiting for first reading';
+
+  @override
+  String get scanFailed =>
+      'Sensor scan could not be completed. Check Bluetooth and try again.';
+
+  @override
+  String get sensorConnectionFailed =>
+      'The sensor could not be connected. Check Bluetooth, keep the phone close, and try again.';
+
+  @override
+  String get sensorRefreshFailed =>
+      'Could not refresh sensor data. Keep the phone close and try again.';
+
+  @override
+  String get sensorSyncFailed =>
+      'Could not update sensor data. Keep the phone close and try again.';
+
+  @override
+  String get sensorHistoryRefreshFailed =>
+      'Could not update sensor history. Keep the phone close and try again.';
+
+  @override
+  String get sensorDetailsFailed => 'Could not load sensor details. Try again.';
+
+  @override
+  String get sensorMoveCheckFailed =>
+      'The sensor move could not be checked safely. Review Bluetooth settings before trying again.';
+
+  @override
+  String get sensorMoveStopped =>
+      'The sensor move stopped. Do not retry until you review Bluetooth settings.';
+
+  @override
+  String get sessionCleanupFailed =>
+      'The sensor disconnected, but the app could not finish local cleanup. Review Settings before trying again.';
+
+  @override
+  String get localHistoryFailed =>
+      'Could not update local sensor history. Try again.';
+
+  @override
+  String get clearSelectionFailed =>
+      'The selected sensor could not be cleared safely. Try again.';
+
+  @override
+  String get clearSensorMoveFailed =>
+      'Could not clear the sensor move state. Review Settings and try again.';
+
+  @override
+  String get lockPrivacyFailed =>
+      'Could not update lock-screen privacy. Sensitive values remain hidden.';
+
+  @override
+  String get lockDisplayFailed =>
+      'Could not update the lock-screen display. Sensitive values remain hidden.';
+
+  @override
+  String get saveSelectionFailed =>
+      'Could not save this sensor on the phone. Keep the app open and try again.';
+
+  @override
+  String get saveSensorHistoryFailed =>
+      'Could not save the latest sensor data on this phone. It will be retried.';
+
+  @override
+  String get clearLockStateFailed =>
+      'Could not clear the private lock-screen state. Try again from Settings.';
+
+  @override
+  String get appActionFailed =>
+      'The app could not complete this action. Try again.';
+
+  @override
+  String get moveAndroidOnly => 'Moving a sensor is available only on Android.';
+
+  @override
+  String get moveConnectFirst =>
+      'Connect this phone to the sensor before moving it.';
+
+  @override
+  String get moveUnauthenticated =>
+      'The sensor connection is not authenticated.';
+
+  @override
+  String get moveNoLocalBond =>
+      'This phone does not own the active sensor bond.';
+
+  @override
+  String get moveBondUnconfirmed =>
+      'Android could not confirm the sensor bond.';
+
+  @override
+  String get moveUnsupported =>
+      'This sensor does not advertise a safe phone-transfer procedure.';
+
+  @override
+  String get moveCodeRequired =>
+      'This sensor requires an authorization code that the app does not have.';
+
+  @override
+  String get moveFeatureChanged =>
+      'The sensor transfer capability changed. Reopen Settings and try again.';
+
+  @override
+  String get moveSaveFailed =>
+      'The app could not save the transfer state safely. Do not retry.';
+
+  @override
+  String get moveUnknownResponse =>
+      'The sensor response is unknown. Do not retry. Check Bluetooth settings.';
+
+  @override
+  String get moveRejected => 'The sensor did not accept the transfer request.';
+
+  @override
+  String get moveDisconnectUnconfirmed =>
+      'The sensor accepted the request, but disconnection was not confirmed. Do not retry.';
+
+  @override
+  String get moveOldBondRemains =>
+      'The sensor accepted the request, but Android still has the old bond. Forget the sensor in Android Bluetooth settings. Do not retry.';
+
+  @override
+  String get interruptedMoveUnknown =>
+      'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.';
+
+  @override
+  String get interruptedMoveAccepted =>
+      'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.';
+
+  @override
+  String get interruptedMoveReview =>
+      'The sensor move needs review. Do not retry until you check Android Bluetooth settings.';
+
+  @override
+  String timeframeMinutesShort(int minutes) {
+    return '${minutes}m';
+  }
 
   @override
   String get bluetoothPermissionRequired =>
@@ -805,14 +955,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storedInMacAppContainer => 'Stored in this Mac app container';
 
   @override
-  String get storedOnIphone => 'Stored on this iPhone';
+  String get storedOnDevice => 'Stored on this device';
 
   @override
   String get localDataMacDescription =>
       'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.';
 
   @override
-  String get localDataIphoneDescription =>
+  String get localDataDeviceDescription =>
       'Sensor identity and glucose history remain local and are excluded from device backups.';
 
   @override

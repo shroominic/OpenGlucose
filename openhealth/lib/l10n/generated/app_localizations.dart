@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -96,6 +99,9 @@ abstract class AppLocalizations {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('zh'),
+    Locale('es'),
+    Locale('de'),
+    Locale('fr'),
   ];
 
   /// No description provided for @appTitle.
@@ -305,8 +311,26 @@ abstract class AppLocalizations {
   /// No description provided for @languageSystemDescription.
   ///
   /// In en, this message translates to:
-  /// **'Uses Simplified Chinese on Chinese devices and English on other devices.'**
+  /// **'Uses the first supported device language. Defaults to English.'**
   String get languageSystemDescription;
+
+  /// No description provided for @languageSpanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get languageSpanish;
+
+  /// No description provided for @languageGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get languageGerman;
+
+  /// No description provided for @languageFrench.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get languageFrench;
 
   /// No description provided for @languageEnglish.
   ///
@@ -569,7 +593,7 @@ abstract class AppLocalizations {
   /// No description provided for @storedLocallyBody.
   ///
   /// In en, this message translates to:
-  /// **'History stays on this device. Optional Apple Health or AI features share data only when you enable them.'**
+  /// **'History stays on this device. Optional integrations and AI features share data only with your permission.'**
   String get storedLocallyBody;
 
   /// No description provided for @openSourceTitle.
@@ -877,6 +901,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Glucose unavailable'**
   String get glucoseUnavailable;
+
+  /// No description provided for @warmupWaitingUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting for first reading'**
+  String get warmupWaitingUnit;
+
+  /// No description provided for @scanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor scan could not be completed. Check Bluetooth and try again.'**
+  String get scanFailed;
+
+  /// No description provided for @sensorConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor could not be connected. Check Bluetooth, keep the phone close, and try again.'**
+  String get sensorConnectionFailed;
+
+  /// No description provided for @sensorRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh sensor data. Keep the phone close and try again.'**
+  String get sensorRefreshFailed;
+
+  /// No description provided for @sensorSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update sensor data. Keep the phone close and try again.'**
+  String get sensorSyncFailed;
+
+  /// No description provided for @sensorHistoryRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update sensor history. Keep the phone close and try again.'**
+  String get sensorHistoryRefreshFailed;
+
+  /// No description provided for @sensorDetailsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load sensor details. Try again.'**
+  String get sensorDetailsFailed;
+
+  /// No description provided for @sensorMoveCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move could not be checked safely. Review Bluetooth settings before trying again.'**
+  String get sensorMoveCheckFailed;
+
+  /// No description provided for @sensorMoveStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move stopped. Do not retry until you review Bluetooth settings.'**
+  String get sensorMoveStopped;
+
+  /// No description provided for @sessionCleanupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor disconnected, but the app could not finish local cleanup. Review Settings before trying again.'**
+  String get sessionCleanupFailed;
+
+  /// No description provided for @localHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update local sensor history. Try again.'**
+  String get localHistoryFailed;
+
+  /// No description provided for @clearSelectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected sensor could not be cleared safely. Try again.'**
+  String get clearSelectionFailed;
+
+  /// No description provided for @clearSensorMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the sensor move state. Review Settings and try again.'**
+  String get clearSensorMoveFailed;
+
+  /// No description provided for @lockPrivacyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update lock-screen privacy. Sensitive values remain hidden.'**
+  String get lockPrivacyFailed;
+
+  /// No description provided for @lockDisplayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the lock-screen display. Sensitive values remain hidden.'**
+  String get lockDisplayFailed;
+
+  /// No description provided for @saveSelectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this sensor on the phone. Keep the app open and try again.'**
+  String get saveSelectionFailed;
+
+  /// No description provided for @saveSensorHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the latest sensor data on this phone. It will be retried.'**
+  String get saveSensorHistoryFailed;
+
+  /// No description provided for @clearLockStateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the private lock-screen state. Try again from Settings.'**
+  String get clearLockStateFailed;
+
+  /// No description provided for @appActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not complete this action. Try again.'**
+  String get appActionFailed;
+
+  /// No description provided for @moveAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving a sensor is available only on Android.'**
+  String get moveAndroidOnly;
+
+  /// No description provided for @moveConnectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect this phone to the sensor before moving it.'**
+  String get moveConnectFirst;
+
+  /// No description provided for @moveUnauthenticated.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor connection is not authenticated.'**
+  String get moveUnauthenticated;
+
+  /// No description provided for @moveNoLocalBond.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone does not own the active sensor bond.'**
+  String get moveNoLocalBond;
+
+  /// No description provided for @moveBondUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not confirm the sensor bond.'**
+  String get moveBondUnconfirmed;
+
+  /// No description provided for @moveUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This sensor does not advertise a safe phone-transfer procedure.'**
+  String get moveUnsupported;
+
+  /// No description provided for @moveCodeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This sensor requires an authorization code that the app does not have.'**
+  String get moveCodeRequired;
+
+  /// No description provided for @moveFeatureChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor transfer capability changed. Reopen Settings and try again.'**
+  String get moveFeatureChanged;
+
+  /// No description provided for @moveSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not save the transfer state safely. Do not retry.'**
+  String get moveSaveFailed;
+
+  /// No description provided for @moveUnknownResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor response is unknown. Do not retry. Check Bluetooth settings.'**
+  String get moveUnknownResponse;
+
+  /// No description provided for @moveRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor did not accept the transfer request.'**
+  String get moveRejected;
+
+  /// No description provided for @moveDisconnectUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the request, but disconnection was not confirmed. Do not retry.'**
+  String get moveDisconnectUnconfirmed;
+
+  /// No description provided for @moveOldBondRemains.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the request, but Android still has the old bond. Forget the sensor in Android Bluetooth settings. Do not retry.'**
+  String get moveOldBondRemains;
+
+  /// No description provided for @interruptedMoveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.'**
+  String get interruptedMoveUnknown;
+
+  /// No description provided for @interruptedMoveAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.'**
+  String get interruptedMoveAccepted;
+
+  /// No description provided for @interruptedMoveReview.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move needs review. Do not retry until you check Android Bluetooth settings.'**
+  String get interruptedMoveReview;
+
+  /// No description provided for @timeframeMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String timeframeMinutesShort(int minutes);
 
   /// No description provided for @bluetoothPermissionRequired.
   ///
@@ -1418,11 +1658,11 @@ abstract class AppLocalizations {
   /// **'Stored in this Mac app container'**
   String get storedInMacAppContainer;
 
-  /// No description provided for @storedOnIphone.
+  /// No description provided for @storedOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'Stored on this iPhone'**
-  String get storedOnIphone;
+  /// **'Stored on this device'**
+  String get storedOnDevice;
 
   /// No description provided for @localDataMacDescription.
   ///
@@ -1430,11 +1670,11 @@ abstract class AppLocalizations {
   /// **'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.'**
   String get localDataMacDescription;
 
-  /// No description provided for @localDataIphoneDescription.
+  /// No description provided for @localDataDeviceDescription.
   ///
   /// In en, this message translates to:
   /// **'Sensor identity and glucose history remain local and are excluded from device backups.'**
-  String get localDataIphoneDescription;
+  String get localDataDeviceDescription;
 
   /// No description provided for @noOpenGlucoseCloud.
   ///
@@ -3877,7 +4117,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+      <String>['de', 'en', 'es', 'fr', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -3886,8 +4126,14 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
     case 'zh':
       return AppLocalizationsZh();
   }

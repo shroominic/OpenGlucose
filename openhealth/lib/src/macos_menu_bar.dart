@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 
 import 'app_language_controller.dart';
+import 'app_localizations_extension.dart';
 import 'display_preferences.dart';
 import 'live_activity_payload.dart';
 
@@ -28,8 +29,10 @@ MacosMenuBarReading? currentMacosMenuBarReading({
   );
   if (expiresAt == null) return null;
   final value = reading.displayValue(preferences);
-  var text =
-      '${preferences.formatDisplayValue(value)} ${preferences.unit.label}';
+  final number = language.localizeDecimal(
+    preferences.formatDisplayValue(value),
+  );
+  var text = '$number ${preferences.unit.label}';
   if (preferences.calibrationScale != 1 || preferences.calibrationOffset != 0) {
     final l10n = lookupAppLocalizations(language.locale);
     text = '$text · ${l10n.macosMenuBarAdjusted}';

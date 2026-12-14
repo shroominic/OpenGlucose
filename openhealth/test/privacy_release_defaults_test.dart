@@ -80,7 +80,14 @@ void main() {
       );
       expect(android, contains('validatedWarmupMinutes(payload)'));
       expect(android, contains('.setPublicVersion(publicVersion)'));
-      expect(android, contains('Open the app to view your glucose'));
+      expect(
+        android,
+        contains('.setContentText(strings.getString(R.string.live_open_app))'),
+      );
+      expect(
+        _read('android/app/src/main/res/values/live_update.xml'),
+        contains('Open the app to view your glucose'),
+      );
       expect(android, contains('.commit()'));
       expect(android, isNot(contains('.apply()')));
 
@@ -122,10 +129,15 @@ void main() {
       expect(android, contains('validatedWarmupMinutes(payload)'));
       expect(
         android,
-        contains('.setContentText(LiveUpdateText.sensorWarmingUp(language))'),
+        contains(
+          '.setContentText(strings.getString(R.string.live_sensor_warming_up))',
+        ),
       );
-      expect(android, contains('remainingMinutes >= 1'));
-      expect(android, contains('remainingMinutes <= 180'));
+      final policy = _read(
+        'android/app/src/main/java/com/aidex/aidex_flutter/LiveReadingPolicy.java',
+      );
+      expect(policy, contains('remainingMinutes >= 1'));
+      expect(policy, contains('remainingMinutes <= 180'));
       final androidBridge = _read('lib/src/android_live_update_bridge.dart');
       expect(androidBridge, contains("'setSensitiveContentEnabled'"));
       final androidActivity = _read(

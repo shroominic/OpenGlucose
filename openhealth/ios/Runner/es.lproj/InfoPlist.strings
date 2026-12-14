@@ -1,0 +1,4 @@
+"NSBluetoothAlwaysUsageDescription" = "OpenGlucose usa Bluetooth para conectarse directamente a los sensores de glucosa cercanos.";
+"NSBluetoothPeripheralUsageDescription" = "OpenGlucose usa Bluetooth para conectarse directamente a los sensores de glucosa cercanos.";
+"NSHealthShareUsageDescription" = "OpenGlucose solo lee las categorías que elijas para tu gráfico de glucosa. Puedes mostrar sueño, entrenamientos y actividad, atención plena, nutrición y nombres de alimentos, agua, cafeína, mediciones cardíacas y respiratorias, oxígeno en sangre, peso y grasa corporal.";
+"NSHealthUpdateUsageDescription" = "OpenGlucose solo guarda las lecturas del sensor en Salud de Apple si activas la exportación de glucosa.";

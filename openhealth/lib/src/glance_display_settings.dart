@@ -1,6 +1,7 @@
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
+import 'app_language_controller.dart';
 import 'app_localizations_extension.dart';
 import 'dashboard_chart_marks.dart';
 import 'display_preferences.dart';
@@ -39,14 +40,18 @@ class _DisplayEditorState extends State<_DisplayEditor> {
   late DisplayPreferences _draft = widget.initial;
   final _low = TextEditingController();
   final _high = TextEditingController();
+  AppLanguage? _fieldLanguage;
   bool _invalid = false;
   bool _saving = false;
   bool _saveFailed = false;
 
   @override
-  void initState() {
-    super.initState();
-    _fill();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final language = context.appLanguage;
+    if (_fieldLanguage == language) return;
+    _fill(previousLanguage: _fieldLanguage);
+    _fieldLanguage = language;
   }
 
   @override
@@ -59,11 +64,22 @@ class _DisplayEditorState extends State<_DisplayEditor> {
   String _limit(double mgdl) =>
       _draft.formatReferenceValue(_draft.unit.convertFromMgdl(mgdl));
 
-  void _fill() {
-    _low.text = _limit(_draft.targetLowMgdl);
-    _high.text = _limit(_draft.targetHighMgdl);
-    _invalid = false;
-    _saveFailed = false;
+  void _fill({AppLanguage? previousLanguage}) {
+    void fill(TextEditingController field, double mgdl) {
+      final limit = _limit(mgdl);
+      // A device language change must not overwrite an edit in progress.
+      if (previousLanguage == null ||
+          field.text == previousLanguage.localizeDecimal(limit)) {
+        field.text = context.localizeDecimal(limit);
+      }
+    }
+
+    fill(_low, _draft.targetLowMgdl);
+    fill(_high, _draft.targetHighMgdl);
+    if (previousLanguage == null) {
+      _invalid = false;
+      _saveFailed = false;
+    }
   }
 
   // A formatted value is lossy. Switching units, changing the chart or
@@ -219,7 +235,7 @@ class _DisplayEditorState extends State<_DisplayEditor> {
                     child: Text(
                       range == null
                           ? '—'
-                          : '${range.targetLabel} ${range.unit.label}',
+                          : '${context.localizeDecimal(range.targetLabel)} ${range.unit.label}',
                       style: theme.textTheme.labelLarge?.copyWith(color: muted),
                     ),
                   ),
