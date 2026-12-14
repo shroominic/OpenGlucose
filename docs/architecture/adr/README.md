@@ -12,6 +12,7 @@ enforcement detail is already implemented.
 | [0004](0004-app-localization.md)        | Accepted | Use a user-controlled English/Simplified Chinese language policy across app and live UI |
 | [0005](0005-health-chart.md)            | Proposed | Keep Apple Health and Health Connect records in memory for the foreground chart         |
 | [0006](0006-sensor-registry.md)         | Proposed | Share BLE discovery and isolate sensor profiles, commands and stored sessions by driver |
+| [0007](0007-source-aware-import-identity.md) | Proposed | Reconcile source records and deletions locally while preserving older entries |
 
 ## Adding an ADR
 

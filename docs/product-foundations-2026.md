@@ -106,12 +106,11 @@ and [proposed ADR 0005](architecture/adr/0005-health-chart.md).
 
 ### Future persistent import
 
-Before storing imported data, define how to identify each source record,
-represent its time and origin, process edits and deletions and enforce
-uniqueness. Review any additional fields with the privacy owner before
-collecting them. The current methods named `upsert` are append-only and
-would duplicate repeated imports. Any future glucose import must exclude
-the app's own exports.
+The local repository now supports optional source identity, revisions and
+deletions for activity, sleep and heart rate. See [proposed ADR 0007](architecture/adr/0007-source-aware-import-identity.md).
+Chart readers do not write to this store. Before enabling persistent imports,
+review additional fields with the privacy owner, handle source overlap and
+exclude glucose records exported by the app.
 
 Keep imported raw samples separate and define source priority for each type
 to avoid double counting overlapping Apple Watch, Whoop, Oura and iPhone

@@ -14,6 +14,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Added
 
+- The local repository can reconcile repeated activity, sleep and heart-rate
+  records by source. Existing rows stay intact. The chart still keeps Apple
+  Health and Health Connect records in memory only.
+
 - Register Bluetooth sensor drivers through one scanner. The app routes each
   connection and its saved history by driver. Only AiDEX/LinX is enabled.
   New drivers can specify a sensor profile, lifetime, warm-up and cadence.
