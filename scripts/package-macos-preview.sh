@@ -212,7 +212,10 @@ cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS.md"
 mkdir "$stage/images"
-cp "$repo_root/docs/images/macos-welcome.png" "$stage/images/"
+guide_images='images/macos-welcome.png images/glance-ai-session.png'
+for image in $guide_images; do
+  cp "$repo_root/docs/$image" "$stage/images/"
+done
 cat >"$stage/BUILD-INFO.txt" <<EOF
 OpenGlucose for macOS
 App version: $version_record
@@ -245,7 +248,7 @@ diskutil info -plist "$mount_point" >"$temporary_root/mounted.plist"
   die 'Mac disk image must mount read-only'
 [ "$(readlink "$mount_point/Applications")" = /Applications ] ||
   die 'Mac disk image must include the Applications shortcut'
-for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS.md BUILD-INFO.txt images/macos-welcome.png; do
+for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS.md BUILD-INFO.txt $guide_images; do
   cmp "$stage/$name" "$mount_point/$name" || die "Mac disk image changed $name"
 done
 mounted_app="$mount_point/OpenGlucose.app"

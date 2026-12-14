@@ -165,6 +165,13 @@ assert(
   "verify the app from the read-only mounted disk image"
 )
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
+guide = File.read(File.join(root, "docs/macos-preview.md"))
+images = guide.scan(/!\[[^\]]*\]\((images\/[^)]+)\)/).flatten
+assert(
+  images.sort == packager[/^guide_images='([^']+)'$/, 1].to_s.split.sort &&
+    images.all? { |image| File.file?(File.join(root, "docs", image)) },
+  "the offline Mac guide must include every referenced screenshot"
+)
 
 assert(
   release_entitlements.scan(%r{<key>([^<]*)</key>}).flatten.sort == required_entitlements.sort &&
