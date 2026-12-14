@@ -313,6 +313,7 @@ void main() {
     final permission = reader.requesting = Completer<bool>();
     final request = chart.setEnabled(_sleep, enabled: true);
     await chart.setEnabled(_sleep, enabled: false);
+    expect(reader.cancelled, [_sleep]);
     permission.complete(true);
     await request;
     expect(chart.enabled(_sleep), isFalse);
@@ -350,6 +351,7 @@ void main() {
           await attempt;
           expect(chart.busy, isFalse);
           expect(chart.status(_sleep), HealthChartStatus.authorizationTimeout);
+          expect(reader.cancelled, [_sleep]);
           expect(chart.enabled(_sleep), isFalse);
           final next = reader.requesting = Completer<bool>();
           final retry = chart.setEnabled(_sleep, enabled: true);
@@ -381,6 +383,7 @@ void main() {
       final pending = reader.requesting = Completer<bool>();
       final attempt = chart.setEnabled(_sleep, enabled: true);
       chart.setSampleMode(sample: true);
+      expect(reader.cancelled, [_sleep]);
       chart.setSampleMode(sample: false);
       pending.complete(true);
       await attempt;
@@ -397,6 +400,7 @@ void main() {
     final pending = reader.requesting = Completer<bool>();
     final attempt = chart.setEnabled(_sleep, enabled: true);
     chart.dispose();
+    expect(reader.cancelled, [_sleep]);
     pending.complete(true);
     await attempt;
     expect(reader.reads, isEmpty);
@@ -656,6 +660,7 @@ void main() {
       final response = reader.requesting = Completer<bool>();
       final on = chart.setEnabled(_sleep, enabled: true);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      expect(reader.cancelled, isEmpty);
       response.complete(true);
       await on;
       expect(reader.reads, isEmpty);

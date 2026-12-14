@@ -94,6 +94,16 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
     category.clear();
   }
 
+  void _abandonAuthorization(_Category category) {
+    // An ordinary pause may be the system sheet itself. Only an explicit
+    // withdrawal, preview or teardown may cancel permission preflight.
+    if (category.status != HealthChartStatus.authorizing) return;
+    ++category.change;
+    category.changing = false;
+    category.status = HealthChartStatus.off;
+    unawaited(_cancel(category.kind));
+  }
+
   Future<bool> openSettings() async {
     if (!_active || source != DataSource.healthConnect) return false;
     try {
@@ -125,12 +135,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
     if (sample) {
       // A platform sheet can outlive the preview. Its reply must never
       // enable a category, even if the user has already left the preview.
-      for (final category in _categories.values) {
-        if (category.status != HealthChartStatus.authorizing) continue;
-        ++category.change;
-        category.changing = false;
-        category.status = HealthChartStatus.off;
-      }
+      _categories.values.forEach(_abandonAuthorization);
     }
     _updateActivity();
   }
@@ -170,6 +175,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
     if (!_initialized || !readsAllowed) return;
     final category = _categories[kind]!;
     if (enabled && (!_active || category.enabled || category.changing)) return;
+    if (!enabled) _abandonAuthorization(category);
     final change = ++category.change;
     category.changing = true;
     if (!enabled) {
@@ -210,6 +216,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
       _updateTimer();
     } catch (error) {
       if (!_disposed && category.change == change) {
+        if (error is TimeoutException) unawaited(_cancel(kind));
         category.status = switch (error) {
           TimeoutException() ||
           PlatformException(
@@ -311,6 +318,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
     _invalidateEvents();
     if (_initialized) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _categories.values.forEach(_abandonAuthorization);
     _categories.values.forEach(_clear);
     super.dispose();
   }

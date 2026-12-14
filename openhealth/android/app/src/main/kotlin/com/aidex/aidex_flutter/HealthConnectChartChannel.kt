@@ -56,6 +56,7 @@ internal class HealthConnectChartChannel(
             ?: return reply.failure("invalid_request")
         if (call.method == "cancel") {
             if (args.size != 1) return reply.failure("invalid_request")
+            authorization.abandon(kind)
             reads.cancel(kind)
             return reply.success(true)
         }
@@ -69,7 +70,7 @@ internal class HealthConnectChartChannel(
         // Reserve the request before the first suspension. The deadline covers
         // both permission preflight and the external permission activity.
         val attempt = if (query == null) {
-            authorization.begin { error ->
+            authorization.begin(kind) { error ->
                 if (error == null) reply.success(true) else reply.failure(error)
             } ?: return reply.failure("busy")
         } else null
@@ -182,9 +183,9 @@ internal class ChartAuthorization(
 ) {
     private var pending: Attempt? = null
 
-    fun begin(reply: (String?) -> Unit): Attempt? {
+    fun begin(kind: ChartKind, reply: (String?) -> Unit): Attempt? {
         if (pending != null) return null
-        val attempt = Attempt(reply)
+        val attempt = Attempt(kind, reply)
         pending = attempt
         attempt.watchdog = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             waitForDeadline()
@@ -193,11 +194,15 @@ internal class ChartAuthorization(
         return attempt
     }
 
+    fun abandon(kind: ChartKind) {
+        pending?.takeIf { it.kind == kind }?.finish("inactive")
+    }
+
     fun close() {
         pending?.finish("inactive")
     }
 
-    inner class Attempt(private val reply: (String?) -> Unit) {
+    inner class Attempt(val kind: ChartKind, private val reply: (String?) -> Unit) {
         // A process recreation must not reuse an ActivityResultRegistry key.
         val key = "health-chart-${UUID.randomUUID()}"
         var watchdog: Job? = null
