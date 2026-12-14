@@ -36,10 +36,10 @@ class IosExportShare {
         },
       },
     );
-    if (result == null) {
+    if (result != 'completed' && result != 'dismissed') {
       throw PlatformException(
         code: 'export_share_failed',
-        message: 'The iOS export share request returned no result.',
+        message: 'The iOS export share request returned an invalid result.',
       );
     }
   }
