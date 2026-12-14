@@ -1112,6 +1112,12 @@ abstract class AppLocalizations {
   /// **'last {time}'**
   String lastAt(String time);
 
+  /// No description provided for @sensorHistoryRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.'**
+  String get sensorHistoryRecovery;
+
   /// No description provided for @failedToStart.
   ///
   /// In en, this message translates to:

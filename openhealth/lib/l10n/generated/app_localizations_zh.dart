@@ -552,6 +552,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get sensorHistoryRecovery =>
+      '为保护已保存的传感器历史记录，OpenGlucose 已停止启动。请勿卸载应用或清除数据。请重试。如果仍显示此消息，请联系支持团队，无需分享读数。';
+
+  @override
   String failedToStart(String error) {
     return '启动失败：$error';
   }

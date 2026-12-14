@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/health_state_store_io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +13,7 @@ const _storageDirectory = 'OpenGlucose/RestrictedHealthState';
 const _historyDirectory = '$_storageDirectory/HistoryBlobs';
 const _historyBlobExtension = '.blob';
 const _lastSensorKey = 'openHealth.lastSensor';
+const _archiveKey = 'openHealth.sensorArchive';
 const _bondTransferKey = 'openHealth.bondTransfer.serial:SENSOR-1';
 const _healthExportLastSyncedKey = 'openHealth.healthExport.lastSyncedMs';
 const _healthExportWatermarkKey = 'openHealth.healthExport.watermarkMs';
@@ -588,7 +590,10 @@ void main() {
         requiresBackupExclusion: false,
       );
 
-      await expectLater(store.initialize(), throwsStateError);
+      await expectLater(
+        store.initialize(),
+        throwsA(isA<SensorHistoryRecoveryRequired>()),
+      );
 
       expect(await legacyBlob.readAsString(), 'legacy-history');
       expect(await migratedBlob.readAsString(), 'different-migrated-history');
@@ -632,12 +637,12 @@ void main() {
   });
 
   test(
-    'prefers a committed blob when schema-one migration was interrupted',
+    'resumes when schema-one metadata matches an already committed blob',
     () async {
       final directory = await _temporaryDirectory('interrupted-migration');
       const key = 'openHealth.history.sensor-migrating';
       await _stateFile(directory).writeAsString(
-        _encodedEnvelope(<String, String>{key: 'stale-embedded-history'}),
+        _encodedEnvelope(<String, String>{key: 'committed-blob-history'}),
       );
       await _historyBlob(
         directory,
@@ -652,6 +657,160 @@ void main() {
         await _historyBlob(directory, key).readAsString(),
         'committed-blob-history',
       );
+    },
+  );
+
+  for (final schema in [0, 1]) {
+    test(
+      'preserves conflicting embedded history from schema $schema',
+      () async {
+        final directory = await _temporaryDirectory('embedded-conflict');
+        const key = 'openHealth.history.archive.archived';
+        const otherKey = 'openHealth.history.active';
+        const entries = {otherKey: 'pending-history', key: 'embedded-history'};
+        final original = schema == 0
+            ? jsonEncode(entries)
+            : _encodedEnvelope(entries);
+        await _stateFile(directory).writeAsString(original);
+        final blob = _historyBlob(directory, key);
+        await blob.writeAsString('other-history');
+        for (var attempt = 0; attempt < 2; attempt++) {
+          await expectLater(
+            _initializeEmptyStore(directory),
+            throwsA(isA<SensorHistoryRecoveryRequired>()),
+          );
+          expect(await _stateFile(directory).readAsString(), original);
+          expect(await blob.readAsString(), 'other-history');
+          expect(_historyBlob(directory, otherKey).existsSync(), isFalse);
+        }
+      },
+    );
+  }
+
+  for (final key in [
+    _lastSensorKey,
+    _archiveKey,
+    'openHealth.history.active',
+    'openHealth.history.archive.archived',
+  ]) {
+    test('keeps both copies of conflicting $key on upgrade', () async {
+      final directory = await _temporaryDirectory('preference-conflict');
+      const otherKey = 'openHealth.history.another';
+      final isHistory = key.startsWith('openHealth.history.');
+      final original = _encodedEnvelope({
+        if (!isHistory) key: 'current',
+      }, schemaVersion: 3);
+      await _stateFile(directory).writeAsString(original);
+      if (isHistory) {
+        await _historyBlob(directory, key).writeAsString('current');
+      }
+      SharedPreferences.setMockInitialValues({
+        key: 'different',
+        otherKey: 'another',
+        _healthExportWatermarkKey: 42,
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final store = FileHealthStateStore(
+        legacyPreferences: preferences,
+        directoryProvider: () async => directory,
+        requiresBackupExclusion: false,
+      );
+      await expectLater(
+        store.initialize(),
+        throwsA(isA<SensorHistoryRecoveryRequired>()),
+      );
+      expect(preferences.getString(key), 'different');
+      expect(preferences.getString(otherKey), 'another');
+      expect(preferences.getInt(_healthExportWatermarkKey), 42);
+      expect(await _stateFile(directory).readAsString(), original);
+      expect(_historyBlob(directory, otherKey).existsSync(), isFalse);
+      if (isHistory) {
+        expect(await _historyBlob(directory, key).readAsString(), 'current');
+      }
+      // Simulate recovery outside the app, then retry on the same instance.
+      await preferences.setString(key, 'current');
+      await store.initialize();
+      expect(store.getString(key), 'current');
+      expect(store.getString(otherKey), 'another');
+      expect(preferences.getKeys(), isEmpty);
+    });
+  }
+
+  test('a preference conflict leaves schema-two filenames untouched', () async {
+    final directory = await _temporaryDirectory('schema-two-conflict');
+    const key = 'openHealth.history.archive.past';
+    const otherKey = 'openHealth.history.archive.another';
+    final original = _encodedEnvelope({}, schemaVersion: 2);
+    await _stateFile(directory).writeAsString(original);
+    await _legacyHistoryBlob(directory, key).writeAsString('original');
+    await _legacyHistoryBlob(directory, otherKey).writeAsString('other');
+    SharedPreferences.setMockInitialValues({key: 'different'});
+    final preferences = await SharedPreferences.getInstance();
+    final store = FileHealthStateStore(
+      legacyPreferences: preferences,
+      directoryProvider: () async => directory,
+      requiresBackupExclusion: false,
+    );
+    await expectLater(
+      store.initialize(),
+      throwsA(isA<SensorHistoryRecoveryRequired>()),
+    );
+    expect(await _stateFile(directory).readAsString(), original);
+    expect(await _legacyHistoryBlob(directory, key).readAsString(), 'original');
+    expect(
+      await _legacyHistoryBlob(directory, otherKey).readAsString(),
+      'other',
+    );
+    expect(_historyBlob(directory, key).existsSync(), isFalse);
+    expect(_historyBlob(directory, otherKey).existsSync(), isFalse);
+    expect(preferences.getString(key), 'different');
+  });
+
+  test('never guesses between preferences and embedded history', () async {
+    final directory = await _temporaryDirectory('mixed-conflict');
+    const key = 'openHealth.history.active';
+    final original = _encodedEnvelope({key: 'embedded'});
+    await _stateFile(directory).writeAsString(original);
+    SharedPreferences.setMockInitialValues({key: 'preference'});
+    final preferences = await SharedPreferences.getInstance();
+    final store = FileHealthStateStore(
+      legacyPreferences: preferences,
+      directoryProvider: () async => directory,
+      requiresBackupExclusion: false,
+    );
+    await expectLater(
+      store.initialize(),
+      throwsA(isA<SensorHistoryRecoveryRequired>()),
+    );
+    expect(await _stateFile(directory).readAsString(), original);
+    expect(_historyBlob(directory, key).existsSync(), isFalse);
+    expect(preferences.getString(key), 'preference');
+  });
+
+  test(
+    'sensor checks preserve existing export and transfer precedence',
+    () async {
+      final directory = await _temporaryDirectory('unchanged-precedence');
+      final original = _encodedEnvelope({
+        _healthExportWatermarkKey: '100',
+        _bondTransferKey: 'current',
+      }, schemaVersion: 3);
+      await _stateFile(directory).writeAsString(original);
+      SharedPreferences.setMockInitialValues({
+        _healthExportWatermarkKey: 50,
+        _bondTransferKey: 'old',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final store = FileHealthStateStore(
+        legacyPreferences: preferences,
+        directoryProvider: () async => directory,
+        requiresBackupExclusion: false,
+      );
+      await store.initialize();
+      expect(store.getString(_healthExportWatermarkKey), '100');
+      expect(store.getString(_bondTransferKey), 'current');
+      expect(await _stateFile(directory).readAsString(), original);
+      expect(preferences.getKeys(), isEmpty);
     },
   );
 

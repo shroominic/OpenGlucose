@@ -31,6 +31,7 @@ class GlanceDashboard extends StatefulWidget {
     this.scan,
     this.onSettings,
     this.onRefresh,
+    this.loadTrendReadings,
     this.feedback,
     this.messages,
     this.onDemo,
@@ -38,6 +39,10 @@ class GlanceDashboard extends StatefulWidget {
 
   final DisplayPreferences preferences;
   final List<CgmReading> readings;
+
+  /// Only load earlier sensors when Trends is open. The current reading
+  /// and the Now chart must always belong to the selected sensor.
+  final List<CgmReading> Function()? loadTrendReadings;
   final CgmReading? latest;
   final CgmSessionSnapshot? snapshot;
   final bool sample;
@@ -159,7 +164,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
             WarmupPhase.warming;
     final design = DesignScope.of(context);
     final canShowTrends =
-        !warmup && (widget.scan == null || widget.readings.isNotEmpty);
+        widget.loadTrendReadings != null ||
+        (!warmup && (widget.scan == null || widget.readings.isNotEmpty));
     final tab = _tab == _Tab.trends && !canShowTrends ? _Tab.now : _tab;
     final scanning = tab == _Tab.now && widget.scan != null;
     return Center(
@@ -172,7 +178,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               child: switch (tab) {
                 _Tab.now => widget.scan ?? _now(context, now, warmup, design),
                 _Tab.trends => GlanceTrends(
-                  readings: widget.readings,
+                  readings: widget.loadTrendReadings?.call() ?? widget.readings,
                   preferences: widget.preferences,
                   now: now,
                   isSampleData: widget.sample,

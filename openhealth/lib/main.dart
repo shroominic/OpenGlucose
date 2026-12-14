@@ -15,6 +15,7 @@ import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/driver_factory.dart';
 import 'package:openglucose/src/healthkit_export.dart';
+import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
@@ -64,7 +65,7 @@ Future<void> main() async {
   runApp(const _BootstrapApp());
 }
 
-Future<_BootstrapResult> _bootstrap() async {
+Future<_BootstrapResult> _bootstrap(ValueChanged<Locale> onLocale) async {
   try {
     await clearStaleArchivedSensorShareFiles();
   } catch (_) {
@@ -72,13 +73,20 @@ Future<_BootstrapResult> _bootstrap() async {
   }
   final preferences = await SharedPreferences.getInstance();
   final languageController = AppLanguageController(preferences: preferences);
+  onLocale(languageController.resolvedLocale);
   final healthStateStore = createHealthStateStore(preferences);
   final controller = CgmAppController(
     preferences: preferences,
     driver: buildDefaultDriver(),
     healthStateStore: healthStateStore,
   );
-  await controller.initialize();
+  try {
+    await controller.initialize();
+  } catch (_) {
+    controller.dispose();
+    languageController.dispose();
+    rethrow;
+  }
   final healthExport = HealthExportController(
     preferences: preferences,
     healthStateStore: healthStateStore,
@@ -135,7 +143,9 @@ class _BootstrapApp extends StatefulWidget {
 }
 
 class _BootstrapAppState extends State<_BootstrapApp> {
-  late final Future<_BootstrapResult> _future = _bootstrap();
+  Locale? _locale;
+  Future<_BootstrapResult> _start() => _bootstrap((locale) => _locale = locale);
+  late Future<_BootstrapResult> _future = _start();
 
   @override
   Widget build(BuildContext context) {
@@ -143,10 +153,14 @@ class _BootstrapAppState extends State<_BootstrapApp> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _SplashApp();
+          return const StartupSplash();
         }
         if (snapshot.hasError) {
-          return _SplashApp(error: snapshot.error);
+          return StartupSplash(
+            locale: _locale,
+            error: snapshot.error,
+            onRetry: () => setState(() => _future = _start()),
+          );
         }
         final result = snapshot.data!;
         return OpenGlucoseApp(
@@ -161,17 +175,21 @@ class _BootstrapAppState extends State<_BootstrapApp> {
   }
 }
 
-class _SplashApp extends StatelessWidget {
-  const _SplashApp({this.error});
+class StartupSplash extends StatelessWidget {
+  const StartupSplash({super.key, this.error, this.locale, this.onRetry});
 
   final Object? error;
+  final Locale? locale;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      locale: AppLanguageController.resolveDeviceLocales(
-        WidgetsBinding.instance.platformDispatcher.locales,
-      ).locale,
+      locale:
+          locale ??
+          AppLanguageController.resolveDeviceLocales(
+            WidgetsBinding.instance.platformDispatcher.locales,
+          ).locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       debugShowCheckedModeBanner: false,
@@ -179,23 +197,36 @@ class _SplashApp extends StatelessWidget {
       darkTheme: glanceTheme(Brightness.dark),
       home: Builder(
         builder: (context) => Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const _SpinningLogo(),
-                if (error != null) ...<Widget>[
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      context.l10n.failedToStart(error.runtimeType.toString()),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFB24A3B)),
+          body: SafeArea(
+            child: Center(
+              child: error == null
+                  ? const _SpinningLogo()
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.shield_outlined, size: 44),
+                          const SizedBox(height: 24),
+                          Text(
+                            error is SensorHistoryRecoveryRequired
+                                ? context.l10n.sensorHistoryRecovery
+                                : context.l10n.failedToStart(
+                                    error.runtimeType.toString(),
+                                  ),
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                          if (onRetry != null) ...[
+                            const SizedBox(height: 24),
+                            FilledButton(
+                              onPressed: onRetry,
+                              child: Text(context.l10n.tryAgain),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ],
             ),
           ),
         ),
@@ -622,6 +653,10 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
               sample: controller.isMockDriver,
               preferences: controller.displayPreferences,
               readings: history,
+              loadTrendReadings:
+                  snapshot != null && controller.hasArchivedHistory
+                  ? controller.readingsForTrends
+                  : null,
               latest: controller.dashboardReading,
               snapshot: snapshot,
               scan: snapshot == null ? _ScanView(controller: controller) : null,

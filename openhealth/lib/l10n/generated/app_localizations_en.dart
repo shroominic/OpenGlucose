@@ -611,6 +611,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sensorHistoryRecovery =>
+      'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.';
+
+  @override
   String failedToStart(String error) {
     return 'Failed to start: $error';
   }

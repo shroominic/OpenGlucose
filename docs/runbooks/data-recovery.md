@@ -5,6 +5,17 @@ full backup/restore or delete-all feature; do not promise either to users.
 
 ## Recovery
 
+For a failed 0.2.0 upgrade, keep the existing installation and app data.
+Never recommend uninstalling, clearing storage or deleting a conflicting
+file. The first Android APK (`v0.0.1+10`) used an incompatible signer.
+Defer an upgrade of that APK if its data is needed. See
+[Android release history](../releases.md).
+
+Restart once to resume an interrupted copy. If the recovery message persists,
+record the build and platform only in public reports. Keep all original
+copies for private recovery. The app stops when it cannot verify a complete
+archive. A forward fix must reconcile the copies before resuming writes.
+
 1. Preserve the original app container or user export read-only where possible.
 2. Record app/schema version, platform/OS, sensor identity needed for matching,
    time zone, and failure symptom without copying health values into tickets.

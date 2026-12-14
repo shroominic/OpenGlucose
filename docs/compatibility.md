@@ -109,8 +109,9 @@ or invalid fields use their defaults. The journal creates a separate SQLite
 file using the existing health repository schema and event codec. Sleep is
 a custom event tagged `journal.sleep` with a UTC `journal.end:` timestamp.
 Exercise uses the existing duration payload. The start is a UTC instant.
-Older builds ignore both stores. No sensor data migrates. Preserve the app
-container when reverting and roll forward to regain access to journal entries.
+Older builds ignore both stores. Neither store contains migrated sensor
+readings. Preserve the app container when reverting and roll forward to
+regain access to journal entries.
 
 ### Health records on the chart
 
@@ -179,6 +180,23 @@ On return to 0.2.0, the app uses the later of the two positions. Unreadable
 export progress disables export and preserves the file for recovery.
 
 ### Restricted sensor history
+
+An in-place update from 0.1.7 keeps the app identity, restricted directory,
+schema-three keys, selection and session-specific history files. Opening a
+valid archive requires no rewrite. The app checks each indexed history for
+readable records and at least the saved count before completing startup.
+The 14-day Trends window controls display only. Older sessions remain in
+**Settings → Sensor archive**.
+
+Before upgrading a legacy archive entry that points to a mutable sensor
+slot, the app checks all references, copies the original bytes to a
+session-specific file and verifies the copy. It switches the index only
+after all copies succeed. A retry reuses matching copies. Conflicting
+copies, malformed records or missing indexed readings stop recovery
+without replacing them with an empty archive. A newly scanned sensor
+also protects a nonempty history left without a selection by older apps
+before reusing that slot. An activation request on reconnect archives
+the saved session before removing the selection.
 
 Restricted health-state schema three changes history-blob filenames from a
 reversible base64 storage key to `history-<sha256>.blob`. Schema-zero/one

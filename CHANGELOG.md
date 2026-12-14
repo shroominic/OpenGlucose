@@ -37,6 +37,11 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- Keep saved sensor histories on upgrade, sensor replacement and reconnect
+  when a device requests activation. Check earlier archives before reuse.
+  Stop and show recovery guidance if saved copies conflict or are incomplete.
+- Include eligible readings from earlier sensors in the selected Trends
+  window, including when the new sensor is warming up.
 - Apple Health glucose export skips provisional readings, raw and calibration
   records, invalid values and future timestamps. It checks the reported
   progress before saving the last exported timestamp. A later sync retries

@@ -22,6 +22,12 @@ file is durable. Schema-three history blobs use deterministic SHA-256 filenames
 instead of reversible base64 storage keys. Startup atomically renames
 schema-two blobs, resumes mixed pre/post-rename states, and preserves both
 copies while failing closed if an unexpected conflict prevents safe migration.
+The same check applies to sensor data in preferences, embedded histories and
+the restricted directory. Legacy archive entries that share the active slot
+receive separate copies in that directory before the index changes. Startup
+validates archived readings locally. Recovery messages omit paths, readings
+and identifiers. The Trends display window does not limit data retention.
+
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
 `UserDefaults`. The upgrade purges an old raw Live Activity payload before

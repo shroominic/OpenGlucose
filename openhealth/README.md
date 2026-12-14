@@ -8,6 +8,17 @@ package name are OpenGlucose and `openglucose`.
 > This early-stage wellness/reference app is not a medical device. Do not use it
 > for diagnosis, dosing, treatment, or emergency decisions.
 
+## Upgrade without losing sensor history
+
+Update the existing installation. **Do not uninstall or clear app data**
+if an update fails. Keep the old app, especially on Android builds signed
+with a different key such as `v0.0.1+10`. See the
+[upgrade and recovery instructions](../docs/release-notes/v0.2.0.md#keep-your-sensor-history).
+
+Open **Settings → Sensor archive** to view past sessions. **Trends** includes
+eligible readings from previous sensors in the selected period. The 14-day
+chart limit does not delete older history.
+
 ## Dashboard
 
 Choose **Explore sample data** to try the dashboard without a sensor. These
