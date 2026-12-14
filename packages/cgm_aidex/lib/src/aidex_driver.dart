@@ -253,6 +253,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   final StreamController<List<int>> _measurementNotifications =
       StreamController<List<int>>.broadcast();
   final Map<int, CgmReading> _historyByMinute = <int, CgmReading>{};
+  // Last index covered by a vendor page or a consecutive live reading after it.
+  // An isolated live sample can be displayed before earlier history arrives.
+  int? _historyCoverageOffset;
   final Map<int, CgmReading> _rawHistoryByMinute = <int, CgmReading>{};
   final Map<String, BleCharacteristicRef> _characteristics =
       <String, BleCharacteristicRef>{};
@@ -265,6 +268,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   BleConnection? _connection;
   StreamSubscription<BleConnectionState>? _connectionStateSubscription;
   BleConnectionState _connectionState = BleConnectionState.disconnected;
+  Completer<List<int>>? _pendingPairSeed;
+  Completer<AidexVendorResponse>? _pendingVendorResponse;
   Uint8List? _sessionKey;
   Uint8List? _sessionIv;
   Uint8List? _rawVendorSeed;
@@ -272,6 +277,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<void>? _initializationFuture;
   Timer? _liveRefreshTimer;
   Timer? _historyResumeTimer;
+  DateTime? _lastHistorySyncWithoutProgress;
   bool _liveCatchUpQueued = false;
   bool _disconnecting = false;
   bool _discoveryRecoveryUsed = false;
@@ -404,6 +410,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   @override
   Future<void> disconnect() async {
     _disconnecting = true;
+    _interruptVendorResponse();
     _liveRefreshTimer?.cancel();
     _liveRefreshTimer = null;
     _historyResumeTimer?.cancel();
@@ -465,18 +472,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setSetupPhase(AidexSetupPhase.bond);
       var conn = _connection;
       if (conn == null) throw StateError('Disconnected during setup');
-      // F005 only informs Android's explicit bond-lifecycle recovery. Reading
-      // it on iOS is unnecessary and can trigger protected-link behavior.
-      if (conn.supportsBondLifecycle) {
+      final bondStateBeforeSetup = conn.supportsBondLifecycle
+          ? await conn.currentBondState()
+          : BleBondState.bonded;
+      _throwIfDisconnectingDuringSetup();
+      // F005 only helps diagnose a missing Android bond. Avoid probing a
+      // protected characteristic while a retained link is re-encrypting.
+      if (bondStateBeforeSetup == BleBondState.unbonded) {
         await _capturePreBondSensorPairState();
         _throwIfDisconnectingDuringSetup();
       } else {
         _sensorPairedBeforeBond = null;
       }
-      final bondStateBeforeSetup = conn.supportsBondLifecycle
-          ? await conn.currentBondState()
-          : BleBondState.bonded;
-      _throwIfDisconnectingDuringSetup();
       var debugBmsProbeEnabled = false;
       assert(() {
         debugBmsProbeEnabled = true;
@@ -1011,6 +1018,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         () => _syncHistoryInternal(includeRawHistory: false),
       );
     } catch (error, stackTrace) {
+      _handleHistoryError(error, stackTrace);
+    }
+  }
+
+  void _handleHistoryError(Object error, StackTrace stackTrace) {
+    if (_linkIsActive) {
       _handleError(error, stackTrace, context: 'syncing history');
     }
   }
@@ -1022,16 +1035,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
 
   void _scheduleLiveRefresh([Duration delay = _liveRefreshInterval]) {
     _liveRefreshTimer?.cancel();
-    if (_disconnecting) {
+    if (!_linkIsActive) {
       return;
     }
     _liveRefreshTimer = Timer(delay, () {
       _liveRefreshTimer = null;
-      if (_disconnecting) {
+      if (!_linkIsActive) {
         return;
       }
       unawaited(
         _runQueued<void>(() async {
+          // A timer already queued when disconnect began must drain quietly.
+          if (!_linkIsActive) return;
           try {
             await _refreshLiveDataInternal();
           } catch (error) {
@@ -1041,21 +1056,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             );
             _queueCatchUpSyncIfStale(reason: 'Live refresh failed');
           } finally {
-            if (!_disconnecting) {
-              _scheduleLiveRefresh();
-            }
+            _scheduleLiveRefresh();
           }
-        }),
+        }, allowWhileDisconnecting: true),
       );
     });
   }
 
   Future<void> _refreshLiveDataInternal() async {
-    if (_disconnecting ||
-        _connection == null ||
-        _connectionState != BleConnectionState.connected ||
-        _sessionKey == null ||
-        _sessionIv == null) {
+    if (!_linkIsActive || _sessionKey == null || _sessionIv == null) {
       return;
     }
 
@@ -1063,6 +1072,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       AidexVendorOpcode.getBroadcastData,
     );
     final broadcast = parseVendorBroadcastData(response.payload);
+    if (broadcast.status != 0x01 || broadcast.currentQualifier == null) {
+      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast incomplete or failed');
+      return;
+    }
     final liveMinute = broadcast.timeOffsetMinutes;
     final latestStoredOffset = _latestStoredOffset();
     if (liveMinute != null) {
@@ -1113,16 +1126,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _connectionStateSubscription?.cancel();
     _connectionStateSubscription = connection.connectionStates.listen(
       (state) {
-        _connectionState = state;
-        if (_disconnecting) {
+        if (_disconnecting || !identical(_connection, connection)) {
           return;
         }
+        _connectionState = state;
         if (state == BleConnectionState.disconnected) {
           _handleUnexpectedDisconnect();
         }
       },
       onError: (Object error, StackTrace stackTrace) {
-        _handleError(error, stackTrace, context: 'monitoring BLE connection');
+        if (identical(_connection, connection)) {
+          _handleError(error, stackTrace, context: 'monitoring BLE connection');
+        }
       },
     );
   }
@@ -1134,15 +1149,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final existingFailure = _snapshot.stage == CgmSyncStage.error
         ? BleFailure.fromMetadata(_snapshot.metadata)
         : null;
-    final failure =
-        existingFailure ??
-        BleFailure(
-          kind: BleFailureKind.deviceDisconnected,
-          operation: BleOperation.connect,
-          diagnosticCode: 'aidex.connection.disconnected',
-        );
+    final failure = existingFailure ?? _linkLostFailure;
     _connection = null;
     _connectionState = BleConnectionState.disconnected;
+    _interruptVendorResponse();
     _liveRefreshTimer?.cancel();
     _liveRefreshTimer = null;
     _historyResumeTimer?.cancel();
@@ -1153,6 +1163,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _snapshot.copyWith(
         stage: CgmSyncStage.disconnected,
         statusText: 'Connection lost',
+        historySync: _snapshot.historySync.copyWith(inProgress: false),
         metadata: <String, String>{
           ..._snapshot.metadata,
           ...failure.toMetadata(),
@@ -1202,10 +1213,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
 
     if (canMergeIntoHistory) {
       _historyByMinute[minute] = resolved;
+      final coverage = _historyCoverageOffset;
+      if (coverage != null && minute == coverage + 1) {
+        _extendHistoryCoverage(minute);
+      }
       final history = _sortedHistory(_historyByMinute);
       _setSnapshot(
         _snapshot.copyWith(
-          latestReading: history.isEmpty ? resolved : history.last,
+          latestReading: _latestIncludingLive(history.last),
           history: history,
           historySync: _snapshot.historySync.copyWith(
             storedCount: _historyByMinute.length,
@@ -1221,7 +1236,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return;
     }
 
-    _setSnapshot(_snapshot.copyWith(latestReading: resolved));
+    _setSnapshot(
+      _snapshot.copyWith(latestReading: _latestIncludingLive(resolved)),
+    );
     _reconcileSessionStartToElapsedClock(source: 'live');
 
     if (scheduleCatchUp &&
@@ -1328,6 +1345,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final stream = conn.notifications(ref);
     _notificationSubscriptions[uuid] = stream.listen(
       (bytes) {
+        if (_disconnecting || !identical(_connection, conn)) {
+          return;
+        }
         _rawHex[uuid] = hexOf(bytes);
         if (!sink.isClosed) {
           sink.add(bytes);
@@ -1339,7 +1359,13 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         }
       },
       onError: (Object error, StackTrace stackTrace) {
-        _handleError(error, stackTrace, context: 'receiving BLE notifications');
+        if (identical(_connection, conn)) {
+          _handleError(
+            error,
+            stackTrace,
+            context: 'receiving BLE notifications',
+          );
+        }
       },
     );
     await conn.setNotify(ref, true);
@@ -1386,11 +1412,24 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final crypto = deriveAidexCrypto(serial);
     _sessionIv = crypto.iv;
-    final seedFuture = _f001Notifications.stream.first.timeout(
-      _timings.vendorPairTimeout,
-    );
-    await _write(_characteristic(AidexUuids.f001), crypto.secret);
-    _rawVendorSeed = Uint8List.fromList(await seedFuture);
+    // Subscribe before the write so a fast response cannot be missed. A
+    // rejected write or link loss must release this listener and its timer.
+    final seed = Completer<List<int>>();
+    _pendingPairSeed = seed;
+    seed.future.ignore(); // The write may still be pending on disconnect.
+    final subscription = _f001Notifications.stream.listen((bytes) {
+      if (!seed.isCompleted) seed.complete(bytes);
+    });
+    try {
+      await _write(_characteristic(AidexUuids.f001), crypto.secret);
+      _rawVendorSeed = Uint8List.fromList(
+        await seed.future.timeout(_timings.vendorPairTimeout),
+      );
+    } finally {
+      _pendingPairSeed = null;
+      await subscription.cancel();
+    }
+    _throwIfDisconnectingDuringSetup();
     final pairResponse = await _read(_characteristic(AidexUuids.f002));
     final pairResult = processVendorPairResponse(
       Uint8List.fromList(pairResponse),
@@ -1886,6 +1925,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required bool includeRawHistory,
     int? requestedStartOffset,
   }) async {
+    if (!_linkIsActive) {
+      throw _linkLostFailure;
+    }
     _historyResumeTimer?.cancel();
     _historyResumeTimer = null;
     final warmupRemaining = _warmupRemaining;
@@ -1903,6 +1945,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return;
     }
     final shouldPreserveReadyStage = _snapshot.stage == CgmSyncStage.ready;
+    _lastHistorySyncWithoutProgress = null;
     _setSnapshot(
       _snapshot.copyWith(
         stage: shouldPreserveReadyStage
@@ -1938,14 +1981,40 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (range == null || range.status != 0x01) {
       throw StateError('Could not parse Aidex history range.');
     }
+    // Restored caches can contain holes between valid vendor or live samples.
+    // Only the contiguous prefix of the actual available range is known.
+    if (_historyCoverageOffset == null &&
+        range.count > 0 &&
+        _historyByMinute.containsKey(range.lowIndex)) {
+      _extendHistoryCoverage(range.lowIndex);
+    }
+    final previousOffset = _latestStoredOffset();
+    final previousCoverage = _historyCoverageOffset;
+    final hasUncoveredLive =
+        previousOffset != null &&
+        (previousCoverage == null || previousOffset > previousCoverage);
+    // A stored minute can be ahead of an unread gap or behind a page of
+    // unusable samples. Resume routine requests from actual covered history.
+    final useCoveredOffset =
+        previousOffset != previousCoverage &&
+        (requestedStartOffset == null ||
+            (previousOffset != null &&
+                requestedStartOffset == previousOffset + 1));
     final plan = planVendorHistorySync(
       range: range,
-      storedCount: _historyByMinute.length,
-      latestStoredOffset: _latestStoredOffset(),
-      requestedStartOffset: requestedStartOffset,
+      storedCount: hasUncoveredLive
+          ? _historyByMinute.keys
+                .where((minute) => minute <= (previousCoverage ?? -1))
+                .length
+          : _historyByMinute.length,
+      latestStoredOffset: previousCoverage,
+      requestedStartOffset: useCoveredOffset
+          ? (previousCoverage == null ? range.lowIndex : previousCoverage + 1)
+          : requestedStartOffset,
     );
     if (plan.shouldResetCache) {
       _historyByMinute.clear();
+      _historyCoverageOffset = null;
     }
     _setSnapshot(
       _snapshot.copyWith(
@@ -1995,13 +2064,22 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         }
         _mergeHistory(_historyByMinute, page.records);
         final partialHistory = _sortedHistory(_historyByMinute);
-        final partialLatest = partialHistory.isEmpty
-            ? null
-            : partialHistory.last;
         nextIndex = _nextHistoryPageIndex(page, fallbackIndex: nextIndex);
+        final firstUncovered = math.max(
+          range.lowIndex,
+          (_historyCoverageOffset ?? -1) + 1,
+        );
+        final lastReturned = page.indexEcho + page.rawPairs.length - 1;
+        if (page.indexEcho <= firstUncovered &&
+            lastReturned >= firstUncovered) {
+          _extendHistoryCoverage(math.min(lastReturned, plan.targetIndex));
+        }
+        final partialLatest = partialHistory.lastOrNull;
         _setSnapshot(
           _snapshot.copyWith(
-            latestReading: partialLatest,
+            latestReading: plan.shouldResetCache
+                ? partialLatest
+                : _latestIncludingLive(partialLatest),
             history: partialHistory,
             historySync: _snapshot.historySync.copyWith(
               inProgress: true,
@@ -2021,9 +2099,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         requestedStartOffset: requestedStartOffset,
       );
     }
-    final latest = _historyByMinute.isEmpty
-        ? null
-        : _historyByMinute[_historyByMinute.keys.reduce(math.max)];
+    final latestOffset = _latestStoredOffset();
+    final latest = plan.shouldResetCache
+        ? _historyByMinute[latestOffset]
+        : _latestIncludingLive(_historyByMinute[latestOffset]);
+    final completedAt = _clock();
+    if (latestOffset == previousOffset &&
+        _historyCoverageOffset == previousCoverage) {
+      _lastHistorySyncWithoutProgress = completedAt;
+    }
     _setSnapshot(
       _snapshot.copyWith(
         stage: CgmSyncStage.ready,
@@ -2036,8 +2120,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           inProgress: false,
           storedCount: _historyByMinute.length,
           totalAvailable: plan.totalAvailable,
-          latestStoredOffset: _latestStoredOffset(),
-          lastSyncAt: _clock(),
+          latestStoredOffset: latestOffset,
+          lastSyncAt: completedAt,
         ),
         metadata: <String, String>{
           ..._snapshot.metadata,
@@ -2065,6 +2149,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       try {
         return await _sendVendorCommand(opcode, payload: payload);
       } on TimeoutException catch (error, stackTrace) {
+        if (!_linkIsActive) {
+          throw _linkLostFailure;
+        }
         lastError = error;
         lastStackTrace = stackTrace;
         final isLastAttempt = attempt >= maxAttempts;
@@ -2097,7 +2184,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       requestedStartOffset ?? range.lowIndex,
       range.lowIndex,
     );
-    final targetIndex = range.lowIndex + math.max(0, range.count - 1);
+    final targetIndex = range.lowIndex + range.count - 1;
     var nextIndex = startIndex;
     while (nextIndex <= targetIndex) {
       final pageResponse = await _sendVendorCommand(
@@ -2366,6 +2453,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     AidexVendorOpcode opcode, {
     Uint8List? payload,
   }) async {
+    final connection = _requireConnection;
     final sessionKey = _sessionKey;
     final sessionIv = _sessionIv;
     if (sessionKey == null || sessionIv == null) {
@@ -2373,6 +2461,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final commandPayload = payload ?? Uint8List(0);
     final completer = Completer<AidexVendorResponse>();
+    _pendingVendorResponse = completer;
+    // A disconnect or timeout can arrive while the native write is settling.
+    // Observe early errors here and still propagate them to the caller below.
+    completer.future.ignore();
     late final StreamSubscription<List<int>> subscription;
     Timer? timeout;
     _emitLog(
@@ -2422,31 +2514,56 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         );
       }
     });
-    await _write(
-      _characteristic(AidexUuids.f002),
-      buildVendorCommand(
-        opcode,
-        sessionKey,
-        sessionIv,
-        payload: commandPayload,
-      ),
-      withoutResponse: true,
-    );
-
     try {
+      await _write(
+        _characteristic(AidexUuids.f002),
+        buildVendorCommand(
+          opcode,
+          sessionKey,
+          sessionIv,
+          payload: commandPayload,
+        ),
+        withoutResponse: true,
+      );
       final response = await completer.future;
       await Future<void>.delayed(_timings.gattGap);
+      if (_disconnecting || !identical(_connection, connection)) {
+        throw _linkLostFailure;
+      }
       return response;
     } finally {
+      _pendingVendorResponse = null;
       timeout.cancel();
       await subscription.cancel();
+    }
+  }
+
+  bool get _linkIsActive =>
+      !_disconnecting &&
+      _connection != null &&
+      _connectionState == BleConnectionState.connected;
+
+  BleFailure get _linkLostFailure => BleFailure(
+    kind: BleFailureKind.deviceDisconnected,
+    operation: BleOperation.connect,
+    diagnosticCode: 'aidex.connection.disconnected',
+  );
+
+  void _interruptVendorResponse() {
+    final seed = _pendingPairSeed;
+    if (seed != null && !seed.isCompleted) {
+      seed.completeError(_linkLostFailure);
+    }
+    final pending = _pendingVendorResponse;
+    if (pending != null && !pending.isCompleted) {
+      pending.completeError(_linkLostFailure);
     }
   }
 
   BleConnection get _requireConnection {
     final conn = _connection;
     if (conn == null) {
-      throw StateError('BLE connection lost');
+      throw _linkLostFailure;
     }
     return conn;
   }
@@ -2492,6 +2609,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (minute == null) {
         continue;
       }
+      if (record.isDisplayProvisional) {
+        // A live sample ahead of a gap is held outside the map until its
+        // history page arrives. Prefer it over the provisional copy.
+        final live = _snapshot.latestReading;
+        if (live != null &&
+            live.sensorMinute == minute &&
+            _isLiveSample(live)) {
+          target[minute] = _applyAbsoluteRecordedAt(live);
+          continue;
+        }
+        if (_isLiveSample(target[minute])) continue;
+      }
       target[minute] = _applyAbsoluteRecordedAt(record);
     }
   }
@@ -2501,6 +2630,33 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return null;
     }
     return _historyByMinute.keys.reduce(math.max);
+  }
+
+  void _extendHistoryCoverage(int throughMinute) {
+    var covered = math.max(
+      _historyCoverageOffset ?? throughMinute,
+      throughMinute,
+    );
+    while (_historyByMinute.containsKey(covered + 1)) {
+      covered++;
+    }
+    _historyCoverageOffset = covered;
+  }
+
+  bool _isLiveSample(CgmReading? reading) =>
+      reading != null &&
+      !reading.isDisplayProvisional &&
+      (reading.source == CgmRecordSource.standard ||
+          reading.source == CgmRecordSource.broadcast);
+
+  CgmReading? _latestIncludingLive(CgmReading? stored) {
+    final current = _snapshot.latestReading;
+    if (current != null &&
+        _isLiveSample(current) &&
+        (current.sensorMinute ?? -1) > (stored?.sensorMinute ?? -1)) {
+      return current;
+    }
+    return stored;
   }
 
   DateTime? _latestRecordedAt() {
@@ -2574,13 +2730,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _queueCatchUpSyncIfStale({required String reason}) {
-    if (_liveDataIsStale()) {
+    if (_liveDataIsStale() ||
+        (_snapshot.latestReading?.sensorMinute ?? -1) >
+            (_historyCoverageOffset ?? -1)) {
       _queueCatchUpSync(reason: reason);
     }
   }
 
   void _queueCatchUpSync({int? requestedStartOffset, required String reason}) {
-    if (_disconnecting ||
+    if (!_linkIsActive ||
         _snapshot.historySync.inProgress ||
         _liveCatchUpQueued) {
       return;
@@ -2594,6 +2752,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
       return;
     }
+    // An empty or unchanged history pass immediately polls the broadcast.
+    // If that also has no new data, wait for the regular live refresh before
+    // requesting history again. Explicit sync and live notifications still work.
+    final lastAttempt = _lastHistorySyncWithoutProgress;
+    if (lastAttempt != null) {
+      final elapsed = _clock().difference(lastAttempt);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) {
+        return;
+      }
+    }
     final latestStoredOffset = _latestStoredOffset();
     final effectiveStartOffset =
         requestedStartOffset ??
@@ -2606,9 +2774,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           includeRawHistory: false,
           requestedStartOffset: effectiveStartOffset,
         ),
-      ).catchError((Object error, StackTrace stackTrace) {
-        _handleError(error, stackTrace, context: 'syncing history');
-      }),
+      ).catchError(_handleHistoryError),
     );
   }
 
@@ -2617,9 +2783,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required int resumeFromOffset,
   }) {
     final partialHistory = _sortedHistory(_historyByMinute);
-    final latest = partialHistory.isEmpty
-        ? _snapshot.latestReading
-        : partialHistory.last;
+    final latest = _latestIncludingLive(partialHistory.lastOrNull);
     _liveCatchUpQueued = false;
     _setSnapshot(
       _snapshot.copyWith(
@@ -2648,7 +2812,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required String reason,
     Duration delay = _historyResumeDelay,
   }) {
-    if (_disconnecting) {
+    if (!_linkIsActive) {
       return;
     }
     _historyResumeTimer?.cancel();

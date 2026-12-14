@@ -923,13 +923,13 @@ String userMessageForBleFailure(
     ),
     BleFailureKind.deviceDisconnected => _localized(
       language,
-      'The sensor disconnected. Keep the phone close and try again.',
-      '传感器已断开连接。请将手机靠近传感器，然后重试。',
+      'The sensor disconnected. Bring this device within Bluetooth range.',
+      '传感器已断开连接。请将此设备移到传感器的蓝牙范围内。',
     ),
     BleFailureKind.operationTimedOut => _localized(
       language,
-      'Bluetooth setup timed out. Keep the phone close and try again.',
-      '蓝牙设置超时。请将手机靠近传感器，然后重试。',
+      'Bluetooth setup timed out. Bring this device within Bluetooth range.',
+      '蓝牙连接超时。请将此设备移到传感器的蓝牙范围内。',
     ),
     BleFailureKind.unexpected => _localized(
       language,

@@ -17,6 +17,11 @@ The current native project configuration targets:
 - iOS 14 and newer for the app, with iOS 16.1 and newer required for the Live
   Activity widget extension.
 
+From 0.1.8, iOS 16.1 Live Activities show only redacted information. Showing
+glucose requires iOS 16.2 or later for scheduled expiry and the user's opt-in.
+The Android notification and iOS Live Activity require a recent reading from
+the app. A cached value or a repeated background advertisement cannot renew it.
+
 The [Apple Watch Smart Stack presentation](apple-watch.md) requires a paired
 iPhone on iOS 18 or newer and Apple Watch on watchOS 11 or newer. It is an
 iPhone Live Activity display, not a native Watch app or a direct sensor
@@ -28,14 +33,14 @@ stack, background mode, or sensor firmware has been exercised. Web is a demo
 and UI-test surface, not a supported physical-CGM transport.
 
 The repository contains an ad-hoc-signed, non-notarized Apple-silicon `arm64`
-macOS reviewer preview with a macOS 11 deployment floor. It is not a
-supported product target and is not part of the stable mobile release. Intel
-Macs are excluded because a locked native dependency does not currently
-produce a verified `x86_64` asset. The Darwin BLE dependency compiles the
-required GATT operations, but no physical Mac/AiDEX compatibility evidence is
-recorded. The dependency does not expose bond-state or bond-removal operations
-on macOS, so the app does not offer sensor transfer there. See the
-[macOS preview gates](macos-preview.md).
+macOS app with a macOS 11 deployment floor. The original bundle identifier
+preserves local state on upgrade. Intel Macs are excluded because a locked
+native dependency does not produce a verified `x86_64` asset. One physical
+setup demonstrated reconnect, history recovery and live updates. Other
+hardware and firmware combinations remain unverified. The Darwin BLE plugin
+does not expose bond-state or bond-removal operations on macOS, so the app
+does not offer sensor transfer there. See the
+[macOS limitations](macos-preview.md).
 
 Changes to a platform floor require a user-impact assessment, updated manifests
 and docs, affected platform builds, and an entry in the root changelog.
@@ -114,6 +119,26 @@ older app cannot locate schema-three blobs even though their bytes remain on
 disk. Roll forward to a schema-three build and preserve the original app
 container read-only for recovery; do not manually rename or edit live health
 state. See [the recovery runbook](runbooks/data-recovery.md).
+
+### Apple Health export progress in 0.1.8
+
+On upgrade the iPhone app reads the existing millisecond export position.
+After writing a complete group of samples with the same timestamp, it saves
+the precise position and skipped provisional timestamps together in a
+backup-excluded blob. The logical key is `openHealth.healthExport.progress.v1`.
+Its filename follows the SHA-256 rule for history files. The JSON fields
+`watermarkUs` and `deferredUs` use microseconds since the Unix epoch. The
+list retains the newest 32,768 unresolved timestamps. A later **Sync now**
+can send visible confirmations at those times. Disabling export clears the
+list while retaining the position.
+
+The app saves the legacy `openHealth.healthExport.watermarkMs` after the
+precise position. The schema-three metadata format and sensor histories
+stay unchanged. Version 0.1.7 ignores the new blob and uses the older
+position. Avoid sync after a downgrade. Older builds lack the new filters
+and retry handling, and can repeat writes after a loss of precision or an
+interrupted save. On return to 0.1.8 the app uses the later position.
+Unreadable progress disables export and preserves the file for recovery.
 
 ## Application releases
 

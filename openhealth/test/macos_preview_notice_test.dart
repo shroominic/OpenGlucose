@@ -55,8 +55,8 @@ void main() {
       _localizedApp(const Scaffold(body: MacosPreviewNotice())),
     );
 
-    expect(find.text('macOS transport preview'), findsOneWidget);
-    expect(find.textContaining('not verified on Mac hardware'), findsOneWidget);
+    expect(find.text('Bluetooth on Mac'), findsOneWidget);
+    expect(find.textContaining('Other setups are unverified'), findsOneWidget);
     expect(
       find.textContaining('cannot remove a system Bluetooth bond'),
       findsOneWidget,
@@ -71,7 +71,7 @@ void main() {
       _localizedApp(const Scaffold(body: MacosPreviewUnavailableAiPane())),
     );
 
-    expect(find.text('AI unavailable in macOS preview'), findsOneWidget);
+    expect(find.text('AI unavailable on Mac'), findsOneWidget);
     expect(find.textContaining('Cloud AI remains disabled'), findsOneWidget);
     expect(find.textContaining('Do not paste a key'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -87,8 +87,40 @@ void main() {
       ),
     );
 
-    expect(find.text('macOS 传输预览'), findsOneWidget);
-    expect(find.textContaining('尚未在 Mac 硬件上验证'), findsOneWidget);
+    expect(find.text('Mac 上的蓝牙连接'), findsOneWidget);
+    expect(find.textContaining('其他配置尚未验证'), findsOneWidget);
     expect(find.textContaining('无法移除系统蓝牙绑定'), findsOneWidget);
+  });
+
+  testWidgets('Mac welcome actions remain reachable at large text sizes', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 340);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    var samplesOpened = 0;
+    var timesContinued = 0;
+    await tester.pumpWidget(
+      _localizedApp(
+        MacosPreviewWelcome(
+          onExploreSample: () => samplesOpened++,
+          onContinue: () => timesContinued++,
+        ),
+        locale: const Locale('zh'),
+      ),
+    );
+    expect(find.text('Mac 版 OpenGlucose'), findsOneWidget);
+    final sample = find.text('查看示例数据');
+    await tester.ensureVisible(sample);
+    await tester.tap(sample);
+    final proceed = find.text('继续使用 OpenGlucose');
+    await tester.ensureVisible(proceed);
+    await tester.tap(proceed);
+    expect(samplesOpened, 1);
+    expect(timesContinued, 1);
+    expect(tester.takeException(), isNull);
   });
 }

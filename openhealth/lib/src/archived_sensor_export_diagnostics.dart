@@ -39,7 +39,18 @@ String archivedSensorExportSupportCode({
 String _safePlatformCode(String value) {
   final token = _safeDiagnosticToken(value);
   return switch (token) {
-    'export_share_failed' || 'channel-error' => token,
+    'export_share_failed' ||
+    'export_share_channel_unavailable' ||
+    'export_share_channel_unexpected' ||
+    'export_share_state_busy' ||
+    'export_share_input_invalid_arguments' ||
+    'export_share_file_invalid_file' ||
+    'export_share_file_invalid_location' ||
+    'export_share_presenter_unavailable' ||
+    'export_share_presentation_refused' ||
+    'export_share_presentation_interrupted' ||
+    'export_share_activity_failed' ||
+    'channel-error' => token,
     _ => 'unexpected',
   };
 }

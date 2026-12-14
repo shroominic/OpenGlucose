@@ -245,6 +245,13 @@ enum LiveActivityText {
   }
 }
 
+enum LiveActivityReadingTime {
+  static func isCurrent(_ recordedAt: Date?, at now: Date) -> Bool {
+    guard let recordedAt else { return false }
+    return recordedAt <= now && now < recordedAt.addingTimeInterval(10 * 60)
+  }
+}
+
 #if canImport(ActivityKit)
 import ActivityKit
 
@@ -264,6 +271,16 @@ struct GlucoseLiveActivityAttributes: ActivityAttributes {
     var deltaText: String
     var isStale: Bool
     var recordedAt: Date?
+
+    /// Legacy activities may contain a number or trend with no expiry date.
+    /// Generic status and validated warmup minutes need no reading timestamp.
+    func hasExpiredReading(at now: Date) -> Bool {
+      if isStale { return true }
+      if isWarmup { return false }
+      let hasReading = unitText == "mg/dL" || unitText == "mmol/L" ||
+        !trendSymbol.isEmpty || !deltaText.isEmpty
+      return hasReading && !LiveActivityReadingTime.isCurrent(recordedAt, at: now)
+    }
 
     private enum CodingKeys: String, CodingKey {
       case stageCode

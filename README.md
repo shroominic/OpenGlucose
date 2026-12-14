@@ -41,6 +41,12 @@ make check
 `make hooks` installs the pinned repository hooks in the current worktree.
 Hooks are fast local feedback; `make check` and CI remain authoritative.
 
+On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
+open OpenGlucose. Choose **Explore sample data** on first launch to
+try the dashboard without a sensor. The menu-bar item opens the app and shows
+a fresh sensor reading when available. Use `make package-macos` to create a
+DMG. See the [macOS installation guide](docs/macos-preview.md).
+
 Useful focused commands include:
 
 ```sh
@@ -59,7 +65,7 @@ The device end-to-end lane is explicitly deferred and currently reports that
 status instead of claiming hardware coverage. `make check` runs tooling,
 formatting, analysis, Dart/Flutter tests, Android and web builds, the negative
 Android release-signing gate, and—on macOS—the unsigned iOS build plus native
-Runner tests, the ad-hoc-signed macOS preview, and its native tests. Focused
+Runner tests, the ad-hoc-signed macOS app, and its native tests. Focused
 build targets remain available for iteration. The controls register assigns
 the physical-device gap to `@shroominic`; the baseline-default approval records
 a time-bounded exception through 2026-11-30, with redacted manual device
@@ -94,8 +100,8 @@ On native platforms, the baseline moves restricted sensor state to a dedicated
 application-support file. The web demo continues to persist its
 `shared_preferences` values in the browser's origin-scoped `localStorage`; it is
 not a private, encrypted, backup-excluded, or supported health-data store. The
-[macOS reviewer preview](docs/macos-preview.md) is also outside the supported
-mobile release until its listed physical-device and distribution gates close.
+[Mac app](docs/macos-preview.md) is ad-hoc signed and has limited physical
+device coverage. Check the Mac guide before installing it.
 
 The current implementation is not yet a production-readiness claim. Consult
 the [architecture decisions](docs/architecture/adr/README.md) for accepted

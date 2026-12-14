@@ -11,7 +11,6 @@ final class GlucoseLiveActivityController {
   private let channelName = "com.aidex.cgm/live_activity"
   private let sensitiveLockScreenOptInKey =
     "com.aidex.cgm.live_activity.sensitiveLockScreenOptIn"
-  private let iso8601 = ISO8601DateFormatter()
   private let defaults = UserDefaults.standard
   private let restrictedState = NativeRestrictedStateStore.shared
   private var channel: FlutterMethodChannel?
@@ -49,14 +48,10 @@ final class GlucoseLiveActivityController {
     channel = methodChannel
   }
 
-  /// A pre-upgrade Live Activity can outlive the process that created it and
-  /// still contain raw glucose. End it at launch unless the explicit sensitive
-  /// lock-screen opt-in is present; the normal redacted payload then recreates
-  /// an activity only after current app state is restored.
+  /// A previous process may have published an unverified advertisement or
+  /// omitted the expiry date. Wait for the new session before showing values,
+  /// even if the user has opted in to lock-screen glucose.
   func enforceLaunchPrivacy() {
-    guard !defaults.bool(forKey: sensitiveLockScreenOptInKey) else {
-      return
-    }
     try? clearPersistedBackgroundPayload()
     guard #available(iOS 16.1, *) else {
       return
@@ -198,7 +193,9 @@ final class GlucoseLiveActivityController {
   private func upsert(payload: [String: Any], result: @escaping FlutterResult) {
     let displayPayload = lockScreenPayload(from: payload)
     do {
-      try persistBackgroundPayload(displayPayload)
+      // Persist only display-independent state. A previous glucose value or
+      // unit must never seed a new background observation.
+      try persistBackgroundPayload(LiveActivityLockScreenRedaction.redact(displayPayload))
     } catch {
       result(storageError())
       return
@@ -238,57 +235,21 @@ final class GlucoseLiveActivityController {
     }
   }
 
-  func upsertBackgroundGlucose(
-    sensorName _: String,
-    valueMgdl: Int,
-    observedAt: Date
-  ) {
-    guard #available(iOS 16.1, *) else {
-      return
-    }
-
+  /// A background advertisement proves neither glucose nor sample age.
+  /// It can retire a stale activity, never supply or renew a reading.
+  func expireBackgroundActivityIfNeeded() {
+    guard #available(iOS 16.1, *) else { return }
     serializeActivityWork {
-      var payload: [String: Any]
-      do {
-        payload = try self.restrictedState.liveActivityPayload() ?? [:]
-      } catch {
-        return
-      }
-      let language = LiveActivityLanguage(
-        payloadLanguageCode: payload["languageCode"] as? String
-      )
-      payload["sensorName"] = "OpenGlucose"
-      payload["stageCode"] = "live"
-      payload["stageLabel"] = LiveActivityText.liveGlucose(for: language)
-      payload["languageCode"] = language.rawValue
-      payload["isWarmup"] = false
-      payload["valueText"] = String(valueMgdl)
-      let unitText = (payload["unitText"] as? String)?
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      payload["unitText"] = (unitText?.isEmpty == false) ? unitText : "mg/dL"
-      let updatedText = self.localizedTimeText(observedAt, language: language)
-      payload["lastReadingText"] = updatedText
-      payload["detailText"] = LiveActivityText.updated(updatedText, for: language)
-      payload["trendSymbol"] = ""
-      payload["deltaText"] = ""
-      payload["isStale"] = false
-      payload["recordedAtIso8601"] = self.iso8601.string(from: observedAt)
-      payload = self.lockScreenPayload(from: payload)
-      do {
-        try self.persistBackgroundPayload(payload)
-      } catch {
-        return
-      }
-
-      let state = self.contentState(from: payload)
-      let displaySensorName = payload["sensorName"] as? String ?? "OpenGlucose"
-      do {
-        _ = try await self.upsertActivity(
-          sensorName: displaySensorName,
-          state: state
-        )
-      } catch {
-        return
+      for activity in Activity<GlucoseLiveActivityAttributes>.activities {
+        let state: GlucoseLiveActivityAttributes.ContentState
+        if #available(iOS 16.2, *) {
+          state = activity.content.state
+        } else {
+          state = activity.contentState
+        }
+        if state.hasExpiredReading(at: Date()) {
+          await self.end(activity, immediately: true)
+        }
       }
     }
   }
@@ -323,7 +284,7 @@ final class GlucoseLiveActivityController {
   }
 
   @available(iOS 16.1, *)
-  private func contentState(from payload: [String: Any]) -> GlucoseLiveActivityAttributes.ContentState {
+  func contentState(from payload: [String: Any]) -> GlucoseLiveActivityAttributes.ContentState {
     let language = LiveActivityLanguage(
       payloadLanguageCode: payload["languageCode"] as? String
     )
@@ -356,7 +317,7 @@ final class GlucoseLiveActivityController {
       trendSymbol: payload["trendSymbol"] as? String ?? "",
       deltaText: payload["deltaText"] as? String ?? "",
       isStale: payload["isStale"] as? Bool ?? false,
-      recordedAt: date(from: payload["recordedAtIso8601"] as? String)
+      recordedAt: LiveActivityLockScreenRedaction.readingDate(in: payload)
     )
   }
 
@@ -369,7 +330,11 @@ final class GlucoseLiveActivityController {
   /// an explicit user opt-in, Live Activities show only a generic sensor state.
   /// The opt-in key deliberately defaults to false.
   private func lockScreenPayload(from payload: [String: Any]) -> [String: Any] {
-    LiveActivityLockScreenRedaction.apply(
+    guard #available(iOS 16.2, *) else {
+      // iOS 16.1 cannot schedule activity expiry while the app is suspended.
+      return LiveActivityLockScreenRedaction.redact(payload)
+    }
+    return LiveActivityLockScreenRedaction.apply(
       to: payload,
       sensitiveContentEnabled: defaults.bool(forKey: sensitiveLockScreenOptInKey)
     )
@@ -452,7 +417,7 @@ final class GlucoseLiveActivityController {
   }
 
   @available(iOS 16.2, *)
-  private func activityContent(
+  func activityContent(
     for state: GlucoseLiveActivityAttributes.ContentState
   ) -> ActivityContent<GlucoseLiveActivityAttributes.ContentState> {
     let staleDate = state.recordedAt?.addingTimeInterval(10 * 60)
@@ -461,24 +426,6 @@ final class GlucoseLiveActivityController {
       staleDate: staleDate,
       relevanceScore: 1.0
     )
-  }
-
-  private func date(from iso8601String: String?) -> Date? {
-    guard let iso8601String, !iso8601String.isEmpty else {
-      return nil
-    }
-    return iso8601.date(from: iso8601String)
-  }
-
-  private func localizedTimeText(
-    _ date: Date,
-    language: LiveActivityLanguage
-  ) -> String {
-    let formatter = DateFormatter()
-    formatter.dateStyle = .none
-    formatter.timeStyle = .short
-    formatter.locale = language.dateFormatterLocale
-    return formatter.string(from: date)
   }
 
   private func nonEmptyString(_ value: Any?) -> String? {
@@ -495,11 +442,27 @@ final class GlucoseLiveActivityController {
 /// so it remains useful on the lock screen without requiring the separate
 /// sensitive-glucose opt-in.
 enum LiveActivityLockScreenRedaction {
+  static func readingDate(in payload: [String: Any]) -> Date? {
+    guard let value = payload["recordedAtIso8601"] as? String else { return nil }
+    // Dart emits UTC timestamps with three or six fractional digits.
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = formatter.date(from: value) { return date }
+    formatter.formatOptions = [.withInternetDateTime]
+    return formatter.date(from: value)
+  }
+
   static func apply(
     to payload: [String: Any],
-    sensitiveContentEnabled: Bool
+    sensitiveContentEnabled: Bool,
+    now: Date = Date()
   ) -> [String: Any] {
-    guard sensitiveContentEnabled else {
+    guard sensitiveContentEnabled,
+          payload["stageCode"] as? String == "live",
+          payload["isWarmup"] as? Bool != true,
+          payload["isStale"] as? Bool == false,
+          let recordedAt = readingDate(in: payload),
+          LiveActivityReadingTime.isCurrent(recordedAt, at: now) else {
       return redact(payload)
     }
     var brandedPayload = payload

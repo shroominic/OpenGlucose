@@ -20,6 +20,29 @@ path. Building or uploading does not imply permission to distribute.
   SHA-256 digest are verified and recorded.
 - Rollback/revocation owner and communication path are confirmed.
 
+## One-time delivery decision for 0.1.7 build 31
+
+On 14 December 2026, release owner and approver `@shroominic` requested a
+normal GitHub release of this build using local verification while the hosted
+release path was unavailable. This exception covers only the reviewed build 31
+commit on PR #240. It expires on publication or 15 December 2026, whichever
+comes first. It grants no permission to merge or change branch protection.
+
+The GitHub release records the exact source, checksums and local evidence in
+place of hosted provenance and the usual main-branch release workflow. Use
+the existing Android release key and verify continuity with 0.1.6. The Mac
+app is ad-hoc signed without Developer ID or notarization. Gatekeeper may
+block installation. Include the web demo and iOS source only for those
+platforms. Restrict binary use to qualifying personal and nonprofit use.
+
+Run the full local checks, secret scan and dependency review, verify the
+mounted Mac image and installed app, and verify every uploaded byte before
+publication. Record limited physical Mac evidence separately from synthetic
+and simulator tests. No general device compatibility claim is authorized.
+For recovery, withdraw the affected downloads, restore 0.1.6 as Latest and
+issue a forward fix. Preserve local data and prior releases. See the
+[rollback runbook](runbooks/release-rollback.md).
+
 ## Android
 
 Release signing is fail-closed. Provide `ANDROID_KEYSTORE_PATH`,

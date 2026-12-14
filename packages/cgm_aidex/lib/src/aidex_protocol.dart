@@ -248,17 +248,20 @@ class AidexVendorBroadcastData {
   final String tailHex;
 
   double? get currentGlucoseMgdl {
-    final raw = currentGlucoseRawByte;
-    return raw?.toDouble();
+    final low = currentGlucoseRawByte;
+    final high = currentQualifier;
+    if (low == null || high == null) return null;
+    return _vendorGlucoseMgdl(low, high).toDouble();
   }
 
   bool get isUsableGlucose {
-    final raw = currentGlucoseRawByte;
-    final qualifier = currentQualifier;
-    if (raw == null || qualifier == null) {
-      return false;
-    }
-    return (qualifier == 0x80 || qualifier == 0x84) && raw >= 30 && raw <= 250;
+    final low = currentGlucoseRawByte;
+    final high = currentQualifier;
+    return status == 0x01 &&
+        timeOffsetMinutes != null &&
+        low != null &&
+        high != null &&
+        _isUsableVendorGlucose(low, high);
   }
 }
 
@@ -628,6 +631,12 @@ AidexVendorRangeResponse? parseVendorRangePayload(List<int> payload) {
 }
 
 AidexVendorBroadcastData parseVendorBroadcastData(List<int> payload) {
+  // Unflagged broadcasts contain one or three complete samples, including
+  // a quality byte per sample and a trailing two-byte calibration index.
+  final completeWord =
+      payload.length == 11 ||
+      payload.length == 17 ||
+      (payload.length >= 8 && (payload[7] == 0x80 || payload[7] == 0x84));
   return AidexVendorBroadcastData(
     payloadHex: hexOf(payload),
     status: payload.isEmpty ? null : payload.first,
@@ -635,7 +644,7 @@ AidexVendorBroadcastData parseVendorBroadcastData(List<int> payload) {
     reservedWord: payload.length >= 5 ? _le16(payload, 3) : null,
     trendByte: payload.length >= 6 ? payload[5] : null,
     currentGlucoseRawByte: payload.length >= 7 ? payload[6] : null,
-    currentQualifier: payload.length >= 8 ? payload[7] : null,
+    currentQualifier: completeWord ? payload[7] : null,
     tailHex: payload.length > 8 ? hexOf(payload.sublist(8)) : '',
   );
 }
@@ -657,9 +666,12 @@ AidexVendorHistorySyncPlan planVendorHistorySync({
   int? requestedStartOffset,
 }) {
   final totalAvailable = range.count;
-  final shouldResetCache = storedCount > totalAvailable + 5;
+  // An empty range can precede the first vendor record even when the session
+  // already has live or restored readings.
+  final shouldResetCache =
+      totalAvailable > 0 && storedCount > totalAvailable + 5;
   final effectiveStoredCount = shouldResetCache ? 0 : storedCount;
-  final latestAvailableIndex = range.lowIndex + math.max(0, totalAvailable - 1);
+  final latestAvailableIndex = range.lowIndex + totalAvailable - 1;
   final baseStart = switch ((
     requestedStartOffset,
     effectiveStoredCount > 0,
@@ -741,12 +753,14 @@ AidexVendorHistoryPage? parseVendorHistoryPagePayload(
         qualifierByte: qualifierByte,
       ),
     );
-    if (!_isUsableAidexVendorHistoryValue(qualifierByte, glucoseByte)) {
+    final calibrated = source == CgmRecordSource.vendor;
+    if (!_isUsableVendorGlucose(glucoseByte, qualifierByte) ||
+        (!calibrated && qualifierByte == 0)) {
       continue;
     }
     records.add(
       CgmReading(
-        valueMgdl: glucoseByte.toDouble(),
+        valueMgdl: _vendorGlucoseMgdl(glucoseByte, qualifierByte).toDouble(),
         source: source,
         sensorMinute: indexEcho + (pairIndex ~/ 2),
         rawValue: glucoseByte,
@@ -786,10 +800,15 @@ bool _isUsableAidexAdvertisementValue(int qualifier, double valueMgdl) {
   return qualifierLooksUsable && valueMgdl >= 30 && valueMgdl <= 400;
 }
 
-bool _isUsableAidexVendorHistoryValue(int qualifier, int glucoseByte) {
-  return (qualifier == 0x80 || qualifier == 0x84) &&
-      glucoseByte >= 30 &&
-      glucoseByte <= 250;
+// The connected broadcast and calibrated history use the low ten bits of
+// a little-endian word for mg/dL. A zero high byte is a complete sample.
+int _vendorGlucoseMgdl(int low, int high) => low | ((high & 0x03) << 8);
+
+bool _isUsableVendorGlucose(int low, int high) {
+  final flags = high & 0xfc;
+  if (flags != 0 && flags != 0x80 && flags != 0x84) return false;
+  final value = _vendorGlucoseMgdl(low, high);
+  return value >= 30 && value <= 250;
 }
 
 int? parseSpecificOpsCommunicationIntervalGet(List<int> payload) {

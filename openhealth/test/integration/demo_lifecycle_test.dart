@@ -3,10 +3,42 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/health_state_store.dart';
+import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'dashboard retains history while waiting for a current sensor reading',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final controller = CgmAppController(
+        preferences: await SharedPreferences.getInstance(),
+        driver: DemoCgmDriver(),
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await controller.scan();
+      await controller.connect(controller.sensors.single);
+      expect(controller.dashboardReading, isNotNull);
+
+      for (final scenario in [
+        MockScenario.signalLoss,
+        MockScenario.disconnected,
+        MockScenario.expired,
+      ]) {
+        controller.applyMockScenario(scenario);
+        expect(controller.visibleHistory, isNotEmpty);
+        expect(controller.dashboardReading, isNull);
+      }
+      controller.applyMockScenario(MockScenario.activeNormal);
+      expect(controller.dashboardReading, isNotNull);
+      await controller.disconnect();
+      expect(controller.dashboardReading, isNull);
+    },
+    tags: 'integration',
+  );
 
   test(
     'demo lifecycle scans, connects, refreshes, and disconnects',

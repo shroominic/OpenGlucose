@@ -160,6 +160,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get history => '历史读数';
 
   @override
+  String get noPostWarmupHistory => '暂无预热结束后的读数。';
+
+  @override
+  String get syncingSensorHistory => '正在同步传感器历史记录…';
+
+  @override
   String get patterns => '趋势';
 
   @override
@@ -429,10 +435,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '传感器在设置过程中变得不可用。它可能超出范围，或已与另一部手机绑定或连接。请将手机靠近传感器，如有需要请停止另一部手机上的连接后再试。请勿重置正在使用的传感器。';
 
   @override
-  String get sensorDisconnected => '传感器已断开连接。请将手机靠近传感器，然后重试。';
+  String get sensorDisconnected => '传感器已断开连接。请将此设备移到传感器的蓝牙范围内。';
 
   @override
-  String get bluetoothSetupTimedOut => '蓝牙设置超时。请将手机靠近传感器，然后重试。';
+  String get bluetoothSetupTimedOut => '蓝牙连接超时。请将此设备移到传感器的蓝牙范围内。';
 
   @override
   String get bluetoothSetupFailed => '无法完成蓝牙设置。请重启蓝牙后再试。';
@@ -546,9 +552,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String failedToStart(String error) {
-    return '启动失败：$error';
-  }
+  String get failedToStart => 'OpenGlucose 无法启动。请稍后重试。';
 
   @override
   String counter(int count) {
@@ -1284,7 +1288,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appleHealthExportDescription =>
-      '当你选择启用并点按“立即同步”后，葡萄糖数值和时间戳会作为血糖样本写入 Apple 健康。若同步中断，重试时可能会写入重复样本。';
+      '开启导出并点按“立即同步”，即可将已确认的传感器葡萄糖读数和时间戳发送到 Apple 健康。显示调整不影响导出值。同步中断后重试可能会产生重复样本。';
 
   @override
   String get appleHealthOnlyOnIos => 'Apple 健康仅适用于 iOS。';
@@ -1350,21 +1354,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appleHealthWritesDisabled => '此模式下已禁用 Apple 健康写入。';
 
   @override
-  String get macosPreviewLimitations => 'macOS 预览版限制';
+  String get macosWelcomeTitle => 'Mac 版 OpenGlucose';
 
   @override
-  String get macosTransportPreview => 'macOS 传输预览';
+  String get macosWelcomeBody =>
+      '使用示例读数查看血糖趋势。无需连接传感器即可体验示例仪表盘。传感器兼容性取决于 Mac 机型和传感器固件。';
+
+  @override
+  String get macosWelcomeContinue => '继续使用 OpenGlucose';
+
+  @override
+  String get macosMenuBarAdjusted => '已调整';
+
+  @override
+  String get macosWelcomeSaveFailed => '无法保存你的选择，请重试。';
+
+  @override
+  String get macosPreviewLimitations => 'macOS 功能限制';
+
+  @override
+  String get macosTransportPreview => 'Mac 上的蓝牙连接';
 
   @override
   String get macosTransportPreviewDescription =>
-      '尚未在 Mac 硬件上验证真实 AiDEX 配对、重新连接和实时读数。本构建无法移除系统蓝牙绑定，也不能运行“迁移传感器”。在受控 Mac 测试之前，请先在当前 Android 手机上使用“迁移传感器”操作。';
+      '已在一台 Mac 上测试 AiDEX 重新连接和实时读数。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能运行“迁移传感器”。如需从 Android 手机迁移传感器，请在该手机上使用“迁移传感器”操作。';
 
   @override
-  String get aiUnavailableInMacosPreview => 'macOS 预览版中无法使用 AI';
+  String get aiUnavailableInMacosPreview => 'Mac 上无法使用 AI';
 
   @override
   String get macosPreviewAiUnavailableDescription =>
-      '此临时签名的预览版不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此预览版中。';
+      '此临时签名的应用不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此应用中。';
 
   @override
   String get messageWarmupTitle => '预热中';

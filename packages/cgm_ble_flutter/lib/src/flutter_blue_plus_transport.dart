@@ -6,6 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 
+import 'macos_peripheral_lookup.dart';
+import 'scan_cleanup.dart';
+
 class FlutterBluePlusTransport implements BleTransport {
   const FlutterBluePlusTransport({
     this.androidUsesFineLocation = true,
@@ -26,6 +29,27 @@ class FlutterBluePlusTransport implements BleTransport {
   final bool restoreState;
 
   static Future<void>? _setOptionsFuture;
+  static final _macosLookup = MacosPeripheralLookup();
+  // FlutterBluePlus has one scanner, even across transport instances.
+  static void Function()? _cancelDiscovery;
+  static Future<void>? _pendingStop;
+
+  static Future<void> _stopScan() async {
+    // The plugin serializes stop with start. Queue this stop immediately,
+    // even when start has not returned, before a replacement can take over.
+    final stop = fbp.FlutterBluePlus.stopScan();
+    _pendingStop = stop;
+    try {
+      await stop;
+    } catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
+        stackTrace,
+      );
+    } finally {
+      if (identical(_pendingStop, stop)) _pendingStop = null;
+    }
+  }
 
   @override
   Stream<BleScanResult> scan({
@@ -33,25 +57,56 @@ class FlutterBluePlusTransport implements BleTransport {
     bool allowDuplicates = true,
     List<String>? withServices,
   }) {
+    _cancelDiscovery?.call();
     final controller = StreamController<BleScanResult>();
     final seen = <String, String>{};
+    final isMac = !kIsWeb && Platform.isMacOS;
+    final owner = Object();
+    final lookupFinished = isMac ? _macosLookup.beginDiscovery(owner) : null;
 
     StreamSubscription<List<fbp.ScanResult>>? resultsSubscription;
     StreamSubscription<bool>? scanningSubscription;
+    Timer? deadline;
+    var startRequested = false;
     var startedScan = false;
     var closed = false;
 
     Future<void> closeStream({bool stopScan = true}) async {
-      if (closed) {
-        return;
-      }
+      if (closed) return;
       closed = true;
-      await resultsSubscription?.cancel();
-      await scanningSubscription?.cancel();
-      if (stopScan && fbp.FlutterBluePlus.isScanningNow) {
-        await fbp.FlutterBluePlus.stopScan();
+      deadline?.cancel();
+      _cancelDiscovery = null;
+      // Completion of the caller's stream must never wait for plugin work.
+      unawaited(controller.close());
+      final ownsScan = !isMac || _macosLookup.ownsDiscovery(owner);
+      if (isMac) _macosLookup.endDiscovery(owner);
+      try {
+        await releaseScanResources(
+          stop: stopScan && startRequested && ownsScan ? _stopScan : null,
+          cancelResults: resultsSubscription?.cancel,
+          cancelScanning: scanningSubscription?.cancel,
+        );
+      } on TimeoutException {
+        // The stop was queued. A subsequent discovery still waits for it,
+        // but a wedged native scanner cannot block subscription.cancel().
+        return;
+      } catch (error, stackTrace) {
+        Error.throwWithStackTrace(
+          classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
+          stackTrace,
+        );
       }
-      await controller.close();
+    }
+
+    void finish() => closeStream().ignore();
+
+    void fail(Object error, StackTrace stackTrace) {
+      if (closed) return;
+      controller.addError(
+        classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
+        stackTrace,
+      );
+      finish();
     }
 
     String signatureOf(BleScanResult result) {
@@ -63,7 +118,9 @@ class FlutterBluePlusTransport implements BleTransport {
     }
 
     void emitScanResult(fbp.ScanResult value) {
+      if (closed) return;
       final mapped = _mapScanResult(value);
+      if (isMac) _macosLookup.observedAdvertisement(mapped.deviceId);
       if (!allowDuplicates) {
         final signature = signatureOf(mapped);
         if (seen[mapped.deviceId] == signature) {
@@ -77,59 +134,54 @@ class FlutterBluePlusTransport implements BleTransport {
     }
 
     controller.onCancel = closeStream;
+    _cancelDiscovery = finish;
+    if (timeout != null) deadline = Timer(timeout, finish);
 
     unawaited(() async {
       try {
+        if (lookupFinished != null) await lookupFinished;
+        // onScanResults replays the last result if a previous radio scan
+        // is still active. Never attribute that result to this new window.
+        final stop = _pendingStop;
+        if (stop != null) await stop.timeout(operationTimeout);
+        if (closed) return;
         await _ensureAdapterReady();
-        resultsSubscription = fbp.FlutterBluePlus.onScanResults.listen(
-          (results) {
-            for (final result in results) {
-              emitScanResult(result);
-            }
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            controller.addError(
-              classifyFlutterBluePlusFailure(
-                error,
-                operation: BleOperation.scan,
-              ),
-              stackTrace,
-            );
-          },
-        );
-        scanningSubscription = fbp.FlutterBluePlus.isScanning.listen(
-          (scanning) {
-            if (startedScan && !scanning) {
-              unawaited(closeStream(stopScan: false));
-            }
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            controller.addError(
-              classifyFlutterBluePlusFailure(
-                error,
-                operation: BleOperation.scan,
-              ),
-              stackTrace,
-            );
-          },
-        );
+        if (closed || (isMac && !_macosLookup.ownsDiscovery(owner))) {
+          closeStream(stopScan: false).ignore();
+          return;
+        }
+        resultsSubscription = fbp.FlutterBluePlus.onScanResults.listen((
+          results,
+        ) {
+          for (final result in results) {
+            emitScanResult(result);
+          }
+        }, onError: fail);
+        scanningSubscription = fbp.FlutterBluePlus.isScanning.listen((
+          scanning,
+        ) {
+          if (startedScan && !scanning) {
+            closeStream(stopScan: false).ignore();
+          }
+        }, onError: fail);
+        // Our timer covers startup too. A second plugin timer could enqueue
+        // a duplicate stop after ownership has passed to the next scan.
+        startRequested = true;
         await fbp.FlutterBluePlus.startScan(
           withServices: (withServices ?? const <String>[])
               .map(fbp.Guid.new)
               .toList(growable: false),
-          timeout: timeout,
           continuousUpdates: true,
           oneByOne: true,
           androidUsesFineLocation: androidUsesFineLocation,
           androidCheckLocationServices: androidCheckLocationServices,
         );
         startedScan = true;
+        if (!fbp.FlutterBluePlus.isScanningNow) {
+          closeStream(stopScan: false).ignore();
+        }
       } catch (error, stackTrace) {
-        controller.addError(
-          classifyFlutterBluePlusFailure(error, operation: BleOperation.scan),
-          stackTrace,
-        );
-        await closeStream(stopScan: false);
+        fail(error, stackTrace);
       }
     }());
 
@@ -142,24 +194,49 @@ class FlutterBluePlusTransport implements BleTransport {
     Duration timeout = const Duration(seconds: 10),
   }) async {
     try {
+      final isMac = !kIsWeb && Platform.isMacOS;
+      if (!isMac) _cancelDiscovery?.call();
+      // A late native start/stop can hold the plugin's method queue. Never
+      // enqueue a GATT connection that might outlive the caller's attempt.
+      final stop = _pendingStop;
+      if (stop != null) await stop.timeout(operationTimeout);
       await _ensureAdapterReady();
-      final device = await connectWithScanStoppedRetry<fbp.BluetoothDevice>(
-        stopScan: fbp.FlutterBluePlus.stopScan,
-        connect: () async {
-          final device = fbp.BluetoothDevice.fromId(deviceId);
-          await device.connect(
-            // Keep compatibility with the app's locked flutter_blue_plus 2.2.x.
-            // ignore: deprecated_member_use
-            license: fbp.License.free,
-            timeout: timeout,
-            mtu: null,
-          );
-          return device;
-        },
-        shouldRetry: _shouldRetryAndroidConnect,
-        waitBeforeRetry: () =>
-            Future<void>.delayed(const Duration(milliseconds: 800)),
+      // CoreBluetooth returns uppercase UUIDs. The Darwin plugin compares its
+      // UUIDString to the supplied remote ID with a case-sensitive comparison.
+      final device = fbp.BluetoothDevice.fromId(
+        isMac ? deviceId.toUpperCase() : deviceId,
       );
+      Future<void> directConnect() => device.connect(
+        // Keep compatibility with the app's locked flutter_blue_plus 2.2.x.
+        // ignore: deprecated_member_use
+        license: fbp.License.free,
+        timeout: timeout,
+        mtu: null,
+      );
+      if (isMac) {
+        await _macosLookup.connect(
+          deviceId: device.remoteId.str,
+          timeout: timeout,
+          directConnect: directConnect,
+          isScanning: () => fbp.FlutterBluePlus.isScanningNow,
+          advertisements: () => fbp.FlutterBluePlus.onScanResults.expand(
+            (batch) => batch.map((result) => result.device.remoteId.str),
+          ),
+          startScan: (id) => fbp.FlutterBluePlus.startScan(
+            withRemoteIds: [id],
+            oneByOne: true,
+          ),
+          stopScan: _stopScan,
+        );
+      } else {
+        await connectWithScanStoppedRetry<void>(
+          stopScan: () => _stopScan().timeout(operationTimeout),
+          connect: directConnect,
+          shouldRetry: _shouldRetryAndroidConnect,
+          waitBeforeRetry: () =>
+              Future<void>.delayed(const Duration(milliseconds: 800)),
+        );
+      }
       return _FlutterBluePlusConnection(
         device,
         operationTimeout: operationTimeout,
@@ -432,7 +509,7 @@ class _FlutterBluePlusConnection implements BleConnection {
       if (kIsWeb || !Platform.isAndroid) {
         return BleBondState.bonded;
       }
-      final bondState = await _device.bondState.first;
+      final bondState = await _device.bondState.first.timeout(operationTimeout);
       return _mapBondState(bondState);
     });
   }
@@ -495,7 +572,9 @@ class _FlutterBluePlusConnection implements BleConnection {
   Future<List<int>> read(BleCharacteristicRef characteristic) async {
     return _runBleOperation<List<int>>(BleOperation.read, () async {
       final resolved = await _resolveCharacteristic(characteristic);
-      return resolved.read().timeout(operationTimeout);
+      return resolved.read(
+        timeout: _flutterBluePlusTimeoutSeconds(operationTimeout),
+      );
     });
   }
 

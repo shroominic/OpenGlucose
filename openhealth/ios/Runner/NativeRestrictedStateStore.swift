@@ -78,6 +78,17 @@ final class NativeRestrictedStateStore {
       legacyPreferencesSynchronizer ?? { defaults.synchronize() }
   }
 
+  /// Only call after unlock. A failed parent check must not leave an older
+  /// installation's raw payload or sensor target in backup-eligible defaults.
+  func prepareSharedStorage(_ prepare: () throws -> Void) throws {
+    do {
+      try prepare()
+    } catch {
+      withLock { purgeAllLegacyDefaultsBestEffort() }
+      throw error
+    }
+  }
+
   /// Purges the raw legacy payload before reading the replacement file. The
   /// sensor target is removed after migration commits; it is also purged if
   /// migration fails, accepting a recoverable rescan over backup exposure.

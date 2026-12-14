@@ -56,6 +56,23 @@ void main() {
     );
   });
 
+  test('rejects unknown results and accepts a completed retry', () async {
+    var attempt = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (_) async {
+          attempt++;
+          return attempt == 1 ? 'unknown' : 'completed';
+        });
+    Future<void> share() => const IosExportShare(channel: channel).shareFile(
+      filePath: '/tmp/openglucose-export-1/glucose.csv',
+      subject: 'OpenGlucose sensor export',
+    );
+
+    await expectLater(share(), throwsA(isA<PlatformException>()));
+    await share();
+    expect(attempt, 2);
+  });
+
   test('rejects an empty file path before invoking native iOS', () async {
     var invocationCount = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

@@ -5,6 +5,64 @@ import 'display_preferences.dart';
 import 'session_presentation.dart';
 
 const liveSurfaceBrandName = 'OpenGlucose';
+const liveReadingFreshness = Duration(minutes: 10);
+
+/// A display candidate still needs a session, time and freshness check.
+bool isConfirmedGlucose(CgmReading reading) =>
+    !reading.isDisplayProvisional &&
+    reading.source != CgmRecordSource.raw &&
+    reading.source != CgmRecordSource.calibration &&
+    reading.valueMgdl.isFinite &&
+    reading.valueMgdl > 0;
+
+/// One current-reading policy for the dashboard and native live surfaces.
+/// The sensor minute survives a device-clock correction during reconnect.
+DateTime? currentReadingDeadline({
+  required CgmSessionSnapshot snapshot,
+  required CgmReading reading,
+  required DisplayPreferences preferences,
+  required DateTime now,
+  int? restoredThroughMinute,
+  DateTime? restoredThroughTime,
+}) {
+  final recordedAt = reading.recordedAt;
+  if (recordedAt == null ||
+      recordedAt.isAfter(now) ||
+      snapshot.stage != CgmSyncStage.ready ||
+      snapshot.lastError != null ||
+      snapshot.health.error ||
+      snapshot.health.malfunction ||
+      snapshot.health.signalLost ||
+      !isConfirmedGlucose(reading)) {
+    return null;
+  }
+  if (restoredThroughMinute != null) {
+    final minute = reading.sensorMinute;
+    if (minute == null || minute <= restoredThroughMinute) return null;
+  } else if (restoredThroughTime != null &&
+      !recordedAt.isAfter(restoredThroughTime)) {
+    return null;
+  }
+  final lifecycle = computeSensorLifecycle(
+    snapshot,
+    latestReading: reading,
+    now: now,
+  );
+  if (lifecycle.isExpired ||
+      computeWarmupStatus(snapshot, latestReading: reading, now: now) != null ||
+      readingsAfterWarmup(
+        [reading],
+        sessionStart: snapshot.sessionInfo.sessionStart,
+        warmupMinutes: snapshot.sessionInfo.warmupMinutes,
+      ).isEmpty) {
+    return null;
+  }
+  var deadline = recordedAt.add(liveReadingFreshness);
+  final sensorEnd = lifecycle.sessionStart?.add(lifecycle.totalLife);
+  if (sensorEnd != null && sensorEnd.isBefore(deadline)) deadline = sensorEnd;
+  final value = reading.displayValue(preferences);
+  return deadline.isAfter(now) && value.isFinite && value > 0 ? deadline : null;
+}
 
 class LiveActivityPayload {
   const LiveActivityPayload({
@@ -78,15 +136,54 @@ bool shouldPublishLiveActivity({
   if (warmup?.phase == WarmupPhase.warming) {
     return true;
   }
-  if (snapshot.stage != CgmSyncStage.ready) {
-    return false;
+  return latestReading != null &&
+      currentReadingDeadline(
+            snapshot: snapshot,
+            reading: latestReading,
+            preferences: const DisplayPreferences(),
+            now: effectiveNow,
+          ) !=
+          null;
+}
+
+// History can end with a provisional sample, or still be catching up to a
+// live reading. Never show an arrow calculated for a different endpoint.
+GlucoseTrendSummary _currentTrend(
+  CgmSessionSnapshot snapshot,
+  CgmReading? latest,
+  DisplayPreferences preferences,
+  DateTime now,
+) {
+  const none = GlucoseTrendSummary();
+  final history = snapshot.history;
+  if (history.length < 2 || latest == null || !isConfirmedGlucose(latest)) {
+    return none;
   }
-  final recordedAt = latestReading?.recordedAt;
-  if (recordedAt == null) {
-    return false;
+  final end = history.last;
+  final previous = history[history.length - 2];
+  final at = end.recordedAt;
+  final before = previous.recordedAt;
+  if (at == null ||
+      before == null ||
+      !at.isAfter(before) ||
+      at.difference(before) > const Duration(minutes: 5) ||
+      latest.recordedAt?.isAtSameMomentAs(at) != true ||
+      latest.sensorMinute != end.sensorMinute ||
+      latest.valueMgdl != end.valueMgdl) {
+    return none;
   }
-  final age = effectiveNow.difference(recordedAt.toLocal());
-  return !age.isNegative && age <= const Duration(minutes: 15);
+  for (final reading in [previous, end]) {
+    if (currentReadingDeadline(
+          snapshot: snapshot,
+          reading: reading,
+          preferences: preferences,
+          now: now,
+        ) ==
+        null) {
+      return none;
+    }
+  }
+  return glucoseTrendSummary(history, preferences);
 }
 
 LiveActivityPayload buildLiveActivityPayload({
@@ -125,30 +222,33 @@ LiveActivityPayload buildLiveActivityPayload({
       isWarmup: warmup.phase == WarmupPhase.warming,
     );
   }
-  final fallbackValue = snapshot.lastAdvertisement?.displayValueMgdl;
-  final displayedValue =
-      latestReading?.displayValue(preferences) ??
-      (fallbackValue == null
-          ? null
-          : preferences.unit.convertFromMgdl(fallbackValue));
+  // An advertisement alone cannot establish a current confirmed reading.
+  final eligible =
+      latestReading != null &&
+      currentReadingDeadline(
+            snapshot: snapshot,
+            reading: latestReading,
+            preferences: preferences,
+            now: effectiveNow,
+          ) !=
+          null;
+  final current = eligible ? latestReading : null;
+  final displayedValue = current?.displayValue(preferences);
   final valueText = displayedValue == null
       ? '--'
-      : displayedValue.toStringAsFixed(
-          preferences.unit == GlucoseUnit.mgdl ? 0 : 1,
-        );
+      : preferences.formatDisplayValue(displayedValue);
   final readingTime = readingTimeText(
-    latestReading,
+    current,
     now: effectiveNow,
     language: language,
   );
-  final displayRecordedAt = clampedDisplayRecordedAt(
-    latestReading?.recordedAt,
-    now: effectiveNow,
+  final displayRecordedAt = current?.recordedAt;
+  final trend = _currentTrend(
+    snapshot,
+    current,
+    preferences,
+    effectiveNow,
   );
-  final isStale =
-      displayRecordedAt == null ||
-      effectiveNow.difference(displayRecordedAt) > const Duration(minutes: 10);
-  final trend = glucoseTrendSummary(snapshot.history, preferences);
   final stageCode = stageCodeForSnapshot(snapshot);
   final stageLabel = stageLabelForSnapshot(snapshot, language: language);
   final detailText = snapshot.lastError != null
@@ -180,7 +280,7 @@ LiveActivityPayload buildLiveActivityPayload({
     detailText: detailText,
     trendSymbol: trend.symbol,
     deltaText: trend.deltaText,
-    isStale: isStale,
+    isStale: !eligible,
     languageCode: language.nativePayloadCode,
     recordedAtIso8601: displayRecordedAt?.toUtc().toIso8601String(),
   );

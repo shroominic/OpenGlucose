@@ -392,6 +392,18 @@ abstract class AppLocalizations {
   /// **'History'**
   String get history;
 
+  /// No description provided for @noPostWarmupHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No readings after warmup yet.'**
+  String get noPostWarmupHistory;
+
+  /// No description provided for @syncingSensorHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing sensor history…'**
+  String get syncingSensorHistory;
+
   /// No description provided for @patterns.
   ///
   /// In en, this message translates to:
@@ -887,13 +899,13 @@ abstract class AppLocalizations {
   /// No description provided for @sensorDisconnected.
   ///
   /// In en, this message translates to:
-  /// **'The sensor disconnected. Keep the phone close and try again.'**
+  /// **'The sensor disconnected. Bring this device within Bluetooth range.'**
   String get sensorDisconnected;
 
   /// No description provided for @bluetoothSetupTimedOut.
   ///
   /// In en, this message translates to:
-  /// **'Bluetooth setup timed out. Keep the phone close and try again.'**
+  /// **'Bluetooth setup timed out. Bring this device within Bluetooth range.'**
   String get bluetoothSetupTimedOut;
 
   /// No description provided for @bluetoothSetupFailed.
@@ -1103,8 +1115,8 @@ abstract class AppLocalizations {
   /// No description provided for @failedToStart.
   ///
   /// In en, this message translates to:
-  /// **'Failed to start: {error}'**
-  String failedToStart(String error);
+  /// **'OpenGlucose could not start. Please try again.'**
+  String get failedToStart;
 
   /// No description provided for @counter.
   ///
@@ -2398,7 +2410,7 @@ abstract class AppLocalizations {
   /// No description provided for @appleHealthExportDescription.
   ///
   /// In en, this message translates to:
-  /// **'When you opt in and tap Sync now, glucose values and timestamps are written to Apple Health as blood glucose samples. An interrupted sync may write a duplicate when retried.'**
+  /// **'Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.'**
   String get appleHealthExportDescription;
 
   /// No description provided for @appleHealthOnlyOnIos.
@@ -2509,34 +2521,64 @@ abstract class AppLocalizations {
   /// **'Apple Health writes are disabled for this mode.'**
   String get appleHealthWritesDisabled;
 
+  /// No description provided for @macosWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose for Mac'**
+  String get macosWelcomeTitle;
+
+  /// No description provided for @macosWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor compatibility depends on the Mac and sensor firmware.'**
+  String get macosWelcomeBody;
+
+  /// No description provided for @macosWelcomeContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue to OpenGlucose'**
+  String get macosWelcomeContinue;
+
+  /// No description provided for @macosMenuBarAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get macosMenuBarAdjusted;
+
+  /// No description provided for @macosWelcomeSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your choice. Please try again.'**
+  String get macosWelcomeSaveFailed;
+
   /// No description provided for @macosPreviewLimitations.
   ///
   /// In en, this message translates to:
-  /// **'macOS preview limitations'**
+  /// **'macOS limitations'**
   String get macosPreviewLimitations;
 
   /// No description provided for @macosTransportPreview.
   ///
   /// In en, this message translates to:
-  /// **'macOS transport preview'**
+  /// **'Bluetooth on Mac'**
   String get macosTransportPreview;
 
   /// No description provided for @macosTransportPreviewDescription.
   ///
   /// In en, this message translates to:
-  /// **'Real AiDEX pairing, reconnect, and live readings are not verified on Mac hardware. This build cannot remove a system Bluetooth bond or run Move sensor. Use the Move sensor action on the current Android phone before a controlled Mac test.'**
+  /// **'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.'**
   String get macosTransportPreviewDescription;
 
   /// No description provided for @aiUnavailableInMacosPreview.
   ///
   /// In en, this message translates to:
-  /// **'AI unavailable in macOS preview'**
+  /// **'AI unavailable on Mac'**
   String get aiUnavailableInMacosPreview;
 
   /// No description provided for @macosPreviewAiUnavailableDescription.
   ///
   /// In en, this message translates to:
-  /// **'This ad-hoc-signed preview cannot supply the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this preview.'**
+  /// **'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.'**
   String get macosPreviewAiUnavailableDescription;
 
   /// No description provided for @messageWarmupTitle.
