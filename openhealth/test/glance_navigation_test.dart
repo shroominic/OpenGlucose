@@ -11,7 +11,9 @@ import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 
-final _now = DateTime(2026, 12, 14, 17, 15);
+// A future quick-add opens the time editor. Keep the sample safely in the
+// past in every time zone so this test exercises the one-tap save path.
+final _now = DateTime(2025, 2, 4, 17, 15);
 final Finder _sidebar = find.byKey(const ValueKey('glance-sidebar'));
 final Finder _bottom = find.byKey(const ValueKey('glance-bottom-navigation'));
 final Finder _periods = find.byType(GlanceSegments<int>);
@@ -90,6 +92,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Coffee'));
       await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Meal'), findsOneWidget);
       expect(find.text('Coffee'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('glance-now')).hitTestable(),
