@@ -6,6 +6,7 @@ root = File.expand_path("..", __dir__)
 workflow = File.read(File.join(root, ".github/workflows/macos-preview.yml"))
 packager = File.read(File.join(root, "scripts/package-macos-preview.sh"))
 workspace = File.read(File.join(root, "scripts/flutter-workspace.sh"))
+app = File.read(File.join(root, "openhealth/lib/main.dart"))
 release_entitlements = File.read(
   File.join(root, "openhealth/macos/Runner/Release.entitlements")
 )
@@ -186,15 +187,16 @@ assert(
   ),
   "the app must disclose the bond-removal gap"
 )
+# A Mac without secure storage must omit the route entirely. The widget test
+# also verifies that Settings exposes neither the destination nor a key field.
 assert(
-  preview_notice.include?("l10n.macosPreviewAiUnavailableDescription"),
-  "the app must render the localized secure-storage notice"
+  app.include?("macosSecureStorageDisabled = shouldDisableMacosSecureStorage("),
+  "Settings must check the Mac secure-storage policy"
 )
 assert(
-  english_catalog.fetch("macosPreviewAiUnavailableDescription").include?(
-    "Cloud AI remains disabled"
-  ),
-  "the app must fail closed when secure API-key storage is unavailable"
+  app.scan("AiSettingsPane(").length == 1 &&
+    app.match?(/if \(!macosSecureStorageDisabled\)\s+_SettingsDestination\([^)]*builder: \(_\) => AiSettingsPane\(/),
+  "the API-key destination must be guarded by the secure-storage check"
 )
 
 source = position!(workflow, "- name: Bind build to immutable source")
