@@ -28,6 +28,7 @@ class CgmDashboardChart extends StatefulWidget {
     this.selectedGap,
     this.onGapSelected,
     this.initialHours = 3,
+    this.onHoursChanged,
     this.showRangeBand = true,
     this.showRangeColors = true,
     this.showEvents = true,
@@ -50,6 +51,9 @@ class CgmDashboardChart extends StatefulWidget {
   final DateTime? selectedGap;
   final ValueChanged<DateTime>? onGapSelected;
   final int initialHours;
+
+  /// Zero represents the full history of this session.
+  final ValueChanged<int>? onHoursChanged;
   final bool showRangeBand;
   final bool showRangeColors;
   final bool showEvents;
@@ -149,6 +153,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       _minutes = minutes;
       _tooltip = null;
     });
+    widget.onHoursChanged?.call(minutes ~/ Duration.minutesPerHour);
     if (widget.selectedReading != null || widget.selectedGap != null) {
       widget.onReadingSelected?.call(null);
     }
@@ -238,6 +243,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
             ? ChartEventLayout(
                 series: series,
                 plot: plot,
+                width: size.width,
                 events: widget.events,
               )
             : null;

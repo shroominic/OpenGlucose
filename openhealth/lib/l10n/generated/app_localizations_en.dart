@@ -1507,7 +1507,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSendDetails =>
-      'This provider will receive your API key for authentication, glucose statistics and any event totals. Its retention policy applies. OpenGlucose saves the result on this Mac.';
+      'This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.';
+
+  @override
+  String get aiSummaryTitle => '24-hour glucose summary';
+
+  @override
+  String get aiSummaryAverage => 'Average glucose';
+
+  @override
+  String get aiSummaryRange => 'Lowest to highest';
+
+  @override
+  String get aiSummarySpread => 'Standard deviation';
+
+  @override
+  String get aiSummaryDisclaimer =>
+      'The provider selected these statistics. OpenGlucose calculated the values on this device. For wellness only.';
 
   @override
   String get aiSendAction => 'Send summary';
@@ -2152,6 +2168,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get journalMeal => 'Meal';
 
   @override
+  String get mealGlucoseTitle => 'Glucose around this meal';
+
+  @override
+  String get mealGlucoseBaseline => '30 min before · average';
+
+  @override
+  String get mealGlucosePeak => '2 hours after · highest';
+
+  @override
+  String get mealGlucoseChange => 'Change from average';
+
+  @override
+  String get mealGlucoseWaiting => 'Check again two hours after this meal.';
+
+  @override
+  String get mealGlucoseInsufficient =>
+      'There aren’t enough confirmed readings around this meal, or there is a gap in the data.';
+
+  @override
+  String get mealGlucoseCaveat =>
+      'Timing alone cannot show what caused a change.';
+
+  @override
+  String get mealGlucoseAtPeak => 'Peak time';
+
+  @override
+  String get mealGlucoseOverlap => 'Another meal was logged in this window.';
+
+  @override
   String get journalExercise => 'Exercise';
 
   @override
@@ -2171,6 +2216,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalEvents => 'Events';
+
+  @override
+  String get chartWindowEvents => 'View events in this period';
 
   @override
   String get journalDelete => 'Delete';
@@ -2207,6 +2255,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalToday => 'Today';
+
+  @override
+  String get journalFilter => 'Filter by event type';
+
+  @override
+  String get journalAllEvents => 'All events';
 
   @override
   String get journalSample => 'Sample only · Changes are temporary';

@@ -76,6 +76,41 @@ Finder get _trace => find
     .first;
 
 void main() {
+  testWidgets(
+    'window list includes overlapping intervals and ignores hidden events',
+    (tester) async {
+      DateTime ago(int minutes) => _now.subtract(Duration(minutes: minutes));
+      final sleep = JournalKind.sleep.create(start: ago(360), end: ago(179));
+      final recent = JournalKind.coffee.create(start: _now);
+      final events = [
+        JournalKind.sleep.create(start: ago(480), end: ago(180)),
+        JournalKind.meal.create(start: ago(181)),
+        sleep,
+        recent,
+        JournalKind.coffee.create(start: ago(-1)),
+      ];
+      List<HealthEvent>? opened;
+      final list = find.byKey(const ValueKey('chart-window-events'));
+      await tester.pumpWidget(
+        _app(events: events, onEventTap: (items) => opened = items),
+      );
+      expect(
+        tester
+            .getRect(list)
+            .overlaps(tester.getRect(find.byIcon(Icons.coffee_outlined))),
+        isFalse,
+      );
+      await tester.tap(list);
+      expect(opened, unorderedEquals([sleep, recent]));
+      await tester.pumpWidget(
+        _app(events: events, showEvents: false, onEventTap: (_) {}),
+      );
+      expect(list, findsNothing);
+      await tester.pumpWidget(_app(events: [sleep], onEventTap: (_) {}));
+      expect(list, findsNothing);
+    },
+  );
+
   test(
     'orders raw timestamps and leaves outages, stale tails and future readings unselectable',
     () {

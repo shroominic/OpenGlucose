@@ -20,6 +20,8 @@ class GlanceTrends extends StatefulWidget {
     required this.preferences,
     required this.now,
     required this.isSampleData,
+    this.initialTimeframe = AnalyticsTimeframe.last14d,
+    this.onTimeframeChanged,
     this.showRangeColors = true,
     this.showRangeBand = true,
     this.onEditRange,
@@ -30,6 +32,8 @@ class GlanceTrends extends StatefulWidget {
   final DisplayPreferences preferences;
   final DateTime now;
   final bool isSampleData;
+  final AnalyticsTimeframe initialTimeframe;
+  final ValueChanged<AnalyticsTimeframe>? onTimeframeChanged;
   final bool showRangeColors;
   final bool showRangeBand;
   final VoidCallback? onEditRange;
@@ -39,7 +43,7 @@ class GlanceTrends extends StatefulWidget {
 }
 
 class _GlanceTrendsState extends State<GlanceTrends> {
-  AnalyticsTimeframe _timeframe = AnalyticsTimeframe.last14d;
+  late AnalyticsTimeframe _timeframe = widget.initialTimeframe;
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +205,10 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                         AnalyticsTimeframe.last7d: l10n.timeframeDaysShort(7),
                         AnalyticsTimeframe.last14d: l10n.timeframeDaysShort(14),
                       },
-                      onChanged: (value) => setState(() => _timeframe = value),
+                      onChanged: (value) {
+                        setState(() => _timeframe = value);
+                        widget.onTimeframeChanged?.call(value);
+                      },
                     ),
                   ),
                 ),

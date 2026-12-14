@@ -7,21 +7,24 @@ import '../health_chart.dart';
 import '../health_chart_presentation.dart';
 import 'journal_controller.dart';
 import 'journal_event.dart';
+import 'journal_event_list.dart';
+import 'meal_glucose.dart';
 
 class JournalView extends StatelessWidget {
   const JournalView({
     super.key,
     required this.controller,
     this.eventColors = true,
+    this.mealGlucose,
   });
 
   final JournalController controller;
   final bool eventColors;
+  final MealGlucoseData? mealGlucose;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -42,52 +45,20 @@ class JournalView extends StatelessWidget {
         if (!controller.ready) {
           return const Center(child: CircularProgressIndicator.adaptive());
         }
-        final events = controller.events;
-        if (events.isEmpty) {
-          return Center(child: Text(l10n.journalEmpty));
-        }
-        final today = DateTime.now();
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          itemCount: events.length,
-          itemBuilder: (context, index) {
-            final event = events[index];
-            final date = event.timestamp.toLocal();
-            final startsDay =
-                index == 0 ||
-                !DateUtils.isSameDay(
-                  date,
-                  events[index - 1].timestamp.toLocal(),
-                );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (startsDay)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 24, bottom: 16),
-                    child: Text(
-                      DateUtils.isSameDay(date, today)
-                          ? l10n.journalToday
-                          : MaterialLocalizations.of(
-                              context,
-                            ).formatMediumDate(date),
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                  ),
-                _EventRow(
-                  event: event,
-                  eventColors: eventColors,
-                  onTap: () => showJournalEvents(
-                    context,
-                    controller,
-                    [event],
-                    eventColors: eventColors,
-                  ),
-                ),
-                const Divider(height: 1),
-              ],
-            );
-          },
+        return JournalEventList(
+          key: ObjectKey(controller),
+          entries: controller.events,
+          row: (event) => _EventRow(
+            event: event,
+            eventColors: eventColors,
+            onTap: () => showJournalEvents(
+              context,
+              controller,
+              [event],
+              eventColors: eventColors,
+              mealGlucose: mealGlucose,
+            ),
+          ),
         );
       },
     );
@@ -286,6 +257,7 @@ Future<void> showJournalEvents(
   JournalController? controller,
   List<HealthEvent> events, {
   bool eventColors = true,
+  MealGlucoseData? mealGlucose,
 }) async {
   if (events.isEmpty) return;
   final event = events.length == 1
@@ -363,6 +335,7 @@ Future<void> showJournalEvents(
   if (controller == null || kind == null || event.source != DataSource.manual) {
     return;
   }
+  final details = mealGlucose?.detailsFor(event, controller.events);
   await _sheet<HealthEvent>(
     context,
     (_) => _Editor(
@@ -370,6 +343,7 @@ Future<void> showJournalEvents(
       kind: kind,
       anchor: event.timestamp.toLocal(),
       existing: event,
+      mealDetails: details,
       eventColors: eventColors,
     ),
   );
@@ -432,12 +406,14 @@ class _Editor extends StatefulWidget {
     required this.anchor,
     required this.eventColors,
     this.existing,
+    this.mealDetails,
   });
 
   final JournalController controller;
   final JournalKind kind;
   final DateTime anchor;
   final HealthEvent? existing;
+  final Widget? mealDetails;
   final bool eventColors;
 
   @override
@@ -507,12 +483,16 @@ class _EditorState extends State<_Editor> {
   }
 
   Future<void> _save() async {
-    final event = widget.kind.create(
-      start: _start,
-      end: _end,
-      id: widget.existing?.id,
-      text: _text,
-    );
+    final existing = widget.existing;
+    // Editing a meal changes its time only. Keep any nutrition and tags.
+    final event = existing != null && widget.kind == JournalKind.meal
+        ? existing.copyWith(timestamp: _start.toUtc())
+        : widget.kind.create(
+            start: _start,
+            end: _end,
+            id: existing?.id,
+            text: _text,
+          );
     setState(() => _saving = true);
     final saved = await widget.controller.save(event);
     if (!mounted) return;
@@ -661,6 +641,8 @@ class _EditorState extends State<_Editor> {
           start: true,
         ),
         if (end != null) _timeRow(l10n.journalEnd, end, start: false),
+        if (_start.isAtSameMomentAs(widget.anchor) && !_invalidStart)
+          ?widget.mealDetails,
         if (validation != null || _error != null)
           Text(
             validation ?? _error!,

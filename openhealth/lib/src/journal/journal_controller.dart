@@ -20,7 +20,7 @@ class JournalController extends ChangeNotifier {
         end: anchor.subtract(const Duration(minutes: 22)),
       ),
       JournalKind.meal.create(
-        start: anchor.subtract(const Duration(minutes: 110)),
+        start: anchor.subtract(const Duration(minutes: 130)),
       ),
       JournalKind.sleep.create(
         start: anchor.subtract(const Duration(hours: 10)),

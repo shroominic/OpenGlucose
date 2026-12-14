@@ -30,6 +30,7 @@ Widget _app(Widget child) => MaterialApp(
 );
 
 Widget _readout({
+  bool showRangeColors = true,
   CgmReading? latest,
   CgmSessionSnapshot? snapshot,
   CgmReading? previous,
@@ -42,12 +43,46 @@ Widget _readout({
     readings: [?previous, latest ?? _reading],
     preferences: preferences,
     selected: null,
-    showRangeColors: true,
+    showRangeColors: showRangeColors,
     onReturn: () {},
   ),
 );
 
 void main() {
+  testWidgets(
+    'monochrome range marks distinguish status and disappear when stale',
+    (tester) async {
+      final marker = find.byKey(const ValueKey('glanceRangeMark'));
+      for (final (mgdl, label, filled) in [
+        (69.0, 'Below range', false),
+        (70.0, 'In range', true),
+        (120.0, 'In range', true),
+        (121.0, 'Above range', false),
+      ]) {
+        await tester.pumpWidget(
+          _readout(
+            latest: _reading.copyWith(valueMgdl: mgdl),
+            showRangeColors: false,
+          ),
+        );
+        final decoration =
+            tester.widget<DecoratedBox>(marker).decoration as BoxDecoration;
+        expect(decoration.color != null, filled);
+        expect(decoration.border, isNotNull);
+        expect(find.text(label), findsOneWidget);
+      }
+      await tester.pumpWidget(
+        _readout(
+          latest: _reading.copyWith(
+            recordedAt: _now.subtract(const Duration(minutes: 11)),
+          ),
+          showRangeColors: false,
+        ),
+      );
+      expect(marker, findsNothing);
+    },
+  );
+
   testWidgets('the current value and direction require a reliable connection', (
     tester,
   ) async {

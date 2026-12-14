@@ -48,6 +48,10 @@ below use an iOS layout without the system status bar.
 | --- | --- | --- |
 | ![Separate dots for observed readings](../docs/images/glance-dots.png) | ![First and last readings with high and low wicks](../docs/images/glance-candles.png) | ![Half-hour medians with percentile boxes](../docs/images/glance-trend-candles.png) |
 
+| Events in this period | Glucose around a meal | Status and event colors off |
+| --- | --- | --- |
+| ![Chart events in time order](../docs/images/glance-events.png) | ![A saved meal with enough confirmed observations](../docs/images/glance-meal.png) | ![A filled square beside the in-range status](../docs/images/glance-mono.png) |
+
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
@@ -55,6 +59,8 @@ below use an iOS layout without the system status bar.
 - Choose a time range below the chart. Longer ranges appear as history
   becomes available. If the row is full, select **…** for more ranges.
   The last button shows your selection. Tap it again to change the range.
+  Now and Trends remember their periods separately while you switch tabs.
+  Changing sensors resets both. Changing the default window resets Now.
 - The chart and Trends start with a **70–120 mg/dL** reference range
   (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
   **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.
@@ -69,8 +75,14 @@ below use an iOS layout without the system status bar.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
-- Tap an icon below the trace or a duration bar for details. Tap a group
-  to select an event. Open **Log** to edit an entry or confirm its deletion.
+- Tap a chart icon or duration bar for details. When the chart has multiple
+  markers, the list button on the right shows the events in this period,
+  newest first. Tap a grouped marker to choose between nearby events.
+- Open **Log** to filter your entries by type, edit one or confirm deletion.
+  The filter changes only the list. Open a saved meal to compare the average
+  over the preceding 30 minutes with the highest reading over the next two
+  hours. The app uses confirmed readings from the current sensor and withholds
+  results if coverage is insufficient. [How this works](../docs/architecture/meal-response-evidence.md).
 - Use **Trends** for 24 hours, 7 days or 14 days. The range percentage counts
   eligible readings, so periods with more readings carry more weight. Gaps
   contribute no readings. The profile groups readings into half hours. In
@@ -83,7 +95,9 @@ below use an iOS layout without the system status bar.
 - In **Settings → Design**, choose System (default), Light or Dark. Change
   the text size, initial chart window, range shading, status colors, event
   visibility and event colors. Icons and times remain available with colors
-  off. **Reset design** preserves glucose units, target limits and records.
+  off. With status colors off, a filled square marks an in-range reading.
+  An outline marks a reading outside the limits. The text shows which side.
+  **Reset design** preserves glucose units, target limits and records.
   The sample dashboard keeps changes to the unit, reference range and chart
   style in memory with the sample readings. Appearance changes persist.
 

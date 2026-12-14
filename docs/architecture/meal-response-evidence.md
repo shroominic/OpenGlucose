@@ -79,6 +79,12 @@ local peak time. It flags other logged meals in the same window and explains
 that timing cannot establish a cause. Changing the meal time hides the old
 observation. Saving retains its ID, tags and optional nutrition fields.
 
+Log can show all manual events or one category. This filter affects only
+the list. Hidden meals still count for the overlap notice and remain on
+the chart. Coffee and meals use distinct categories, as do moods and notes.
+The filter resets if the last matching event is deleted or an event of
+another kind is added. It never writes a preference or alters a record.
+
 The calculation has no Flutter, SQLite, HealthKit, Health Connect or network
 dependency. A future consumer that saves derived observations must retain the
 calculation version and stable source record IDs.

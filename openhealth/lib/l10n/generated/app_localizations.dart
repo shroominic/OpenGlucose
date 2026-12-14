@@ -2446,8 +2446,38 @@ abstract class AppLocalizations {
   /// No description provided for @aiSendDetails.
   ///
   /// In en, this message translates to:
-  /// **'This provider will receive your API key for authentication, glucose statistics and any event totals. Its retention policy applies. OpenGlucose saves the result on this Mac.'**
+  /// **'This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.'**
   String get aiSendDetails;
+
+  /// No description provided for @aiSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour glucose summary'**
+  String get aiSummaryTitle;
+
+  /// No description provided for @aiSummaryAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average glucose'**
+  String get aiSummaryAverage;
+
+  /// No description provided for @aiSummaryRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest to highest'**
+  String get aiSummaryRange;
+
+  /// No description provided for @aiSummarySpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard deviation'**
+  String get aiSummarySpread;
+
+  /// No description provided for @aiSummaryDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider selected these statistics. OpenGlucose calculated the values on this device. For wellness only.'**
+  String get aiSummaryDisclaimer;
 
   /// No description provided for @aiSendAction.
   ///
@@ -3571,6 +3601,60 @@ abstract class AppLocalizations {
   /// **'Meal'**
   String get journalMeal;
 
+  /// No description provided for @mealGlucoseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose around this meal'**
+  String get mealGlucoseTitle;
+
+  /// No description provided for @mealGlucoseBaseline.
+  ///
+  /// In en, this message translates to:
+  /// **'30 min before · average'**
+  String get mealGlucoseBaseline;
+
+  /// No description provided for @mealGlucosePeak.
+  ///
+  /// In en, this message translates to:
+  /// **'2 hours after · highest'**
+  String get mealGlucosePeak;
+
+  /// No description provided for @mealGlucoseChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from average'**
+  String get mealGlucoseChange;
+
+  /// No description provided for @mealGlucoseWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again two hours after this meal.'**
+  String get mealGlucoseWaiting;
+
+  /// No description provided for @mealGlucoseInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'There aren’t enough confirmed readings around this meal, or there is a gap in the data.'**
+  String get mealGlucoseInsufficient;
+
+  /// No description provided for @mealGlucoseCaveat.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing alone cannot show what caused a change.'**
+  String get mealGlucoseCaveat;
+
+  /// No description provided for @mealGlucoseAtPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak time'**
+  String get mealGlucoseAtPeak;
+
+  /// No description provided for @mealGlucoseOverlap.
+  ///
+  /// In en, this message translates to:
+  /// **'Another meal was logged in this window.'**
+  String get mealGlucoseOverlap;
+
   /// No description provided for @journalExercise.
   ///
   /// In en, this message translates to:
@@ -3612,6 +3696,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Events'**
   String get journalEvents;
+
+  /// No description provided for @chartWindowEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'View events in this period'**
+  String get chartWindowEvents;
 
   /// No description provided for @journalDelete.
   ///
@@ -3684,6 +3774,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Today'**
   String get journalToday;
+
+  /// No description provided for @journalFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by event type'**
+  String get journalFilter;
+
+  /// No description provided for @journalAllEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get journalAllEvents;
 
   /// No description provided for @journalSample.
   ///

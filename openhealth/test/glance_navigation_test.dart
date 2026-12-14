@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
+import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
 import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // A future quick-add opens the time editor. Keep the sample safely in the
 // past in every time zone so this test exercises the one-tap save path.
@@ -51,6 +53,116 @@ void _checkSidebar(WidgetTester tester, Size size) {
 }
 
 void main() {
+  testWidgets(
+    'All survives a tab change and resets on a new chart default or sensor',
+    (tester) async {
+      _screen(tester, const Size(1024, 768));
+      SharedPreferences.setMockInitialValues({});
+      final design = DesignController(await SharedPreferences.getInstance());
+      addTearDown(design.dispose);
+      final session = MockScenarioCatalog(
+        clock: () => _now,
+      ).buildSnapshot(MockScenario.activeNormal);
+      final data = [
+        CgmReading(
+          source: CgmRecordSource.vendor,
+          recordedAt: _now.subtract(const Duration(days: 9)),
+          valueMgdl: 105,
+        ),
+        ...session.history,
+      ];
+      Widget app(CgmSessionSnapshot? snapshot) => DesignScope(
+        controller: design,
+        child: _app(
+          home: Scaffold(
+            body: GlanceDashboard(
+              sample: true,
+              clock: _now,
+              readings: data,
+              snapshot: snapshot,
+              latest: data.last,
+              preferences: const DisplayPreferences(),
+            ),
+          ),
+        ),
+      );
+      int period() => tester.widget<GlanceSegments<int>>(_periods).selected;
+      await tester.pumpWidget(app(session));
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('glance-log')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('glance-now')));
+      await tester.pumpAndSettle();
+      expect(period(), 0);
+      await design.save(design.value.copyWith(hours: 6));
+      await tester.pumpAndSettle();
+      expect(period(), 360);
+      await tester.tap(find.text('7d'));
+      await tester.pumpAndSettle();
+      expect(period(), 7 * 1440);
+      await tester.pumpWidget(app(null));
+      await tester.pumpAndSettle();
+      expect(period(), 360);
+    },
+  );
+
+  testWidgets(
+    'Now and Trends restore independent periods after opening Log',
+    (tester) async {
+      _screen(tester, const Size(390, 844));
+      await tester.pumpWidget(_app());
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('24h'));
+      await tap(find.byKey(const ValueKey('glance-trends')));
+      await tap(find.text('7d'));
+      await tap(find.byKey(const ValueKey('glance-log')));
+      await tap(find.byKey(const ValueKey('glance-now')));
+      expect(tester.widget<GlanceSegments<int>>(_periods).selected, 1440);
+      await tap(find.byKey(const ValueKey('glance-trends')));
+      expect(
+        tester
+            .widget<GlanceSegments<AnalyticsTimeframe>>(
+              find.byType(GlanceSegments<AnalyticsTimeframe>),
+            )
+            .selected,
+        AnalyticsTimeframe.last7d,
+      );
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.macOS,
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets('the window list opens dated events, newest first', (
+    tester,
+  ) async {
+    _screen(tester, const Size(800, 680));
+    await tester.pumpWidget(_app());
+    await tester.tap(find.byTooltip('View events in this period'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Exercise')).dy,
+      lessThan(tester.getTopLeft(find.text('Meal')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('Meal')).dy,
+      lessThan(tester.getTopLeft(find.text('Sleep')).dy),
+    );
+    await tester.tap(find.text('Meal'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Sleep'), findsNothing);
+  });
+
   testWidgets(
     'Mac keeps the selected window and tab as the sidebar collapses',
     (tester) async {

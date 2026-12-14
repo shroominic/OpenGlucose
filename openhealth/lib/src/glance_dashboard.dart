@@ -12,6 +12,7 @@ import 'display_preferences.dart';
 import 'glance_navigation.dart';
 import 'glance_readout.dart';
 import 'journal/journal.dart';
+import 'journal/meal_glucose.dart';
 import 'live_activity_payload.dart';
 import 'session_presentation.dart';
 import 'trends/glance_trends.dart';
@@ -74,6 +75,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
 
   Timer? _timer;
   int? _initialHours;
+  int? _nowHours;
+  AnalyticsTimeframe _trendPeriod = AnalyticsTimeframe.last14d;
 
   @override
   void initState() {
@@ -127,7 +130,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final hours = DesignScope.of(context).hours;
-    if (_initialHours != hours) _select(null);
+    if (_initialHours != hours) {
+      _select(null);
+      _nowHours = null;
+    }
     _initialHours = hours;
   }
 
@@ -148,6 +154,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       _select(null);
       if (sourceChanged) {
         _tab = GlanceTab.now;
+        _nowHours = null;
+        _trendPeriod = AnalyticsTimeframe.last14d;
       }
       _scheduleTick();
     } else if (oldWidget.snapshot?.sessionInfo !=
@@ -218,6 +226,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                         widget.scan?.call(layout) ??
                             _now(context, now, warmup, design, phone: phone),
                       GlanceTab.trends => GlanceTrends(
+                        initialTimeframe: _trendPeriod,
+                        onTimeframeChanged: (value) => _trendPeriod = value,
                         readings:
                             widget.loadTrendReadings?.call() ?? widget.readings,
                         preferences: widget.preferences,
@@ -230,6 +240,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       GlanceTab.log => JournalView(
                         controller: _journal,
                         eventColors: design.eventColors,
+                        mealGlucose: warmup ? null : _mealGlucose(now),
                       ),
                     },
                   ),
@@ -242,6 +253,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       ],
     );
   }
+
+  MealGlucoseData _mealGlucose(DateTime now) => MealGlucoseData(
+    readings: widget.readings,
+    preferences: widget.preferences,
+    now: now,
+  );
 
   void _showTab(GlanceTab tab) {
     setState(() {
@@ -470,7 +487,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       historySync:
                           snapshot?.historySync ?? const CgmHistorySyncState(),
                       now: now,
-                      initialHours: design.hours,
+                      initialHours: _nowHours ?? design.hours,
+                      onHoursChanged: (hours) =>
+                          setState(() => _nowHours = hours),
                       showRangeBand: design.showRangeBand,
                       showRangeColors: design.showRangeColors,
                       showEvents: design.showEvents,
@@ -490,6 +509,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                         _journal,
                         events,
                         eventColors: design.eventColors,
+                        mealGlucose: _mealGlucose(now),
                       ),
                     ),
                   ),

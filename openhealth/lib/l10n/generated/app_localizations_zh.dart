@@ -1306,7 +1306,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSendDetails =>
-      '此服务将收到用于身份验证的 API 密钥、葡萄糖统计数据及已有的事件汇总。数据保留遵循该服务的政策。OpenGlucose 会将结果保存在这台 Mac 上。';
+      '此服务将收到用于身份验证的 API 密钥、葡萄糖统计数据、事件次数和记录的碳水化合物总量。数据保留遵循该服务的政策。OpenGlucose 会将结果保存在此设备上。';
+
+  @override
+  String get aiSummaryTitle => '24 小时葡萄糖摘要';
+
+  @override
+  String get aiSummaryAverage => '平均葡萄糖值';
+
+  @override
+  String get aiSummaryRange => '最低值至最高值';
+
+  @override
+  String get aiSummarySpread => '标准差';
+
+  @override
+  String get aiSummaryDisclaimer =>
+      '服务提供方选择了这些统计项目，数值由 OpenGlucose 在本设备上计算。仅供健康参考。';
 
   @override
   String get aiSendAction => '发送汇总';
@@ -1889,6 +1905,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get journalMeal => '用餐';
 
   @override
+  String get mealGlucoseTitle => '本餐前后的葡萄糖';
+
+  @override
+  String get mealGlucoseBaseline => '餐前 30 分钟均值';
+
+  @override
+  String get mealGlucosePeak => '餐后 2 小时内最高值';
+
+  @override
+  String get mealGlucoseChange => '与餐前均值之差';
+
+  @override
+  String get mealGlucoseWaiting => '请在餐后两小时再查看。';
+
+  @override
+  String get mealGlucoseInsufficient => '本餐前后已确认的读数不足，或数据有缺失。';
+
+  @override
+  String get mealGlucoseCaveat => '仅凭时间先后无法判断变化的原因。';
+
+  @override
+  String get mealGlucoseAtPeak => '最高值时间';
+
+  @override
+  String get mealGlucoseOverlap => '这段时间还记录了其他餐次。';
+
+  @override
   String get journalExercise => '运动';
 
   @override
@@ -1908,6 +1951,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get journalEvents => '事件';
+
+  @override
+  String get chartWindowEvents => '查看此时间段内的事件';
 
   @override
   String get journalDelete => '删除';
@@ -1944,6 +1990,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get journalToday => '今天';
+
+  @override
+  String get journalFilter => '按事件类型筛选';
+
+  @override
+  String get journalAllEvents => '全部事件';
 
   @override
   String get journalSample => '仅供演示 · 更改不会保存';

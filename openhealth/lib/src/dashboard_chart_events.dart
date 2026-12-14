@@ -18,6 +18,7 @@ class ChartEventLayout {
   ChartEventLayout({
     required ChartSeries series,
     required Rect plot,
+    required double width,
     required List<HealthEvent> events,
   }) {
     double x(int time) => plot.left + series.fraction(time) * plot.width;
@@ -43,11 +44,17 @@ class ChartEventLayout {
       _spans.add(_Span(event, left, duration ? right : left, center));
     }
     _spans.sort((a, b) => a.center.compareTo(b.center));
+    // Leave one tap target beside the time axis for the event list. Only
+    // move badge targets. The bands and intervals retain their exact times.
+    final showList = _spans.length > 1 && width >= target * 4;
+    final badgeLimit = showList
+        ? math.min(plot.right, width - target * 1.5)
+        : plot.right;
     for (final span in _spans) {
       final center = span.center
           .clamp(
             target / 2,
-            math.max(target / 2, plot.right),
+            math.max(target / 2, badgeLimit),
           )
           .toDouble();
       if (_groups.isEmpty || center - _groups.keys.last >= target) {
@@ -64,7 +71,7 @@ class ChartEventLayout {
           : _groups.keys.elementAt(_groups.length - 2) + target;
       if (shift <= 9 &&
           last - shift >= leftLimit &&
-          center + shift <= plot.right &&
+          center + shift <= badgeLimit &&
           _groups.values.last.length == 1) {
         final previous = _groups.remove(last)!;
         _groups[last - shift] = previous;
@@ -73,9 +80,11 @@ class ChartEventLayout {
         _groups.values.last.add(span);
       }
     }
+    _showList = _groups.length > 1 && showList;
   }
 
   static const target = 44.0;
+  late final bool _showList;
   final _spans = <_Span>[];
   final _groups = <double, List<_Span>>{};
 
@@ -185,6 +194,22 @@ class DashboardChartEvents extends StatelessWidget {
             width: _target,
             height: _target,
             child: _marker(context, entry.value),
+          ),
+        if (layout._showList)
+          Positioned(
+            right: 0,
+            top: height - _target,
+            width: _target,
+            height: _target,
+            child: IconButton(
+              key: const ValueKey('chart-window-events'),
+              tooltip: context.l10n.chartWindowEvents,
+              color: scheme.onSurfaceVariant,
+              icon: const Icon(Icons.format_list_bulleted_rounded, size: 19),
+              onPressed: () => onTap([
+                for (final span in spans) span.event,
+              ]),
+            ),
           ),
       ],
     );

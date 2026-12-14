@@ -163,6 +163,7 @@ class GlanceReadout extends StatelessWidget {
     var label = '';
     var detail = '';
     Color? dot;
+    var inRange = false;
     if (warming && !expired) {
       number = warmupBigValueText(warmup);
       unit = warmupUnitText(warmup, language: language);
@@ -203,6 +204,9 @@ class GlanceReadout extends StatelessWidget {
             preferences: preferences,
             now: now,
           ).symbol;
+          inRange =
+              mgdl >= preferences.targetLowMgdl &&
+              mgdl <= preferences.targetHighMgdl;
           (label, dot) = mgdl < preferences.targetLowMgdl
               ? (l.glanceLow, GlanceColors.low(context))
               : mgdl > preferences.targetHighMgdl
@@ -239,6 +243,7 @@ class GlanceReadout extends StatelessWidget {
                 key: const ValueKey('glanceReading'),
                 style: TextStyle(
                   fontSize: 112,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   letterSpacing: -6.4,
                   height: 1.08,
                   fontWeight: FontWeight.w600,
@@ -273,15 +278,28 @@ class GlanceReadout extends StatelessWidget {
           spacing: 8,
           runSpacing: 4,
           children: [
-            if (dot != null && showRangeColors)
+            if (dot != null)
               DecoratedBox(
-                decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
+                key: const ValueKey('glanceRangeMark'),
+                decoration: showRangeColors
+                    ? BoxDecoration(shape: BoxShape.circle, color: dot)
+                    : BoxDecoration(
+                        color: inRange ? colors.onSurface : null,
+                        border: Border.all(color: colors.onSurface, width: 1.5),
+                        borderRadius: BorderRadius.circular(2.5),
+                      ),
                 child: const SizedBox.square(dimension: 9),
               ),
-            Text(
-              label,
-              style: theme.textTheme.labelLarge,
-              textAlign: TextAlign.center,
+            // Announce a lost or stale connection without reading out the
+            // glucose number or interrupting a person inspecting history.
+            Semantics(
+              container: true,
+              liveRegion: !historical && !warming && unavailable != null,
+              child: Text(
+                label,
+                style: theme.textTheme.labelLarge,
+                textAlign: TextAlign.center,
+              ),
             ),
             if (detail.isNotEmpty)
               Text(

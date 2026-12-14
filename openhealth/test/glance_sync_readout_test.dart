@@ -52,6 +52,27 @@ Widget _readout(
 void main() {
   final progress = find.byType(CircularProgressIndicator);
 
+  testWidgets('only the unavailable status is announced as a live region', (
+    tester,
+  ) async {
+    final session = _sync.copyWith(stage: CgmSyncStage.disconnected);
+    final live = find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.liveRegion == true,
+    );
+    await tester.pumpWidget(_readout(session, latest: _reading));
+    expect(
+      find.descendant(of: live, matching: find.text('Disconnected')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: live, matching: find.text('108')), findsNothing);
+    await tester.pumpWidget(_readout(session, selected: _reading));
+    expect(
+      find.descendant(of: live, matching: find.text('History')),
+      findsNothing,
+    );
+    expect(find.text('108'), findsOneWidget);
+  });
+
   testWidgets('waiting and syncing have one status and no placeholder value', (
     tester,
   ) async {

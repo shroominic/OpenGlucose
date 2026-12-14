@@ -26,6 +26,12 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
 - Use a sidebar on Mac and iPad. Keep the chart window selected when
   the sidebar collapses to icons.
+- Keep separate Now and Trends periods across tab changes. Announce a stale
+  or unavailable connection to screen readers. Use filled and outlined
+  status marks when range colors are off.
+- List the events in the visible chart period and filter Log by type.
+  Open a logged meal to review confirmed readings before and after it.
+  Sparse or conflicting windows do not produce a comparison.
 - Click the Mac menu-bar item to see a compact reading panel. Open the
   full window from the panel. Settings hides unsupported Mac integrations.
 - Use optional cloud AI on Mac without Keychain access. Confirm the use of
