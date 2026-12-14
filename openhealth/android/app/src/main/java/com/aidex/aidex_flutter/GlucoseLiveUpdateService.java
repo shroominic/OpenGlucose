@@ -5,18 +5,21 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
 import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 
 import org.json.JSONException;
@@ -39,6 +42,26 @@ public final class GlucoseLiveUpdateService extends Service {
   private static final String EXTRA_PAYLOAD = "payload";
   static final int NOTIFICATION_ID = 64102;
   private static final int COLOR_TEAL = 0xFF2E7D74;
+
+  private final Handler expiryHandler = new Handler(Looper.getMainLooper());
+  private final Runnable expiry = this::redactCurrentReading;
+  private long expiresAtMillis;
+  private LiveUpdateLanguage activeLanguage = LiveUpdateLanguage.ENGLISH;
+  private final BroadcastReceiver clockReceiver = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+      // Handler delays use uptime and pause during deep sleep. Check the
+      // wall clock on wake and invalidate the reading on any clock change.
+      if (expiresAtMillis == 0) return;
+      final long remaining = expiresAtMillis - System.currentTimeMillis();
+      if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction()) || remaining <= 0) {
+        redactCurrentReading();
+      } else {
+        expiryHandler.removeCallbacks(expiry);
+        expiryHandler.postDelayed(expiry, remaining);
+      }
+    }
+  };
 
   /**
    * The payload carries the app's resolved language so a manual in-app
@@ -174,10 +197,49 @@ public final class GlucoseLiveUpdateService extends Service {
   @Override
   public void onCreate() {
     super.onCreate();
+    final IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+    filter.addAction(Intent.ACTION_TIME_CHANGED);
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      registerReceiver(clockReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+    } else {
+      registerReceiver(clockReceiver, filter);
+    }
+  }
+
+  @Override
+  public void onDestroy() {
+    cancelExpiry();
+    unregisterReceiver(clockReceiver);
+    super.onDestroy();
+  }
+
+  private void cancelExpiry() {
+    expiryHandler.removeCallbacks(expiry);
+    expiresAtMillis = 0;
+  }
+
+  private void redactCurrentReading() {
+    if (expiresAtMillis == 0) return;
+    cancelExpiry();
+    // Maintain the foreground service without retaining any glucose content.
+    final NotificationManager manager = getSystemService(NotificationManager.class);
+    if (manager != null) {
+      try {
+        manager.notify(
+            NOTIFICATION_ID,
+            buildGenericRedactedNotification(this, CHANNEL_ID, buildLaunchIntent(), activeLanguage));
+        return;
+      } catch (SecurityException denied) {
+        // Notification permission can change while the app is in the background.
+      }
+    }
+    stopForegroundCompat();
+    stopSelf();
   }
 
   @Override
   public int onStartCommand(Intent intent, int flags, int startId) {
+    cancelExpiry();
     if (intent != null && ACTION_END.equals(intent.getAction())) {
       clearPersistedPayload(this);
       stopForegroundCompat();
@@ -185,7 +247,10 @@ public final class GlucoseLiveUpdateService extends Service {
       return START_NOT_STICKY;
     }
 
-    Map<String, Object> payload = payloadFromIntent(intent);
+    final boolean freshIntent =
+        intent != null && ACTION_UPSERT.equals(intent.getAction())
+            && (flags & (START_FLAG_REDELIVERY | START_FLAG_RETRY)) == 0;
+    Map<String, Object> payload = freshIntent ? payloadFromIntent(intent) : Collections.emptyMap();
     if (payload.isEmpty()) {
       payload = loadPersistedPayload();
     }
@@ -198,15 +263,23 @@ public final class GlucoseLiveUpdateService extends Service {
       return START_NOT_STICKY;
     }
 
-    ensureNotificationChannel(LiveUpdateLanguage.fromPayload(payload));
+    activeLanguage = LiveUpdateLanguage.fromPayload(payload);
+    ensureNotificationChannel(activeLanguage);
 
     if (!persistPayload(this, payload)) {
       stopForegroundCompat();
       stopSelf();
       return START_NOT_STICKY;
     }
-    final Notification notification = buildNotification(payload);
-    startForegroundCompat(notification);
+    final long now = System.currentTimeMillis();
+    final long remaining = LiveReadingPolicy.remainingMillis(payload, now);
+    if (remaining > 0 && sensitiveContentEnabled(this)) {
+      expiresAtMillis = now + remaining;
+      expiryHandler.postDelayed(expiry, remaining);
+      startForegroundCompat(buildNotification(payload, remaining));
+    } else {
+      startForegroundCompat(buildRedactedNotification(payload));
+    }
     return START_STICKY;
   }
 
@@ -248,7 +321,7 @@ public final class GlucoseLiveUpdateService extends Service {
     stopForeground(true);
   }
 
-  private Notification buildNotification(Map<String, Object> payload) {
+  private Notification buildNotification(Map<String, Object> payload, long remainingMillis) {
     final LiveUpdateLanguage language = LiveUpdateLanguage.fromPayload(payload);
     final String valueText = stringValue(payload, "valueText", "--");
     final String unitText = stringValue(payload, "unitText", "mg/dL");
@@ -302,6 +375,7 @@ public final class GlucoseLiveUpdateService extends Service {
         .setCategory(Notification.CATEGORY_STATUS)
         .setVisibility(Notification.VISIBILITY_PRIVATE)
         .setPublicVersion(publicVersion)
+        .setTimeoutAfter(remainingMillis)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
@@ -475,7 +549,8 @@ public final class GlucoseLiveUpdateService extends Service {
         context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
     return preferences
         .edit()
-        .putString(PREF_LAST_PAYLOAD, new JSONObject(payload).toString())
+        .putString(
+            PREF_LAST_PAYLOAD, new JSONObject(LiveReadingPolicy.restartPayload(payload)).toString())
         .commit();
   }
 
@@ -486,17 +561,9 @@ public final class GlucoseLiveUpdateService extends Service {
       return Collections.emptyMap();
     }
     try {
-      final JSONObject json = new JSONObject(rawPayload);
-      final HashMap<String, Object> payload = new HashMap<>();
-      final Iterator<String> keys = json.keys();
-      while (keys.hasNext()) {
-        final String key = keys.next();
-        final Object value = json.get(key);
-        if (value != JSONObject.NULL) {
-          payload.put(key, value);
-        }
-      }
-      return payload;
+      // Legacy versions cached the full notification. Never replay it.
+      final String language = new JSONObject(rawPayload).optString("languageCode", "en");
+      return LiveReadingPolicy.restartPayload(Collections.singletonMap("languageCode", language));
     } catch (JSONException ignored) {
       return Collections.emptyMap();
     }

@@ -58,9 +58,13 @@ preferences. The web build is a demo/test surface and must not be represented
 as a private or supported health-data retention surface.
 
 Lock-screen implementations default to redacted glucose on Android and iOS.
-On iOS launch, any pre-upgrade Live Activity is ended when sensitive display has
-not been explicitly enabled, preventing old unredacted state from surviving an
-upgrade. The current-sensor settings provide an explicit opt-in for showing
+On iOS launch, previous Live Activities end even if sensitive display was
+enabled. Background advertisements cannot supply glucose or renew a reading.
+On iOS 16.1, Live Activities stay redacted because this version cannot schedule
+expiry. From iOS 16.2, the app sets a stale date ten minutes after the reading.
+Android stores only the notification language for a service restart. The
+service requires a new, timestamped payload before it can show glucose again.
+The current-sensor settings provide an explicit opt-in for showing
 glucose, trend, and update time in the Android live notification or iOS Live
 Activity, with a warning that anyone who can view the lock screen may see the
 health data. Disabling the setting rebuilds or removes the existing surface

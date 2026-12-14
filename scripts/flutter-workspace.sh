@@ -288,6 +288,13 @@ case "$command_name" in
     verify_runtime
     "$native_tooling_verifier" android
     cd "$repo_root/openhealth"
+    require_tool javac
+    classes=build/android-notification-tests
+    mkdir -p "$classes"
+    javac --release 17 -d "$classes" \
+      android/app/src/main/java/com/aidex/aidex_flutter/LiveReadingPolicy.java \
+      android/app/src/test/java/com/aidex/aidex_flutter/LiveReadingPolicyTest.java
+    java -cp "$classes" com.aidex.aidex_flutter.LiveReadingPolicyTest
     flutter build apk --debug --no-pub
     ;;
   build-web)

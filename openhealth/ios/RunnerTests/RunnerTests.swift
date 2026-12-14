@@ -915,7 +915,70 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
 }
 
 final class LiveActivityLockScreenRedactionTests: XCTestCase {
+  func testDartReadingTimesExpireAtTheOriginalSampleDeadline() throws {
+    guard #available(iOS 16.2, *) else {
+      throw XCTSkip("Scheduled Live Activity expiry requires iOS 16.2 or later.")
+    }
+    let controller = GlucoseLiveActivityController.shared
+    for (timestamp, milliseconds) in [
+      ("2026-01-01T00:00:00Z", 0),
+      ("2026-01-01T00:00:00.123Z", 123),
+      ("2026-01-01T00:00:00.123456Z", 123),
+    ] {
+      let state = controller.contentState(from: [
+        "stageCode": "live",
+        "valueText": "6.2",
+        "unitText": "mmol/L",
+        "recordedAtIso8601": timestamp,
+      ])
+      let recordedAt = try XCTUnwrap(state.recordedAt)
+      XCTAssertEqual(
+        recordedAt.timeIntervalSince1970, 1767225600 + Double(milliseconds) / 1000,
+        accuracy: 0.001
+      )
+      let deadline = recordedAt.addingTimeInterval(600)
+      XCTAssertEqual(controller.activityContent(for: state).staleDate, deadline)
+      // Seeing the device again cannot move the original glucose timestamp.
+      XCTAssertFalse(state.hasExpiredReading(at: recordedAt.addingTimeInterval(45)))
+      XCTAssertFalse(state.hasExpiredReading(at: deadline.addingTimeInterval(-1)))
+      XCTAssertTrue(state.hasExpiredReading(at: deadline))
+      XCTAssertTrue(state.hasExpiredReading(at: recordedAt.addingTimeInterval(-1)))
+      XCTAssertEqual(controller.activityContent(for: state).staleDate, deadline)
+    }
+  }
+
+  func testInvalidOrOldReadingIsHiddenEvenWhenOptedIn() throws {
+    let now = Date(timeIntervalSince1970: 1767225600)
+    for timestamp in [
+      "", "invalid", "2025-12-31T23:50:00.000Z", "2026-01-01T00:00:01Z",
+    ] {
+      let payload: [String: Any] = [
+        "stageCode": "live",
+        "valueText": "6.2",
+        "unitText": "mmol/L",
+        "trendSymbol": "up",
+        "deltaText": "+1",
+        "isStale": false,
+        "recordedAtIso8601": timestamp,
+      ]
+      let visible = LiveActivityLockScreenRedaction.apply(
+        to: payload, sensitiveContentEnabled: true, now: now
+      )
+      XCTAssertEqual(visible["valueText"] as? String, "--")
+      XCTAssertEqual(visible["unitText"] as? String, "")
+      XCTAssertEqual(visible["trendSymbol"] as? String, "")
+      XCTAssertEqual(visible["deltaText"] as? String, "")
+      XCTAssertNil(visible["recordedAtIso8601"])
+      if #available(iOS 16.1, *) {
+        let controller = GlucoseLiveActivityController.shared
+        XCTAssertTrue(controller.contentState(from: payload).hasExpiredReading(at: now))
+        XCTAssertFalse(controller.contentState(from: visible).hasExpiredReading(at: now))
+      }
+    }
+  }
+
   func testLiveGlucoseRequiresExplicitSensitiveContentConsent() throws {
+    let now = Date(timeIntervalSince1970: 1767225600)
     let payload: [String: Any] = [
       "sensorName": "Private sensor name",
       "stageCode": "live",
@@ -927,11 +990,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "trendSymbol": "up",
       "deltaText": "+4",
       "isStale": false,
+      "recordedAtIso8601": "2026-01-01T00:00:00.000Z",
     ]
 
     let redacted = LiveActivityLockScreenRedaction.apply(
       to: payload,
-      sensitiveContentEnabled: false
+      sensitiveContentEnabled: false, now: now
     )
     XCTAssertEqual(redacted["sensorName"] as? String, "OpenGlucose")
     XCTAssertEqual(redacted["valueText"] as? String, "--")
@@ -942,7 +1006,7 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
 
     let consented = LiveActivityLockScreenRedaction.apply(
       to: payload,
-      sensitiveContentEnabled: true
+      sensitiveContentEnabled: true, now: now
     )
     XCTAssertEqual(consented["sensorName"] as? String, "OpenGlucose")
     XCTAssertEqual(consented["valueText"] as? String, "112")

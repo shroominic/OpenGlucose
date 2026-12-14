@@ -28,8 +28,8 @@ The Smart Stack presentation can show:
 
 ActivityKit is scheduled to mark a reading stale 10 minutes after its recorded
 time. The presentation then shows **Stale** instead of glucose. OpenGlucose
-stops publishing a reading that is more than 15 minutes old when the iPhone can
-update the activity. iOS controls when it removes the stale activity itself.
+stops publishing a reading when it reaches that age. A Bluetooth advertisement
+alone cannot renew it. iOS controls when it removes the stale activity itself.
 The Watch presentation includes text labels and accessibility labels, and it
 reduces bright content for Always-On display.
 

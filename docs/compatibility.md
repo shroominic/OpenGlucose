@@ -17,6 +17,11 @@ The current native project configuration targets:
 - iOS 14 and newer for the app, with iOS 16.1 and newer required for the Live
   Activity widget extension.
 
+From 0.1.8, iOS 16.1 Live Activities show only redacted information. Showing
+glucose requires iOS 16.2 or later for scheduled expiry and the user's opt-in.
+The Android notification and iOS Live Activity require a recent reading from
+the app. A cached value or a repeated background advertisement cannot renew it.
+
 The [Apple Watch Smart Stack presentation](apple-watch.md) requires a paired
 iPhone on iOS 18 or newer and Apple Watch on watchOS 11 or newer. It is an
 iPhone Live Activity display, not a native Watch app or a direct sensor
