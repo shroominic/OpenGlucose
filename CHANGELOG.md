@@ -22,6 +22,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   the sidebar collapses to icons.
 - Click the Mac menu-bar item to see a compact reading panel. Open the
   full window from the panel. Settings hides unsupported Mac integrations.
+- Use optional cloud AI on Mac without Keychain access. Confirm the use of
+  a session-only key and review the provider before sending a summary.
 - The default chart range is 70–120 mg/dL. Upgrades keep saved ranges.
   Select the range in Now or Trends to edit the limits, units and chart style.
 - **Now** shows the latest eligible glucose reading, direction, age and a

@@ -72,10 +72,14 @@ class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
 }
 
 class _FakeClient implements HttpClient {
-  _FakeClient({required int statusCode, required String responseBody})
-    : _response = _FakeResponse(statusCode: statusCode, body: responseBody);
+  _FakeClient({
+    required int statusCode,
+    required String responseBody,
+    this.onConnect,
+  }) : _response = _FakeResponse(statusCode: statusCode, body: responseBody);
 
   final HttpClientResponse _response;
+  final void Function()? onConnect;
   final List<Uri> postedUris = <Uri>[];
   _FakeRequest? lastRequest;
 
@@ -85,6 +89,7 @@ class _FakeClient implements HttpClient {
   @override
   Future<HttpClientRequest> postUrl(Uri url) async {
     postedUris.add(url);
+    onConnect?.call();
     return lastRequest = _FakeRequest(_response);
   }
 
@@ -102,11 +107,14 @@ const _request = AiRequest(
 AiProviderConfig _config(String baseUrl) =>
     AiProviderConfig(baseUrl: baseUrl, apiKey: 'sk-private');
 
-Future<String> _sendWithClient(_FakeClient client, AiProviderConfig config) =>
-    HttpOverrides.runZoned(
-      () => HttpAiTransport().call(_request, config),
-      createHttpClient: (_) => client,
-    );
+Future<String> _sendWithClient(
+  _FakeClient client,
+  AiProviderConfig config, {
+  bool Function()? isAuthorized,
+}) => HttpOverrides.runZoned(
+  () => HttpAiTransport().call(_request, config, isAuthorized: isAuthorized),
+  createHttpClient: (_) => client,
+);
 
 void main() {
   test(
@@ -161,6 +169,82 @@ void main() {
       'Bearer sk-private',
     );
     expect(utf8.decode(request.body.takeBytes()), contains('private glucose'));
+  });
+
+  test('revocation before dispatch prevents a connection', () async {
+    final client = _FakeClient(statusCode: HttpStatus.ok, responseBody: '{}');
+    await expectLater(
+      _sendWithClient(
+        client,
+        _config('https://api.example.com/v1'),
+        isAuthorized: () => false,
+      ),
+      throwsA(isA<AiGenerationException>()),
+    );
+    expect(client.postedUris, isEmpty);
+  });
+
+  test('revocation during connection prevents headers and body', () async {
+    var authorized = true;
+    final client = _FakeClient(
+      statusCode: HttpStatus.ok,
+      responseBody: '{"choices":[{"message":{"content":"unused"}}]}',
+      onConnect: () => authorized = false,
+    );
+
+    await expectLater(
+      _sendWithClient(
+        client,
+        _config('https://api.example.com/v1'),
+        isAuthorized: () => authorized,
+      ),
+      throwsA(isA<AiGenerationException>()),
+    );
+
+    final request = client.lastRequest!;
+    expect(request.fakeHeaders.values, isEmpty);
+    expect(request.body.length, isZero);
+  });
+
+  for (final entry in const {
+    'echoed authorization header':
+        '{"choices":[{"message":{"content":"Bearer sk-private"}}]}',
+    'credential split across content blocks':
+        '{"content":[{"text":"sk-"},{"text":"private"}]}',
+    'provider error envelope':
+        '{"error":{"message":"sk-private and private glucose summary"}}',
+    'malformed JSON': 'sk-private and private glucose summary',
+  }.entries) {
+    test('HTTP 200 rejects ${entry.key} without disclosing details', () async {
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: entry.value,
+      );
+      await expectLater(
+        _sendWithClient(client, _config('https://api.example.com/v1')),
+        throwsA(
+          isA<AiGenerationException>()
+              .having((e) => e.message, 'message', 'Invalid provider response.')
+              .having((e) => e.cause, 'cause', isNull),
+        ),
+      );
+    });
+  }
+
+  test('connection failures discard the underlying exception', () async {
+    final client = _FakeClient(
+      statusCode: HttpStatus.ok,
+      responseBody: '{}',
+      onConnect: () => throw const SocketException('sk-private'),
+    );
+    await expectLater(
+      _sendWithClient(client, _config('https://api.example.com/v1')),
+      throwsA(
+        isA<AiGenerationException>()
+            .having((e) => e.message, 'message', 'AI request failed.')
+            .having((e) => e.cause, 'cause', isNull),
+      ),
+    );
   });
 
   test('a redirect response is a hard failure and is never followed', () async {

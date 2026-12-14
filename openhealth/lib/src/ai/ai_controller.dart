@@ -4,13 +4,11 @@ import 'ai_settings.dart';
 import 'ai_settings_store.dart';
 import 'http_transport.dart';
 
-/// Wires persisted [AiSettings] + the secure BYO API key into a concrete
+/// Wires [AiSettings] and the user-supplied API key into a concrete
 /// [AiProvider] and a ready-to-use [InsightService].
 ///
-/// This is the app-side glue between the privacy-first `cgm_core` AI foundation
-/// and the on-device data: it keeps the key in memory only for the duration of
-/// building a provider, and returns a [NullAiProvider] whenever AI is disabled
-/// or no key is set — so the disabled path provably performs no network I/O.
+/// The store owns the credential lifetime. Disabled or unconfigured
+/// providers perform no network I/O.
 class AiController {
   AiController({
     required AiSettingsStore store,
@@ -32,10 +30,14 @@ class AiController {
   ///
   /// Returns a [NullAiProvider] when AI is disabled or no key is present.
   Future<AiProvider> buildProvider() async {
+    final revision = _store.revision;
+    bool isAuthorized() => revision == _store.revision;
     final settings = _store.loadSettings();
     if (!settings.enabled) return const NullAiProvider();
     final key = await _store.readApiKey();
-    if (key == null || key.trim().isEmpty) return const NullAiProvider();
+    if (key == null || key.trim().isEmpty || !isAuthorized()) {
+      return const NullAiProvider();
+    }
 
     return HttpChatAiProvider(
       config: AiProviderConfig(
@@ -44,7 +46,12 @@ class AiController {
         model: settings.model,
         authScheme: settings.authScheme,
       ),
-      transport: _transport.call,
+      transport: (request, config) {
+        if (!isAuthorized()) {
+          throw const AiGenerationException('AI settings changed.');
+        }
+        return _transport.call(request, config, isAuthorized: isAuthorized);
+      },
     );
   }
 

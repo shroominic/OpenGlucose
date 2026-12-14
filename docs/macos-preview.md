@@ -16,16 +16,16 @@ history, you can move the old app bundle to the Trash. Keep the app data.
 
 - Flutter builds one Apple-silicon `arm64` application bundle. Every bundled
   Mach-O must contain an `arm64` slice before the Mac package is created.
-- The release app sandbox has Bluetooth access and no outgoing-network
-  entitlement.
+- The release sandbox permits Bluetooth and outgoing connections for
+  optional cloud AI. It has no network server entitlement.
 - Release startup sets `flutter_blue_plus` logging to `none` before storage or
   BLE work and stops startup if that setting fails.
 - The Mac package is bound to one source commit, contains the MIT license,
   dependency notice material, build metadata, and a separate SHA-256 file.
 - CI verifies the ad-hoc signature and rejects `get-task-allow` in the release
   app.
-- Cloud AI settings are disabled in this ad-hoc-signed app. It does not
-  claim the Keychain capability required to store an API key.
+- The ad-hoc app has no Keychain access group. It cannot save an API key
+  between launches.
 
 The locked `flutter_blue_plus` Darwin implementation exposes CoreBluetooth
 scan, connect, service discovery, characteristic read/write, and notification
@@ -67,11 +67,25 @@ or notarization. Do not disable system security or remove quarantine attributes.
 The 0.1.7 release decision applies only to build 31. Future public packages
 require Developer ID signing and notarization or a new release decision.
 
-Settings hides Apple Health and AI on Mac. This ad-hoc-signed app
-cannot carry the Keychain access-group capability required by the locked
-secure-storage plugin. Do not paste an API key into the app. A future
-signed Mac target must add and runtime-test that capability before enabling the
-pane.
+## Optional cloud AI
+
+Cloud AI is off at launch. In the main app, open **Settings → AI & models
+→ Custom cloud provider** and turn on **Enable cloud AI**. Enter the HTTPS
+URL of a provider you trust, the model and your API key. Keep credentials
+out of the URL and model fields. The app can remember those settings.
+
+Review the warning before accepting the key. OpenGlucose keeps the key in
+memory for this session only. Saving the provider sends nothing. To make
+a request, choose **Test with aggregates** and check the provider address
+before you confirm. The provider receives your key for authentication and
+a 24-hour glucose summary. Individual readings and note text stay on the
+Mac. The provider's retention policy applies to the information it receives.
+
+Choose **Remove key**, turn off cloud AI, or quit with **Command-Q**
+to clear the session key. Closing the window leaves the app running in the
+menu bar. Removing the key does not revoke it with the provider.
+
+![Mac session key confirmation with a masked example key](images/glance-ai-session.png)
 
 ## Build, launch and verify
 

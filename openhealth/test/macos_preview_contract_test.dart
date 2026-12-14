@@ -37,20 +37,21 @@ void main() {
     expect(appInfo.split('\n'), contains('PRODUCT_NAME = OpenGlucose'));
     expect(releaseConfig, contains('CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO'));
     expect(releaseConfig, contains('ARCHS = arm64'));
-    expect(releaseEntitlements, contains('com.apple.security.app-sandbox'));
+    final keys = RegExp('<key>([^<]+)</key>').allMatches(releaseEntitlements);
     expect(
-      releaseEntitlements,
-      contains('com.apple.security.device.bluetooth'),
+      keys.map((match) => match[1]),
+      unorderedEquals([
+        'com.apple.security.app-sandbox',
+        'com.apple.security.device.bluetooth',
+        'com.apple.security.network.client',
+      ]),
     );
-    expect(
-      releaseEntitlements,
-      isNot(contains('com.apple.security.network.client')),
-    );
-    expect(releaseEntitlements, isNot(contains('keychain-access-groups')));
-    expect(
-      releaseEntitlements,
-      isNot(contains('com.apple.security.get-task-allow')),
-    );
+    for (final key in keys) {
+      expect(
+        releaseEntitlements.substring(key.end).trimLeft(),
+        startsWith('<true/>'),
+      );
+    }
   });
 
   test('macOS transport cannot expose confirmed sensor transfer', () {
@@ -72,12 +73,13 @@ void main() {
     expect(documentation, contains('one Mac and one AiDEX sensor'));
   });
 
-  test('macOS does not expose API-key storage', () {
-    final app = _read('lib/main.dart');
-    final documentation = _read('../docs/macos-preview.md');
-
-    expect(app, contains('macosSecureStorageDisabled'));
-    expect(app, contains('if (!macosSecureStorageDisabled)'));
-    expect(documentation, contains('Do not paste an API key'));
+  test('Mac temporary API-key warning is available in both languages', () {
+    final pane = _read('lib/src/ai/ai_settings_pane.dart');
+    expect(pane, contains('l10n.aiSessionWarning'));
+    for (final locale in ['en', 'zh']) {
+      final catalog =
+          jsonDecode(_read('lib/l10n/app_$locale.arb')) as Map<String, dynamic>;
+      expect((catalog['aiSessionWarning'] as String).trim(), isNotEmpty);
+    }
   });
 }

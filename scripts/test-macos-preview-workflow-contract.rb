@@ -117,14 +117,29 @@ assert(
   "the Mac artifact must use the OpenGlucose name and packaged icon"
 )
 assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signing")
-assert(packager.include?("com.apple.security.device.bluetooth"), "Bluetooth entitlement must be checked")
-assert(packager.include?("com.apple.security.app-sandbox"), "sandbox entitlement must be checked")
-assert(
-  packager.include?("must not have outgoing-network access"),
-  "release package must reject outgoing-network access"
-)
-assert(packager.include?("keychain-access-groups"), "Keychain entitlement must be rejected")
-assert(packager.include?("com.apple.security.get-task-allow"), "debug entitlement must be rejected")
+required_entitlements = %w[
+  com.apple.security.app-sandbox
+  com.apple.security.device.bluetooth
+  com.apple.security.network.client
+]
+required_entitlements.each do |key|
+  assert(
+    packager.include?(%([ "$(entitlement_read #{key})" = true ] ||)),
+    "release package must check #{key}"
+  )
+end
+%w[
+  com.apple.security.network.server
+  com.apple.security.cs.allow-jit
+  keychain-access-groups
+  com.apple.security.get-task-allow
+].each do |key|
+  assert(
+    packager.match?(/for forbidden in [^;]*#{Regexp.escape(key)}(?:\s|;)/) &&
+      packager.include?('if entitlement_read "$forbidden"'),
+    "release package must reject #{key}"
+  )
+end
 assert(packager.include?("arm64"), "arm64 must be checked")
 assert(
   packager.include?('find "$app_path" -type f'),
@@ -152,20 +167,9 @@ assert(
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
 
 assert(
-  release_entitlements.include?("com.apple.security.device.bluetooth"),
-  "release target must request sandboxed Bluetooth"
-)
-assert(
-  release_entitlements.include?("com.apple.security.app-sandbox"),
-  "release target must keep the app sandbox"
-)
-assert(
-  !release_entitlements.include?("keychain-access-groups"),
-  "ad-hoc preview cannot claim the Keychain access-group capability"
-)
-assert(
-  !release_entitlements.include?("com.apple.security.get-task-allow"),
-  "release entitlements cannot permit debugger attachment"
+  release_entitlements.scan(%r{<key>([^<]*)</key>}).flatten.sort == required_entitlements.sort &&
+    release_entitlements.scan(%r{<key>([^<]*)</key>\s*<true\s*/>}).flatten.sort == required_entitlements.sort,
+  "release entitlements must enable only the sandbox, Bluetooth and outgoing connections"
 )
 assert(
   release_config.match?(/^ARCHS = arm64$/),
@@ -187,16 +191,15 @@ assert(
   ),
   "the app must disclose the bond-removal gap"
 )
-# A Mac without secure storage must omit the route entirely. The widget test
-# also verifies that Settings exposes neither the destination nor a key field.
+# The ad-hoc build must select the session store before opening AI settings.
+# Widget tests cover cancellation, confirmation and the key's lifetime.
 assert(
-  app.include?("macosSecureStorageDisabled = shouldDisableMacosSecureStorage("),
-  "Settings must check the Mac secure-storage policy"
+  app.match?(/shouldDisableMacosSecureStorage\([^)]*\)\s*\?\s*AiSettingsStore\.session\(/),
+  "Mac builds without secure storage must use a session-only API key"
 )
 assert(
-  app.scan("AiSettingsPane(").length == 1 &&
-    app.match?(/if \(!macosSecureStorageDisabled\)\s+_SettingsDestination\([^)]*builder: \(_\) => AiSettingsPane\(/),
-  "the API-key destination must be guarded by the secure-storage check"
+  app.match?(/AiSettingsPane\([^)]*\bstore:/),
+  "the AI settings pane must receive the app-selected store"
 )
 
 source = position!(workflow, "- name: Bind build to immutable source")

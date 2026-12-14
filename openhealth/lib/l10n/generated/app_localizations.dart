@@ -2365,6 +2365,114 @@ abstract class AppLocalizations {
   /// **'API key (stored securely)'**
   String get apiKeyStoredSecurely;
 
+  /// No description provided for @aiSessionKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key for this session'**
+  String get aiSessionKey;
+
+  /// No description provided for @aiSessionKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This build can’t save keys in Keychain. Enter a key each time you launch the app.'**
+  String get aiSessionKeyHint;
+
+  /// No description provided for @aiSessionKeyActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Key in memory. Leave blank to keep it for this provider.'**
+  String get aiSessionKeyActive;
+
+  /// No description provided for @aiSessionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Keychain is unavailable. OpenGlucose keeps the key in memory until you remove it or quit the app. Closing the window keeps the app running.'**
+  String get aiSessionWarning;
+
+  /// No description provided for @aiSessionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this key for this session?'**
+  String get aiSessionConfirm;
+
+  /// No description provided for @aiSessionAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Use for this session'**
+  String get aiSessionAccept;
+
+  /// No description provided for @aiSessionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the provider sends nothing.'**
+  String get aiSessionLocal;
+
+  /// No description provided for @aiSessionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider saved. The key is available until you quit.'**
+  String get aiSessionSaved;
+
+  /// No description provided for @aiSessionPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.'**
+  String get aiSessionPrivacy;
+
+  /// No description provided for @aiSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a 24-hour summary?'**
+  String get aiSendTitle;
+
+  /// No description provided for @aiSendDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider will receive your API key for authentication, glucose statistics and any event totals. Its retention policy applies. OpenGlucose saves the result on this Mac.'**
+  String get aiSendDetails;
+
+  /// No description provided for @aiSendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send summary'**
+  String get aiSendAction;
+
+  /// No description provided for @aiProviderChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a new key for the changed provider or authentication method.'**
+  String get aiProviderChanged;
+
+  /// No description provided for @aiInvalidProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.'**
+  String get aiInvalidProvider;
+
+  /// No description provided for @aiSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the provider settings. Try again.'**
+  String get aiSaveFailed;
+
+  /// No description provided for @aiStorageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure storage is unavailable. Try again after unlocking your device.'**
+  String get aiStorageFailed;
+
+  /// No description provided for @aiMissingCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.'**
+  String get aiMissingCoverage;
+
+  /// No description provided for @aiNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an API key to enable cloud AI for this session.'**
+  String get aiNeedsKey;
+
   /// No description provided for @apiKeySavedMask.
   ///
   /// In en, this message translates to:

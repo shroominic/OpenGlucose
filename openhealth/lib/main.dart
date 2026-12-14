@@ -5,6 +5,7 @@ import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/ai/ai_settings_pane.dart';
+import 'package:openglucose/src/ai/ai_settings_store.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
@@ -420,6 +421,15 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
   late final _design = DesignController(widget.preferences);
+  // The Mac menu bar outlives the window. A temporary key belongs to this
+  // app session, never to a route, static variable or preferences file.
+  late final _aiStore =
+      shouldDisableMacosSecureStorage(
+        platform: defaultTargetPlatform,
+        isWeb: kIsWeb,
+      )
+      ? AiSettingsStore.session(preferences: widget.preferences)
+      : AiSettingsStore(preferences: widget.preferences);
   late final _healthChart = HealthChartController(
     preferences: widget.preferences,
     readsAllowed: !widget.controller.isMockDriver,
@@ -443,6 +453,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   void dispose() {
+    _aiStore.dispose();
     _healthChart.dispose();
     _design.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
@@ -499,6 +510,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                   unit: widget.controller.displayPreferences.unit,
                   home: CgmHomePage(
                     controller: widget.controller,
+                    aiStore: _aiStore,
                     messageController: widget.messageController,
                   ),
                 ),
@@ -610,10 +622,12 @@ class CgmHomePage extends StatefulWidget {
   const CgmHomePage({
     super.key,
     required this.controller,
+    required this.aiStore,
     this.messageController,
   });
 
   final CgmAppController controller;
+  final AiSettingsStore aiStore;
   final MessageController? messageController;
 
   @override
@@ -699,10 +713,15 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
               latest: controller.dashboardReading,
               snapshot: snapshot,
               scan: snapshot == null
-                  ? (layout) =>
-                        _ScanView(controller: controller, layout: layout)
+                  ? (layout) => _ScanView(
+                      controller: controller,
+                      layout: layout,
+                      onSettings: () =>
+                          _showSettings(context, controller, widget.aiStore),
+                    )
                   : null,
-              onSettings: () => _showSettings(context, controller),
+              onSettings: () =>
+                  _showSettings(context, controller, widget.aiStore),
               onEditRange: () => _showDisplaySettings(context, controller),
               onRefresh: controller.sync,
               onDemo: controller.isMockDriver
@@ -758,10 +777,15 @@ Future<void> _showDemoScenarios(
 }
 
 class _ScanView extends StatelessWidget {
-  const _ScanView({required this.controller, required this.layout});
+  const _ScanView({
+    required this.controller,
+    required this.layout,
+    required this.onSettings,
+  });
 
   final CgmAppController controller;
   final GlanceLayout layout;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -805,7 +829,7 @@ class _ScanView extends StatelessWidget {
                         if (layout == GlanceLayout.phone)
                           IconButton(
                             tooltip: l10n.settings,
-                            onPressed: () => _showSettings(context, controller),
+                            onPressed: onSettings,
                             color: theme.colorScheme.onSurface,
                             icon: const Icon(Icons.settings_outlined),
                           ),
@@ -1502,6 +1526,7 @@ String _localizedShortDateTime(BuildContext context, DateTime? value) {
 Future<bool?> _showSettings(
   BuildContext context,
   CgmAppController controller,
+  AiSettingsStore aiStore,
 ) async {
   final capabilities = controller.snapshot?.capabilities;
   if (capabilities?.supportsDiagnostics ?? false) {
@@ -1542,6 +1567,7 @@ Future<bool?> _showSettings(
                   SliverToBoxAdapter(
                     child: _SettingsOverview(
                       controller: controller,
+                      aiStore: aiStore,
                       healthExport: healthExport,
                       developerPane: snapshot == null
                           ? null
@@ -1579,11 +1605,13 @@ Future<bool?> _showSettings(
 class _SettingsOverview extends StatelessWidget {
   const _SettingsOverview({
     required this.controller,
+    required this.aiStore,
     required this.healthExport,
     this.developerPane,
   });
 
   final CgmAppController controller;
+  final AiSettingsStore aiStore;
   final HealthExportController healthExport;
   final Widget? developerPane;
 
@@ -1596,13 +1624,8 @@ class _SettingsOverview extends StatelessWidget {
         chart != null &&
         chart.isSupported &&
         chart.source == DataSource.healthConnect;
-    final macosSecureStorageDisabled = shouldDisableMacosSecureStorage(
-      platform: defaultTargetPlatform,
-      isWeb: kIsWeb,
-    );
     final showHealth =
         healthExport.isSupported || (chart?.isSupported ?? false);
-    final hasServices = showHealth || !macosSecureStorageDisabled;
     final prefs = controller.displayPreferences;
     final design = DesignScope.of(context);
     final snapshot = controller.snapshot;
@@ -1687,22 +1710,25 @@ class _SettingsOverview extends StatelessWidget {
               controller: controller,
             ),
           ),
-        if (!macosSecureStorageDisabled)
-          _SettingsDestination(
-            icon: Icons.auto_awesome_outlined,
-            title: l10n.aiAndModels,
-            builder: (_) => AiSettingsPane(
-              recentReadings: controller.allHistoricalReadings,
-              unit: controller.displayPreferences.unit,
+        _SettingsDestination(
+          icon: Icons.auto_awesome_outlined,
+          title: l10n.aiAndModels,
+          builder: (_) => AiSettingsPane(
+            store: aiStore,
+            recentReadings: trendReadings(
+              controller.allHistoricalReadings,
+              controller.displayPreferences,
+              DateTime.now(),
             ),
+            unit: controller.displayPreferences.unit,
           ),
+        ),
         privacy,
       ],
     );
     final app = GlanceSettingsGroup(
       label: l10n.appSection,
       children: [
-        if (!hasServices) privacy,
         _SettingsDestination(
           icon: Icons.info_outline_rounded,
           title: l10n.aboutOpenGlucose,
@@ -1757,21 +1783,19 @@ class _SettingsOverview extends StatelessWidget {
                             children: [
                               sensor,
                               const SizedBox(height: 26),
-                              if (hasServices) preferences else app,
+                              preferences,
                             ],
                           ),
                         ),
                         const SizedBox(width: 52),
                         Expanded(
-                          child: hasServices
-                              ? Column(
-                                  children: [
-                                    data,
-                                    const SizedBox(height: 26),
-                                    app,
-                                  ],
-                                )
-                              : preferences,
+                          child: Column(
+                            children: [
+                              data,
+                              const SizedBox(height: 26),
+                              app,
+                            ],
+                          ),
                         ),
                       ],
                     )
@@ -1780,7 +1804,8 @@ class _SettingsOverview extends StatelessWidget {
                     const SizedBox(height: 20),
                     preferences,
                     const SizedBox(height: 20),
-                    if (hasServices) ...[data, const SizedBox(height: 20)],
+                    data,
+                    const SizedBox(height: 20),
                     app,
                   ],
                 ],

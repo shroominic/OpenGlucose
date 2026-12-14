@@ -132,6 +132,14 @@ See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
 and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
 for limits on availability, data access and retention.
 
+### Optional cloud AI on Mac
+
+Open **Settings → AI & models → Custom cloud provider** in the main app.
+The Mac preview keeps your API key in memory until you remove it, disable
+cloud AI, or quit the app. Closing the window keeps the app running.
+Check the HTTPS provider address before confirming **Test with aggregates**.
+See [what the provider receives](../docs/privacy/data-handling.md#ai).
+
 ## Driver selection
 
 - iOS and Android builds create `AidexSensorDriver` with the
@@ -188,7 +196,7 @@ retry, start a new search. The previous search cannot add late results.
 After a temporary link failure, the app waits 3, 6, 12 and 24 seconds
 between retries. On a phone, use **Try again** after the last attempt.
 Click the Mac menu-bar item for a compact panel. Choose **Open OpenGlucose**
-to show the full window. Mac Settings hides Apple Health and AI.
+to show the full window. Apple Health is unavailable on Mac.
 The Mac app continues checking for a saved sensor every five minutes.
 Pairing or permission errors need user action. Keep the existing selection
 and wait for a new sensor reading. The chart can already show saved history

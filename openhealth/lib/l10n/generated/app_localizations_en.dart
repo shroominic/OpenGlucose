@@ -1459,6 +1459,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiKeyStoredSecurely => 'API key (stored securely)';
 
   @override
+  String get aiSessionKey => 'API key for this session';
+
+  @override
+  String get aiSessionKeyHint =>
+      'This build can’t save keys in Keychain. Enter a key each time you launch the app.';
+
+  @override
+  String get aiSessionKeyActive =>
+      'Key in memory. Leave blank to keep it for this provider.';
+
+  @override
+  String get aiSessionWarning =>
+      'Keychain is unavailable. OpenGlucose keeps the key in memory until you remove it or quit the app. Closing the window keeps the app running.';
+
+  @override
+  String get aiSessionConfirm => 'Use this key for this session?';
+
+  @override
+  String get aiSessionAccept => 'Use for this session';
+
+  @override
+  String get aiSessionLocal => 'Saving the provider sends nothing.';
+
+  @override
+  String get aiSessionSaved =>
+      'Provider saved. The key is available until you quit.';
+
+  @override
+  String get aiSessionPrivacy =>
+      'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.';
+
+  @override
+  String get aiSendTitle => 'Send a 24-hour summary?';
+
+  @override
+  String get aiSendDetails =>
+      'This provider will receive your API key for authentication, glucose statistics and any event totals. Its retention policy applies. OpenGlucose saves the result on this Mac.';
+
+  @override
+  String get aiSendAction => 'Send summary';
+
+  @override
+  String get aiProviderChanged =>
+      'Enter a new key for the changed provider or authentication method.';
+
+  @override
+  String get aiInvalidProvider =>
+      'Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.';
+
+  @override
+  String get aiSaveFailed => 'Couldn’t save the provider settings. Try again.';
+
+  @override
+  String get aiStorageFailed =>
+      'Secure storage is unavailable. Try again after unlocking your device.';
+
+  @override
+  String get aiMissingCoverage =>
+      'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.';
+
+  @override
+  String get aiNeedsKey =>
+      'Enter an API key to enable cloud AI for this session.';
+
+  @override
   String get apiKeySavedMask => '•••••••• (saved)';
 
   @override

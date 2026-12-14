@@ -98,8 +98,10 @@ void main() {
 
     test('stores key in secure storage, not in preferences', () async {
       final store = await newStore();
-      await store.saveSettings(const AiSettings(enabled: true));
-      await store.writeApiKey('sk-secret');
+      await store.saveSettings(
+        const AiSettings(enabled: true),
+        apiKey: 'sk-secret',
+      );
 
       expect(await store.hasApiKey(), isTrue);
       expect(secureBox.values, contains('sk-secret'));
@@ -120,11 +122,12 @@ void main() {
       expect(options['synchronizable'], 'false');
     });
 
-    test('empty key write deletes the stored key', () async {
+    test('a blank draft keeps the secure key until explicit removal', () async {
       final store = await newStore();
-      await store.writeApiKey('sk-secret');
+      await store.saveSettings(const AiSettings(), apiKey: 'sk-secret');
+      await store.saveSettings(const AiSettings(), apiKey: '   ');
       expect(await store.hasApiKey(), isTrue);
-      await store.writeApiKey('   ');
+      await store.deleteApiKey();
       expect(await store.hasApiKey(), isFalse);
     });
 
@@ -133,7 +136,12 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _localizedApp(
-          const Scaffold(body: AiSettingsPane(recentReadings: <CgmReading>[])),
+          Scaffold(
+            body: AiSettingsPane(
+              store: await newStore(),
+              recentReadings: const <CgmReading>[],
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -165,7 +173,12 @@ void main() {
     testWidgets('testing first saves the unsaved cloud draft', (tester) async {
       await tester.pumpWidget(
         _localizedApp(
-          const Scaffold(body: AiSettingsPane(recentReadings: <CgmReading>[])),
+          Scaffold(
+            body: AiSettingsPane(
+              store: await newStore(),
+              recentReadings: const <CgmReading>[],
+            ),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -196,8 +209,10 @@ void main() {
 
     test('AiController builds NullAiProvider when disabled', () async {
       final store = await newStore();
-      await store.saveSettings(const AiSettings(enabled: false));
-      await store.writeApiKey('sk-secret');
+      await store.saveSettings(
+        const AiSettings(enabled: false),
+        apiKey: 'sk-secret',
+      );
       final controller = AiController(
         store: store,
         repository: InMemoryHealthRepository(),
@@ -227,8 +242,8 @@ void main() {
         final store = await newStore();
         await store.saveSettings(
           const AiSettings(enabled: true, model: 'm-test'),
+          apiKey: 'sk-secret',
         );
-        await store.writeApiKey('sk-secret');
         final controller = AiController(
           store: store,
           repository: InMemoryHealthRepository(),
@@ -263,7 +278,12 @@ void main() {
     ) async {
       await tester.pumpWidget(
         _localizedApp(
-          const Scaffold(body: AiSettingsPane(recentReadings: <CgmReading>[])),
+          Scaffold(
+            body: AiSettingsPane(
+              store: await newStore(),
+              recentReadings: const <CgmReading>[],
+            ),
+          ),
           locale: const Locale('zh'),
         ),
       );

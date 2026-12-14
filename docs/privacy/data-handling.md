@@ -11,7 +11,7 @@ privacy owner before public distribution.
 | ---------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Restricted health data | glucose values/times, calibrations, health events, derived metrics, AI inputs/outputs | Local by design; no automatic upload; native backup, logging, export, and deletion controls require the verification described below |
 | Sensitive device data  | sensor serial/device ID, BLE advertisements, diagnostics, firmware                    | Minimize, keep on device, redact from filenames/logs/lock screen                                                                     |
-| Secret                 | API keys, signing keys, store credentials                                             | Platform secret store or ephemeral release environment; never repository/preferences/logs                                            |
+| Secret                 | API keys, signing keys, store credentials                                             | Platform secret store, session memory for Mac API keys, or ephemeral release environment. Keep secrets out of code, preferences and logs. |
 | Operational            | app version, non-sensitive error class, check result                                  | May be retained only when documented and stripped of health/device identifiers                                                       |
 
 Native persistence is implemented to keep sensor identity and glucose history
@@ -280,12 +280,30 @@ review. Follow
 
 ## AI
 
-AI is off by default and requires a user-supplied key. The current Generate
-action sends a 24-hour aggregate to the HTTPS provider URL shown in settings:
-reading count, average, range, standard deviation, time in/below/above range,
-estimated A1c, meal/exercise/note counts, and total logged carbohydrates. It
-does not send raw readings or note text. The UI discloses those categories and
-that provider retention terms apply. Redirects, credentials in URLs, query
-parameters, and non-HTTPS endpoints are rejected. Before public distribution,
-the prompt/model/policy still requires representative medical/dosing
-adversarial evaluation and an accountable privacy/safety owner.
+Cloud AI is off by default. iPhone and Android use platform secure storage
+for the API key. The ad-hoc Mac app has no Keychain access group. It warns
+before accepting a session key and keeps it in memory only. The provider
+URL, model and authentication scheme can persist in preferences. On Mac,
+**Remove key**, turning off cloud AI or quitting the app clears the
+session key. Closing the window leaves the app running. Cloud AI starts
+off on the next launch.
+
+Saving provider settings makes no request. On Mac, **Test with aggregates**
+requires confirmation of the destination before sending. The app checks
+for sufficient glucose coverage and sends the key in an authentication
+header to the selected HTTPS provider. It rejects redirects, credentials
+in URLs, query parameters and fragments.
+
+The prompt covers 24 hours. It contains the reading count, unit, mean,
+minimum, maximum, standard deviation and percentages below, within and
+above 70–180 mg/dL. This interval is fixed independently of the dashboard
+range. Event counts for meals, exercise and notes and any carbohydrate
+total come from the separate AI database. The request excludes individual
+readings, note text, Log entries and records from Apple Health or Health
+Connect.
+
+The app saves generated insights to the local AI database. Removing a key
+does not delete prior insights, revoke the provider credential or withdraw
+data already sent. Provider retention terms apply. Before public distribution,
+the prompt, model and policy still require representative medical and dosing
+adversarial evaluation and an accountable privacy and safety owner.

@@ -183,15 +183,14 @@ entitlement_read() {
   die 'app sandbox entitlement is missing'
 [ "$(entitlement_read com.apple.security.device.bluetooth)" = true ] ||
   die 'Bluetooth entitlement is missing'
-if entitlement_read com.apple.security.network.client >/dev/null 2>&1; then
-  die 'release app must not have outgoing-network access'
-fi
-if entitlement_read keychain-access-groups >/dev/null 2>&1; then
-  die 'ad-hoc app must keep Keychain-backed AI disabled'
-fi
-if entitlement_read com.apple.security.get-task-allow >/dev/null 2>&1; then
-  die 'release app must not contain get-task-allow'
-fi
+[ "$(entitlement_read com.apple.security.network.client)" = true ] ||
+  die 'outgoing-network entitlement is missing for optional cloud AI'
+for forbidden in com.apple.security.network.server com.apple.security.cs.allow-jit \
+  keychain-access-groups com.apple.security.get-task-allow; do
+  if entitlement_read "$forbidden" >/dev/null 2>&1; then
+    die "release app must not contain $forbidden"
+  fi
+done
 
 mkdir -p "$output_input"
 output_dir=$(CDPATH='' cd -- "$output_input" && pwd)
