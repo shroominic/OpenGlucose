@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,7 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 String _read(String path) => File(path).readAsStringSync();
 
 void main() {
-  test('macOS release target is sandboxed and preview-scoped', () {
+  test('Mac uses the OpenGlucose mark with the system icon mask', () {
+    const path = 'macos/Runner/AppIcon.icon';
+    final icon = jsonDecode(_read('$path/icon.json')) as Map<String, dynamic>;
+    final project = _read('macos/Runner.xcodeproj/project.pbxproj');
+    expect(project, contains('AppIcon.icon in Resources'));
+    expect(project, contains('folder.iconcomposer.icon'));
+    expect(icon['fill'], contains('solid'));
+    final group =
+        (icon['groups'] as List<dynamic>).single as Map<String, dynamic>;
+    final layer =
+        (group['layers'] as List<dynamic>).single as Map<String, dynamic>;
+    expect(layer['image-name'], 'Logo.png');
+    expect(File('$path/Assets/Logo.png').lengthSync(), greaterThan(0));
+  });
+
+  test('macOS keeps its sandbox when upgrading to OpenGlucose', () {
     final info = _read('macos/Runner/Info.plist');
     final podfile = _read('macos/Podfile');
     final appInfo = _read('macos/Runner/Configs/AppInfo.xcconfig');
@@ -18,7 +34,7 @@ void main() {
       appInfo,
       contains('PRODUCT_BUNDLE_IDENTIFIER = com.openglucose.app.macos.preview'),
     );
-    expect(appInfo, contains('PRODUCT_NAME = OpenGlucose Preview'));
+    expect(appInfo.split('\n'), contains('PRODUCT_NAME = OpenGlucose'));
     expect(releaseConfig, contains('CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO'));
     expect(releaseConfig, contains('ARCHS = arm64'));
     expect(releaseEntitlements, contains('com.apple.security.app-sandbox'));
@@ -53,10 +69,10 @@ void main() {
     expect(app, contains('defaultTargetPlatform == TargetPlatform.android'));
     expect(documentation, contains('does not expose bond state'));
     expect(documentation, contains('hides **Move sensor** on macOS'));
-    expect(documentation, contains('No redacted physical Mac/AiDEX evidence'));
+    expect(documentation, contains('one Mac and one AiDEX sensor'));
   });
 
-  test('macOS preview does not expose API-key storage', () {
+  test('macOS does not expose API-key storage', () {
     final app = _read('lib/main.dart');
     final documentation = _read('../docs/macos-preview.md');
 

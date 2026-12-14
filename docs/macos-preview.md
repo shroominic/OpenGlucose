@@ -1,23 +1,30 @@
-# macOS reviewer preview
+# OpenGlucose for Mac
 
-The macOS target is an engineering preview. It is not part of the stable
-OpenGlucose release, and it is not evidence that an AiDEX sensor works on a
-Mac. Do not use this preview for diagnosis, dosing, treatment, emergency
-monitoring, or any other medical decision.
+OpenGlucose runs on Apple Silicon Macs with macOS 11 or later. The app is
+ad-hoc signed. Apple has not notarized it. Gatekeeper can block the download.
+Keep your Mac’s security settings enabled. Do not use OpenGlucose for
+diagnosis, dosing, treatment, emergency monitoring, or other medical decisions.
+
+## Upgrade from OpenGlucose Preview
+
+Quit the old app with **Command-Q** before installing **OpenGlucose.app**.
+Start the new app from Applications. Both names use the same sandbox and
+sensor selection. Keep only one copy running. Once you have checked your
+history, you can move the old app bundle to the Trash. Keep the app data.
 
 ## Verified in the repository
 
 - Flutter builds one Apple-silicon `arm64` application bundle. Every bundled
-  Mach-O must contain an `arm64` slice before the reviewer package is created.
+  Mach-O must contain an `arm64` slice before the Mac package is created.
 - The release app sandbox has Bluetooth access and no outgoing-network
   entitlement.
 - Release startup sets `flutter_blue_plus` logging to `none` before storage or
   BLE work and stops startup if that setting fails.
-- The reviewer package is bound to one source commit, contains the MIT license,
+- The Mac package is bound to one source commit, contains the MIT license,
   dependency notice material, build metadata, and a separate SHA-256 file.
 - CI verifies the ad-hoc signature and rejects `get-task-allow` in the release
-  preview.
-- Cloud AI settings are disabled in this ad-hoc-signed preview. It does not
+  app.
+- Cloud AI settings are disabled in this ad-hoc-signed app. It does not
   claim the Keychain capability required to store an API key.
 
 The locked `flutter_blue_plus` Darwin implementation exposes CoreBluetooth
@@ -25,10 +32,13 @@ scan, connect, service discovery, characteristic read/write, and notification
 operations on macOS. A platform build proves only that these operations compile
 and link.
 
-## Not verified
+## Physical test coverage
 
-No redacted physical Mac/AiDEX evidence is recorded. The following remain
-gates before any macOS sensor-support claim:
+On 14 December 2026, a check with one Mac and one AiDEX sensor on build 30
+confirmed that the saved session reconnected, missing history appeared, and
+fresh live readings advanced. The menu bar displayed a current reading.
+This check does not establish general firmware compatibility. Broader
+verification still needs to cover the following cases.
 
 - a verified `x86_64` native-assets build and real Intel launch before any
   Intel-compatible artifact or universal label;
@@ -40,9 +50,8 @@ gates before any macOS sensor-support claim:
 - local-state recovery and deletion on a real Mac user account.
 
 The Darwin plugin does not expose bond state, explicit bond creation, or bond
-removal. OpenGlucose therefore hides **Move sensor** on macOS. Before a
-controlled Mac test, use **Move sensor to another phone** in the current
-Android OpenGlucose app. Ordinary disconnect does not transfer the bond. Do not
+removal. OpenGlucose therefore hides **Move sensor** on macOS. When transferring a sensor from Android, use
+**Move sensor to another phone** in the current Android OpenGlucose app. Ordinary disconnect does not transfer the bond. Do not
 reset an active sensor as a generic recovery step.
 
 ## Data and platform limits
@@ -53,27 +62,79 @@ the Mac's Time Machine and other backup policy. Apple Health export, iOS Live
 Activities, Android live notifications, and mobile background behavior are not
 macOS capabilities.
 
-The reviewer artifact is ad-hoc signed and is not Developer ID signed or
-notarized. It can trigger Gatekeeper and must not be presented as an approved
-installer. Do not disable system security or remove quarantine attributes to
-run it. A future external macOS distribution needs its own signing,
-notarization, release approval, rollback, and support process.
+The disk image contains an ad-hoc-signed app without Developer ID signing
+or notarization. Do not disable system security or remove quarantine attributes.
+The 0.1.7 release decision applies only to build 31. Future public packages
+require Developer ID signing and notarization or a new release decision.
 
-The custom cloud AI pane is unavailable because this ad-hoc-signed preview
+The custom cloud AI pane is unavailable because this ad-hoc-signed app
 cannot carry the Keychain access-group capability required by the locked
-secure-storage plugin. Do not paste an API key into the preview. A future
+secure-storage plugin. Do not paste an API key into the app. A future
 signed Mac target must add and runtime-test that capability before enabling the
 pane.
 
-## Build and verify
+## Build, launch and verify
 
 From a clean checkout on the pinned macOS toolchain:
 
 ```sh
 make bootstrap
-make build-macos
+make run-macos
 make test-macos-native
 ```
+
+`make run-macos` opens the release bundle at
+`openhealth/build/macos/Build/Products/Release/OpenGlucose.app`.
+Use `make build-macos` for a build without opening the app.
+
+On first launch, choose **Explore sample data** to open the in-memory sample
+dashboard. Go back to return to the welcome screen. **Continue to OpenGlucose**
+completes setup and opens the app. Subsequent launches use the usual home screen.
+
+![Earlier Mac welcome screen showing both first-run actions](images/macos-welcome.png)
+
+The screenshot shows the earlier welcome text. Build 31 updates the sensor
+compatibility notice and keeps both actions.
+
+### Use the menu bar
+
+While OpenGlucose runs, click its menu-bar item to bring the window back,
+including after closing or minimizing it. Choose **OpenGlucose > Quit OpenGlucose** or press **Command-Q** to quit.
+
+The item shows a current sensor reading in the selected unit on your unlocked
+desktop. Anyone viewing that display or a screen share can see it. The number
+is labeled **Adjusted** when a display calibration is applied. A dash replaces
+the number when there is no eligible reading, including during warmup, after a
+disconnect, or ten minutes after the last reading. The sample dashboard cannot
+populate the menu bar.
+
+Both the native test command and Xcode’s **Product > Test** launch **OpenGlucose
+Launch Tests** and wait for the welcome screen’s **Continue to OpenGlucose**
+button. This test app runs only under XCTest and uses its own sandbox. For
+sensor sessions, open **OpenGlucose** from Applications.
+
+### Reconnect after time away
+
+Leave OpenGlucose open and bring the saved sensor back within Bluetooth range
+of the Mac. The app retries a lost connection to that sensor. After the link
+returns, check that a fresh reading appears and that **History** fills the gap
+with records the sensor retained. These are separate checks. A menu-bar dash
+can remain until the app receives an eligible current reading.
+
+If the app shows a Bluetooth permission error, allow OpenGlucose in
+**System Settings > Privacy & Security > Bluetooth**, then use **Try again**.
+For a routine reconnect, keep the existing sensor selection and pairing.
+
+### Install a locally built disk image
+
+From a clean, committed checkout, run `make package-macos`. The command prints
+the paths to the DMG, ZIP and their checksums under `openhealth/build/macos/`.
+Open the DMG, drag **OpenGlucose** to **Applications**, and eject the
+disk image. The packager verifies the app signature and checks the contents of
+the read-only mounted image. The app and disk image include
+`THIRD-PARTY-NOTICES.txt`. It contains the FlutterBluePlus license, which has
+separate terms for commercial use, and the notices for the bundled components.
+These packages use ad-hoc signing.
 
 The `macOS Preview` workflow builds and packages pull requests but uploads a
 downloadable workflow artifact only after a manual run against an existing

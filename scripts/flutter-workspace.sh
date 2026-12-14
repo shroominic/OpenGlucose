@@ -223,11 +223,29 @@ run_macos_native_tests() {
   verify_runtime
   "$native_tooling_verifier" ios
   cd "$repo_root/openhealth/macos"
+  test_build="$repo_root/openhealth/build/macos-native-tests"
   xcodebuild test -quiet \
     -workspace Runner.xcworkspace \
     -scheme Runner \
+    -derivedDataPath "$test_build" \
     -destination 'platform=macOS' \
     -only-testing:RunnerTests
+
+  # A Finder launch has no injected XCTest runner. Exercise that path from
+  # outside the sandbox of the hosted tests, using only the test product.
+  python3 - "$test_build/Build/Products/Release-LaunchTests/OpenGlucose Launch Tests.app" <<'PY'
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+host = Path(sys.argv[1]) / "Contents/MacOS/OpenGlucose Launch Tests"
+for environment in ({}, {"XCTestBundlePath": "RunnerTests.xctest"}):
+    result = subprocess.run([host], env=environment, timeout=10)
+    if result.returncode != os.EX_USAGE:
+        sys.exit(f"Standalone XCTest host returned {result.returncode}, expected {os.EX_USAGE}.")
+print("Standalone launches of the macOS test host were refused before AppKit startup.")
+PY
 }
 
 outdated_dependencies() {

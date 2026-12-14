@@ -163,6 +163,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get history => 'History';
 
   @override
+  String get noPostWarmupHistory => 'No readings after warmup yet.';
+
+  @override
+  String get syncingSensorHistory => 'Syncing sensor history…';
+
+  @override
   String get patterns => 'Patterns';
 
   @override
@@ -477,11 +483,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorDisconnected =>
-      'The sensor disconnected. Keep the phone close and try again.';
+      'The sensor disconnected. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupTimedOut =>
-      'Bluetooth setup timed out. Keep the phone close and try again.';
+      'Bluetooth setup timed out. Bring this device within Bluetooth range.';
 
   @override
   String get bluetoothSetupFailed =>
@@ -1563,21 +1569,38 @@ class AppLocalizationsEn extends AppLocalizations {
       'Apple Health writes are disabled for this mode.';
 
   @override
-  String get macosPreviewLimitations => 'macOS preview limitations';
+  String get macosWelcomeTitle => 'OpenGlucose for Mac';
 
   @override
-  String get macosTransportPreview => 'macOS transport preview';
+  String get macosWelcomeBody =>
+      'Explore glucose trends with sample readings. The sample dashboard works without a sensor. Sensor compatibility depends on the Mac and sensor firmware.';
+
+  @override
+  String get macosWelcomeContinue => 'Continue to OpenGlucose';
+
+  @override
+  String get macosMenuBarAdjusted => 'Adjusted';
+
+  @override
+  String get macosWelcomeSaveFailed =>
+      'Couldn’t save your choice. Please try again.';
+
+  @override
+  String get macosPreviewLimitations => 'macOS limitations';
+
+  @override
+  String get macosTransportPreview => 'Bluetooth on Mac';
 
   @override
   String get macosTransportPreviewDescription =>
-      'Real AiDEX pairing, reconnect, and live readings are not verified on Mac hardware. This build cannot remove a system Bluetooth bond or run Move sensor. Use the Move sensor action on the current Android phone before a controlled Mac test.';
+      'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.';
 
   @override
-  String get aiUnavailableInMacosPreview => 'AI unavailable in macOS preview';
+  String get aiUnavailableInMacosPreview => 'AI unavailable on Mac';
 
   @override
   String get macosPreviewAiUnavailableDescription =>
-      'This ad-hoc-signed preview cannot supply the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this preview.';
+      'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.';
 
   @override
   String get messageWarmupTitle => 'Warming up';

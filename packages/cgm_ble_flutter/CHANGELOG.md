@@ -1,5 +1,9 @@
 ## Unreleased
 
+- On macOS, rediscover a saved CoreBluetooth peripheral by its exact identifier
+  when the system lookup misses. A bounded scan and one connection retry let a
+  verified sensor return to range while preserving active discovery.
+
 - Give notification subscriptions a timeout owned by FlutterBluePlus, so a
   failed CCCD write releases the plugin operation mutex before setup recovery.
 - Observe Android bond transitions before starting `createBond`, so an

@@ -12,8 +12,8 @@ package name are OpenGlucose and `openglucose`.
 
 - iOS and Android builds create `AidexSensorDriver` with the
   `FlutterBluePlusTransport` platform adapter.
-- The macOS reviewer preview creates the same driver, but real sensor pairing,
-  reconnect, and live behavior are not verified. It cannot remove a local
+- The macOS app uses the same driver. A saved session reconnected and
+  received live and historical readings on one physical setup. It cannot remove a local
   Bluetooth bond or run the confirmed sensor-transfer action.
 - Web builds and widget tests create `DemoCgmDriver`, allowing UI development
   without Bluetooth hardware.
@@ -48,9 +48,8 @@ Mobile operation depends on Bluetooth availability, granted platform
 permissions, and a supported sensor. Never add provisioning profiles, signing
 keys, `.env` files, sensor exports, or identifiers to the repository.
 
-For the separate macOS reviewer target and its hardware gates, see
-[`docs/macos-preview.md`](../docs/macos-preview.md). It is not part of the
-stable mobile release.
+For Mac installation and hardware limitations, see
+[`docs/macos-preview.md`](../docs/macos-preview.md).
 
 ### Android pairing recovery
 
@@ -86,7 +85,7 @@ The repository-wide `make check` covers formatting, static analysis,
 unit/widget tests, the deterministic demo lifecycle integration test, Android
 and web builds, and the negative Android release-signing gate. On macOS it also
 runs the unsigned iOS build and `RunnerTests` on the pinned simulator, plus the
-ad-hoc-signed macOS preview and native macOS tests. Physical-device end-to-end
+ad-hoc-signed macOS app and native macOS tests. Physical-device end-to-end
 automation is still deferred.
 
 Focused native iteration can use `make build-android`, `make build-ios`,

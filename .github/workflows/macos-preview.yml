@@ -130,7 +130,7 @@ jobs:
           VERSION_RECORD: ${{ steps.version.outputs.record }}
         run: |
           ./scripts/package-macos-preview.sh \
-            'openhealth/build/macos/Build/Products/Release/OpenGlucose Preview.app' \
+            'openhealth/build/macos/Build/Products/Release/OpenGlucose.app' \
             dist/macos \
             "$VERSION_RECORD" \
             "$SOURCE_COMMIT" \
@@ -140,6 +140,7 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.record }}
           PACKAGE_SHA256: ${{ steps.package.outputs.sha256 }}
+          DMG_SHA256: ${{ steps.package.outputs.dmg_sha256 }}
           SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
           SOURCE_REF: ${{ steps.source.outputs.ref }}
         run: |
@@ -148,7 +149,8 @@ jobs:
             printf -- "- Source commit: %s\n" "$SOURCE_COMMIT"
             printf -- "- Source ref: %s\n" "$SOURCE_REF"
             printf -- "- Application version: %s\n" "$APP_VERSION"
-            printf -- "- SHA-256: %s\n" "$PACKAGE_SHA256"
+            printf -- "- ZIP SHA-256: %s\n" "$PACKAGE_SHA256"
+            printf -- "- DMG SHA-256: %s\n" "$DMG_SHA256"
             printf -- '- Signing: ad-hoc; not notarized\n'
             printf -- '- Physical AiDEX verification: required before a support claim\n'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -160,9 +162,11 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: openglucose-${{ steps.version.outputs.safe_record }}-macos-arm64-preview
+          name: openglucose-${{ steps.version.outputs.safe_record }}-macos-arm64
           path: |
             ${{ steps.package.outputs.archive }}
             ${{ steps.package.outputs.checksum }}
+            ${{ steps.package.outputs.dmg }}
+            ${{ steps.package.outputs.dmg_checksum }}
           if-no-files-found: error
           retention-days: 14

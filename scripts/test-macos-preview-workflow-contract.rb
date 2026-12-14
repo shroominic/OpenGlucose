@@ -76,6 +76,12 @@ assert(
   "artifact upload must select the exact checksum"
 )
 assert(!workflow.include?("dist/macos/*.zip"), "upload cannot use a broad ZIP glob")
+assert(
+  workflow.include?("${{ steps.package.outputs.dmg }}") &&
+    workflow.include?("${{ steps.package.outputs.dmg_checksum }}"),
+  "manual artifact must include the verified DMG and its exact checksum"
+)
+assert(!workflow.include?("dist/macos/*.dmg"), "upload cannot use a broad DMG glob")
 assert(workflow.include?("git diff --exit-code"), "build must preserve reviewed source")
 assert(
   workflow.include?("/Applications/Xcode_26.6.app/Contents/Developer"),
@@ -103,6 +109,12 @@ assert(
   packager.include?("status --porcelain --untracked-files=normal"),
   "packager must reject an unclean source checkout"
 )
+assert(
+  workflow.include?("Products/Release/OpenGlucose.app") &&
+    packager.include?('$(plist_read CFBundleDisplayName)" = OpenGlucose') &&
+    packager.include?('require_file "$app_path/Contents/Resources/AppIcon.icns"'),
+  "the Mac artifact must use the OpenGlucose name and packaged icon"
+)
 assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signing")
 assert(packager.include?("com.apple.security.device.bluetooth"), "Bluetooth entitlement must be checked")
 assert(packager.include?("com.apple.security.app-sandbox"), "sandbox entitlement must be checked")
@@ -126,6 +138,16 @@ assert(packager.include?("NOTICES.Z"), "dependency notices must be required")
 assert(packager.include?("Source commit: $source_commit"), "source commit must be packaged")
 assert(packager.include?("Source ref: $source_ref"), "source ref must be packaged")
 assert(packager.include?("shasum -a 256"), "archive must have a SHA-256 checksum")
+assert(
+  packager.include?('ln -s /Applications "$stage/Applications"') &&
+    packager.include?('readlink "$mount_point/Applications"'),
+  "the mounted DMG must have a drag-to-Applications shortcut"
+)
+assert(
+  packager.include?("hdiutil attach -quiet -readonly") &&
+    packager.include?('codesign --verify --deep --strict "$mounted_app"'),
+  "verify the app from the read-only mounted disk image"
+)
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
 
 assert(
@@ -154,7 +176,7 @@ assert(
 )
 assert(
   english_catalog.fetch("macosTransportPreviewDescription").include?(
-    "verified on Mac hardware"
+    "Other setups are unverified"
   ),
   "the app must disclose the physical-device evidence gap"
 )
