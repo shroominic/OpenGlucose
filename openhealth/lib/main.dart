@@ -992,7 +992,8 @@ class _ScanView extends StatelessWidget {
                     key: _BetaCandidateKey(sensor),
                     family: family,
                     rssi: sensor.rssi,
-                    busy: checking,
+                    // Wait for the full scan in case a second device matches.
+                    busy: checking || controller.scanning,
                     multipleNearby: sensors.any(
                       (other) =>
                           other.deviceId != sensor.deviceId &&

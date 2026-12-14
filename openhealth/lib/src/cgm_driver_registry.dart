@@ -35,6 +35,9 @@ final class CgmDriverRegistration {
   final SensorDriverPolicy policy;
   final List<String> scanServiceUuids;
   final CgmDiscoveryMapper discover;
+
+  /// Optional independent evidence when the advertised list lacks this
+  /// driver's UUID, e.g. a corresponding service-data key on the same packet.
   final CgmDiscoveryMapper? discoverWithoutServices;
 
   /// Optional read-only restoration before discovery. A failed restoration
@@ -256,7 +259,7 @@ final class CgmDriverRegistry implements CgmDriver {
       if (filter != null &&
           !result.serviceUuids.map(_serviceIdentity).any(filter.contains)) {
         final fallback = registration.discoverWithoutServices;
-        if (fallback == null || result.serviceUuids.isNotEmpty) continue;
+        if (fallback == null) continue;
         discover = fallback;
       }
       final DiscoveredSensor? sensor;

@@ -4,10 +4,13 @@ import 'dart:convert';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:cgm_discovery/cgm_discovery.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/main.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/cgm_driver_registry.dart';
 import 'package:openglucose/src/driver_factory_io.dart';
+import 'package:openglucose/src/healthkit_export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _packet = BleScanResult(
@@ -170,6 +173,18 @@ void main() {
       );
       emit('two', 'Anytime0000000000', ['ff30']);
       emit('cross', 'AiDEX-SYNTHETIC0', ['181f', 'ff30']);
+      emit(
+        'mixed',
+        'AiDEX-SYNTHETIC0',
+        ['180f'],
+        serviceData: const {'181f': []},
+      );
+      emit(
+        'ambiguous',
+        'AiDEX-SYNTHETIC0',
+        ['ff30'],
+        serviceData: const {'181f': []},
+      );
       emit('changed', '', ['ff30']);
       emit('changed', '', ['fde3']);
       await source.close();
@@ -183,6 +198,7 @@ void main() {
           'legacy',
           'legacy-data',
           'legacy-name',
+          'mixed',
         ]),
       );
       final candidates = app.sensors.where((s) => app.betaFamilyFor(s) != null);
@@ -483,4 +499,53 @@ void main() {
     expect(app.snapshot, isNull);
     expect(preferences.getString('openHealth.lastSensor'), saved);
   });
+
+  testCheck(
+    'the real scan page waits for repeat advertisements and asks before checking',
+    (tester) async {
+      await preferences.setBool('openHealth.onboarding.completed', true);
+      await app.initialize();
+      await tester.binding.setSurfaceSize(const Size(880, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        OpenGlucoseApp(
+          controller: app,
+          preferences: preferences,
+          healthExport: HealthExportController(
+            preferences: preferences,
+            writesAllowed: false,
+          )..initialize(),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('scanSensorsButton')));
+      await tester.pump();
+      final source = radio.sources.single;
+      source.add(_packet);
+      await tester.pump();
+      final check = find.widgetWithText(OutlinedButton, 'Check connection');
+      expect(tester.widget<OutlinedButton>(check).onPressed, isNull);
+      expect(find.text('fixture'), findsNothing);
+      source.add(_packet);
+      await source.close();
+      await tester.pumpAndSettle();
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(radio.attempts, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(radio.attempts, isEmpty);
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Check connection'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Expected Bluetooth services found'),
+        findsOneWidget,
+      );
+      expect(radio.link.disconnects, 1);
+      expect(app.snapshot, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

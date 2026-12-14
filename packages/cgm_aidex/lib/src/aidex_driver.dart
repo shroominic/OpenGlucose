@@ -100,13 +100,15 @@ final class AidexDiscovery {
   );
 
   DiscoveredSensor? mapWithoutServices(BleScanResult result) {
-    if (result.serviceUuids.isNotEmpty) return null;
-    if (!result.serviceData.keys.any(_isCgmService) &&
-        (result.serviceData.isNotEmpty ||
-            !_transmitterName.hasMatch(result.deviceName.trim()) ||
-            !result.manufacturerData.any(
-              (entry) => entry.companyId == 0x0059 && entry.bytes.length >= 13,
-            ))) {
+    if (result.serviceData.keys.any(_isCgmService)) {
+      return mapScanResult(result);
+    }
+    if (result.serviceUuids.isNotEmpty ||
+        result.serviceData.isNotEmpty ||
+        !_transmitterName.hasMatch(result.deviceName.trim()) ||
+        !result.manufacturerData.any(
+          (entry) => entry.companyId == 0x0059 && entry.bytes.length >= 13,
+        )) {
       return null;
     }
     return mapScanResult(result);
