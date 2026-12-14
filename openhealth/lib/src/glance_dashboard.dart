@@ -9,13 +9,12 @@ import 'health_chart_scope.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'glance_navigation.dart';
 import 'glance_readout.dart';
 import 'journal/journal.dart';
 import 'live_activity_payload.dart';
 import 'session_presentation.dart';
 import 'trends/glance_trends.dart';
-
-enum _Tab { now, trends, log }
 
 /// The sample route and the native dashboard share presentation only. The
 /// preview supplies a fixed clock and never opens the protected journal.
@@ -47,7 +46,7 @@ class GlanceDashboard extends StatefulWidget {
   final CgmSessionSnapshot? snapshot;
   final bool sample;
   final DateTime? clock;
-  final Widget? scan;
+  final Widget Function(GlanceLayout layout)? scan;
 
   /// Settings returns true when Connect a sensor should reveal the scan view.
   final Future<bool?> Function()? onSettings;
@@ -63,7 +62,7 @@ class GlanceDashboard extends StatefulWidget {
 class _GlanceDashboardState extends State<GlanceDashboard>
     with WidgetsBindingObserver {
   late final JournalController _journal;
-  _Tab _tab = _Tab.now;
+  GlanceTab _tab = GlanceTab.now;
   CgmReading? _selected;
   DateTime? _gap;
   void _select(CgmReading? reading, {DateTime? gap}) {
@@ -146,7 +145,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         oldWidget.preferences != widget.preferences) {
       _select(null);
       if (sourceChanged) {
-        _tab = _Tab.now;
+        _tab = GlanceTab.now;
       }
       _scheduleTick();
     } else if (oldWidget.snapshot?.sessionInfo !=
@@ -164,7 +163,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) =>
+        _dashboard(context, GlanceLayout.forSize(context, box.biggest)),
+  );
+
+  Widget _dashboard(BuildContext context, GlanceLayout layout) {
     final now = widget.clock ?? DateTime.now();
     final snapshot = widget.snapshot;
     final warmup =
@@ -178,52 +182,124 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final canShowTrends =
         widget.loadTrendReadings != null ||
         (!warmup && (widget.scan == null || widget.readings.isNotEmpty));
-    final tab = _tab == _Tab.trends && !canShowTrends ? _Tab.now : _tab;
-    final scanning = tab == _Tab.now && widget.scan != null;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: Column(
-          children: [
-            if (!scanning) _header(context, now),
-            Expanded(
-              child: switch (tab) {
-                _Tab.now => widget.scan ?? _now(context, now, warmup, design),
-                _Tab.trends => GlanceTrends(
-                  readings: widget.loadTrendReadings?.call() ?? widget.readings,
-                  preferences: widget.preferences,
-                  now: now,
-                  isSampleData: widget.sample,
-                  showRangeColors: design.showRangeColors,
-                ),
-                _Tab.log => JournalView(
-                  controller: _journal,
-                  eventColors: design.eventColors,
-                ),
-              },
+    final tab = _tab == GlanceTab.trends && !canShowTrends
+        ? GlanceTab.now
+        : _tab;
+    final scanning = tab == GlanceTab.now && widget.scan != null;
+    final phone = layout == GlanceLayout.phone;
+    final navigation = GlanceNavigation(
+      layout: layout,
+      current: tab,
+      canShowTrends: canShowTrends,
+      onSelect: _showTab,
+      onAdd: () => _addEvent(design),
+      onSettings: widget.onSettings == null ? null : _openSettings,
+    );
+    final maxWidth = phone
+        ? 700.0
+        : scanning || tab == GlanceTab.log
+        ? 840.0
+        : 1200.0;
+    return Row(
+      children: [
+        if (!phone) navigation,
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Column(
+                children: [
+                  if (!scanning) _header(context, now, tab, layout),
+                  Expanded(
+                    child: switch (tab) {
+                      GlanceTab.now =>
+                        widget.scan?.call(layout) ??
+                            _now(context, now, warmup, design, phone: phone),
+                      GlanceTab.trends => GlanceTrends(
+                        readings:
+                            widget.loadTrendReadings?.call() ?? widget.readings,
+                        preferences: widget.preferences,
+                        now: now,
+                        isSampleData: widget.sample,
+                        showRangeColors: design.showRangeColors,
+                      ),
+                      GlanceTab.log => JournalView(
+                        controller: _journal,
+                        eventColors: design.eventColors,
+                      ),
+                    },
+                  ),
+                  if (phone) navigation,
+                ],
+              ),
             ),
-            _navigation(context, tab, canShowTrends, design),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _header(BuildContext context, DateTime now) {
+  void _showTab(GlanceTab tab) {
+    setState(() {
+      _tab = tab;
+      _select(null);
+    });
+  }
+
+  Future<void> _openSettings() async {
+    final connect = await widget.onSettings!();
+    if (connect == true && mounted) _showTab(GlanceTab.now);
+  }
+
+  Future<void> _addEvent(DesignPreferences design) async {
+    if (!_journal.ready) {
+      _showTab(GlanceTab.log);
+      return;
+    }
+    final event = await showJournalQuickAdd(
+      context,
+      _journal,
+      timestamp:
+          _selected?.recordedAt?.toLocal() ?? _gap?.toLocal() ?? widget.clock,
+      eventColors: design.eventColors,
+    );
+    if (mounted && event != null) _showTab(GlanceTab.log);
+  }
+
+  Widget _header(
+    BuildContext context,
+    DateTime now,
+    GlanceTab tab,
+    GlanceLayout layout,
+  ) {
     final l = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final session = widget.snapshot;
     final preview = widget.clock != null;
+    final phone = layout == GlanceLayout.phone;
+    final showTitle = layout == GlanceLayout.sidebar;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 16, 4),
+      padding: phone
+          ? const EdgeInsets.fromLTRB(20, 6, 16, 4)
+          : EdgeInsets.fromLTRB(preview ? 10 : 24, 10, 24, 6),
       child: Row(
         children: [
-          if (preview) const BackButton() else const GlanceMark(),
+          if (preview) const BackButton() else if (phone) const GlanceMark(),
+          if (showTitle)
+            Semantics(
+              header: true,
+              child: Text(
+                tab.title(context),
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: showTitle
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
               children: [
                 if (widget.sample)
                   Semantics(
@@ -231,6 +307,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                     child: InkWell(
                       onTap: widget.onDemo,
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
                             child: Text(
@@ -266,18 +343,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               ],
             ),
           ),
-          if (widget.onSettings != null)
+          if (phone && widget.onSettings != null)
             IconButton(
               tooltip: l.settings,
-              onPressed: () async {
-                final connect = await widget.onSettings!();
-                if (connect == true && mounted) {
-                  setState(() {
-                    _tab = _Tab.now;
-                    _select(null);
-                  });
-                }
-              },
+              onPressed: _openSettings,
               icon: const Icon(Icons.settings_outlined),
             ),
         ],
@@ -289,24 +358,29 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     BuildContext context,
     DateTime now,
     bool warmup,
-    DesignPreferences design,
-  ) {
+    DesignPreferences design, {
+    required bool phone,
+  }) {
     final snapshot = widget.snapshot;
     final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
-    final syncing =
-        snapshot != null &&
-        snapshot.historySync.inProgress &&
-        snapshot.stage != CgmSyncStage.error &&
-        snapshot.stage != CgmSyncStage.disconnected;
+    final showChart = !warmup && widget.readings.isNotEmpty;
     final view = LayoutBuilder(
       builder: (context, box) {
-        final chartHeight = (box.maxHeight * .54).clamp(277.0, 396.0);
-        final readoutHeight = warmup
-            ? box.maxHeight * .62
-            : math.max<double>(208, box.maxHeight - chartHeight - 24);
+        // Reserve the complete time selector and bottom inset. If text or
+        // feedback needs more room the whole pane can still scroll.
+        const bottom = 20.0;
+        final available = box.maxHeight - bottom;
+        final chartHeight = (available * (phone ? .54 : .61)).clamp(
+          246.0,
+          phone ? 396.0 : 560.0,
+        );
+        final readoutHeight = showChart
+            ? math.max<double>(172, available - chartHeight)
+            : available.clamp(0, 720).toDouble() * .86;
+        final inset = box.maxWidth < 350 ? 12.0 : 24.0;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+          padding: EdgeInsets.fromLTRB(inset, 0, inset, bottom),
           child: Column(
             children: [
               ConstrainedBox(
@@ -326,28 +400,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 ),
               ),
               if (widget.feedback != null) widget.feedback!,
-              if (!warmup && widget.readings.isEmpty)
-                Padding(
-                  key: const ValueKey('dashboardHistorySection'),
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      if (syncing) ...[
-                        const ExcludeSemantics(
-                          child: LinearProgressIndicator(),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      Text(
-                        syncing
-                            ? context.l10n.syncingSensorHistory
-                            : context.l10n.noPostWarmupHistory,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                )
-              else if (!warmup)
+              if (showChart)
                 SizedBox(
                   key: const ValueKey('dashboardHistorySection'),
                   height: chartHeight,
@@ -400,143 +453,20 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         );
       },
     );
-    return widget.onRefresh == null
-        ? view
-        : RefreshIndicator(
-            onRefresh: () async {
-              await Future.wait([
-                widget.onRefresh!(),
-                if (chart != null) chart.refresh(),
-              ]);
-            },
-            child: view,
-          );
-  }
-
-  Widget _navigation(
-    BuildContext context,
-    _Tab tab,
-    bool trends,
-    DesignPreferences design,
-  ) {
-    final l = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    Widget destination(_Tab target, IconData icon, String title) {
-      final selected = tab == target;
-      final enabled = target != _Tab.trends || trends;
-      final color = !enabled
-          ? theme.disabledColor
-          : selected
-          ? colors.onSurface
-          : colors.onSurfaceVariant;
-      return Expanded(
-        child: Semantics(
-          selected: selected,
-          button: true,
-          enabled: enabled,
-          child: InkWell(
-            key: ValueKey('glance-${target.name}'),
-            borderRadius: BorderRadius.circular(16),
-            onTap: !enabled
-                ? null
-                : () => setState(() {
-                    _tab = target;
-                    _select(null);
-                  }),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 25, color: color),
-                  const SizedBox(height: 4),
-                  Text(
-                    title,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
+    final refresh = widget.onRefresh;
+    if (refresh == null) return view;
+    Future<void> refreshAll() async {
+      await Future.wait([refresh(), if (chart != null) chart.refresh()]);
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 22, 6),
-      child: Row(
-        children: [
-          destination(_Tab.now, Icons.monitor_heart_outlined, l.glanceNow),
-          destination(_Tab.trends, Icons.bar_chart_rounded, l.glanceTrends),
-          destination(_Tab.log, Icons.assignment_outlined, l.glanceLog),
-          const SizedBox(width: 12),
-          IconButton.filled(
-            key: const ValueKey('glance-add'),
-            tooltip: l.journalAddEvent,
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            icon: const Icon(Icons.add_rounded, size: 27),
-            onPressed: () async {
-              if (!_journal.ready) {
-                setState(() {
-                  _tab = _Tab.log;
-                  _select(null);
-                });
-                return;
-              }
-              final event = await showJournalQuickAdd(
-                context,
-                _journal,
-                timestamp:
-                    _selected?.recordedAt?.toLocal() ??
-                    _gap?.toLocal() ??
-                    widget.clock,
-                eventColors: design.eventColors,
-              );
-              if (mounted && event != null) {
-                setState(() {
-                  _select(null);
-                  _tab = _Tab.log;
-                });
-              }
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The square is inset at three quarters of the original circular mark.
-class GlanceMark extends StatelessWidget {
-  const GlanceMark({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      image: true,
-      label: context.l10n.appTitle,
-      child: Container(
-        height: 32,
-        width: 32,
-        alignment: const Alignment(.65, 0),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: colors.primary,
-        ),
-        child: Container(
-          height: 7,
-          width: 7,
-          decoration: BoxDecoration(
-            color: colors.onPrimary,
-            borderRadius: BorderRadius.circular(1.3),
-          ),
-        ),
-      ),
-    );
+    // Preserve the gesture and pending Future when the readout takes over.
+    final hasProgress =
+        _selected == null &&
+        _gap == null &&
+        widget.latest == null &&
+        activeDashboardSync(snapshot, now) != null;
+    return hasProgress
+        ? RefreshIndicator.noSpinner(onRefresh: refreshAll, child: view)
+        : RefreshIndicator(onRefresh: refreshAll, child: view);
   }
 }

@@ -1326,9 +1326,10 @@ void main() {
         of: history,
         matching: find.byType(CgmDashboardChart),
       );
-      expect(find.text('Waiting'), findsOneWidget);
-      expect(find.text('Warmup complete'), findsOneWidget);
-      expect(find.text('No readings after warmup yet.'), findsOneWidget);
+      expect(find.text('Waiting for the first reading'), findsOneWidget);
+      expect(find.text('Warmup complete'), findsNothing);
+      expect(find.text('…'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(chart, findsNothing);
 
       session.emit(
@@ -1337,14 +1338,10 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Syncing sensor history…'), findsOneWidget);
-      expect(
-        find.descendant(
-          of: history,
-          matching: find.byType(LinearProgressIndicator),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Syncing'), findsOneWidget);
+      expect(find.text('Waiting for the first reading'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(chart, findsNothing);
 
       for (final (stage, label) in [
@@ -1373,7 +1370,7 @@ void main() {
       );
       session.emit(waiting.copyWith(latestReading: provisional));
       await tester.pump();
-      expect(find.text('Waiting'), findsOneWidget);
+      expect(find.text('Waiting for the first reading'), findsOneWidget);
       expect(find.text('198'), findsNothing);
 
       final reading = _reading(
@@ -1389,7 +1386,7 @@ void main() {
       expect(controller.snapshot?.stage, CgmSyncStage.ready);
       expect(find.text('In range'), findsOneWidget);
       expect(chart, findsOneWidget);
-      expect(find.text('No readings after warmup yet.'), findsNothing);
+      expect(find.text('Waiting for the first reading'), findsNothing);
       session.emit(
         waiting.copyWith(latestReading: provisional, history: [reading]),
       );

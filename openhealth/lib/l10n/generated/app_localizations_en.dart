@@ -371,7 +371,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get minutesShort => 'min';
 
   @override
-  String get waitingForFirstReading => 'waiting for first reading';
+  String get waitingForFirstReading => 'Waiting for the first reading';
 
   @override
   String get warmingUp => 'Warming up';

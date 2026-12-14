@@ -147,7 +147,7 @@
     }
   },
   "minutesShort": "min",
-  "waitingForFirstReading": "waiting for first reading",
+  "waitingForFirstReading": "Waiting for the first reading",
   "warmingUp": "Warming up",
   "warmupComplete": "Warmup complete",
   "warmup": "Warmup",

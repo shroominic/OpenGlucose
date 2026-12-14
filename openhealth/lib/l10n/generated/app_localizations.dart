@@ -731,7 +731,7 @@ abstract class AppLocalizations {
   /// No description provided for @waitingForFirstReading.
   ///
   /// In en, this message translates to:
-  /// **'waiting for first reading'**
+  /// **'Waiting for the first reading'**
   String get waitingForFirstReading;
 
   /// No description provided for @warmingUp.

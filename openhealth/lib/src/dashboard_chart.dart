@@ -87,12 +87,20 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     return Column(
       children: [
         Expanded(
-          child: series.samples.isEmpty && widget.historySync.inProgress
+          // The dashboard readout owns sync progress. Keep empty periods
+          // and the time selector available while older history loads.
+          child:
+              !widget.compact &&
+                  series.samples.isEmpty &&
+                  widget.historySync.inProgress
               ? const Center(child: CircularProgressIndicator.adaptive())
               : _plot(series),
         ),
         const SizedBox(height: 14),
-        _controls(series),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: _controls(series),
+        ),
       ],
     );
   }

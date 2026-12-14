@@ -21,9 +21,16 @@ chart limit does not delete older history.
 
 ## Dashboard
 
-Choose **Explore sample data** to try the dashboard without a sensor. These
-Flutter renders use synthetic readings and events in a 393 × 852 point iOS
-layout. They omit the system status bar.
+Choose **Explore sample data** to try the dashboard without a sensor.
+On Mac and iPad, use the sidebar. When space is limited, the sidebar
+shows only icons. Phones keep their tabs at the bottom.
+
+| Mac dashboard | Waiting for the first reading |
+| --- | --- |
+| ![Now with sidebar and time controls](../docs/images/glance-mac.png) | ![A single progress ring during sync](../docs/images/glance-sync.png) |
+
+These Flutter renders use synthetic readings and events. The phone views
+below use a 393 × 852 point iOS layout without the system status bar.
 
 | Now in light mode | Now in dark mode | Design |
 | --- | --- | --- |
@@ -37,8 +44,8 @@ layout. They omit the system status bar.
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
   old. A hollow dot indicates a muted or provisional endpoint.
-- Tap **+** to log an event at the selected time or the current time. Check
-  both dates and times for sleep or exercise. Blue and violet bars show
+- Select **Add event** or **+** to log an event at the selected time or the
+  current time. Check dates and times for sleep or exercise. Blue and violet bars show
   the part of each activity inside the chart window. Copper icons mark
   meals and coffee.
 - Tap an icon above the chart or a duration bar for details. A dotted line

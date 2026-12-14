@@ -13,6 +13,24 @@ bool hasDashboardFault(CgmSessionSnapshot session) =>
     session.health.malfunction ||
     session.health.signalLost;
 
+/// A retained transfer flag must not obscure a connection or sensor fault.
+CgmHistorySyncState? activeDashboardSync(
+  CgmSessionSnapshot? session,
+  DateTime now,
+) {
+  if (session == null ||
+      !session.historySync.inProgress ||
+      (session.stage != CgmSyncStage.ready &&
+          session.stage != CgmSyncStage.syncing) ||
+      hasDashboardFault(session)) {
+    return null;
+  }
+  final lifecycle = computeSensorLifecycle(session, now: now);
+  return lifecycle.isExpired || lifecycle.isWarmingUp
+      ? null
+      : session.historySync;
+}
+
 /// A selected historical point always has an explicit time and return action.
 /// A stale value can be inspected on the trace but never looks live.
 class GlanceReadout extends StatelessWidget {
@@ -42,19 +60,27 @@ class GlanceReadout extends StatelessWidget {
   String? _unavailable(
     BuildContext context, {
     required bool expired,
+    required bool awaitingReading,
     required CgmReading? previous,
   }) {
     final l = context.l10n;
     final session = snapshot;
     if (session != null) {
       if (expired) return l.sensorExpired;
-      if (session.stage != CgmSyncStage.ready) {
+      // An active transfer already identifies the connection phase. Keep
+      // the saved reading's age visible, without treating it as current.
+      if (session.stage != CgmSyncStage.ready && !awaitingReading) {
         return stageLabelForSnapshot(session, language: context.appLanguage);
       }
       if (hasDashboardFault(session)) return l.glucoseUnavailable;
     }
     final candidate = latest ?? previous;
-    if (candidate == null) return l.glucoseUnavailable;
+    if (candidate == null) {
+      if (!awaitingReading) return l.glucoseUnavailable;
+      return readings.any(isConfirmedGlucose)
+          ? l.waitingForGlucoseUpdate
+          : l.waitingForFirstReading;
+    }
     final at = candidate.recordedAt;
     if (at == null) return l.glanceUnknownTime;
     final age = now.difference(at);
@@ -102,28 +128,44 @@ class GlanceReadout extends StatelessWidget {
     final reading = selected ?? latest;
     final expired =
         session != null && computeSensorLifecycle(session, now: now).isExpired;
+    final historical = selected != null || gap != null;
+    final warming = warmup != null && warmup.phase == WarmupPhase.warming;
+    final canWait =
+        session != null && !expired && !warming && !hasDashboardFault(session);
+    final sync = activeDashboardSync(session, now);
+    final waiting =
+        canWait &&
+        session.stage == CgmSyncStage.ready &&
+        (warmup?.phase == WarmupPhase.waiting || previous != null);
+    // A background history request can coexist with a live or selected
+    // reading. Only replace the readout when there is no value to display.
+    final awaitingReading =
+        !historical && latest == null && (sync != null || waiting);
     final unavailable = _unavailable(
       context,
       expired: expired,
+      awaitingReading: awaitingReading,
       previous: previous,
     );
-    final historical = selected != null || gap != null;
+    if (awaitingReading && unavailable != null) {
+      return _ReadingStatus(
+        sync: sync,
+        message: unavailable,
+        lastReading:
+            previous != null && previous.recordedAt?.isAfter(now) == false
+            ? l.latestReadingAt(_time(context, previous))
+            : null,
+      );
+    }
     var number = '—';
     var unit = '';
     var trend = '';
     var label = '';
     var detail = '';
     Color? dot;
-    if (warmup != null &&
-        !expired &&
-        (warmup.phase == WarmupPhase.warming ||
-            (!historical &&
-                session!.stage == CgmSyncStage.ready &&
-                !hasDashboardFault(session)))) {
+    if (warming && !expired) {
       number = warmupBigValueText(warmup);
-      unit = warmup.phase == WarmupPhase.waiting
-          ? l.waiting
-          : warmupUnitText(warmup, language: language);
+      unit = warmupUnitText(warmup, language: language);
       label = warmupSubtext(warmup, language: language);
       if (session!.stage != CgmSyncStage.ready) {
         detail = stageLabelForSnapshot(session, language: language);
@@ -185,7 +227,7 @@ class GlanceReadout extends StatelessWidget {
             session.stage != CgmSyncStage.ready &&
             !historical &&
             latest == null &&
-            warmup?.phase != WarmupPhase.warming)
+            !warming)
           Text(l.glucoseUnavailable, style: theme.textTheme.bodyMedium),
         FittedBox(
           fit: BoxFit.scaleDown,
@@ -257,11 +299,8 @@ class GlanceReadout extends StatelessWidget {
               ),
           ],
         ),
-        if (session != null &&
-            session.historySync.inProgress &&
-            session.stage != CgmSyncStage.error &&
-            session.stage != CgmSyncStage.disconnected &&
-            readings.isNotEmpty)
+        if (sync != null &&
+            (historical || session?.stage == CgmSyncStage.ready))
           Text(l.glanceSyncing, style: theme.textTheme.bodySmall),
       ],
     );
@@ -281,6 +320,66 @@ class GlanceReadout extends StatelessWidget {
     );
     if (DateUtils.isSameDay(time, now)) return clock;
     return '${MaterialLocalizations.of(context).formatShortDate(time)} · $clock';
+  }
+}
+
+class _ReadingStatus extends StatelessWidget {
+  const _ReadingStatus({
+    required this.sync,
+    required this.message,
+    required this.lastReading,
+  });
+
+  final CgmHistorySyncState? sync;
+  final String message;
+  final String? lastReading;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final detailStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
+    final progress = sync;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (progress == null)
+            Icon(Icons.schedule_rounded, color: muted, size: 32)
+          else
+            SizedBox.square(
+              dimension: 32,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                strokeCap: StrokeCap.round,
+                backgroundColor: theme.colorScheme.outlineVariant,
+                // Stored rows can include restored history. Avoid a full
+                // ring while the sensor still reports an active request.
+                value: switch (historySyncPercent(progress)) {
+                  final int percent when percent > 0 && percent < 100 =>
+                    percent / 100,
+                  _ => null,
+                },
+              ),
+            ),
+          const SizedBox(height: 14),
+          Text(
+            progress == null ? message : context.l10n.glanceSyncing,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge,
+          ),
+          if (progress != null) ...[
+            const SizedBox(height: 4),
+            Text(message, textAlign: TextAlign.center, style: detailStyle),
+          ],
+          if (lastReading case final time?) ...[
+            const SizedBox(height: 4),
+            Text(time, textAlign: TextAlign.center, style: detailStyle),
+          ],
+        ],
+      ),
+    );
   }
 }
 

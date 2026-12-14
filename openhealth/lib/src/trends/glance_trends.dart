@@ -164,16 +164,21 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 16, bottom: 6),
-                  child: GlanceSegments<AnalyticsTimeframe>(
-                    selected: _timeframe,
-                    values: {
-                      AnalyticsTimeframe.last24h: l10n.timeframeHoursShort(24),
-                      AnalyticsTimeframe.last7d: l10n.timeframeDaysShort(7),
-                      AnalyticsTimeframe.last14d: l10n.timeframeDaysShort(14),
-                    },
-                    onChanged: (value) => setState(() => _timeframe = value),
+                Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    padding: const EdgeInsets.only(top: 16, bottom: 6),
+                    child: GlanceSegments<AnalyticsTimeframe>(
+                      selected: _timeframe,
+                      values: {
+                        AnalyticsTimeframe.last24h: l10n.timeframeHoursShort(
+                          24,
+                        ),
+                        AnalyticsTimeframe.last7d: l10n.timeframeDaysShort(7),
+                        AnalyticsTimeframe.last14d: l10n.timeframeDaysShort(14),
+                      },
+                      onChanged: (value) => setState(() => _timeframe = value),
+                    ),
                   ),
                 ),
                 Center(

@@ -21,6 +21,7 @@ import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_navigation.dart';
 import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/messaging/message_catalog.dart';
@@ -700,7 +701,10 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
                   : null,
               latest: controller.dashboardReading,
               snapshot: snapshot,
-              scan: snapshot == null ? _ScanView(controller: controller) : null,
+              scan: snapshot == null
+                  ? (layout) =>
+                        _ScanView(controller: controller, layout: layout)
+                  : null,
               onSettings: () => _showSettings(context, controller),
               onRefresh: controller.sync,
               onDemo: controller.isMockDriver
@@ -756,9 +760,10 @@ Future<void> _showDemoScenarios(
 }
 
 class _ScanView extends StatelessWidget {
-  const _ScanView({required this.controller});
+  const _ScanView({required this.controller, required this.layout});
 
   final CgmAppController controller;
+  final GlanceLayout layout;
 
   @override
   Widget build(BuildContext context) {
@@ -790,19 +795,22 @@ class _ScanView extends StatelessWidget {
                       children: <Widget>[
                         Expanded(
                           child: Text(
-                            l10n.appTitle,
+                            layout == GlanceLayout.sidebar
+                                ? l10n.connectSensor
+                                : l10n.appTitle,
                             style: theme.textTheme.headlineSmall?.copyWith(
                               color: theme.colorScheme.onSurface,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: l10n.settings,
-                          onPressed: () => _showSettings(context, controller),
-                          color: theme.colorScheme.onSurface,
-                          icon: const Icon(Icons.settings_outlined),
-                        ),
+                        if (layout == GlanceLayout.phone)
+                          IconButton(
+                            tooltip: l10n.settings,
+                            onPressed: () => _showSettings(context, controller),
+                            color: theme.colorScheme.onSurface,
+                            icon: const Icon(Icons.settings_outlined),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),
