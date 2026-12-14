@@ -32,6 +32,14 @@ same source record. Manual and legacy samples have no import identity and keep
 their append-only behavior. A batch containing the same imported identity more
 than once is rejected before it can create order-dependent results.
 
+Each identity can represent one source record and at most one normalized
+sample per family. A Health Connect sleep session can have multiple stages,
+and a heart-rate record can contain a series of measurements. Writing these
+children separately under their parent's ID would retain only the last one.
+Inventing child IDs would prevent a deletion by parent ID from removing the
+whole record. Defer persistent import of such records until the store can
+replace and delete all children atomically by source record ID.
+
 Source deletions use a separate typed tombstone contract. Applying a tombstone
 removes the matching visible sample and retains the platform identity and
 revision locally, even if the platform did not return the original values or

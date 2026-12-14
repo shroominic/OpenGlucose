@@ -65,6 +65,12 @@ enum HealthRecordingMethod {
 /// logs, analytics, exports, or user-facing surfaces. The same identity is
 /// deterministic across repeated bounded imports and is the only supported
 /// way to replace or tombstone an imported sample.
+///
+/// Each identity represents one source record and at most one normalized
+/// sample per [HealthSampleKind]. Do not split a Health Connect sleep session
+/// or heart-rate series into samples that share its ID. A batch rejects such
+/// duplicates, and separate writes replace the previous sample. Defer these
+/// imports until the store can replace and delete a whole group atomically.
 class HealthImportIdentity {
   const HealthImportIdentity({
     required this.platform,

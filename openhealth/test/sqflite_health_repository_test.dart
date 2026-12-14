@@ -291,6 +291,110 @@ void main() {
     );
   });
 
+  group('on-disk import batches', () {
+    late Directory directory;
+    late String path;
+    late SqfliteHealthRepository disk;
+    const existing = HealthImportIdentity(
+      platform: HealthSourcePlatform.healthConnect,
+      externalId: 'fixture-existing',
+    );
+    const deleted = HealthImportIdentity(
+      platform: HealthSourcePlatform.healthConnect,
+      externalId: 'fixture-deleted',
+    );
+    const tombstone = HealthImportTombstone(
+      kind: HealthSampleKind.sleep,
+      provenance: HealthSampleProvenance(
+        identity: deleted,
+        sourceRevision: 'fixture-revision',
+        isDeleted: true,
+      ),
+    );
+    final original = SleepSample(
+      start: DateTime.utc(2026, 1, 1, 1),
+      end: DateTime.utc(2026, 1, 1, 2),
+      stage: SleepStage.deep,
+      source: DataSource.healthConnect,
+      provenance: const HealthSampleProvenance(identity: existing),
+    );
+    final replacement = original.copyWith(stage: SleepStage.light);
+    final restored = original.copyWith(
+      provenance: const HealthSampleProvenance(identity: deleted),
+    );
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp('health-batch-');
+      path = '${directory.path}${Platform.pathSeparator}health.db';
+      disk = SqfliteHealthRepository(
+        path: path,
+        databaseFactory: databaseFactoryFfi,
+      );
+      await disk.init();
+      await disk.upsertSleepSamples([original]);
+      await disk.reconcileImportTombstones([tombstone]);
+    });
+
+    tearDown(() async {
+      await disk.close();
+      await databaseFactoryFfi.deleteDatabase(path);
+      await directory.delete(recursive: true);
+    });
+
+    Future<void> verifyOriginalState() async {
+      await disk.close();
+      await disk.init();
+      expect(
+        (await disk.querySleepSamples()).single.toJson(),
+        original.toJson(),
+      );
+      expect(
+        (await disk.queryImportTombstones()).single.toJson(),
+        tombstone.toJson(),
+      );
+    }
+
+    test('duplicate samples and deletions leave prior rows intact', () async {
+      await expectLater(
+        disk.upsertSleepSamples([replacement, restored, original]),
+        throwsArgumentError,
+      );
+      const removal = HealthImportTombstone(
+        kind: HealthSampleKind.sleep,
+        provenance: HealthSampleProvenance(identity: existing, isDeleted: true),
+      );
+      await expectLater(
+        disk.reconcileImportTombstones([removal, removal]),
+        throwsArgumentError,
+      );
+      await verifyOriginalState();
+    });
+
+    test('a failed insert restores the prior sample and tombstone', () async {
+      await disk.close();
+      final db = await databaseFactoryFfi.openDatabase(path);
+      try {
+        // Fail after SQLite has already replaced the first sample and
+        // cleared the tombstone for the second one in the same batch.
+        await db.execute('''
+          CREATE TRIGGER stop_second_write BEFORE INSERT ON sleep_samples
+          WHEN NEW.external_id = 'fixture-deleted'
+          BEGIN
+            SELECT RAISE(ABORT, 'fixture write failure');
+          END
+        ''');
+      } finally {
+        await db.close();
+      }
+      await disk.init();
+      await expectLater(
+        disk.upsertSleepSamples([replacement, restored]),
+        throwsA(isA<DatabaseException>()),
+      );
+      await verifyOriginalState();
+    });
+  });
+
   group('AI insights', () {
     test('upsert/replace, window + category filter, delete', () async {
       await repo.upsertInsight(
