@@ -18,7 +18,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   connection and its saved history by driver. Only AiDEX/LinX is enabled.
   New drivers can specify a sensor profile, lifetime, warm-up and cadence.
 - Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
-
+- Use a sidebar on Mac and iPad. Keep the chart window selected when
+  the sidebar collapses to icons.
 - **Now** shows the latest eligible glucose reading, direction, age and a
   chart you can inspect. Selecting a gap shows the time and a dash.
 - **Trends** shows the percentage of eligible readings in range and a
@@ -40,8 +41,15 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   protein, fat, sugar and fiber. Activity totals and heart and breathing
   rate averages appear by hour without a line to a single glucose reading.
 
+### Changed
+
+- Updated the archive package to 4.5.2 for ZIP compatibility fixes in
+  spreadsheet exports.
+
 ### Fixed
 
+- Show one progress indicator during sensor sync and keep the chart
+  period selector visible at the default Mac window size.
 - Keep saved sensor histories on upgrade, sensor replacement and reconnect
   when a device requests activation. Check earlier archives before reuse.
   Stop and show recovery guidance if saved copies conflict or are incomplete.
