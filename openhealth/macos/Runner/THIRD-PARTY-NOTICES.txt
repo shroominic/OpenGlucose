@@ -31,7 +31,7 @@ shared_preferences_foundation.framework  Pub 2.5.6, local CocoaPod 0.0.1
 sqflite_darwin.framework  Pub 2.4.2, local CocoaPod 0.0.4
 FlutterMacOS also has a CocoaPods integration placeholder at 1.0.0. The actual framework/engine version is identified above.
 
-Resolved Pub and Flutter SDK graph (115 locked dependency entries plus the root application)
+Resolved Pub and Flutter SDK graph (117 locked dependency entries plus the root application)
 Runtime-graph scope is dependency reachability from the root without root dev_dependencies. It can include non-macOS platform implementations; listing is not an assertion that all package code was linked. Tool-only scope is outside that runtime graph. Sources use pinned Pub source archives, the Flutter SDK commit, or the project commit. Primary package notices for hosted packages appear in the app license collection.
 
 archive 4.5.2  |  runtime graph  |  https://pub.dev/api/archives/archive-4.5.2.tar.gz
@@ -43,7 +43,9 @@ carp_serializable 2.0.1  |  runtime graph  |  https://pub.dev/api/archives/carp_
 cgm_aidex 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_ble 1.0.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_ble_flutter 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
+cgm_cbio 0.0.1  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_core 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
+cgm_discovery 0.0.1  |  runtime graph  |  OpenGlucose source at the packaged commit
 characters 1.4.1  |  runtime graph  |  https://pub.dev/api/archives/characters-1.4.1.tar.gz
 checked_yaml 2.0.4  |  tool-only graph  |  https://pub.dev/api/archives/checked_yaml-2.0.4.tar.gz
 cli_util 0.4.2  |  tool-only graph  |  https://pub.dev/api/archives/cli_util-0.4.2.tar.gz

@@ -68,18 +68,22 @@ Do not combine a dependency upgrade with unrelated behavior or broad formatting.
 ## Sensor packages in 0.2.0
 
 The app resolves the local `cgm_core` and `cgm_aidex` path packages at
-1.1.0. Only these two versions change in the Dart lockfile. The registry
+1.1.0. The registry
 uses existing BLE and Dart libraries. It adds no plugin, SDK or network
 service. The Kotlin 2.4.21 pin comes from the 0.1.8 base. Revert the app
 composition, local package versions, generated lock and notice rows together
 if withdrawing the registry. Preserve the restricted history directory.
 
-The unpublished MIT-licensed `cgm_cbio` 0.0.1 package is isolated from
-the app. It uses the same local `cgm_core` and `cgm_ble` contracts and
-existing Dart test and lint tools. Its library lockfile stays untracked.
-It adds no native component, runtime connection, credential or persistent
-state. Remove the package and its workspace and Dependabot entries to
-withdraw it. No app lockfile or data migration is needed.
+Two unpublished MIT-licensed packages from this repository join the app
+lockfile. `cgm_discovery` 0.0.1 uses `cgm_cbio` 0.0.1 for FF30 matching.
+Both use the existing local `cgm_core` and `cgm_ble` contracts. No external
+package changes version. Neither package owns a transport, native component,
+build step, permission, credential, persistent state or network destination.
+The app uses its existing foreground BLE transport for the optional service
+check. Review these packages with the app at the same source revision.
+Their library lockfiles stay untracked. To withdraw the checks, revert the
+app registration and UI, path dependency, app lockfile and notice entries
+together. No stored data needs conversion.
 
 The Android manifest now declares approximate location alongside the
 existing fine location permission to satisfy Android's paired declaration

@@ -78,6 +78,17 @@ updates:
     labels:
       - dependencies
 
+  - package-ecosystem: pub
+    directory: /packages/cgm_discovery
+    schedule:
+      interval: weekly
+      day: monday
+      time: "07:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 3
+    labels:
+      - dependencies
+
   - package-ecosystem: gradle
     directory: /openhealth/android
     schedule:

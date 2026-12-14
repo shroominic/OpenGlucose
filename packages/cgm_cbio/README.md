@@ -1,8 +1,9 @@
 # cgm_cbio
 
 This unpublished Dart package lets contributors test candidate discovery
-and inspect synthetic GS1 frames offline. The OpenGlucose app does not
-depend on it or register it. See [sensor support](../../docs/supported-sensors.md).
+and inspect synthetic GS1 frames offline. The app reuses its FF30 classifier
+through [cgm_discovery](../cgm_discovery/README.md). The app never registers
+the offline session driver. See [sensor support](../../docs/supported-sensors.md).
 
 ## What the package can establish
 

@@ -65,6 +65,7 @@ The public API of a package is the surface exported from its top-level library:
 - `package:cgm_ble/cgm_ble.dart`
 - `package:cgm_aidex/cgm_aidex.dart`
 - `package:cgm_cbio/cgm_cbio.dart` (unpublished, offline only)
+- `package:cgm_discovery/cgm_discovery.dart` (unpublished, classification only)
 - `package:cgm_ble_flutter/cgm_ble_flutter.dart`
 
 Declarations below `lib/src/`, unexported helpers, test fixtures, and diagnostic
@@ -269,6 +270,13 @@ container read-only for recovery; do not manually rename or edit live health
 state. See [the recovery runbook](runbooks/data-recovery.md).
 
 ### Driver and wear-session identity in 0.2.0
+
+The native foreground scan now includes [beta candidates](supported-sensors.md).
+An unfiltered scan uses the local name in the current advertisement. A cached
+platform name alone cannot identify a sensor. Existing service-filtered
+transport callers keep the previous name fallback. Beta checks do not create
+wear sessions, login counters or durable consent. Removing them requires no
+data migration.
 
 The public 1.1.0 additions to `cgm_core` and `cgm_aidex` preserve existing
 constructors, standalone scans and the AiDEX storage key. The optional

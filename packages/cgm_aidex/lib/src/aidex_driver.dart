@@ -93,11 +93,37 @@ final class AidexDiscovery {
   static const String driverId = 'aidex';
   static const List<String> scanServiceUuids = <String>[AidexUuids.cgmService];
 
+  /// A cached platform name alone cannot qualify a writable connection on
+  /// an unfiltered scan. Require the service or a full manufacturer frame.
+  static final _transmitterName = RegExp(
+    r'^(?:AiDEX|AIDEX|LinX)-[A-Za-z0-9]{10}$',
+  );
+
+  DiscoveredSensor? mapWithoutServices(BleScanResult result) {
+    if (result.serviceUuids.isNotEmpty) return null;
+    if (!result.serviceData.keys.any(_isCgmService) &&
+        (result.serviceData.isNotEmpty ||
+            !_transmitterName.hasMatch(result.deviceName.trim()) ||
+            !result.manufacturerData.any(
+              (entry) => entry.companyId == 0x0059 && entry.bytes.length >= 13,
+            ))) {
+      return null;
+    }
+    return mapScanResult(result);
+  }
+
+  static bool _isCgmService(String uuid) {
+    final id = uuid.trim().toUpperCase();
+    return id == AidexUuids.cgmService ||
+        id == '0000181F' ||
+        id == '0000181F-0000-1000-8000-00805F9B34FB';
+  }
+
   DiscoveredSensor? mapScanResult(BleScanResult result) {
     final name = result.deviceName.trim();
-    final serviceMatch = result.serviceUuids
-        .map((uuid) => uuid.toUpperCase())
-        .contains(AidexUuids.cgmService);
+    final serviceMatch =
+        result.serviceUuids.any(_isCgmService) ||
+        result.serviceData.keys.any(_isCgmService);
     final manufacturer = result.manufacturerData
         .cast<BleManufacturerData?>()
         .firstWhere((entry) => entry?.companyId == 0x0059, orElse: () => null);

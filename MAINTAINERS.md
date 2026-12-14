@@ -10,6 +10,7 @@ as regular contributors demonstrate sustained responsibility for a component.
 | `packages/cgm_core/`                                | `@shroominic`                                  | Sensor-neutral contracts, units, time, compatibility                  |
 | `packages/cgm_ble/` and `packages/cgm_ble_flutter/` | `@shroominic`                                  | BLE lifecycle, permissions, identifiers, native compatibility         |
 | `packages/cgm_aidex/`                               | `@shroominic`                                  | Protocol correctness, destructive operations, vendor interoperability |
+| `packages/cgm_discovery/` and `packages/cgm_cbio/`    | `@shroominic`                                  | Sensor classification, ambiguous signals and evidence limits         |
 | CI, release, security, and dependencies             | `@shroominic`                                  | Least privilege, provenance, supply chain, recovery                   |
 
 ## Maintainer responsibilities
