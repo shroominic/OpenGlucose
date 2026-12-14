@@ -20,6 +20,7 @@ class GlanceReadout extends StatelessWidget {
     required this.readings,
     required this.latest,
     required this.selected,
+    this.gap,
     required this.preferences,
     required this.now,
     required this.onReturn,
@@ -30,6 +31,7 @@ class GlanceReadout extends StatelessWidget {
 
   final CgmReading? latest;
   final CgmReading? selected;
+  final DateTime? gap;
   final List<CgmReading> readings;
   final CgmSessionSnapshot? snapshot;
   final DisplayPreferences preferences;
@@ -93,7 +95,7 @@ class GlanceReadout extends StatelessWidget {
     final expired =
         session != null && computeSensorLifecycle(session, now: now).isExpired;
     final unavailable = _unavailable(context, expired: expired);
-    final historical = selected != null;
+    final historical = selected != null || gap != null;
     var number = '—';
     var unit = '';
     var trend = '';
@@ -114,6 +116,12 @@ class GlanceReadout extends StatelessWidget {
       if (session!.stage != CgmSyncStage.ready) {
         detail = stageLabelForSnapshot(session, language: language);
       }
+    } else if (gap != null) {
+      label = l.chartMissingReading;
+      final local = gap!.toLocal();
+      detail =
+          '${MaterialLocalizations.of(context).formatShortDate(local)} · '
+          '${TimeOfDay.fromDateTime(local).format(context)}';
     } else if (!historical && unavailable != null) {
       label = unavailable;
       if (latest?.recordedAt != null && !latest!.recordedAt!.isAfter(now)) {

@@ -165,6 +165,36 @@ void main() {
     expect(preferences.containsKey(_lastSensorKey), isTrue);
   });
 
+  test('export retries use an excluded blob outside legacy metadata', () async {
+    final directory = await _temporaryDirectory('export-progress');
+    SharedPreferences.setMockInitialValues(const <String, Object>{});
+    final preferences = await SharedPreferences.getInstance();
+    final excluded = <String>[];
+    final store = FileHealthStateStore(
+      legacyPreferences: preferences,
+      directoryProvider: () async => directory,
+      requiresBackupExclusion: true,
+      backupExclusionMarker: (path) async => excluded.add(path),
+    );
+    await store.initialize();
+    const key = 'openHealth.healthExport.progress.v1';
+    const progress = '{"watermarkUs":3000,"deferredUs":[1000,2000]}';
+    await store.setString(_healthExportWatermarkKey, '3');
+    final metadata = await _stateFile(directory).readAsString();
+    await store.setString(key, progress);
+    final blob = _historyBlob(directory, key);
+    expect(excluded, contains(blob.path));
+    expect(excluded, contains('${blob.path}.next'));
+    expect(await blob.readAsString(), progress);
+    expect(await _stateFile(directory).readAsString(), metadata);
+    expect(preferences.containsKey(key), isFalse);
+    final restored = await _initializeEmptyStore(directory);
+    expect(restored.getString(key), progress);
+    await restored.remove(key);
+    expect(blob.existsSync(), isFalse);
+    expect(restored.getString(_healthExportWatermarkKey), '3');
+  });
+
   test('serializes mutations and exposes only committed snapshots', () async {
     final directory = await _temporaryDirectory('concurrency');
     SharedPreferences.setMockInitialValues(const <String, Object>{});

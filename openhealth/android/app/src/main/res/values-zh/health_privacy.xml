@@ -1,0 +1,4 @@
+<resources>
+    <string name="health_privacy_title">OpenGlucose 与健康数据共享（Health Connect）</string>
+    <string name="health_privacy_body">你可以选择在葡萄糖图表上显示哪些 Health Connect 记录。授权完全自愿。\n\nOpenGlucose 仅在前台运行时读取你启用的类别在过去 24 小时内的记录，包括睡眠、运动、正念、食物名称、营养、饮水、活动、心脏和呼吸数据、血氧饱和度、体重和体脂率。Health Connect 将食物和咖啡因归为营养权限，将体能训练和运动时间归为运动权限。每个图表开关仍可单独设置。\n\n这些记录仅保留在内存中。OpenGlucose 不会将它们存入日志、发送给 AI 或其他服务，也不会向 Health Connect 写入数据。应用只保存开关设置。应用离开前台或进入示例模式时，此信息将从图表中清除。\n\n在 OpenGlucose 中关闭某个类别即可停止读取。在 Health Connect 中管理授权或删除原始记录。</string>
+</resources>

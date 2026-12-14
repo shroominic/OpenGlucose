@@ -50,11 +50,11 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
 
       await tester.scrollUntilVisible(
-        find.text('Apple Health'),
+        find.text('Health Connect'),
         250,
         scrollable: find.byType(Scrollable).last,
       );
-      expect(find.text('Apple Health'), findsOneWidget);
+      expect(find.text('Health Connect'), findsOneWidget);
 
       final route = ModalRoute.of(tester.element(overview));
       expect(route, isA<MaterialPageRoute<void>>());

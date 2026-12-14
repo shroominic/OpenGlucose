@@ -365,7 +365,7 @@ abstract class AppLocalizations {
   /// No description provided for @appleHealthSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Glucose export and health data controls'**
+  /// **'Sleep, food, workouts and glucose export'**
   String get appleHealthSubtitle;
 
   /// No description provided for @privacySubtitle.
@@ -1682,6 +1682,12 @@ abstract class AppLocalizations {
   /// **'Time in range'**
   String get timeInRange;
 
+  /// No description provided for @trendsReadingsInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings in range'**
+  String get trendsReadingsInRange;
+
   /// No description provided for @belowAbove.
   ///
   /// In en, this message translates to:
@@ -2404,8 +2410,392 @@ abstract class AppLocalizations {
   /// No description provided for @integrationsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Send your glucose readings to other apps you control. Nothing leaves your device unless you turn it on.'**
+  /// **'Choose what to show on your chart and what to share with Apple Health.'**
   String get integrationsIntro;
+
+  /// No description provided for @healthChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on chart'**
+  String get healthChartTitle;
+
+  /// No description provided for @healthConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect'**
+  String get healthConnect;
+
+  /// No description provided for @healthConnectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep, food, workouts and more'**
+  String get healthConnectSubtitle;
+
+  /// No description provided for @healthConnectIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which Health Connect records to show on your chart. Only read access is requested.'**
+  String get healthConnectIntro;
+
+  /// No description provided for @healthConnectPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn a category off to remove it from the chart. Android may group related permissions. Manage access in Health Connect.'**
+  String get healthConnectPermissions;
+
+  /// No description provided for @healthConnectOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Health Connect'**
+  String get healthConnectOpen;
+
+  /// No description provided for @healthConnectUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect is unavailable. Check for an update or install it on a supported device.'**
+  String get healthConnectUnavailable;
+
+  /// No description provided for @healthConnectDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access in Health Connect, then try again.'**
+  String get healthConnectDenied;
+
+  /// No description provided for @healthConnectReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only. Manage this record in Health Connect.'**
+  String get healthConnectReadOnly;
+
+  /// No description provided for @healthConnectSleepDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Asleep stages appear together. A session with no stage data shows its recorded duration.'**
+  String get healthConnectSleepDetail;
+
+  /// No description provided for @healthChartDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Health data is unavailable with simulated glucose.'**
+  String get healthChartDemo;
+
+  /// No description provided for @healthChartRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'View records'**
+  String get healthChartRecords;
+
+  /// No description provided for @healthChartFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & calories'**
+  String get healthChartFood;
+
+  /// No description provided for @healthChartFoodDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Food names when available, calories, carbs, protein, fat, sugar and fiber.'**
+  String get healthChartFoodDetail;
+
+  /// No description provided for @healthChartWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Water'**
+  String get healthChartWater;
+
+  /// No description provided for @healthChartCaffeine.
+  ///
+  /// In en, this message translates to:
+  /// **'Caffeine'**
+  String get healthChartCaffeine;
+
+  /// No description provided for @healthChartActiveEnergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Active calories'**
+  String get healthChartActiveEnergy;
+
+  /// No description provided for @healthChartBasalEnergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Resting calories'**
+  String get healthChartBasalEnergy;
+
+  /// No description provided for @healthChartBasalEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect may estimate resting calories from your basal metabolic rate.'**
+  String get healthChartBasalEstimate;
+
+  /// No description provided for @healthChartSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get healthChartSteps;
+
+  /// No description provided for @healthChartDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get healthChartDistance;
+
+  /// No description provided for @healthChartWalkingRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking & running distance'**
+  String get healthChartWalkingRunning;
+
+  /// No description provided for @healthChartExerciseTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise minutes'**
+  String get healthChartExerciseTime;
+
+  /// No description provided for @healthChartFlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Flights climbed'**
+  String get healthChartFlights;
+
+  /// No description provided for @healthChartHeartRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate'**
+  String get healthChartHeartRate;
+
+  /// No description provided for @healthChartRestingHeartRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Resting heart rate'**
+  String get healthChartRestingHeartRate;
+
+  /// No description provided for @healthChartHrv.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate variability'**
+  String get healthChartHrv;
+
+  /// No description provided for @healthChartRespiratoryRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathing rate'**
+  String get healthChartRespiratoryRate;
+
+  /// No description provided for @healthChartOxygen.
+  ///
+  /// In en, this message translates to:
+  /// **'Blood oxygen'**
+  String get healthChartOxygen;
+
+  /// No description provided for @healthChartWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get healthChartWeight;
+
+  /// No description provided for @healthChartBodyFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Body fat'**
+  String get healthChartBodyFat;
+
+  /// No description provided for @healthChartMindful.
+  ///
+  /// In en, this message translates to:
+  /// **'Mindfulness'**
+  String get healthChartMindful;
+
+  /// No description provided for @healthChartCalories.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories eaten'**
+  String get healthChartCalories;
+
+  /// No description provided for @healthChartCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbohydrates'**
+  String get healthChartCarbs;
+
+  /// No description provided for @healthChartProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein'**
+  String get healthChartProtein;
+
+  /// No description provided for @healthChartFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat'**
+  String get healthChartFat;
+
+  /// No description provided for @healthChartSugar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sugar'**
+  String get healthChartSugar;
+
+  /// No description provided for @healthChartFiber.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiber'**
+  String get healthChartFiber;
+
+  /// No description provided for @healthChartDrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Water & caffeine'**
+  String get healthChartDrinks;
+
+  /// No description provided for @healthChartActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Movement & energy'**
+  String get healthChartActivity;
+
+  /// No description provided for @healthChartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Body & mindfulness'**
+  String get healthChartBody;
+
+  /// No description provided for @healthChartHourlyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total for this time period.'**
+  String get healthChartHourlyTotal;
+
+  /// No description provided for @healthChartHourlyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average for this time period.'**
+  String get healthChartHourlyAverage;
+
+  /// No description provided for @healthChartBreathsUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'breaths/min'**
+  String get healthChartBreathsUnit;
+
+  /// No description provided for @healthChartStepUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'steps'**
+  String get healthChartStepUnit;
+
+  /// No description provided for @healthChartFlightUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'flights'**
+  String get healthChartFlightUnit;
+
+  /// No description provided for @healthChartMinuteUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get healthChartMinuteUnit;
+
+  /// No description provided for @healthChartBeatUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'bpm'**
+  String get healthChartBeatUnit;
+
+  /// No description provided for @healthGlucoseExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose export'**
+  String get healthGlucoseExport;
+
+  /// No description provided for @healthChartIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 24 hours refresh when you open the app and every 5 minutes while active. These records stay out of Log.'**
+  String get healthChartIntro;
+
+  /// No description provided for @healthChartSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get healthChartSleep;
+
+  /// No description provided for @healthChartWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Workouts'**
+  String get healthChartWorkout;
+
+  /// No description provided for @healthChartRefreshing.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing…'**
+  String get healthChartRefreshing;
+
+  /// No description provided for @healthChartRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh chart'**
+  String get healthChartRefresh;
+
+  /// No description provided for @healthChartEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No accessible data in the last 24 hours. Check your sharing settings.'**
+  String get healthChartEmpty;
+
+  /// No description provided for @healthChartUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Health is unavailable on this device.'**
+  String get healthChartUnavailable;
+
+  /// No description provided for @healthChartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh. Unlock your phone and try again.'**
+  String get healthChartFailed;
+
+  /// No description provided for @healthChartSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this choice. Check system permissions before reopening the app.'**
+  String get healthChartSaveFailed;
+
+  /// No description provided for @healthChartEventsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'In Settings → Design, turn on Show events on chart to see these periods.'**
+  String get healthChartEventsHidden;
+
+  /// No description provided for @healthChartReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only. Manage this record in Apple Health.'**
+  String get healthChartReadOnly;
+
+  /// No description provided for @healthChartSleepDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.'**
+  String get healthChartSleepDetail;
+
+  /// No description provided for @healthChartWorkoutDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching workout times appear once. Other workouts are shown separately.'**
+  String get healthChartWorkoutDetail;
+
+  /// No description provided for @healthChartPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning a category off removes it from the chart. Manage read access in the Health app.'**
+  String get healthChartPermissions;
+
+  /// No description provided for @chartMissingReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading at this time'**
+  String get chartMissingReading;
 
   /// No description provided for @appleHealthExportDescription.
   ///

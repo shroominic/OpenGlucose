@@ -1,7 +1,7 @@
 # OpenGlucose product foundations
 
 - Status: Active implementation plan
-- Updated: 2026-08-13
+- Updated: 2026-12-14
 - Scope: sensor truth, archive, Settings, contextual health data, and optional AI
 
 ## Product contract
@@ -10,8 +10,8 @@ OpenGlucose must never imply that cached, sample, or imported data is a live
 sensor reading. Every glucose surface has a visible provenance and one of these
 states:
 
-1. **No sensor, no history:** connect a sensor or open the clearly labelled,
-   read-only sample dashboard.
+1. **No sensor, no history:** connect a sensor or explore the clearly labelled
+   sample dashboard. Sample journal edits last for the preview session.
 2. **No active sensor, history retained:** show historical glucose and ask the
    user to connect a new sensor.
 3. **Connecting or reconnecting:** cached history may remain visible, but the
@@ -21,9 +21,10 @@ states:
 5. **Expired or stopped:** archive once, stop reconnecting and background
    surfaces, clear the active sensor, retain every reading, and prompt for a new
    sensor.
-6. **Sample:** keep a persistent `SAMPLE DATA — NOT FROM A SENSOR` banner and
-   prohibit BLE, persistence, HealthKit, notifications, Live Activities, and
-   mixing with personal history.
+6. **Sample:** keep a visible sample label throughout the preview. Keep
+   sample readings and events in memory and separate from personal history.
+   The preview must never operate BLE, access HealthKit or Health Connect,
+   send notifications or start Live Activities. Appearance settings can persist.
 
 Derived analytics must independently qualify the selected time window. A
 non-empty list is not evidence of a pattern. Every result should carry reading
@@ -40,9 +41,11 @@ Settings
 │   ├── Current sensor / Connect a sensor
 │   └── Sensor archive
 ├── Preferences
+│   ├── Design
+│   ├── Language
 │   └── Glucose & display
 ├── Data & integrations
-│   ├── Apple Health
+│   ├── Apple Health on iPhone or Health Connect on Android
 │   ├── AI & models
 │   └── Privacy & data
 ├── App
@@ -83,36 +86,49 @@ Migration copies and verifies every legacy `openHealth.history.*` blob inside
 one transaction before removing it. Archive deletion remains distinct from
 disconnect or replace.
 
-## Apple Health import and overlays
+## Health records on the chart and future import
 
-The current integration exports glucose only. Import must not ship until the
-schema retains HealthKit UUID, source bundle/name, device, recording method,
-interval, and deletion state with unique constraints; the current methods named
-`upsert` are append-only and would duplicate repeated imports.
+In 0.2.0, Apple Health on iPhone and Health Connect on Android provide
+[19 optional chart categories](../openhealth/README.md#show-health-records-on-the-chart).
+Each switch starts off. People can see how recorded food, activity and
+sleep line up with glucose without giving the app a permanent copy. The
+chart shows time relationships only. It cannot establish cause and effect.
 
-Initial read categories:
+Native readers replace a rolling 24-hour view in memory when the app opens
+or resumes, every five minutes while active and on manual refresh.
+**View records** shows the accessible records even outside a shorter chart
+window. Details identify the provider and distinguish hourly totals and
+averages from individual records. These data stay out of the editable
+journal, Trends and AI. Health Connect is read-only. Apple Health glucose
+export remains a separate manual action. See
+[privacy and data handling](privacy/data-handling.md#health-records-on-the-chart)
+and [proposed ADR 0005](architecture/adr/0005-health-chart.md).
 
-- sleep intervals and stages;
-- workouts, active energy, exercise time, steps, and walking/running distance;
-- heart rate, then resting heart rate, HRV, respiratory rate, and oxygen;
-- historical blood glucose, excluding OpenGlucose's own exported source.
+### Future persistent import
 
-Sleep and workouts render as source-attributed background intervals behind the
-glucose line. Imported raw samples remain separate; display normalization uses
-per-type source priority so overlapping Apple Watch, Whoop, Oura, and iPhone
-records are not blindly summed.
+Before storing imported data, define how to identify each source record,
+represent its time and origin, process edits and deletions and enforce
+uniqueness. Review any additional fields with the privacy owner before
+collecting them. The current methods named `upsert` are append-only and
+would duplicate repeated imports. Any future glucose import must exclude
+the app's own exports.
 
-MVP can bounded-requery with the existing Flutter `health` package and upsert by
-HealthKit UUID. Production incremental sync uses native
-`HKAnchoredObjectQuery`, one persisted anchor per type, and handles deleted
-objects. Permissions are progressive and requested only when the user enables
-an overlay. iOS can make denied and empty reads indistinguishable, so the UI
-reports `No accessible data` rather than claiming a permission outcome.
+Keep imported raw samples separate and define source priority for each type
+to avoid double counting overlapping Apple Watch, Whoop, Oura and iPhone
+records.
+
+An initial importer could requery a bounded window with the Flutter `health`
+package and update records by HealthKit UUID. Incremental sync would require
+native `HKAnchoredObjectQuery`, one saved anchor per type and handling for
+deleted objects. Request permission only for the selected type. iOS can
+make denied and empty reads indistinguishable, so the UI reports
+`No accessible data` when a query returns no records.
 
 References:
 
 - [HealthKit authorization](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data)
 - [HKAnchoredObjectQuery](https://developer.apple.com/documentation/healthkit/hkanchoredobjectquery)
+- [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect)
 - [Flutter health package](https://pub.dev/packages/health)
 
 ## On-device AI and model catalog
@@ -170,7 +186,8 @@ but never fills gaps in a selected recent window.
 1. Sensor truth, durable session-keyed archives, window sufficiency, richer weekly
    recap, full-page Settings, and sample dashboard.
 2. SQLite v2 archive/readings migration and archive management/export.
-3. HealthKit source-aware schema, bounded import, and sleep/workout overlays.
+3. Source-aware schema and bounded persistent import beyond the temporary
+   mobile chart.
 4. Anchored sync, deletions, and source normalization.
 5. Flutter/toolchain upgrade and physical-iPhone llama.cpp spike.
 6. Curated, license-reviewed model catalog and local insights UI.

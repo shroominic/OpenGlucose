@@ -8,6 +8,8 @@ import 'package:openglucose/src/ai/ai_settings_pane.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/health_chart_scope.dart';
+import 'package:openglucose/src/health_chart.dart';
 import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/display_preferences.dart';
@@ -334,12 +336,14 @@ class OpenGlucoseApp extends StatefulWidget {
     this.languageController,
     this.messageController,
     this.archivedSensorShareAction,
+    this.chartReader,
   });
 
   final CgmAppController controller;
   final HealthExportController healthExport;
   final SharedPreferences preferences;
   final AppLanguageController? languageController;
+  final HealthChartReader? chartReader;
 
   /// Optional contextual-messaging engine. When null (e.g. in some tests) the
   /// dashboard simply renders no message host.
@@ -357,11 +361,17 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
   late final _design = DesignController(widget.preferences);
+  late final _healthChart = HealthChartController(
+    preferences: widget.preferences,
+    readsAllowed: !widget.controller.isMockDriver,
+    reader: widget.chartReader,
+  );
   late final bool _ownsLanguageController = widget.languageController == null;
 
   @override
   void initState() {
     super.initState();
+    _healthChart.initialize();
     _languageController.addListener(_syncLiveSurfaceLanguage);
     _syncLiveSurfaceLanguage();
   }
@@ -374,6 +384,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   void dispose() {
+    _healthChart.dispose();
     _design.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
@@ -412,7 +423,10 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                         _design.value.size,
                       ),
                     ),
-                    child: child!,
+                    child: HealthChartScope(
+                      controller: _healthChart,
+                      child: child!,
+                    ),
                   );
                 },
                 // --- TASK-007 onboarding gate ---
@@ -523,12 +537,19 @@ class _OnboardingGateState extends State<_OnboardingGate> {
 Future<void> _openSampleDashboard(
   BuildContext context,
   DisplayPreferences preferences,
-) {
-  return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => SampleDashboardScreen(preferences: preferences),
-    ),
-  );
+) async {
+  // The real dashboard stays mounted under the sample route.
+  final chart = HealthChartScope.maybeOf(context);
+  chart?.setSampleMode(sample: true);
+  try {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SampleDashboardScreen(preferences: preferences),
+      ),
+    );
+  } finally {
+    chart?.setSampleMode(sample: false);
+  }
 }
 
 class CgmHomePage extends StatefulWidget {
@@ -1507,6 +1528,11 @@ class _SettingsOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final archivedCount = controller.archivedSensors.length;
+    final chart = HealthChartScope.maybeOf(context);
+    final healthConnect =
+        chart != null &&
+        chart.isSupported &&
+        chart.source == DataSource.healthConnect;
     final macosSecureStorageDisabled = shouldDisableMacosSecureStorage(
       platform: defaultTargetPlatform,
       isWeb: kIsWeb,
@@ -1607,8 +1633,12 @@ class _SettingsOverview extends StatelessWidget {
             children: <Widget>[
               _SettingsDestination(
                 icon: Icons.favorite_outline_rounded,
-                title: l10n.appleHealth,
-                subtitle: l10n.appleHealthSubtitle,
+                title: healthConnect ? l10n.healthConnect : l10n.appleHealth,
+                subtitle: healthConnect
+                    ? l10n.healthConnectSubtitle
+                    : healthExport.isSupported
+                    ? l10n.appleHealthSubtitle
+                    : l10n.appleHealthOnlyOnIos,
                 child: IntegrationsSettingsPane(
                   healthExport: healthExport,
                   controller: controller,

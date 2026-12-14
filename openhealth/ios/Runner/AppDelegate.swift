@@ -5,6 +5,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var exportShareChannel: ExportShareChannel?
   private var privacyStorageChannel: PrivacyStorageChannel?
+  private var appleHealthChartChannel: AppleHealthChartChannel?
 
   override func application(
     _ application: UIApplication,
@@ -39,5 +40,6 @@ import UIKit
     )
     exportShareChannel = ExportShareChannel(messenger: messenger)
     privacyStorageChannel = PrivacyStorageChannel(messenger: messenger)
+    appleHealthChartChannel = AppleHealthChartChannel(messenger: messenger)
   }
 }

@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'app_localizations_extension.dart';
+import 'health_chart.dart';
 import 'dashboard_chart_series.dart';
+import 'health_chart_presentation.dart';
 import 'journal/journal_event.dart';
 
 /// Shared by the badge hit targets and trace painter. A clustered badge
@@ -25,13 +27,19 @@ class ChartEventLayout {
       final right = x(math.min(end, series.end));
       // Point events and intervals attach at the start. For an interval
       // already underway, only its visible end can anchor a guide.
-      final anchor = start >= series.start
+      // An hourly quantity describes a whole bucket, never one glucose
+      // reading. Center its badge without drawing a duration or dotted guide.
+      final bucket = event is HealthChartEvent && event.kind.isHourly;
+      final anchor = bucket
+          ? null
+          : start >= series.start
           ? start
           : end <= series.end
           ? end
           : null;
       final center = anchor == null ? (left + right) / 2 : x(anchor);
-      _spans.add(_Span(event, left, right, center, anchor));
+      final duration = event is! HealthChartEvent || event.kind.isPeriod;
+      _spans.add(_Span(event, left, duration ? right : left, center, anchor));
     }
     _spans.sort((a, b) => a.center.compareTo(b.center));
     for (final span in _spans) {
@@ -184,6 +192,10 @@ class DashboardChartEvents extends StatelessWidget {
         ? context.l10n.chartEventGroup(group.length)
         : [
             journalEventLabel(context, event),
+            if (event is HealthChartEvent) ...[
+              event.sourceLabel(context),
+              if (event.samples.isNotEmpty) event.preview(context),
+            ],
             time.format(event.timestamp.toLocal()),
             if (end != null) '– ${time.format(end.toLocal())}',
           ].join(' ');

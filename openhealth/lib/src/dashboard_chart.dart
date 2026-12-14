@@ -23,6 +23,8 @@ class CgmDashboardChart extends StatefulWidget {
     this.onEventTap,
     this.onReadingSelected,
     this.selectedReading,
+    this.selectedGap,
+    this.onGapSelected,
     this.initialHours = 3,
     this.showRangeBand = true,
     this.showRangeColors = true,
@@ -43,6 +45,8 @@ class CgmDashboardChart extends StatefulWidget {
   /// Without one the standalone chart displays a tooltip during the gesture.
   final ValueChanged<CgmReading?>? onReadingSelected;
   final CgmReading? selectedReading;
+  final DateTime? selectedGap;
+  final ValueChanged<DateTime>? onGapSelected;
   final int initialHours;
   final bool showRangeBand;
   final bool showRangeColors;
@@ -153,14 +157,16 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       _minutes = minutes;
       _tooltip = null;
     });
-    if (widget.selectedReading != null) widget.onReadingSelected?.call(null);
+    if (widget.selectedReading != null || widget.selectedGap != null) {
+      widget.onReadingSelected?.call(null);
+    }
   }
 
   CgmReading? get _selection =>
       widget.onReadingSelected == null ? _tooltip : widget.selectedReading;
 
   void _choose(CgmReading? reading) {
-    if (_selection == reading) return;
+    if (_selection == reading && widget.selectedGap == null) return;
     final onSelect = widget.onReadingSelected;
     if (onSelect == null) {
       setState(() => _tooltip = reading);
@@ -265,9 +271,21 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         );
 
         void inspect(Offset position) {
-          final nearest = series.nearest(
-            (position.dx - plot.left) / plot.width,
+          final fraction = ((position.dx - plot.left) / plot.width).clamp(
+            0.0,
+            1.0,
           );
+          final nearest = series.nearest(fraction);
+          if (nearest == null &&
+              series.usesClock &&
+              widget.onGapSelected != null) {
+            final at =
+                series.start + ((series.end - series.start) * fraction).round();
+            widget.onGapSelected!(
+              DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
+            );
+            return;
+          }
           _choose(nearest == null ? null : points[nearest].reading);
         }
 
@@ -279,7 +297,11 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final slider = Semantics(
           label: l10n.glucoseHistory,
           slider: points.length > 1,
-          value: current < 0 ? null : description(points[current]),
+          value: widget.selectedGap != null
+              ? l10n.chartMissingReading
+              : current < 0
+              ? null
+              : description(points[current]),
           increasedValue: current + 1 < points.length
               ? description(points[current + 1])
               : null,

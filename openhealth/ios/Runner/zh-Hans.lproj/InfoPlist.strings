@@ -1,0 +1,2 @@
+"NSHealthShareUsageDescription" = "OpenGlucose 仅读取你选择在葡萄糖图表上显示的类别。你可以显示睡眠、体能训练与活动、正念、营养与食物名称、饮水、咖啡因、心率与呼吸指标、血氧、体重和体脂率。";
+"NSHealthUpdateUsageDescription" = "仅在你开启葡萄糖数据导出后，OpenGlucose 才会将传感器读数存储到 Apple 健康。";

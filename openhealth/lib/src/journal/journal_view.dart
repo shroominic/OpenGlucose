@@ -2,6 +2,9 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations_extension.dart';
+import '../health_chart_scope.dart';
+import '../health_chart.dart';
+import '../health_chart_presentation.dart';
 import 'journal_controller.dart';
 import 'journal_event.dart';
 
@@ -119,6 +122,7 @@ class _EventRow extends StatelessWidget {
       format(start, date: showDate),
       if (end != null) format(end, date: !DateUtils.isSameDay(start, end)),
     ].join(' – ');
+    final record = event is HealthChartEvent ? event as HealthChartEvent : null;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Container(
@@ -133,7 +137,14 @@ class _EventRow extends StatelessWidget {
         child: Icon(journalEventIcon(event), color: tint, size: 21),
       ),
       title: Text(journalEventLabel(context, event)),
-      subtitle: Text(time),
+      subtitle: Text(
+        [
+          if (record != null && record.samples.isNotEmpty)
+            record.preview(context),
+          if (record != null) record.sourceLabel(context),
+          time,
+        ].join(' · '),
+      ),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
@@ -272,31 +283,86 @@ Future<HealthEvent?> showJournalQuickAdd(
 
 Future<void> showJournalEvents(
   BuildContext context,
-  JournalController controller,
+  JournalController? controller,
   List<HealthEvent> events, {
   bool eventColors = true,
 }) async {
   if (events.isEmpty) return;
   final event = events.length == 1
       ? events.single
-      : await _sheet<HealthEvent>(
+      : await _eventList(
           context,
-          (context) => Column(
-            children: [
-              _SheetHeader(context.l10n.journalEvents),
-              for (final event in events)
-                _EventRow(
-                  event: event,
-                  showDate: true,
-                  eventColors: eventColors,
-                  onTap: () => Navigator.pop(context, event),
-                ),
-            ],
-          ),
+          events,
+          eventColors,
         );
   if (!context.mounted || event == null) return;
   final kind = JournalKind.of(event);
-  if (kind == null || event.source != DataSource.manual) return;
+  if (event is HealthChartEvent) {
+    await _sheet<void>(context, (context) {
+      final l = context.l10n;
+      final theme = Theme.of(context);
+      if (!_stillVisible(context, event)) {
+        return _SheetHeader(l.healthChartEmpty);
+      }
+      final localizations = MaterialLocalizations.of(context);
+      String stamp(DateTime instant) {
+        final local = instant.toLocal();
+        return '${localizations.formatMediumDate(local)} · '
+            '${TimeOfDay.fromDateTime(local).format(context)}';
+      }
+
+      final end = journalEventEnd(event);
+      final explanation = event.explanation(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SheetHeader(
+            '${event.label(context)} · ${event.sourceLabel(context)}',
+            icon: Icon(
+              event.kind.icon,
+              color: eventColors ? event.kind.color(context) : null,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '${end == null ? l.journalTime : l.journalStart} · ${stamp(event.timestamp)}',
+          ),
+          if (end != null) Text('${l.journalEnd} · ${stamp(end)}'),
+          const SizedBox(height: 12),
+          for (final sample in event.samples)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  children: [
+                    Text(event.metricLabel(context, sample)),
+                    Text(
+                      event.amount(context, sample),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (explanation != null) Text(explanation),
+          const SizedBox(height: 8),
+          Text(
+            event.source == DataSource.healthConnect
+                ? l.healthConnectReadOnly
+                : l.healthChartReadOnly,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      );
+    });
+    return;
+  }
+  if (controller == null || kind == null || event.source != DataSource.manual) {
+    return;
+  }
   await _sheet<HealthEvent>(
     context,
     (_) => _Editor(
@@ -307,6 +373,56 @@ Future<void> showJournalEvents(
       eventColors: eventColors,
     ),
   );
+}
+
+// Keep the list lazy even when many metrics share a time on the chart.
+Future<HealthEvent?> _eventList(
+  BuildContext context,
+  List<HealthEvent> events,
+  bool eventColors,
+) => showModalBottomSheet<HealthEvent>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (context) {
+    final visible = events.where((e) => _stillVisible(context, e)).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _SheetHeader(
+              visible.isEmpty
+                  ? context.l10n.healthChartEmpty
+                  : context.l10n.journalEvents,
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: visible.length,
+                itemBuilder: (context, index) => _EventRow(
+                  event: visible[index],
+                  showDate: true,
+                  eventColors: eventColors,
+                  onTap: () => Navigator.pop(context, visible[index]),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  },
+);
+
+// A permission change, correction or deletion can invalidate an open sheet.
+bool _stillVisible(BuildContext context, HealthEvent event) {
+  if (!isHealthChartEvent(event)) return true;
+  return HealthChartScope.maybeOf(context)?.eventById(event.id) != null;
 }
 
 class _Editor extends StatefulWidget {
@@ -333,6 +449,8 @@ class _EditorState extends State<_Editor> {
   DateTime? _end;
   late String _text;
   bool _saving = false;
+  bool _invalidStart = false;
+  bool _invalidEnd = false;
   String? _error;
 
   @override
@@ -444,14 +562,22 @@ class _EditorState extends State<_Editor> {
     // A local clock can skip an hour during a daylight-saving transition.
     if (!DateUtils.isSameDay(selected, day) ||
         TimeOfDay.fromDateTime(selected) != time) {
-      setState(() => _error = context.l10n.journalInvalidTime);
+      setState(() {
+        if (start) {
+          _invalidStart = true;
+        } else {
+          _invalidEnd = true;
+        }
+      });
       return;
     }
     setState(() {
       _error = null;
       if (start) {
+        _invalidStart = false;
         _start = selected;
       } else {
+        _invalidEnd = false;
         _end = selected;
       }
     });
@@ -486,7 +612,9 @@ class _EditorState extends State<_Editor> {
     final l10n = context.l10n;
     final kind = widget.kind;
     final end = _end;
-    final validation = end != null && !end.isAfter(_start)
+    final validation = _invalidStart || _invalidEnd
+        ? l10n.journalInvalidTime
+        : end != null && !end.isAfter(_start)
         ? l10n.journalInvalidRange
         : (end ?? _start).isAfter(DateTime.now())
         ? l10n.journalFuture
@@ -518,6 +646,7 @@ class _EditorState extends State<_Editor> {
             maxLines: 4,
             maxLength: 500,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             autocorrect: false,
             decoration: InputDecoration(
               hintText: kind == JournalKind.mood

@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 @testable import Runner
 import XCTest
 
@@ -556,5 +557,363 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
 
     XCTAssertEqual(state.languageCode, "en")
     XCTAssertFalse(state.isWarmup)
+  }
+}
+
+/// All samples are synthetic and in memory. No health store is opened.
+final class AppleHealthChartTests: XCTestCase {
+  private let now = Date(timeIntervalSince1970: 1_700_000_000)
+  private let nowMs: Int64 = 1_700_000_000_000
+
+  private func query(
+    _ kind: AppleHealthChartQuery.Kind,
+    start: Any,
+    end: Any
+  ) -> AppleHealthChartQuery? {
+    AppleHealthChartQuery(
+      kind: kind,
+      arguments: ["kind": kind.rawValue, "startMs": start, "endMs": end],
+      now: now
+    )
+  }
+
+  func testRejectsUnexpectedTypesAndUnboundedWindows() {
+    let maximum: Int64 = 24 * 60 * 60 * 1000
+    XCTAssertNotNil(query(.sleep, start: nowMs - maximum, end: nowMs))
+    XCTAssertNil(query(.sleep, start: nowMs - maximum - 1, end: nowMs))
+    XCTAssertNil(query(.workout, start: nowMs, end: nowMs))
+    XCTAssertNil(query(.sleep, start: nowMs, end: nowMs + 1))
+    XCTAssertNil(query(.sleep, start: Int64.min, end: Int64.max))
+    XCTAssertNil(query(.workout, start: true, end: 2000))
+    XCTAssertNil(query(.workout, start: 1.0, end: 2000))
+    XCTAssertNil(query(.sleep, start: "1", end: 2000))
+    XCTAssertNil(AppleHealthChartQuery.Kind(rawValue: "glucose"))
+    XCTAssertNil(AppleHealthChartQuery.Kind(rawValue: "bloodPressure"))
+    XCTAssertNil(
+      AppleHealthChartQuery(
+        kind: .sleep,
+        arguments: ["kind": "workout", "startMs": 1, "endMs": 2],
+        now: now
+      )
+    )
+  }
+
+  func testSleepStagesKeepOnlyAsleepTimesAndNoMetadata() throws {
+    let type = try XCTUnwrap(HKObjectType.categoryType(forIdentifier: .sleepAnalysis))
+    let request = try XCTUnwrap(query(.sleep, start: nowMs - 3_600_000, end: nowMs))
+    var stages: [HKCategoryValueSleepAnalysis] = [.inBed, .awake]
+    if #available(iOS 16.0, *) {
+      stages += [.asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM]
+    } else {
+      stages.append(.asleep)
+    }
+    let samples = stages.map { stage in
+      HKCategorySample(
+        type: type,
+        value: stage.rawValue,
+        start: now.addingTimeInterval(-7200),
+        end: now.addingTimeInterval(-1800),
+        metadata: [HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let result = try request.intervals(from: samples)
+    XCTAssertEqual(result.count, stages.count - 2)
+    for row in result {
+      XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+      XCTAssertEqual(row["kind"] as? String, "sleep")
+      XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+      XCTAssertEqual(row["endMs"] as? Int64, nowMs - 1_800_000)
+    }
+  }
+
+  func testWorkoutsRequireOverlapAndKeepOriginalEndpoints() throws {
+    let request = try XCTUnwrap(
+      query(.workout, start: nowMs - 3_600_000, end: nowMs - 900_000)
+    )
+    func workout(_ start: TimeInterval, _ end: TimeInterval) -> HKWorkout {
+      HKWorkout(
+        activityType: .walking,
+        start: now.addingTimeInterval(start),
+        end: now.addingTimeInterval(end)
+      )
+    }
+    let valid = workout(-7200, -900)
+    let result = try request.intervals(from: [
+      workout(-7200, -3600), valid, workout(-900, -60), workout(-1800, 60),
+      workout(-1800, -600),
+    ])
+    XCTAssertEqual(result.count, 1)
+    let row = try XCTUnwrap(result.first)
+    XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+    XCTAssertEqual(row["kind"] as? String, "workout")
+    XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+    XCTAssertEqual(row["endMs"] as? Int64, nowMs - 900_000)
+    XCTAssertThrowsError(
+      try request.intervals(from: Array(repeating: valid, count: AppleHealthChartQuery.limit + 1))
+    )
+    let sleep = try XCTUnwrap(query(.sleep, start: nowMs - 3_600_000, end: nowMs))
+    XCTAssertThrowsError(try sleep.intervals(from: [valid]))
+  }
+
+  func testEachOptInSelectsOnlyItsTypesAndCompatibleUnits() throws {
+    typealias Kind = AppleHealthChartQuery.Kind
+    let bpm = HKUnit.count().unitDivided(by: .minute())
+    let mappings: [Kind: (HKQuantityTypeIdentifier, HKUnit)] = [
+      .water: (.dietaryWater, .literUnit(with: .milli)),
+      .caffeine: (.dietaryCaffeine, .gramUnit(with: .milli)),
+      .activeEnergy: (.activeEnergyBurned, .kilocalorie()),
+      .basalEnergy: (.basalEnergyBurned, .kilocalorie()),
+      .steps: (.stepCount, .count()),
+      .distance: (.distanceWalkingRunning, .meterUnit(with: .kilo)),
+      .exerciseTime: (.appleExerciseTime, .minute()),
+      .flights: (.flightsClimbed, .count()),
+      .heartRate: (.heartRate, bpm),
+      .restingHeartRate: (.restingHeartRate, bpm),
+      .heartRateVariability: (.heartRateVariabilitySDNN, .secondUnit(with: .milli)),
+      .respiratoryRate: (.respiratoryRate, bpm),
+      .oxygenSaturation: (.oxygenSaturation, .percent()),
+      .weight: (.bodyMass, .gramUnit(with: .kilo)),
+      .bodyFat: (.bodyFatPercentage, .percent()),
+    ]
+    XCTAssertEqual(Kind.allCases.count, mappings.count + 4)
+    let cumulative: Set<Kind> = [
+      .activeEnergy, .basalEnergy, .steps, .distance, .exerciseTime, .flights,
+    ]
+    for (kind, (identifier, unit)) in mappings {
+      let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier))
+      XCTAssertEqual(kind.sampleTypes, [type])
+      XCTAssertEqual(kind.metrics.first?.name, kind.rawValue)
+      XCTAssertEqual(kind.metrics.first?.unit, unit)
+      XCTAssertTrue(type.is(compatibleWith: unit))
+      if cumulative.contains(kind) {
+        XCTAssertEqual(kind.statisticsOptions, .cumulativeSum)
+        XCTAssertEqual(type.aggregationStyle, .cumulative)
+      } else if kind == .heartRate || kind == .respiratoryRate {
+        XCTAssertEqual(kind.statisticsOptions, .discreteAverage)
+        XCTAssertNotEqual(type.aggregationStyle, .cumulative)
+      } else {
+        XCTAssertNil(kind.statisticsOptions)
+      }
+    }
+    for kind in [Kind.sleep, .workout, .mindful] {
+      XCTAssertEqual(kind.sampleTypes?.count, 1)
+      XCTAssertTrue(kind.metrics.isEmpty)
+      XCTAssertNil(kind.statisticsOptions)
+    }
+  }
+
+  func testNutritionIncludesOnlyApprovedMetricsAndSanitizedFoodNames() throws {
+    let request = try XCTUnwrap(query(.nutrition, start: nowMs - 3_600_000, end: nowMs))
+    let nutrients: [(HKQuantityTypeIdentifier, String)] = [
+      (.dietaryEnergyConsumed, "calories"), (.dietaryCarbohydrates, "carbs"),
+      (.dietaryProtein, "protein"), (.dietaryFatTotal, "fat"),
+      (.dietarySugar, "sugar"), (.dietaryFiber, "fiber"),
+    ]
+    XCTAssertEqual(request.kind.sampleTypes?.count, nutrients.count)
+    let samples = try nutrients.map { identifier, _ in
+      HKQuantitySample(
+        type: try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier)),
+        quantity: HKQuantity(
+          unit: identifier == .dietaryEnergyConsumed ? .kilocalorie() : .gram(), doubleValue: 12.5
+        ),
+        start: now, end: now,
+        metadata: [HKMetadataKeyFoodType: " \nApple\t\u{202E}  pie ", HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let rows = try request.intervals(from: samples)
+    XCTAssertEqual(rows.compactMap { $0["metric"] as? String }, nutrients.map { $0.1 })
+    for row in rows {
+      XCTAssertEqual(Set(row.keys), ["kind", "metric", "value", "food", "startMs", "endMs"])
+      XCTAssertEqual(row["food"] as? String, "Apple pie")
+      XCTAssertEqual(row["value"] as? Double, 12.5)
+      XCTAssertEqual(row["kind"] as? String, "nutrition")
+    }
+    XCTAssertNil(AppleHealthChartQuery.foodName("\u{2066}\n\u{200F}\u{0000}\u{2029} "))
+    let label = String(repeating: "a", count: 79)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + "🍏"), label)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + " b"), label)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + "b!"), label + "b")
+  }
+
+  func testQuantityPointsIntervalsAndFoodPrivacy() throws {
+    let request = try XCTUnwrap(query(.water, start: nowMs - 3_600_000, end: nowMs))
+    let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .dietaryWater))
+    func water(_ start: TimeInterval, _ end: TimeInterval) -> HKQuantitySample {
+      HKQuantitySample(
+        type: type, quantity: HKQuantity(unit: .liter(), doubleValue: 0.25),
+        start: now.addingTimeInterval(start), end: now.addingTimeInterval(end),
+        metadata: [HKMetadataKeyFoodType: "Test", HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let rows = try request.intervals(from: [
+      water(-3600, -3600), water(-7200, -600), water(0, 0), water(-1, 1),
+    ])
+    XCTAssertEqual(rows.count, 2)
+    XCTAssertEqual(rows.first?["startMs"] as? Int64, nowMs - 7_200_000)
+    XCTAssertEqual(rows.first?["endMs"] as? Int64, nowMs - 600_000)
+    XCTAssertEqual(rows.last?["startMs"] as? Int64, nowMs)
+    XCTAssertEqual(rows.last?["endMs"] as? Int64, nowMs)
+    for row in rows {
+      XCTAssertEqual(Set(row.keys), ["kind", "metric", "value", "startMs", "endMs"])
+      XCTAssertEqual(try XCTUnwrap(row["value"] as? Double), 250, accuracy: 1e-8)
+      XCTAssertEqual(row["metric"] as? String, "water")
+    }
+    let other = try XCTUnwrap(query(.caffeine, start: nowMs - 3_600_000, end: nowMs))
+    XCTAssertThrowsError(try other.intervals(from: [water(0, 0)]))
+  }
+
+  func testPercentagesAndUnitsAreCheckedBeforeConversion() throws {
+    for kind in [AppleHealthChartQuery.Kind.bodyFat, .oxygenSaturation] {
+      let metric = try XCTUnwrap(kind.metrics.first)
+      XCTAssertEqual(try metric.value(HKQuantity(unit: .percent(), doubleValue: 0.75)), 75)
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .percent(), doubleValue: 1.01)))
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .percent(), doubleValue: -0.1)))
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .meter(), doubleValue: 3)))
+    }
+  }
+
+  func testHourlyStatisticsClipToClockAndSkipMissingData() throws {
+    let request = try XCTUnwrap(query(.distance, start: nowMs - 3_600_000, end: nowMs))
+    let anchor = request.hourAnchor
+    XCTAssertEqual(Calendar.current.component(.minute, from: anchor), 0)
+    XCTAssertEqual(Calendar.current.component(.second, from: anchor), 0)
+    XCTAssertLessThanOrEqual(anchor, now.addingTimeInterval(-3600))
+    XCTAssertGreaterThan(anchor, now.addingTimeInterval(-7200))
+    let distance = HKQuantity(unit: .meter(), doubleValue: 750)
+    func row(_ start: TimeInterval, _ end: TimeInterval) throws -> [String: Any]? {
+      try request.hourlyRow(
+        quantity: distance, start: now.addingTimeInterval(start), end: now.addingTimeInterval(end)
+      )
+    }
+    let first = try XCTUnwrap(row(-5400, -1800))
+    XCTAssertEqual(first["startMs"] as? Int64, nowMs - 3_600_000)
+    XCTAssertEqual(first["endMs"] as? Int64, nowMs - 1_800_000)
+    XCTAssertEqual(first["kind"] as? String, "distance")
+    XCTAssertEqual(first["metric"] as? String, "distance")
+    XCTAssertEqual(first["value"] as? Double, 0.75)
+    let last = try XCTUnwrap(row(-1800, 1800))
+    XCTAssertEqual(last["endMs"] as? Int64, nowMs)
+    XCTAssertNil(try row(-7200, -3600))
+    XCTAssertNil(try row(1, 3601))
+    XCTAssertNil(try request.hourlyRow(quantity: nil, start: anchor, end: now))
+    XCTAssertThrowsError(try request.intervals(from: []))
+    let pulse = try XCTUnwrap(query(.heartRate, start: nowMs - 3_600_000, end: nowMs))
+    let average = try pulse.hourlyRow(
+      quantity: HKQuantity(unit: HKUnit.count().unitDivided(by: .second()), doubleValue: 1),
+      start: now.addingTimeInterval(-3600), end: now
+    )
+    XCTAssertEqual(try XCTUnwrap(average?["value"] as? Double), 60, accuracy: 1e-8)
+  }
+
+  func testMindfulnessUsesOnlyCompletedTimes() throws {
+    let request = try XCTUnwrap(query(.mindful, start: nowMs - 3_600_000, end: nowMs))
+    let type = try XCTUnwrap(HKObjectType.categoryType(forIdentifier: .mindfulSession))
+    let samples = [-3600, -1, 1].map { seconds in
+      HKCategorySample(
+        type: type, value: HKCategoryValue.notApplicable.rawValue,
+        start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(Double(seconds))
+      )
+    }
+    let rows = try request.intervals(from: samples)
+    XCTAssertEqual(rows.count, 1)
+    let row = try XCTUnwrap(rows.first)
+    XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+    XCTAssertEqual(row["kind"] as? String, "mindful")
+    XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+  }
+
+  private func sampleQuery(_ identifier: HKQuantityTypeIdentifier) throws -> HKSampleQuery {
+    let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier))
+    return HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: nil) {
+      _, _, _ in
+    }
+  }
+
+  func testCancellationStopsOnlyCurrentNutritionQueryAndRejectsLateCallbacks() throws {
+    let reads = AppleHealthChartReads(active: true)
+    var stopped: [HKQuery] = []
+    var replies: [String] = []
+    let nutrition = try XCTUnwrap(
+      reads.begin(.nutrition, stop: { stopped.append($0) }) { response in
+        replies.append(response as? String ?? "cancelled")
+      }
+    )
+    let water = try XCTUnwrap(
+      reads.begin(.water, stop: { stopped.append($0) }) { response in
+        replies.append(response as? String ?? "cancelled")
+      }
+    )
+    let waterQuery = try sampleQuery(.dietaryWater)
+    let first = try sampleQuery(.dietaryEnergyConsumed)
+    let second = try sampleQuery(.dietaryCarbohydrates)
+    let third = try sampleQuery(.dietaryProtein)
+    XCTAssertTrue(reads.attach(waterQuery, to: water))
+    XCTAssertTrue(reads.attach(first, to: nutrition))
+    XCTAssertTrue(reads.accept(first, for: nutrition))
+    XCTAssertTrue(reads.attach(second, to: nutrition))
+    XCTAssertFalse(reads.accept(first, for: nutrition))
+    reads.cancel(.nutrition)
+    reads.cancel(.nutrition)
+    XCTAssertEqual(stopped, [second])
+    XCTAssertFalse(reads.accept(second, for: nutrition))
+    XCTAssertFalse(reads.attach(third, to: nutrition))
+    reads.finish(nutrition, response: "late")
+    XCTAssertTrue(reads.accept(waterQuery, for: water))
+    reads.finish(water, response: "water")
+    reads.finish(water, response: "duplicate")
+    XCTAssertEqual(replies, ["cancelled", "water"])
+  }
+
+  func testSuspendingAllReadsAlsoDiscardsPendingConversionUntilResume() throws {
+    let reads = AppleHealthChartReads(active: true)
+    var stopped: [HKQuery] = []
+    var replies = 0
+    func begin(_ kind: AppleHealthChartQuery.Kind) -> AppleHealthChartReads.Read? {
+      reads.begin(kind, stop: { stopped.append($0) }) { _ in replies += 1 }
+    }
+    let nutrition = try XCTUnwrap(begin(.nutrition))
+    let steps = try XCTUnwrap(begin(.steps))
+    let water = try XCTUnwrap(begin(.water))
+    let calories = try sampleQuery(.dietaryEnergyConsumed)
+    let stepCount = HKStatisticsCollectionQuery(
+      quantityType: try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .stepCount)),
+      quantitySamplePredicate: nil, options: .cumulativeSum, anchorDate: now,
+      intervalComponents: DateComponents(hour: 1)
+    )
+    let waterQuery = try sampleQuery(.dietaryWater)
+    XCTAssertTrue(reads.attach(calories, to: nutrition))
+    XCTAssertTrue(reads.attach(stepCount, to: steps))
+    XCTAssertTrue(reads.attach(waterQuery, to: water))
+    XCTAssertTrue(reads.accept(waterQuery, for: water))
+    reads.setActive(false)
+    reads.setActive(false)
+    XCTAssertEqual(stopped.count, 2)
+    XCTAssertTrue(stopped.contains { $0 === calories })
+    XCTAssertTrue(stopped.contains { $0 === stepCount })
+    XCTAssertEqual(replies, 3)
+    XCTAssertNil(begin(.nutrition))
+    XCTAssertEqual(replies, 4)
+    reads.setActive(true)
+    let fresh = try XCTUnwrap(begin(.nutrition))
+    XCTAssertFalse(reads.accept(calories, for: nutrition))
+    XCTAssertFalse(reads.attach(calories, to: nutrition))
+    reads.finish(water, response: "late conversion")
+    reads.finish(nutrition, response: "late nutrition")
+    XCTAssertEqual(replies, 4)
+    XCTAssertTrue(reads.attach(calories, to: fresh))
+    XCTAssertTrue(reads.accept(calories, for: fresh))
+    reads.finish(fresh, response: "fresh")
+    XCTAssertEqual(replies, 5)
+  }
+
+  func testReadDecisionRemainsIndistinguishableFromEmptyResults() {
+    for code in [HKError.Code.errorNoData, .errorAuthorizationDenied,
+      .errorAuthorizationNotDetermined, .errorRequiredAuthorizationDenied]
+    {
+      let error = NSError(domain: HKErrorDomain, code: code.rawValue)
+      XCTAssertNil(AppleHealthChartChannel.readError(error))
+    }
+    let locked = NSError(domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue)
+    XCTAssertNotNil(AppleHealthChartChannel.readError(locked))
   }
 }

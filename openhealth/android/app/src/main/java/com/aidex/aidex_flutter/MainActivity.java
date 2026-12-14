@@ -7,7 +7,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
-import io.flutter.embedding.android.FlutterActivity;
+import io.flutter.embedding.android.FlutterFragmentActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
@@ -15,18 +15,30 @@ import io.flutter.plugin.common.MethodChannel;
 import java.util.Collections;
 import java.util.Map;
 
-public final class MainActivity extends FlutterActivity {
+public final class MainActivity extends FlutterFragmentActivity {
   private static final String CHANNEL_NAME = "com.aidex.cgm/android_live_update";
   private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 4106;
 
   private boolean requestedNotificationPermission;
+  private HealthConnectChartChannel healthChart;
 
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
     super.configureFlutterEngine(flutterEngine);
+    healthChart =
+        new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     new MethodChannel(
             flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL_NAME)
         .setMethodCallHandler(this::handleLiveUpdateCall);
+  }
+
+  @Override
+  public void cleanUpFlutterEngine(FlutterEngine flutterEngine) {
+    if (healthChart != null) {
+      healthChart.close();
+      healthChart = null;
+    }
+    super.cleanUpFlutterEngine(flutterEngine);
   }
 
   private void handleLiveUpdateCall(MethodCall call, MethodChannel.Result result) {

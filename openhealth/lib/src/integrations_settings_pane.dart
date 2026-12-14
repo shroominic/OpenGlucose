@@ -4,14 +4,16 @@ import 'package:intl/intl.dart';
 
 import 'app_localizations_extension.dart';
 import 'app_controller.dart';
+import 'health_chart_scope.dart';
+import 'health_chart.dart';
+import 'design_preferences.dart';
+import 'health_chart_presentation.dart';
 import 'healthkit_export.dart';
+import 'journal/journal_view.dart';
 
 /// Integrations tab of the settings sheet (TASK-016).
 ///
-/// Currently exposes the Apple Health export: an opt-in toggle, a "Sync now"
-/// action, and the last-synced state. The actual HealthKit write is gated
-/// behind the toggle / explicit sync, and is iOS-only — on other platforms the
-/// section renders an unavailable note instead of the controls.
+/// Reading chart context and exporting glucose have separate consent flows.
 class IntegrationsSettingsPane extends StatelessWidget {
   const IntegrationsSettingsPane({
     super.key,
@@ -28,6 +30,11 @@ class IntegrationsSettingsPane extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
+    final chart = HealthChartScope.maybeOf(context);
+    final android =
+        chart != null &&
+        chart.isSupported &&
+        chart.source == DataSource.healthConnect;
     return AnimatedBuilder(
       animation: healthExport,
       builder: (context, _) {
@@ -40,17 +47,24 @@ class IntegrationsSettingsPane extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              l10n.integrationsIntro,
+              android ? l10n.healthConnectIntro : l10n.integrationsIntro,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 16),
-            _AppleHealthCard(
-              healthExport: healthExport,
-              readingsCount: _readings.length,
-              onSyncNow: () => healthExport.syncNow(_readings),
-            ),
+            if (chart != null && chart.isSupported && chart.readsAllowed) ...[
+              _ChartContextCard(chart: chart, exporting: healthExport.busy),
+              const SizedBox(height: 12),
+            ],
+            if (android && !chart.readsAllowed) Text(l10n.healthChartDemo),
+            if (!android)
+              _AppleHealthCard(
+                healthExport: healthExport,
+                chartBusy: chart?.busy ?? false,
+                readingsCount: healthExport.pendingCount(_readings),
+                onSyncNow: () => healthExport.syncNow(_readings),
+              ),
           ],
         );
       },
@@ -58,14 +72,168 @@ class IntegrationsSettingsPane extends StatelessWidget {
   }
 }
 
+class _ChartContextCard extends StatelessWidget {
+  const _ChartContextCard({required this.chart, required this.exporting});
+
+  final HealthChartController chart;
+  final bool exporting;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l = context.l10n;
+    final hasSelection = HealthChartKind.values.any(chart.enabled);
+    final android = chart.source == DataSource.healthConnect;
+    final busy = chart.busy || exporting;
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    Widget control(HealthChartKind kind) {
+      final last = chart.lastSyncedAt(kind);
+      final text = switch (chart.status(kind)) {
+        HealthChartStatus.off => null,
+        HealthChartStatus.loading => l.healthChartRefreshing,
+        HealthChartStatus.ready =>
+          last == null
+              ? null
+              : l.lastSyncedAt(
+                  DateFormat.MMMd(
+                    Localizations.localeOf(context).languageCode,
+                  ).add_Hm().format(last.toLocal()),
+                ),
+        HealthChartStatus.empty => l.healthChartEmpty,
+        HealthChartStatus.unavailable =>
+          android ? l.healthConnectUnavailable : l.healthChartUnavailable,
+        HealthChartStatus.denied => l.healthConnectDenied,
+        HealthChartStatus.failed => l.healthChartFailed,
+        HealthChartStatus.saveFailed => l.healthChartSaveFailed,
+      };
+      final enabled = chart.enabled(kind);
+      final subtitle = [
+        if (kind == HealthChartKind.nutrition) l.healthChartFoodDetail,
+        if (android && kind == HealthChartKind.basalEnergy)
+          l.healthChartBasalEstimate,
+        ?text,
+      ].join('\n');
+      return SwitchListTile.adaptive(
+        key: ValueKey('health-chart-${kind.name}'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(kind.label(context, chart.source)),
+        subtitle: subtitle.isEmpty ? null : Text(subtitle, style: secondary),
+        value: enabled,
+        // An in-flight read must never prevent the user from withdrawing.
+        onChanged: busy && !enabled
+            ? null
+            : (value) => chart.setEnabled(kind, enabled: value),
+      );
+    }
+
+    Widget group(String title, List<HealthChartKind> kinds) {
+      final selected = kinds.where(chart.enabled).length;
+      return ExpansionTile(
+        key: PageStorageKey(kinds.first),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsetsDirectional.only(start: 12),
+        shape: const Border(),
+        title: Text(selected == 0 ? title : '$title · $selected'),
+        children: kinds.map(control).toList(),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.healthChartTitle, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            Text(l.healthChartIntro, style: secondary),
+            control(HealthChartKind.sleep),
+            control(HealthChartKind.workout),
+            control(HealthChartKind.nutrition),
+            group(l.healthChartDrinks, const [
+              HealthChartKind.water,
+              HealthChartKind.caffeine,
+            ]),
+            group(l.healthChartActivity, const [
+              HealthChartKind.activeEnergy,
+              HealthChartKind.basalEnergy,
+              HealthChartKind.steps,
+              HealthChartKind.distance,
+              HealthChartKind.exerciseTime,
+              HealthChartKind.flights,
+            ]),
+            group(l.healthChartBody, const [
+              HealthChartKind.heartRate,
+              HealthChartKind.restingHeartRate,
+              HealthChartKind.heartRateVariability,
+              HealthChartKind.respiratoryRate,
+              HealthChartKind.oxygenSaturation,
+              HealthChartKind.weight,
+              HealthChartKind.bodyFat,
+              HealthChartKind.mindful,
+            ]),
+            if (!DesignScope.of(context).showEvents)
+              Text(
+                l.healthChartEventsHidden,
+                style: theme.textTheme.bodyMedium,
+              ),
+            if (hasSelection)
+              Wrap(
+                children: [
+                  TextButton.icon(
+                    onPressed: busy ? null : chart.refresh,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(l.healthChartRefresh),
+                  ),
+                  if (chart.events.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => showJournalEvents(
+                        context,
+                        null,
+                        chart.events,
+                        eventColors: DesignScope.of(context).eventColors,
+                      ),
+                      icon: const Icon(Icons.list_rounded),
+                      label: Text(l.healthChartRecords),
+                    ),
+                ],
+              ),
+            Text(
+              android ? l.healthConnectPermissions : l.healthChartPermissions,
+              style: secondary,
+            ),
+            if (android)
+              TextButton.icon(
+                icon: const Icon(Icons.open_in_new_rounded),
+                label: Text(l.healthConnectOpen),
+                onPressed: () async {
+                  final opened = await chart.openSettings();
+                  if (!opened && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l.healthConnectUnavailable)),
+                    );
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AppleHealthCard extends StatelessWidget {
   const _AppleHealthCard({
     required this.healthExport,
+    required this.chartBusy,
     required this.readingsCount,
     required this.onSyncNow,
   });
 
   final HealthExportController healthExport;
+  final bool chartBusy;
   final int readingsCount;
   final Future<void> Function() onSyncNow;
 
@@ -101,7 +269,7 @@ class _AppleHealthCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    l10n.appleHealth,
+                    l10n.healthGlucoseExport,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -140,7 +308,10 @@ class _AppleHealthCard extends StatelessWidget {
                 title: Text(l10n.exportToAppleHealth),
                 subtitle: Text(_lastSyncedText(context)),
                 value: healthExport.enabled,
-                onChanged: healthExport.busy || !healthExport.writesAllowed
+                onChanged:
+                    healthExport.busy ||
+                        !healthExport.writesAllowed ||
+                        (chartBusy && !healthExport.enabled)
                     ? null
                     : (value) => healthExport.setEnabled(enabled: value),
               ),
@@ -153,6 +324,7 @@ class _AppleHealthCard extends StatelessWidget {
                   FilledButton.icon(
                     onPressed:
                         healthExport.busy ||
+                            chartBusy ||
                             !healthExport.writesAllowed ||
                             !healthExport.enabled
                         ? null

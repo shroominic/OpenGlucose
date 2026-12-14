@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
@@ -76,4 +77,13 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Match the existing health 13.3.1 graph. Direct queries keep provider
+    // identifiers, record metadata and plugin diagnostic logs off the chart.
+    implementation("androidx.health.connect:connect-client:1.2.0-alpha02")
+    implementation("androidx.fragment:fragment:1.8.9")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    testImplementation("junit:junit:4.13.2")
 }

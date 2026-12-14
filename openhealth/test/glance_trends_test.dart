@@ -120,6 +120,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(_app(_history(), sample: true));
       await tester.pumpAndSettle();
+      expect(find.text('Readings in range'), findsOneWidget);
       expect(find.text('50%'), findsOneWidget);
       expect(find.byKey(const ValueKey('trendDailyProfile')), findsOneWidget);
       await tester.tap(find.text('7d'));

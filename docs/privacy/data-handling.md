@@ -71,8 +71,8 @@ The native app stores manually entered event types, times, durations and
 optional note or mood text in `OpenGlucose/HealthDatabase/openhealth_journal.db`
 under Application Support. Each entry has a random ID. The chart and Log use
 these records locally across sensor changes. The journal is separate from the
-optional AI database. Entries do not go to AI providers, Apple Health, sensor
-exports, notifications or platform preferences.
+optional AI database. Entries do not go to AI providers, Apple Health,
+Health Connect, sensor exports, notifications or platform preferences.
 
 The journal uses the existing SQLite repository. Before opening it on iOS,
 the native storage gate must confirm protection and backup exclusion. If open
@@ -94,26 +94,114 @@ can recover. The exact product retention period is **planned, not yet approved**
 Until a complete delete-all path and retention setting exist, this is a release
 risk rather than an implicit indefinite-retention policy.
 
-“Clear cache” is not a verified account/data erasure control. A complete erase
-must stop active writes, clear every sensor history, selected sensor, native
-background target and payload, live activity/notification, journal/database,
-AI insight, API key, temporary export, and derived cache, then verify absence
-after relaunch. See `docs/runbooks/data-recovery.md`.
+**Clear cache** removes the selected sensor's saved history. It leaves the
+journal, health integration switches and export progress in place. A complete
+erase must stop active writes, clear every sensor history, selected sensor,
+native background target and payload, live activity/notification, journal,
+AI insight, API key, temporary export, integration preference, export
+progress and derived cache, then verify absence after relaunch. Copies
+already written to Apple Health must be managed separately in Health.
+See the [recovery runbook](../runbooks/data-recovery.md).
 
 The current app does not provide a verified delete-all flow. Disconnecting or
 clearing one selected sensor is not equivalent to complete erasure.
 
+## Health records on the chart
+
+The iPhone app reads from Apple Health through HealthKit. The Android app
+reads from Health Connect. These optional records appear on **Now** and in
+**View records**. All [19 chart categories](../../openhealth/README.md#show-health-records-on-the-chart)
+start off. Each has a separate switch. The app requests access when you
+enable a category. Refreshing never opens a permission prompt.
+
+### What the phone permits
+
+- On iPhone, **Food & calories** requests six quantities together. You can
+  choose which to share. Other switches request one type each. HealthKit
+  can return an empty result for missing records or denied access. The app
+  cannot infer read permission from completion of the system prompt.
+- Android uses 17 Health Connect read permissions. **Food & calories** and
+  **Caffeine** share Nutrition. **Workouts** and **Exercise minutes** share
+  Exercise. The system can grant access to a whole record type. OpenGlucose
+  uses only the fields for enabled switches. It checks permission again
+  before each read. It does not request write, route, extended history or
+  background Health Connect access.
+
+### What the chart receives
+
+The native readers pass category and times to Flutter, plus a metric and
+value for quantities. Food records may include a name. The readers remove
+or replace control and formatting characters, trim the name and limit it
+to 80 UTF-16 code units. Names may still reveal personal information.
+Record IDs, device identifiers, source app names, routes and free-text
+notes do not cross the chart channel. The chart identifies the provider.
+Neither reader requests glucose from the provider.
+
+| Data | Treatment in the chart |
+| --- | --- |
+| Sleep, workouts, mindfulness | Adjacent or overlapping asleep stages form one period. Matching start and end times for workouts or mindfulness sessions appear once per category. |
+| Food, water, caffeine | Available calories, carbohydrates, protein, fat, sugar and fiber appear with food. Water and caffeine have separate controls. |
+| Active and resting calories, steps, distance, exercise minutes, flights climbed | Hourly totals |
+| Heart rate, breathing rate | Hourly averages |
+| Resting heart rate, heart rate variability, blood oxygen, weight, body fat | Individual measurements |
+
+Quantities with the same category, times and optional food name appear
+together. The app preserves repeated values in the group. It does not add
+them together. Manual entries stay separate. See
+[provider differences](../compatibility.md#health-records-on-the-chart)
+for sleep stages, estimates and units.
+
+### Refresh, retention and removal
+
+OpenGlucose checks the last 24 hours when you enable a category, open or
+resume the app, tap **Refresh chart** or pull to refresh the dashboard.
+It also checks every five minutes while active. Each refresh replaces one
+category in memory. Empty results, errors, a 30-second read timeout or
+more than 4,096 returned rows clear that category. Edits and deletions at
+the source appear on the next successful refresh.
+
+Only the switch choices persist in app preferences. The chart does not
+write these records to the journal, Trends, AI requests, exports,
+notifications or Live Activities. OpenGlucose makes no network requests
+to read or display them. On Android, **Open Health Connect** may open the
+provider's Play Store listing for installation or an update. The link
+contains no health records. Each provider manages its own storage and
+sharing.
+
+The app clears these records when it leaves the foreground or opens the
+sample dashboard. Sample and demo sessions do not request personal
+records. Turning off a category stops new requests, removes its records
+and discards late responses. **Show events on chart** in Design changes
+visibility only. Manage system permissions and original records in Health
+or Health Connect. If the app cannot save a switch change, revoke system
+access before reopening OpenGlucose.
+
 ## Sharing and export
 
-The iOS app implements an opt-in, write-only Apple Health integration. It sends
-glucose values and their timestamps as blood-glucose samples only after the
-user enables the integration and taps **Sync now**; simulated/demo data is
-blocked. It does not read HealthKit data. Apple Health's privacy, retention,
-backup, and deletion behavior applies once a sample is written. The local
-contiguous export watermark and last-sync time use the restricted state store,
-not backup-eligible preferences. Because a HealthKit write and the local cursor
-cannot commit atomically, an interrupted sync can write a duplicate sample on
-retry. The UI discloses this at-least-once behavior.
+Apple Health glucose export has a separate opt-in and write permission. The
+app checks write access again after the permission sheet closes. Only
+**Sync now** sends eligible glucose values and timestamps. The app uses the
+original sensor values in mg/dL and skips simulated, provisional, raw,
+calibration, invalid and future-dated readings. Apple Health's privacy,
+retention, backup and deletion behavior applies once a sample is written.
+
+On iPhone the backup-excluded restricted store holds the last-sync time and
+the latest timestamp for which all eligible samples were written. If the app
+skips provisional readings and exports newer ones, it also remembers up to
+32,768 of the most recent skipped timestamps. Export progress contains no
+glucose values or sensor identifiers. On a later **Sync now**, a confirmed
+reading still visible in history at a saved time can be exported. Completed
+timestamps leave the retry list. Unseen older readings, dropped timestamps
+and corrections to samples already exported can be missed.
+
+Turning off export or receiving a write denial clears the retry list after a
+successful save. The app keeps the last-sync time and export position to
+limit duplicate writes. If saving the off switch succeeds but cleanup is
+interrupted, the app must remove the old retry list before it can save a
+new opt-in. Manage system access and previously exported samples in Health. An
+interrupted sync can still write duplicates on retry because the HealthKit
+write and the local progress update are separate operations. The UI
+discloses this risk.
 
 Archived sensor details provide an explicit single-file export through the
 platform share sheet. A confirmation preview displays the sensor-session date

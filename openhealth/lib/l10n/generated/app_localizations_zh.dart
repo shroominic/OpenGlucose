@@ -145,7 +145,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get displaySubtitle => '单位、目标范围和图表样式';
 
   @override
-  String get appleHealthSubtitle => '葡萄糖导出和健康数据控制';
+  String get appleHealthSubtitle => '睡眠、饮食、体能训练与葡萄糖导出';
 
   @override
   String get privacySubtitle => '本地存储和保留';
@@ -870,6 +870,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timeInRange => '范围内时间';
 
   @override
+  String get trendsReadingsInRange => '范围内读数占比';
+
+  @override
   String get belowAbove => '低于 / 高于';
 
   @override
@@ -1286,7 +1289,201 @@ class AppLocalizationsZh extends AppLocalizations {
   String get integrations => '集成';
 
   @override
-  String get integrationsIntro => '将你的葡萄糖读数发送到你控制的其他应用。除非你主动开启，否则数据不会离开此设备。';
+  String get integrationsIntro => '选择要在图表上显示的内容以及要与 Apple 健康共享的数据。';
+
+  @override
+  String get healthChartTitle => '在图表上显示';
+
+  @override
+  String get healthConnect => '健康数据共享';
+
+  @override
+  String get healthConnectSubtitle => '睡眠、饮食、体能训练等';
+
+  @override
+  String get healthConnectIntro => '选择要在图表中显示的健康数据共享记录。仅请求读取权限。';
+
+  @override
+  String get healthConnectPermissions =>
+      '关闭某个类别会将其从图表中移除。Android 可能会合并相关权限。请在健康数据共享中管理访问权限。';
+
+  @override
+  String get healthConnectOpen => '打开健康数据共享';
+
+  @override
+  String get healthConnectUnavailable => '健康数据共享不可用。请在支持的设备上检查更新或安装该应用。';
+
+  @override
+  String get healthConnectDenied => '请在健康数据共享中允许访问，然后重试。';
+
+  @override
+  String get healthConnectReadOnly => '只读。请在健康数据共享中管理此记录。';
+
+  @override
+  String get healthConnectSleepDetail => '相邻的睡眠阶段会合并显示。没有睡眠阶段数据时显示记录的整个睡眠时段。';
+
+  @override
+  String get healthChartDemo => '使用模拟葡萄糖数据时，健康数据不可用。';
+
+  @override
+  String get healthChartRecords => '查看记录';
+
+  @override
+  String get healthChartFood => '饮食与热量';
+
+  @override
+  String get healthChartFoodDetail => '显示已记录的食物名称、热量、碳水化合物、蛋白质、脂肪、糖和膳食纤维。';
+
+  @override
+  String get healthChartWater => '饮水量';
+
+  @override
+  String get healthChartCaffeine => '咖啡因';
+
+  @override
+  String get healthChartActiveEnergy => '活动消耗热量';
+
+  @override
+  String get healthChartBasalEnergy => '静息消耗热量';
+
+  @override
+  String get healthChartBasalEstimate => '健康数据共享可能会根据基础代谢率估算静息消耗热量。';
+
+  @override
+  String get healthChartSteps => '步数';
+
+  @override
+  String get healthChartDistance => '距离';
+
+  @override
+  String get healthChartWalkingRunning => '步行和跑步距离';
+
+  @override
+  String get healthChartExerciseTime => '锻炼时长';
+
+  @override
+  String get healthChartFlights => '已爬楼层';
+
+  @override
+  String get healthChartHeartRate => '心率';
+
+  @override
+  String get healthChartRestingHeartRate => '静息心率';
+
+  @override
+  String get healthChartHrv => '心率变异性';
+
+  @override
+  String get healthChartRespiratoryRate => '呼吸频率';
+
+  @override
+  String get healthChartOxygen => '血氧饱和度';
+
+  @override
+  String get healthChartWeight => '体重';
+
+  @override
+  String get healthChartBodyFat => '体脂率';
+
+  @override
+  String get healthChartMindful => '正念';
+
+  @override
+  String get healthChartCalories => '摄入热量';
+
+  @override
+  String get healthChartCarbs => '碳水化合物';
+
+  @override
+  String get healthChartProtein => '蛋白质';
+
+  @override
+  String get healthChartFat => '脂肪';
+
+  @override
+  String get healthChartSugar => '糖';
+
+  @override
+  String get healthChartFiber => '膳食纤维';
+
+  @override
+  String get healthChartDrinks => '饮水和咖啡因';
+
+  @override
+  String get healthChartActivity => '运动与能量';
+
+  @override
+  String get healthChartBody => '身体指标与正念';
+
+  @override
+  String get healthChartHourlyTotal => '此时段的合计值。';
+
+  @override
+  String get healthChartHourlyAverage => '此时段的平均值。';
+
+  @override
+  String get healthChartBreathsUnit => '次/分钟';
+
+  @override
+  String get healthChartStepUnit => '步';
+
+  @override
+  String get healthChartFlightUnit => '层';
+
+  @override
+  String get healthChartMinuteUnit => '分钟';
+
+  @override
+  String get healthChartBeatUnit => '次/分钟';
+
+  @override
+  String get healthGlucoseExport => '导出葡萄糖读数';
+
+  @override
+  String get healthChartIntro =>
+      '打开应用时自动刷新过去 24 小时的数据，在前台运行时每 5 分钟刷新一次。这些数据不会存入日志。';
+
+  @override
+  String get healthChartSleep => '睡眠';
+
+  @override
+  String get healthChartWorkout => '体能训练';
+
+  @override
+  String get healthChartRefreshing => '正在刷新…';
+
+  @override
+  String get healthChartRefresh => '刷新图表';
+
+  @override
+  String get healthChartEmpty => '过去 24 小时内没有可访问的数据。请检查共享设置。';
+
+  @override
+  String get healthChartUnavailable => '此设备无法使用 Apple 健康。';
+
+  @override
+  String get healthChartFailed => '无法刷新。请解锁手机后重试。';
+
+  @override
+  String get healthChartSaveFailed => '无法保存此选项。请在重新打开应用前检查系统权限。';
+
+  @override
+  String get healthChartEventsHidden => '如要显示这些时段，请在“设置 → 设计”中打开“在图表中显示事件”。';
+
+  @override
+  String get healthChartReadOnly => '只读。请在 Apple 健康中管理此记录。';
+
+  @override
+  String get healthChartSleepDetail => '相邻或重叠的睡眠阶段合并显示为一个时段。不包括清醒和卧床记录。';
+
+  @override
+  String get healthChartWorkoutDetail => '起止时间相同的训练仅显示一次。其他训练分别显示。';
+
+  @override
+  String get healthChartPermissions => '关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。';
+
+  @override
+  String get chartMissingReading => '此时无读数';
 
   @override
   String get appleHealthExportDescription =>

@@ -4,7 +4,9 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations_extension.dart';
+import '../health_chart_reader.dart';
 import '../glance_theme.dart';
+import '../health_chart_presentation.dart';
 
 enum JournalKind {
   meal(HealthEventType.meal, Icons.restaurant_rounded),
@@ -68,7 +70,7 @@ enum JournalKind {
       throw ArgumentError('A note must contain text.');
     }
     return HealthEvent(
-      id: id ?? _newEventId(),
+      id: id ?? newJournalEventId(),
       timestamp: start.toUtc(),
       type: type,
       payload: switch (this) {
@@ -93,7 +95,7 @@ const _coffeeTag = 'journal.coffee';
 const _moodTag = 'journal.mood';
 const _endPrefix = 'journal.end:';
 
-String _newEventId() {
+String newJournalEventId() {
   final random = Random.secure();
   return List.generate(
     16,
@@ -102,6 +104,9 @@ String _newEventId() {
 }
 
 DateTime? journalEventEnd(HealthEvent event) {
+  if (event is HealthChartEvent) {
+    return event.end.isAfter(event.timestamp) ? event.end : null;
+  }
   final payload = event.payload;
   if (payload is ExercisePayload && payload.duration != null) {
     final duration = payload.duration!;
@@ -117,11 +122,16 @@ DateTime? journalEventEnd(HealthEvent event) {
   return null;
 }
 
-IconData journalEventIcon(HealthEvent event) =>
-    JournalKind.of(event)?.icon ?? Icons.event_outlined;
+IconData journalEventIcon(HealthEvent event) => event is HealthChartEvent
+    ? event.kind.icon
+    : JournalKind.of(event)?.icon ?? Icons.event_outlined;
 
 String journalEventLabel(BuildContext context, HealthEvent event) =>
-    JournalKind.of(event)?.label(context) ?? context.l10n.journalEvent;
+    event is HealthChartEvent
+    ? event.label(context)
+    : JournalKind.of(event)?.label(context) ?? context.l10n.journalEvent;
 
 Color? journalEventColor(BuildContext context, HealthEvent event) =>
-    JournalKind.of(event)?.color(context);
+    event is HealthChartEvent
+    ? event.kind.color(context)
+    : JournalKind.of(event)?.color(context);

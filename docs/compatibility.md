@@ -101,6 +101,8 @@ last-verified release/date. A shared name, service UUID, or demo-driver result
 alone is not compatibility evidence. Protocol changes should remain tolerant
 of unknown data while failing safely on malformed or unauthenticated input.
 
+### Dashboard data in 0.2.0
+
 The dashboard adds two independent, optional stores. The versioned
 `openHealth.design.v1` preference holds presentation choices only. Missing
 or invalid fields use their defaults. The journal creates a separate SQLite
@@ -109,6 +111,74 @@ a custom event tagged `journal.sleep` with a UTC `journal.end:` timestamp.
 Exercise uses the existing duration payload. The start is a UTC instant.
 Older builds ignore both stores. No sensor data migrates. Preserve the app
 container when reverting and roll forward to regain access to journal entries.
+
+### Health records on the chart
+
+The deployment floors remain iOS 14 and Android API 26. Health records on
+the chart require an iPhone with HealthKit or a supported Android device
+with Health Connect. Health Connect requires Android 9 (API 28) or later.
+On Android 9 through 13, install or update the Health Connect app where
+available. Android 14 and later include it in the system. The app checks
+provider availability at runtime. Mindfulness also requires the provider's
+mindfulness session feature. These integrations are unavailable on macOS
+and web. They do not add direct connections to watches or sensors.
+
+The 19 category switches use `openHealth.appleHealthChart.v1.<kind>` or
+`openHealth.healthConnectChart.v1.<kind>` boolean preferences, depending on
+the provider. Missing choices default to off. Earlier releases ignore
+these keys. Records, provider IDs and read positions stay out of app
+storage. The switches are independent of iPhone glucose export. Android
+access is read-only.
+
+| Category | Apple Health | Health Connect |
+| --- | --- | --- |
+| Sleep | Asleep stages on iOS 16 and later, asleep category on earlier versions. Awake and in-bed samples are excluded. | Asleep stages when present. A session with no stages uses the full recorded duration, which may include awake time. |
+| Food & calories | Six independently authorized quantities. Food name comes from available food type metadata. | Available fields and optional name from Nutrition. Caffeine uses the same permission with a separate switch. |
+| Distance | Walking and running distance | Recorded distance across activities |
+| Exercise minutes | Apple Exercise Time | Exercise duration. Workouts use the same permission with a separate switch. |
+| Resting calories | Basal energy burned | Health Connect may estimate energy from basal metabolic rate. The chart starts at the first available rate measurement in the window. |
+| Heart rate variability | SDNN in milliseconds | RMSSD in milliseconds |
+
+SDNN measures the spread of beat intervals. RMSSD measures the variation
+between successive intervals. These values are not interchangeable.
+The chart uses kcal for energy, grams for nutrients, mL for water, mg for
+caffeine, km for distance, kg for weight and percentages for blood oxygen
+and body fat. It shows exercise duration in minutes, heart rate in beats
+per minute and breathing rate in breaths per minute.
+
+The rolling window covers 24 elapsed hours. Completed records can retain
+a start before the window. Duration bars are clipped to the displayed
+range. Hourly totals and averages follow local clock hours, so the edge
+hours can be partial. HealthKit includes only samples fully inside the
+query window in hourly statistics. The providers can aggregate overlapping
+sources differently. A badge for an hourly value has no duration bar or
+guide to a single reading. See
+[privacy and data handling](privacy/data-handling.md#health-records-on-the-chart).
+
+### Apple Health glucose export progress in 0.2.0
+
+The iPhone app reads the existing millisecond export position on upgrade.
+After an export completes a group of readings at the same timestamp, it saves
+`openHealth.healthExport.progress.v1` as a separate backup-excluded file in
+`HistoryBlobs`. Its name uses the same SHA-256 scheme as history files.
+The JSON contains the last completed position (`watermarkUs`) and up to
+32,768 earlier provisional timestamps (`deferredUs`), all in microseconds
+since the Unix epoch. The app keeps the newest timestamps when the list
+fills. It retries a confirmed reading at a saved instant on manual sync if
+the reading is still visible. Successfully disabling export clears this
+list and retains the position. If cleanup stops after the off switch is
+saved, the app finishes cleanup before saving a new opt-in.
+
+The app updates `openHealth.healthExport.watermarkMs` after saving the
+precise position and retry list together. The schema-three metadata format
+and sensor histories are unchanged. Version 0.1.7 ignores the separate file
+and uses the millisecond position. It cannot retry deferred readings or
+apply the new filters. Avoid syncing in an older app. A downgrade can
+repeat writes if the position lost precision or the second save failed.
+On return to 0.2.0, the app uses the later of the two positions. Unreadable
+export progress disables export and preserves the file for recovery.
+
+### Restricted sensor history
 
 Restricted health-state schema three changes history-blob filenames from a
 reversible base64 storage key to `history-<sha256>.blob`. Schema-zero/one

@@ -5,6 +5,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
+import 'health_chart_scope.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
@@ -59,6 +60,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   late final JournalController _journal;
   _Tab _tab = _Tab.now;
   CgmReading? _selected;
+  DateTime? _gap;
+  void _select(CgmReading? reading, {DateTime? gap}) {
+    _selected = reading;
+    _gap = gap;
+  }
+
   Timer? _timer;
   int? _initialHours;
 
@@ -107,7 +114,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final hours = DesignScope.of(context).hours;
-    if (_initialHours != hours) _selected = null;
+    if (_initialHours != hours) _select(null);
     _initialHours = hours;
   }
 
@@ -115,12 +122,13 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void didUpdateWidget(GlanceDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if ((_selected != null && !widget.readings.contains(_selected)) ||
+        (_gap != null && !identical(oldWidget.readings, widget.readings)) ||
         oldWidget.snapshot?.sensor.storageKey !=
             widget.snapshot?.sensor.storageKey ||
         oldWidget.snapshot?.stage != widget.snapshot?.stage ||
         oldWidget.latest?.recordedAt != widget.latest?.recordedAt ||
         oldWidget.preferences != widget.preferences) {
-      _selected = null;
+      _select(null);
       if (oldWidget.snapshot?.sensor.storageKey !=
           widget.snapshot?.sensor.storageKey) {
         _tab = _Tab.now;
@@ -250,7 +258,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 if (connect == true && mounted) {
                   setState(() {
                     _tab = _Tab.now;
-                    _selected = null;
+                    _select(null);
                   });
                 }
               },
@@ -268,6 +276,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     DesignPreferences design,
   ) {
     final snapshot = widget.snapshot;
+    final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
     final syncing =
         snapshot != null &&
         snapshot.historySync.inProgress &&
@@ -291,10 +300,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                     readings: widget.readings,
                     latest: widget.latest,
                     selected: _selected,
+                    gap: _gap,
                     preferences: widget.preferences,
                     snapshot: snapshot,
                     now: now,
-                    onReturn: () => setState(() => _selected = null),
+                    onReturn: () => setState(() => _select(null)),
                     showRangeColors: design.showRangeColors,
                   ),
                 ),
@@ -348,10 +358,16 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       showRangeColors: design.showRangeColors,
                       showEvents: design.showEvents,
                       eventColors: design.eventColors,
-                      events: _journal.events,
+                      events: [
+                        ..._journal.events,
+                        if (design.showEvents && chart != null) ...chart.events,
+                      ],
                       selectedReading: _selected,
+                      selectedGap: _gap,
+                      onGapSelected: (gap) =>
+                          setState(() => _select(null, gap: gap)),
                       onReadingSelected: (reading) =>
-                          setState(() => _selected = reading),
+                          setState(() => _select(reading)),
                       onEventTap: (events) => showJournalEvents(
                         context,
                         _journal,
@@ -369,7 +385,15 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     );
     return widget.onRefresh == null
         ? view
-        : RefreshIndicator(onRefresh: widget.onRefresh!, child: view);
+        : RefreshIndicator(
+            onRefresh: () async {
+              await Future.wait([
+                widget.onRefresh!(),
+                if (chart != null) chart.refresh(),
+              ]);
+            },
+            child: view,
+          );
   }
 
   Widget _navigation(
@@ -401,7 +425,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 ? null
                 : () => setState(() {
                     _tab = target;
-                    _selected = null;
+                    _select(null);
                   }),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 9),
@@ -443,19 +467,22 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               if (!_journal.ready) {
                 setState(() {
                   _tab = _Tab.log;
-                  _selected = null;
+                  _select(null);
                 });
                 return;
               }
               final event = await showJournalQuickAdd(
                 context,
                 _journal,
-                timestamp: _selected?.recordedAt?.toLocal() ?? widget.clock,
+                timestamp:
+                    _selected?.recordedAt?.toLocal() ??
+                    _gap?.toLocal() ??
+                    widget.clock,
                 eventColors: design.eventColors,
               );
               if (mounted && event != null) {
                 setState(() {
-                  _selected = null;
+                  _select(null);
                   _tab = _Tab.log;
                 });
               }

@@ -98,7 +98,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                   child: Column(
                     children: [
                       Text(
-                        l10n.timeInRange,
+                        l10n.trendsReadingsInRange,
                         style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 6),

@@ -148,7 +148,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get displaySubtitle => 'Units, target range, and chart style';
 
   @override
-  String get appleHealthSubtitle => 'Glucose export and health data controls';
+  String get appleHealthSubtitle => 'Sleep, food, workouts and glucose export';
 
   @override
   String get privacySubtitle => 'Local storage and retention';
@@ -960,6 +960,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timeInRange => 'Time in range';
 
   @override
+  String get trendsReadingsInRange => 'Readings in range';
+
+  @override
   String get belowAbove => 'Below / above';
 
   @override
@@ -1474,7 +1477,218 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get integrationsIntro =>
-      'Send your glucose readings to other apps you control. Nothing leaves your device unless you turn it on.';
+      'Choose what to show on your chart and what to share with Apple Health.';
+
+  @override
+  String get healthChartTitle => 'Show on chart';
+
+  @override
+  String get healthConnect => 'Health Connect';
+
+  @override
+  String get healthConnectSubtitle => 'Sleep, food, workouts and more';
+
+  @override
+  String get healthConnectIntro =>
+      'Choose which Health Connect records to show on your chart. Only read access is requested.';
+
+  @override
+  String get healthConnectPermissions =>
+      'Turn a category off to remove it from the chart. Android may group related permissions. Manage access in Health Connect.';
+
+  @override
+  String get healthConnectOpen => 'Open Health Connect';
+
+  @override
+  String get healthConnectUnavailable =>
+      'Health Connect is unavailable. Check for an update or install it on a supported device.';
+
+  @override
+  String get healthConnectDenied =>
+      'Allow access in Health Connect, then try again.';
+
+  @override
+  String get healthConnectReadOnly =>
+      'Read only. Manage this record in Health Connect.';
+
+  @override
+  String get healthConnectSleepDetail =>
+      'Asleep stages appear together. A session with no stage data shows its recorded duration.';
+
+  @override
+  String get healthChartDemo =>
+      'Health data is unavailable with simulated glucose.';
+
+  @override
+  String get healthChartRecords => 'View records';
+
+  @override
+  String get healthChartFood => 'Food & calories';
+
+  @override
+  String get healthChartFoodDetail =>
+      'Food names when available, calories, carbs, protein, fat, sugar and fiber.';
+
+  @override
+  String get healthChartWater => 'Water';
+
+  @override
+  String get healthChartCaffeine => 'Caffeine';
+
+  @override
+  String get healthChartActiveEnergy => 'Active calories';
+
+  @override
+  String get healthChartBasalEnergy => 'Resting calories';
+
+  @override
+  String get healthChartBasalEstimate =>
+      'Health Connect may estimate resting calories from your basal metabolic rate.';
+
+  @override
+  String get healthChartSteps => 'Steps';
+
+  @override
+  String get healthChartDistance => 'Distance';
+
+  @override
+  String get healthChartWalkingRunning => 'Walking & running distance';
+
+  @override
+  String get healthChartExerciseTime => 'Exercise minutes';
+
+  @override
+  String get healthChartFlights => 'Flights climbed';
+
+  @override
+  String get healthChartHeartRate => 'Heart rate';
+
+  @override
+  String get healthChartRestingHeartRate => 'Resting heart rate';
+
+  @override
+  String get healthChartHrv => 'Heart rate variability';
+
+  @override
+  String get healthChartRespiratoryRate => 'Breathing rate';
+
+  @override
+  String get healthChartOxygen => 'Blood oxygen';
+
+  @override
+  String get healthChartWeight => 'Weight';
+
+  @override
+  String get healthChartBodyFat => 'Body fat';
+
+  @override
+  String get healthChartMindful => 'Mindfulness';
+
+  @override
+  String get healthChartCalories => 'Calories eaten';
+
+  @override
+  String get healthChartCarbs => 'Carbohydrates';
+
+  @override
+  String get healthChartProtein => 'Protein';
+
+  @override
+  String get healthChartFat => 'Fat';
+
+  @override
+  String get healthChartSugar => 'Sugar';
+
+  @override
+  String get healthChartFiber => 'Fiber';
+
+  @override
+  String get healthChartDrinks => 'Water & caffeine';
+
+  @override
+  String get healthChartActivity => 'Movement & energy';
+
+  @override
+  String get healthChartBody => 'Body & mindfulness';
+
+  @override
+  String get healthChartHourlyTotal => 'Total for this time period.';
+
+  @override
+  String get healthChartHourlyAverage => 'Average for this time period.';
+
+  @override
+  String get healthChartBreathsUnit => 'breaths/min';
+
+  @override
+  String get healthChartStepUnit => 'steps';
+
+  @override
+  String get healthChartFlightUnit => 'flights';
+
+  @override
+  String get healthChartMinuteUnit => 'min';
+
+  @override
+  String get healthChartBeatUnit => 'bpm';
+
+  @override
+  String get healthGlucoseExport => 'Glucose export';
+
+  @override
+  String get healthChartIntro =>
+      'The last 24 hours refresh when you open the app and every 5 minutes while active. These records stay out of Log.';
+
+  @override
+  String get healthChartSleep => 'Sleep';
+
+  @override
+  String get healthChartWorkout => 'Workouts';
+
+  @override
+  String get healthChartRefreshing => 'Refreshing…';
+
+  @override
+  String get healthChartRefresh => 'Refresh chart';
+
+  @override
+  String get healthChartEmpty =>
+      'No accessible data in the last 24 hours. Check your sharing settings.';
+
+  @override
+  String get healthChartUnavailable =>
+      'Apple Health is unavailable on this device.';
+
+  @override
+  String get healthChartFailed =>
+      'Could not refresh. Unlock your phone and try again.';
+
+  @override
+  String get healthChartSaveFailed =>
+      'Could not save this choice. Check system permissions before reopening the app.';
+
+  @override
+  String get healthChartEventsHidden =>
+      'In Settings → Design, turn on Show events on chart to see these periods.';
+
+  @override
+  String get healthChartReadOnly =>
+      'Read only. Manage this record in Apple Health.';
+
+  @override
+  String get healthChartSleepDetail =>
+      'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.';
+
+  @override
+  String get healthChartWorkoutDetail =>
+      'Matching workout times appear once. Other workouts are shown separately.';
+
+  @override
+  String get healthChartPermissions =>
+      'Turning a category off removes it from the chart. Manage read access in the Health app.';
+
+  @override
+  String get chartMissingReading => 'No reading at this time';
 
   @override
   String get appleHealthExportDescription =>

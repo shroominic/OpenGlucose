@@ -10,17 +10,39 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.0] - Release candidate
+
 ### Added
 
 - **Now** shows the latest eligible glucose reading, direction, age and a
-  chart you can inspect. **Trends** shows time in range, a daily profile
-  and a weekly recap when enough readings are available.
+  chart you can inspect. Selecting a gap shows the time and a dash.
+- **Trends** shows the percentage of eligible readings in range and a
+  half-hour profile for 24 hours, 7 days or 14 days when enough readings
+  are available. **Details** includes coverage and access to a weekly recap.
 - **Settings → Design** controls system, light or dark appearance, text size,
   the initial chart window, range shading and status and event colors.
-- **Log** records local events. Icons above the chart link to nearby
-  readings with dotted lines. Sleep and exercise have editable start and
-  end times and appear as blue and violet bars. Meals and coffee share a
-  copper accent. Sample entries are temporary.
+- **Log** lets you add, edit and delete meals, coffee, exercise, sleep, moods
+  and notes on this device. Icons above the chart link to nearby readings
+  with dotted lines. Sleep and exercise have editable start and end times
+  and appear as blue and violet bars. Meals and coffee share a copper
+  accent. Sample entries are temporary.
+- **Now** can show records from Apple Health on iPhone or Health Connect
+  on Android. Choose from 19 categories, including sleep, workouts, food,
+  calories, steps and heart rate. Each starts off. Tap **View records** in
+  the integration settings to inspect the last 24 hours. The app refreshes
+  the records in memory while active. Health Connect access is read-only.
+- **Food & calories** shows available food names, calories, carbohydrates,
+  protein, fat, sugar and fiber. Activity totals and heart and breathing
+  rate averages appear by hour without a line to a single glucose reading.
+
+### Fixed
+
+- Apple Health glucose export skips provisional readings, raw and calibration
+  records, invalid values and future timestamps. It checks the reported
+  progress before saving the last exported timestamp. A later sync retries
+  eligible readings that were provisional when a newer reading was exported.
+- Export verifies write access after the iOS permission sheet closes.
+  The sync count excludes readings that are already exported or ineligible.
 
 ## [0.1.7] - 2026-12-14
 

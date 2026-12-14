@@ -65,6 +65,33 @@ Never hand-edit a resolved lockfile to imitate a package-manager result.
 
 Do not combine a dependency upgrade with unrelated behavior or broad formatting.
 
+## Android chart access in 0.2.0
+
+The Android adapter uses the existing Health Connect client directly to
+limit reads to the selected data, compute hourly values on the device and
+cancel native work when access stops. It passes only the
+[documented fields](privacy/data-handling.md#health-records-on-the-chart)
+to Flutter. It uses the existing Kotlin plugin pin and does not change the
+Android floor. The switch to FlutterFragmentActivity supports permission
+results. The settings and provider installation links require a user action.
+
+| Artifact | Version | Use | License |
+| --- | --- | --- | --- |
+| AndroidX Health Connect client | 1.2.0-alpha02 | Provider requests and aggregation | Apache 2.0 |
+| AndroidX Fragment | 1.8.9 | Permission activity | Apache 2.0 |
+| Kotlin coroutines for Android | 1.9.0 | Foreground cancellation | Apache 2.0 |
+| JUnit | 4.13.2 | Local JVM tests only | EPL 1.0 |
+
+The three runtime pins already resolve through the locked Flutter graph,
+including the pre-existing Health Connect prerelease selected by
+`health` 13.3.1. The before and after Gradle debug runtime reports resolve
+the same 103 external module and version pairs. AndroidX publishes to
+Google Maven. JetBrains and JUnit publish to Maven Central. Recheck pins,
+licenses, provider availability and permission behavior with each plugin
+upgrade. Remove the adapter, read permissions, rationale activity and direct
+pins together to revert the Android integration. No Health Connect records
+need migration.
+
 ## Automated updates and advisories
 
 Automated dependency pull requests are review prompts, not automatic approval.

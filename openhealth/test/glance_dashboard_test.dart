@@ -186,6 +186,48 @@ void main() {
     expect(find.text('In range'), findsOneWidget);
   });
 
+  testWidgets('a gap hides the live value until return or history backfill', (
+    tester,
+  ) async {
+    final history = [
+      _reading.copyWith(recordedAt: _now.subtract(const Duration(hours: 3))),
+      _reading,
+    ];
+    Widget screen() => _app(
+      GlanceDashboard(
+        sample: true,
+        clock: _now,
+        preferences: const DisplayPreferences(),
+        latest: history.last,
+        readings: List.of(history),
+      ),
+    );
+    await tester.pumpWidget(screen());
+    final chart = tester.getRect(find.byType(CgmDashboardChart));
+    Future<void> inspectGap() async {
+      await tester.tapAt(chart.topLeft + Offset((chart.width - 35) / 2, 90));
+      await tester.pump();
+      expect(find.text('No reading at this time'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('108'), findsNothing);
+      expect(find.text('In range'), findsNothing);
+    }
+
+    await inspectGap();
+    await tester.tap(find.text('Back to latest'));
+    await tester.pump();
+    expect(find.text('108'), findsOneWidget);
+    await inspectGap();
+    final selected = tester
+        .widget<GlanceReadout>(find.byType(GlanceReadout))
+        .gap;
+    history.insert(1, _reading.copyWith(recordedAt: selected, valueMgdl: 125));
+    await tester.pumpWidget(screen());
+    expect(find.text('No reading at this time'), findsNothing);
+    expect(find.text('Back to latest'), findsNothing);
+    expect(find.text('108'), findsOneWidget);
+  });
+
   testWidgets('quick add on an older sample clock stays in the chart window', (
     tester,
   ) async {

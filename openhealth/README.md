@@ -20,7 +20,7 @@ layout. They omit the system status bar.
 
 | Trends | Log | Add an event |
 | --- | --- | --- |
-| ![Time in range and daily profile](../docs/images/glance-trends.png) | ![Sample events and time spans](../docs/images/glance-log.png) | ![Six event types](../docs/images/glance-quick.png) |
+| ![Readings in range and daily profile](../docs/images/glance-trends.png) | ![Sample events and time spans](../docs/images/glance-log.png) | ![Six event types](../docs/images/glance-quick.png) |
 
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
@@ -34,9 +34,12 @@ layout. They omit the system status bar.
   points to the nearest recorded reading at the event start, or at the end
   if the start is offscreen. Groups, gaps and provisional data have no
   line. Open **Log** to edit an entry or confirm its deletion.
-- Use **Trends** for 24 hours, 7 days or 14 days. The profile summarizes
-  half-hour periods. Open **Details** for coverage, metrics and the weekly
-  recap. A dash means there is insufficient coverage.
+- Use **Trends** for 24 hours, 7 days or 14 days. The range percentage counts
+  eligible readings, so periods with more readings carry more weight. Gaps
+  contribute no readings. The profile groups readings into half hours. In
+  the multi-day view, each day contributes one median per half hour. Open
+  **Details** for coverage, metrics and the weekly recap. A dash means there
+  is insufficient coverage.
 - In **Settings → Design**, choose System (default), Light or Dark. Change
   the text size, initial chart window, target shading, status colors, event
   visibility and event colors. Icons and times remain available with colors
@@ -44,8 +47,64 @@ layout. They omit the system status bar.
   The gear in the sample dashboard opens Design directly. Appearance changes
   persist, while sample readings and events stay in memory.
 
-See [privacy and data handling](../docs/privacy/data-handling.md) for journal
-retention and device verification limits.
+### Show health records on the chart
+
+These Flutter renders use simulated providers and synthetic records.
+
+| Separate read and export controls | Chart periods | Read-only detail |
+| --- | --- | --- |
+| ![Apple Health options](../docs/images/glance-apple-health.png) | ![Sleep and workout intervals](../docs/images/glance-apple-periods.png) | ![Apple Health sleep detail](../docs/images/glance-apple-detail.png) |
+
+| Health Connect | Nutrition on Android | Nutrition on iPhone |
+| --- | --- | --- |
+| ![Health Connect options](../docs/images/glance-android-health.png) | ![Health Connect meal detail](../docs/images/glance-android-nutrition.png) | ![Apple Health meal detail](../docs/images/glance-apple-nutrition.png) |
+
+1. Open **Settings → Apple Health** on iPhone or **Settings → Health
+   Connect** on Android. Under **Show on chart**, turn on the categories
+   you want. All 19 start off. Allow access when your phone asks.
+2. Open **Now**. Tap an icon or duration bar to see the source, time and
+   available values. Tap a group to choose a record. To see records outside
+   the visible chart window, return to the integration settings and tap
+   **View records**. This action appears when data is available.
+3. Use **Refresh chart** to check for changes. The app checks the last
+   24 hours when you enable a category, open or return to the app and
+   every five minutes while active.
+
+| Setting | Available records |
+| --- | --- |
+| Sleep and Workouts | Periods on the chart. Workouts appear as exercise. |
+| Food & calories | Food name when available, calories eaten, carbohydrates, protein, fat, sugar and fiber |
+| Water & caffeine | Water and caffeine amounts |
+| Movement & energy | Active calories, resting calories, steps, distance, exercise minutes and flights climbed |
+| Body & mindfulness | Heart rate, resting heart rate, heart rate variability, breathing rate, blood oxygen, weight, body fat and mindfulness sessions |
+
+**Food & calories** shows only the nutrients the source recorded and shared.
+On iPhone you can grant access to each of the six nutrients. On Android,
+food and caffeine share the Nutrition permission. Workouts and exercise
+minutes share the Exercise permission. Each chart switch still works
+independently.
+
+Movement and energy show hourly totals. Heart rate and breathing rate show
+hourly averages. Their icons have no dotted guide because a whole period
+cannot be assigned to one glucose reading. The first and last hours can
+be partial. Sleep, workouts and mindfulness show duration bars.
+
+If a record is missing, check the time window and **Settings → Design →
+Show events on chart**. Check the source app and its permissions. HealthKit
+can return an empty result when there are no records or access is off.
+On Android, **Open Health Connect** opens settings or helps you install or
+update the provider on a supported device.
+
+Hiding events changes only the display. To stop reads and remove a category,
+turn it off in the integration settings. Edit or delete source records and
+manage system access in Health or Health Connect. These records stay in
+memory and out of **Log**. The app clears them when it leaves the foreground
+or opens the sample dashboard. OpenGlucose never writes to Health Connect.
+Apple Health glucose export requires a separate opt-in and **Sync now**.
+
+See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
+and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
+for limits on availability, data access and retention.
 
 ## Driver selection
 
