@@ -10,6 +10,11 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the archive package to 4.5.2 for ZIP compatibility fixes in
+  spreadsheet exports.
+
 ## [0.1.8] - 2026-12-14
 
 ### Fixed
