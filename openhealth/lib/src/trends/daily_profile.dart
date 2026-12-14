@@ -44,11 +44,13 @@ typedef ProfilePoint = ({
 /// multi-day profile each local date contributes one median per half hour, so
 /// a day with a higher sampling rate cannot dominate the profile. For a
 /// rolling 24 hours use elapsed time to preserve the order across midnight
-/// and daylight saving changes.
+/// and daylight saving changes. [includeRollingSpread] adds the distribution
+/// of readings within each rolling half hour without changing its median.
 List<ProfilePoint?> dailyProfile(
   List<CgmReading> window, {
   required AnalyticsTimeframe timeframe,
   required DateTime now,
+  bool includeRollingSpread = false,
 }) {
   final buckets = List.generate(48, (_) => <DateTime, List<double>>{});
   final start = now.subtract(timeframe.duration);
@@ -64,15 +66,19 @@ List<ProfilePoint?> dailyProfile(
   return buckets
       .map((bucket) {
         if (bucket.isEmpty) return null;
-        final daily = [
-          for (final values in bucket.values) _quantile(values..sort(), 0.5),
-        ]..sort();
+        final distribution = rolling && includeRollingSpread
+            ? bucket.values.single
+            : [
+                for (final values in bucket.values)
+                  _quantile(values..sort(), 0.5),
+              ];
+        distribution.sort();
         return (
-          p05: _quantile(daily, 0.05),
-          p25: _quantile(daily, 0.25),
-          median: _quantile(daily, 0.5),
-          p75: _quantile(daily, 0.75),
-          p95: _quantile(daily, 0.95),
+          p05: _quantile(distribution, 0.05),
+          p25: _quantile(distribution, 0.25),
+          median: _quantile(distribution, 0.5),
+          p75: _quantile(distribution, 0.75),
+          p95: _quantile(distribution, 0.95),
         );
       })
       .toList(growable: false);

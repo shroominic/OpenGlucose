@@ -6,15 +6,55 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/main.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/display_preferences_store.dart';
 import 'package:openglucose/src/glance_display_settings.dart';
 import 'package:openglucose/src/healthkit_export.dart';
+import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final Finder _low = find.byKey(const ValueKey('referenceLow'));
 final Finder _high = find.byKey(const ValueKey('referenceHigh'));
+final Finder _editRange = find.byKey(const ValueKey('editReferenceRange'));
+
+Future<SharedPreferences> _preferences(DisplayPreferences initial) {
+  SharedPreferences.setMockInitialValues({
+    'openHealth.onboarding.completed': true,
+    'openHealth.displayPreferences': jsonEncode(initial.toJson()),
+  });
+  return SharedPreferences.getInstance();
+}
+
+Future<CgmAppController> _pumpDashboard(
+  WidgetTester tester,
+  SharedPreferences prefs,
+) async {
+  final driver = DemoCgmDriver();
+  final controller = CgmAppController(preferences: prefs, driver: driver);
+  addTearDown(controller.dispose);
+  await controller.initialize();
+  await controller.connect(driver.scenarioSensor);
+  final health = HealthExportController(
+    preferences: prefs,
+    writesAllowed: false,
+  )..initialize();
+  addTearDown(health.dispose);
+  await tester.pumpWidget(
+    OpenGlucoseApp(
+      controller: controller,
+      healthExport: health,
+      preferences: prefs,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+DisplayPreferences _chartPreferences(WidgetTester tester) => tester
+    .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+    .preferences;
 
 Future<void> _tap(WidgetTester tester, Finder target) async {
   await tester.ensureVisible(target);
@@ -59,32 +99,10 @@ void main() {
       calibrationOffset: 3,
       cropFirstSamples: 2,
     );
-    SharedPreferences.setMockInitialValues({
-      'openHealth.onboarding.completed': true,
-      'openHealth.displayPreferences': jsonEncode(initial.toJson()),
-    });
-    final prefs = await SharedPreferences.getInstance();
-    final driver = DemoCgmDriver();
-    final controller = CgmAppController(preferences: prefs, driver: driver);
-    addTearDown(controller.dispose);
-    await controller.initialize();
-    await controller.connect(driver.scenarioSensor);
-    final health = HealthExportController(
-      preferences: prefs,
-      writesAllowed: false,
-    )..initialize();
-    addTearDown(health.dispose);
-    await tester.pumpWidget(
-      OpenGlucoseApp(
-        controller: controller,
-        healthExport: health,
-        preferences: prefs,
-      ),
-    );
-    await tester.pumpAndSettle();
-    final edit = find.byKey(const ValueKey('editReferenceRange'));
+    final prefs = await _preferences(initial);
+    final controller = await _pumpDashboard(tester, prefs);
     expect(find.text('70–180 mg/dL'), findsOneWidget);
-    await _tap(tester, edit);
+    await _tap(tester, _editRange);
     await _tap(tester, find.text('Use default'));
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -103,7 +121,7 @@ void main() {
     expect(find.text('3.9–6.7 mmol/L'), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('glance-trends')));
     expect(find.text('3.9–6.7 mmol/L'), findsOneWidget);
-    await _tap(tester, edit);
+    await _tap(tester, _editRange);
     await tester.enterText(_high, '7,5');
     await _tap(tester, find.text('Save settings'));
     expect(find.text('3.9–7.5 mmol/L'), findsOneWidget);
@@ -116,6 +134,111 @@ void main() {
     expect(DisplayPreferencesStore(prefs).load().toJson(), saved.toJson());
     expect(controller.displayPreferences.toJson(), saved.toJson());
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('saved styles reach the chart and keep the selected window', (
+    tester,
+  ) async {
+    const initial = DisplayPreferences(
+      unit: GlucoseUnit.mmolL,
+      targetLowMgdl: 72.5,
+      targetHighMgdl: 156.5,
+      calibrationScale: 1.1,
+      calibrationOffset: 3,
+      cropFirstSamples: 2,
+    );
+    final prefs = await _preferences(initial);
+    await _pumpDashboard(tester, prefs);
+    await _tap(tester, find.text('6h'));
+    for (final (label, style) in [
+      ('Dots', ChartStyle.dots),
+      ('Candles', ChartStyle.candles),
+    ]) {
+      await _tap(tester, _editRange);
+      await _tap(tester, find.text(label));
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(isSelected: true, isButton: true),
+      );
+      await _tap(tester, find.text('Save settings'));
+      final expected = initial.copyWith(chartStyle: style).toJson();
+      expect(_chartPreferences(tester).toJson(), expected);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('6 hours')),
+        isSemantics(isSelected: true),
+      );
+      await prefs.reload();
+      expect(DisplayPreferencesStore(prefs).load().toJson(), expected);
+    }
+
+    await _tap(tester, _editRange);
+    await _tap(tester, find.text('Line'));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(_chartPreferences(tester).chartStyle, ChartStyle.candles);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await prefs.reload();
+    await _pumpDashboard(tester, prefs);
+    expect(
+      _chartPreferences(tester).toJson(),
+      initial.copyWith(chartStyle: ChartStyle.candles).toJson(),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sample chart style changes stay in the preview', (tester) async {
+    const initial = DisplayPreferences(chartStyle: ChartStyle.dots);
+    final prefs = await _preferences(initial);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SampleDashboardScreen(
+          preferences: initial,
+          now: DateTime(2025, 2, 4, 17, 15),
+        ),
+      ),
+    );
+    expect(_chartPreferences(tester).chartStyle, ChartStyle.dots);
+    await _tap(tester, _editRange);
+    await _tap(tester, find.text('Candles'));
+    await _tap(tester, find.text('Save settings'));
+    expect(_chartPreferences(tester).chartStyle, ChartStyle.candles);
+    await prefs.reload();
+    expect(DisplayPreferencesStore(prefs).load().toJson(), initial.toJson());
+  });
+
+  testWidgets('large chart labels stack without splitting words', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 1080);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    DisplayPreferences? saved;
+    await _edit(tester, const DisplayPreferences(), (value) async {
+      saved = value;
+      return true;
+    });
+    final dots = find.text('Dots');
+    final candles = find.text('Candles');
+    expect(
+      tester.getTopLeft(candles).dy,
+      greaterThan(tester.getBottomLeft(dots).dy),
+    );
+    expect(tester.getSize(candles).height, tester.getSize(dots).height);
+    await _tap(tester, candles);
+    final l10n = AppLocalizations.of(tester.element(candles));
+    expect(find.text(l10n.chartCandlesHint), findsOneWidget);
+    expect(find.text(l10n.chartLineHint), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Save settings'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _tap(tester, find.text('Save settings'));
+    expect(saved?.chartStyle, ChartStyle.candles);
   });
 
   testWidgets('invalid input and failed writes keep the draft available', (

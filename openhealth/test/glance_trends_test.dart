@@ -115,6 +115,122 @@ void main() {
     },
   );
 
+  test('24h candles summarize each half hour without changing the median', () {
+    final window = [
+      for (final (i, value) in [100.0, 120.0, 80.0, 90.0, 110.0].indexed)
+        _reading(now.subtract(Duration(minutes: 5 * i)), value),
+      _reading(now.subtract(const Duration(hours: 2)), 99),
+    ];
+    final medians = dailyProfile(
+      window,
+      timeframe: AnalyticsTimeframe.last24h,
+      now: now,
+    );
+    final candles = dailyProfile(
+      window,
+      timeframe: AnalyticsTimeframe.last24h,
+      now: now,
+      includeRollingSpread: true,
+    );
+    expect(candles.map((p) => p?.median), medians.map((p) => p?.median));
+    expect(medians.last!.p05, medians.last!.p95);
+    expect(candles.last, (
+      p05: 82.0,
+      p25: 90.0,
+      median: 100.0,
+      p75: 110.0,
+      p95: 118.0,
+    ));
+    expect(candles[46], isNull);
+    expect(candles[44], medians[44]);
+  });
+
+  testWidgets('style changes keep the summary and gaps in the daily profile', (
+    tester,
+  ) async {
+    final window = [
+      for (var day = 1; day <= 13; day++)
+        for (var slot = 0; slot < 48; slot++)
+          if (slot != 10)
+            _reading(
+              DateTime(now.year, now.month, now.day - day, 0, slot * 30),
+              80.0 + day,
+            ),
+    ];
+    final plot = find.byKey(const ValueKey('trendDailyProfile'));
+    Future<void> show(ChartStyle style) async {
+      await tester.pumpWidget(
+        _app(window, preferences: DisplayPreferences(chartStyle: style)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('100%'), findsOneWidget);
+    }
+
+    await show(ChartStyle.line);
+    // Two separate runs, each with two shaded bands and a median line.
+    expect(plot, paintsExactlyCountTimes(#drawPath, 6));
+    expect(plot, paintsExactlyCountTimes(#drawCircle, 0));
+    await show(ChartStyle.dots);
+    expect(plot, paintsExactlyCountTimes(#drawPath, 4));
+    expect(plot, paintsExactlyCountTimes(#drawCircle, 47));
+    await show(ChartStyle.candles);
+    // The background contributes one range band and two reference lines.
+    expect(plot, paintsExactlyCountTimes(#drawPath, 0));
+    expect(plot, paintsExactlyCountTimes(#drawRect, 1 + 47));
+    expect(plot, paintsExactlyCountTimes(#drawLine, 2 + 3 * 47));
+    final l10n = AppLocalizations.of(tester.element(plot));
+    expect(
+      find.bySemanticsLabel(
+        '${l10n.trendsProfile}. ${l10n.trendsDailyCandlesDescription}',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.trendsDailyCandlesDescription), findsOneWidget);
+  });
+
+  testWidgets('24h candles show spread, flat medians and gaps in Chinese', (
+    tester,
+  ) async {
+    final window = [
+      for (var i = 0; i < 48; i++)
+        if (i != 15)
+          for (var j = 0; j < 3; j++)
+            _reading(
+              now.subtract(Duration(minutes: 30 * i + 10 * j + 1)),
+              i == 0 ? 100 : 90.0 + j * 10,
+            ),
+    ];
+    await tester.pumpWidget(
+      _app(
+        window,
+        preferences: const DisplayPreferences(chartStyle: ChartStyle.candles),
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(GlanceTrends)),
+    );
+    await tester.tap(find.text(l10n.timeframeHoursShort(24)));
+    await tester.pumpAndSettle();
+    final plot = find.byKey(const ValueKey('trendDailyProfile'));
+    // A flat interval gets just its median mark. A missing one stays empty.
+    expect(plot, paintsExactlyCountTimes(#drawRect, 1 + 46));
+    expect(plot, paintsExactlyCountTimes(#drawLine, 2 + 3 * 46 + 1));
+    expect(
+      find.bySemanticsLabel(
+        '${l10n.trendsProfile}. ${l10n.trendsDayCandlesDescription}',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(l10n.trendsDetails));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.trendsDayCandlesDescription), findsOneWidget);
+  });
+
   testWidgets(
     'covers every window and opens isolated sample details and recap',
     (tester) async {

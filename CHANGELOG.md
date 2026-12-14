@@ -26,6 +26,9 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   a session-only key and review the provider before sending a summary.
 - The default chart range is 70–120 mg/dL. Upgrades keep saved ranges.
   Select the range in Now or Trends to edit the limits, units and chart style.
+- Preview **Line**, **Dots** and **Candles** in Display settings. Dots stay
+  separate on dense charts. Candles show the first, last, lowest and highest
+  readings in each interval. Trends uses the same style for its daily profile.
 - **Now** shows the latest eligible glucose reading, direction, age and a
   chart you can inspect. Selecting a gap shows the time and a dash.
 - **Trends** shows the percentage of eligible readings in range and a

@@ -212,6 +212,9 @@
   "appPurpose": "OpenGlucose 是健康管理/参考软件，不是医疗器械。请勿将其用于诊断、用药或胰岛素剂量、治疗决策或紧急监测。",
   "unit": "单位",
   "chartStyle": "图表样式",
+  "chartLineHint": "折线在当前和归档图表中连接读数，在趋势图中连接中位数。",
+  "chartDotsHint": "圆点在当前和归档图表中表示读数，在趋势图中表示中位数。选择较短的时段可查看更多细节。",
+  "chartCandlesHint": "在当前和归档图表中，空心表示上升，实心表示下降，上下影线表示最高值和最低值。趋势图显示中位数和分布范围。",
   "targetLow": "目标下限 (mg/dL)",
   "targetHigh": "目标上限 (mg/dL)",
   "targetRangeInvalid": "请输入两个正数，上限必须高于下限。",
@@ -1006,6 +1009,8 @@
   "trendsDetails": "详情",
   "trendsDailyDescription": "按当地时间每半小时统计中位数。阴影表示每日数据中居中的 50% 和 90%，空白表示缺少数据。",
   "trendsDayDescription": "过去 24 小时内每半小时的葡萄糖中位数。空白表示缺少数据。",
+  "trendsDayCandlesDescription": "每半小时显示读数的中位数。箱体表示中间 50% 的读数，上下须线表示中间 90% 的读数。空白表示缺少数据。",
+  "trendsDailyCandlesDescription": "每半小时显示各日中位数的中位数。箱体表示中间 50% 的每日中位数，上下须线表示中间 90% 的每日中位数。空白表示缺少数据。",
   "trendsAdjusted": "已应用显示校正",
   "trendsRangeSummary": "低于范围 {below}% · 范围内 {inside}% · 高于范围 {above}%",
   "@trendsRangeSummary": {

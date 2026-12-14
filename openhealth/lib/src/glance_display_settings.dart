@@ -2,6 +2,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
+import 'dashboard_chart_marks.dart';
 import 'display_preferences.dart';
 import 'glance_settings.dart';
 import 'glance_theme.dart';
@@ -164,7 +165,7 @@ class _DisplayEditorState extends State<_DisplayEditor> {
                 });
               },
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             OverflowBar(
               alignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -224,7 +225,7 @@ class _DisplayEditorState extends State<_DisplayEditor> {
                   ),
                 ],
               ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             heading(l.chartStyle),
             const SizedBox(height: 10),
             GlanceSegments<ChartStyle>(
@@ -234,10 +235,31 @@ class _DisplayEditorState extends State<_DisplayEditor> {
                 ChartStyle.candles: l.candles,
               },
               selected: _draft.chartStyle,
+              illustration: (style) => CustomPaint(
+                size: const Size(58, 22),
+                painter: _StyleIllustration(
+                  style,
+                  style == _draft.chartStyle
+                      ? theme.colorScheme.onSurface
+                      : muted,
+                ),
+              ),
               onChanged: (style) =>
                   setState(() => _draft = _draft.copyWith(chartStyle: style)),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 10),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                switch (_draft.chartStyle) {
+                  ChartStyle.line => l.chartLineHint,
+                  ChartStyle.dots => l.chartDotsHint,
+                  ChartStyle.candles => l.chartCandlesHint,
+                },
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              ),
+            ),
+            const SizedBox(height: 18),
             if (_saveFailed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -258,4 +280,65 @@ class _DisplayEditorState extends State<_DisplayEditor> {
       ),
     );
   }
+}
+
+class _StyleIllustration extends CustomPainter {
+  const _StyleIllustration(this.style, this.color);
+
+  final ChartStyle style;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The three icons follow the same shape, independent of sensor data.
+    final wave = Path()
+      ..moveTo(2, 17)
+      ..cubicTo(13, 17, 14, 4, 24, 4)
+      ..cubicTo(34, 4, 35, 15, 44, 15)
+      ..quadraticBezierTo(50, 15, 56, 8);
+    final ink = Paint()..color = color;
+    canvas.save();
+    canvas.scale(size.width / 58, size.height / 22);
+    switch (style) {
+      case ChartStyle.line:
+        canvas.drawPath(
+          wave,
+          ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.3
+            ..strokeCap = StrokeCap.round,
+        );
+      case ChartStyle.dots:
+        final curve = wave.computeMetrics().first;
+        for (var i = 0; i <= 10; i++) {
+          final dot = curve.getTangentForOffset(curve.length * i / 10)!;
+          canvas.drawCircle(dot.position, 1.8, ink);
+        }
+      case ChartStyle.candles:
+        for (final (i, (start, end)) in const [
+          (17.0, 13.0),
+          (13.0, 6.0),
+          (8.0, 4.0),
+          (5.0, 12.0),
+          (11.0, 16.0),
+          (15.0, 9.0),
+        ].indexed) {
+          paintCandle(
+            canvas,
+            x: 4 + 10.0 * i,
+            width: 5.5,
+            openY: start,
+            closeY: end,
+            highY: (start < end ? start : end) - 3,
+            lowY: (start > end ? start : end) + 3,
+            color: color,
+          );
+        }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StyleIllustration oldDelegate) =>
+      oldDelegate.style != style || oldDelegate.color != color;
 }

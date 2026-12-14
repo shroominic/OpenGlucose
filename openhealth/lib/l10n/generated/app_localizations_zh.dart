@@ -463,6 +463,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chartStyle => '图表样式';
 
   @override
+  String get chartLineHint => '折线在当前和归档图表中连接读数，在趋势图中连接中位数。';
+
+  @override
+  String get chartDotsHint => '圆点在当前和归档图表中表示读数，在趋势图中表示中位数。选择较短的时段可查看更多细节。';
+
+  @override
+  String get chartCandlesHint =>
+      '在当前和归档图表中，空心表示上升，实心表示下降，上下影线表示最高值和最低值。趋势图显示中位数和分布范围。';
+
+  @override
   String get targetLow => '目标下限 (mg/dL)';
 
   @override
@@ -1959,6 +1969,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trendsDayDescription => '过去 24 小时内每半小时的葡萄糖中位数。空白表示缺少数据。';
+
+  @override
+  String get trendsDayCandlesDescription =>
+      '每半小时显示读数的中位数。箱体表示中间 50% 的读数，上下须线表示中间 90% 的读数。空白表示缺少数据。';
+
+  @override
+  String get trendsDailyCandlesDescription =>
+      '每半小时显示各日中位数的中位数。箱体表示中间 50% 的每日中位数，上下须线表示中间 90% 的每日中位数。空白表示缺少数据。';
 
   @override
   String get trendsAdjusted => '已应用显示校正';

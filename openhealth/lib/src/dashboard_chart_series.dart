@@ -64,7 +64,7 @@ class ChartSeries {
       end: end,
       usesClock: usesClock,
       historyMinutes: (end - earliest) ~/ Duration.microsecondsPerMinute,
-      maxStep: _maximumStep(samples),
+      cadence: _samplingInterval(samples),
     );
   }
 
@@ -74,7 +74,7 @@ class ChartSeries {
     required this.end,
     required this.usesClock,
     required this.historyMinutes,
-    required this.maxStep,
+    required this.cadence,
   });
 
   final List<ChartSample> samples;
@@ -82,11 +82,12 @@ class ChartSeries {
   final int end;
   final bool usesClock;
   final int historyMinutes;
-  final int maxStep;
+  final int cadence;
+  int get maxStep => cadence * 3 ~/ 2;
 
   /// Use the observed sampling cadence, never treating a long outage as
   /// the regular interval. Native, demo and sample datasets differ in cadence.
-  static int _maximumStep(List<ChartSample> samples) {
+  static int _samplingInterval(List<ChartSample> samples) {
     final counts = List<int>.filled(16, 0);
     var cadence = 5;
     for (var i = 1; i < samples.length; i++) {
@@ -100,7 +101,7 @@ class ChartSeries {
       }
     }
     if (counts[cadence] < 2) cadence = math.min(5, cadence);
-    return (cadence * Duration.microsecondsPerMinute * 1.5).round();
+    return cadence * Duration.microsecondsPerMinute;
   }
 
   double fraction(int position) =>

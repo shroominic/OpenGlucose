@@ -137,17 +137,22 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
     required this.onChanged,
     this.overflowLabel,
     this.describe,
+    this.illustration,
   });
   final Map<T, String> values;
   final T selected;
   final ValueChanged<T> onChanged;
+  final Widget Function(T value)? illustration;
 
   /// When supplied, keep one row and put excess choices in its last segment.
   final String? overflowLabel;
   final String Function(T value)? describe;
 
   int _slotCount(BuildContext context, double available) {
-    if (overflowLabel == null || !available.isFinite) return values.length;
+    if ((overflowLabel == null && illustration == null) ||
+        !available.isFinite) {
+      return values.length;
+    }
     // Lay out all short labels in one pass, in the selected weight.
     final labels = TextPainter(
       text: TextSpan(
@@ -159,6 +164,12 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
+    if (overflowLabel == null) {
+      // Keep illustrated choices readable when a single word would wrap.
+      final fits = available / values.length >= labels.width.ceil() + 12;
+      labels.dispose();
+      return fits ? values.length : 1;
+    }
     final minimum = math.max(44, labels.width.ceil() + 2);
     var slots = (available ~/ minimum).clamp(1, values.length);
     if (slots < values.length) {
@@ -184,7 +195,10 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
         final width = box.hasBoundedWidth
             ? math.max<double>(44, available / slots)
             : null;
-        final visible = slots == values.length ? slots : slots - 1;
+        final stacked = overflowLabel == null && slots < values.length;
+        final visible = stacked || slots == values.length
+            ? values.length
+            : slots - 1;
         return Material(
           color: Color(dark ? 0xFF191C22 : 0xFFF1F2F4),
           borderRadius: BorderRadius.circular(15),
@@ -199,10 +213,7 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
                       context,
                       active: entry.key == selected,
                       onTap: () => onChanged(entry.key),
-                      child: Text(
-                        entry.value,
-                        semanticsLabel: describe?.call(entry.key),
-                      ),
+                      child: _label(entry.key, entry.value, stacked: stacked),
                     ),
                   ),
                 if (visible < values.length)
@@ -215,6 +226,29 @@ class GlanceSegments<T extends Object> extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _label(T value, String text, {required bool stacked}) {
+    final label = Text(text, semanticsLabel: describe?.call(value));
+    if (illustration == null) return label;
+    final icon = ExcludeSemantics(child: illustration!(value));
+    if (stacked) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(
+          spacing: 18,
+          children: [
+            icon,
+            Flexible(child: label),
+          ],
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 5,
+      children: [icon, label],
     );
   }
 

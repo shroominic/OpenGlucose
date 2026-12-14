@@ -28,6 +28,7 @@ Widget _app({
   bool eventColors = true,
   bool showRangeColors = true,
   bool muted = false,
+  ChartStyle style = ChartStyle.line,
   int initialHours = 3,
   double width = 320,
   double scale = 1,
@@ -48,7 +49,7 @@ Widget _app({
             readings:
                 readings ?? List.generate(37, (i) => _sample(180 - i * 5)),
             historySync: const CgmHistorySyncState(),
-            preferences: const DisplayPreferences(),
+            preferences: DisplayPreferences(chartStyle: style),
             compact: true,
             now: _now,
             selectedReading: selected,
@@ -183,6 +184,92 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'dense styles still select the original minute and show its pin',
+    (tester) async {
+      final readings = [
+        for (var i = 180; i >= 0; i--) _sample(i, value: 90.0 + (i % 4) * 3),
+      ];
+      for (final style in [ChartStyle.dots, ChartStyle.candles]) {
+        CgmReading? selected;
+        Widget chart() => _app(
+          readings: readings,
+          style: style,
+          selected: selected,
+          onSelect: (reading) => selected = reading,
+        );
+        await tester.pumpWidget(chart());
+        expect(_trace, paintsExactlyCountTimes(#drawPath, 0));
+        if (style == ChartStyle.dots) {
+          expect(
+            _trace,
+            paints
+              ..circle(radius: 2)
+              ..circle(radius: 2),
+          );
+          expect(_trace, paintsExactlyCountTimes(#drawLine, 2));
+        } else {
+          expect(
+            _trace,
+            paints
+              ..rect()
+              ..rect(),
+          );
+          expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+        }
+        await tester.tapAt(tester.getTopLeft(_trace) + const Offset(145, 90));
+        await tester.pumpWidget(chart());
+        expect(selected, same(readings[90]));
+        expect(
+          _trace,
+          paints
+            ..something(
+              (method, args) => method == #drawCircle && args[1] == 6.4,
+            )
+            ..circle(radius: 4.5)
+            ..circle(x: 145, radius: 6)
+            ..circle(x: 145, radius: 3.8),
+        );
+      }
+    },
+  );
+
+  testWidgets('only confirmed candles use range colors on crossing wicks', (
+    tester,
+  ) async {
+    // Within a single time bucket both wicks cross a limit. The body stays
+    // in range. The final observation remains a separate endpoint.
+    final readings = [
+      _sample(8, value: 90),
+      _sample(7, value: 170),
+      _sample(6, value: 50),
+      _sample(5, value: 110),
+      _sample(0),
+    ];
+    Widget candles({
+      bool muted = false,
+      bool colors = true,
+      bool provisional = false,
+    }) => _app(
+      readings: [
+        for (final r in readings) r.copyWith(isDisplayProvisional: provisional),
+      ],
+      style: ChartStyle.candles,
+      showRangeColors: colors,
+      muted: muted,
+    );
+    await tester.pumpWidget(candles());
+    expect(_trace, paintsExactlyCountTimes(#clipRect, 2));
+    for (final chart in [candles(muted: true), candles(provisional: true)]) {
+      await tester.pumpWidget(chart);
+      expect(_trace, paintsExactlyCountTimes(#clipRect, 0));
+      expect(_trace, paintsExactlyCountTimes(#drawCircle, 3));
+    }
+    await tester.pumpWidget(candles(colors: false));
+    expect(_trace, paintsExactlyCountTimes(#clipRect, 0));
+    expect(_trace, paintsExactlyCountTimes(#drawCircle, 2));
+  });
 
   testWidgets('color overlays respect the preference and the session state', (
     tester,

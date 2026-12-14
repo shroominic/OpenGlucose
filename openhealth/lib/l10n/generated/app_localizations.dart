@@ -950,6 +950,24 @@ abstract class AppLocalizations {
   /// **'Chart style'**
   String get chartStyle;
 
+  /// No description provided for @chartLineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines connect readings in Now and the archive, and medians in Trends.'**
+  String get chartLineHint;
+
+  /// No description provided for @chartDotsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots show readings in Now and the archive, and medians in Trends. Choose a shorter time range to see more detail.'**
+  String get chartDotsHint;
+
+  /// No description provided for @chartCandlesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In Now and the archive, hollow candles show a rise and solid ones a fall. Wicks show the low and high. Trends shows medians and spread.'**
+  String get chartCandlesHint;
+
   /// No description provided for @targetLow.
   ///
   /// In en, this message translates to:
@@ -3714,6 +3732,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.'**
   String get trendsDayDescription;
+
+  /// No description provided for @trendsDayCandlesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each half hour shows the median reading. Boxes show the middle 50% of readings and whiskers show the middle 90%. Gaps mark missing data.'**
+  String get trendsDayCandlesDescription;
+
+  /// No description provided for @trendsDailyCandlesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each half hour shows the median of the daily medians. Boxes show the middle 50% of daily medians and whiskers show the middle 90%. Gaps mark missing data.'**
+  String get trendsDailyCandlesDescription;
 
   /// No description provided for @trendsAdjusted.
   ///

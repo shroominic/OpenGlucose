@@ -512,6 +512,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chartStyle => 'Chart style';
 
   @override
+  String get chartLineHint =>
+      'Lines connect readings in Now and the archive, and medians in Trends.';
+
+  @override
+  String get chartDotsHint =>
+      'Dots show readings in Now and the archive, and medians in Trends. Choose a shorter time range to see more detail.';
+
+  @override
+  String get chartCandlesHint =>
+      'In Now and the archive, hollow candles show a rise and solid ones a fall. Wicks show the low and high. Trends shows medians and spread.';
+
+  @override
   String get targetLow => 'Target low (mg/dL)';
 
   @override
@@ -2222,6 +2234,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get trendsDayDescription =>
       'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.';
+
+  @override
+  String get trendsDayCandlesDescription =>
+      'Each half hour shows the median reading. Boxes show the middle 50% of readings and whiskers show the middle 90%. Gaps mark missing data.';
+
+  @override
+  String get trendsDailyCandlesDescription =>
+      'Each half hour shows the median of the daily medians. Boxes show the middle 50% of daily medians and whiskers show the middle 90%. Gaps mark missing data.';
 
   @override
   String get trendsAdjusted => 'Display adjustment applied';

@@ -44,6 +44,10 @@ below use an iOS layout without the system status bar.
 | --- | --- | --- |
 | ![Readings in range and daily profile](../docs/images/glance-trends.png) | ![Sample events and time spans](../docs/images/glance-log.png) | ![Six event types](../docs/images/glance-quick.png) |
 
+| Dots over 24 hours | Candles over 24 hours | Trends with Candles |
+| --- | --- | --- |
+| ![Separate dots for observed readings](../docs/images/glance-dots.png) | ![First and last readings with high and low wicks](../docs/images/glance-candles.png) | ![Half-hour medians with percentile boxes](../docs/images/glance-trend-candles.png) |
+
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
@@ -55,6 +59,13 @@ below use an iOS layout without the system status bar.
   (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
   **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.
   **Use default** resets only the limits. Tap **Save settings** to apply them.
+- Choose **Line**, **Dots** or **Candles** and tap **Save settings**. On
+  Now and in the archive, each dot is an observed reading. The chart skips
+  overlapping dots. Each candle groups readings over a time interval that
+  adjusts to the chart width and sample rate. Its body spans the first and
+  last readings. Hollow means a rise, solid means a fall, and a dash means
+  little or no visible change or just one reading. Wicks extend to the
+  lowest and highest readings. Selecting a time uses the original readings.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
@@ -66,6 +77,9 @@ below use an iOS layout without the system status bar.
   the multi-day view, each day contributes one median per half hour. Open
   **Details** for coverage, metrics and the weekly recap. A dash means there
   is insufficient coverage.
+- In **Trends**, the line or dots show half-hour medians. With **Candles**,
+  the center marks the median. Boxes show the middle 50% and whiskers the
+  middle 90% of readings for 24 hours or of daily medians for 7 or 14 days.
 - In **Settings → Design**, choose System (default), Light or Dark. Change
   the text size, initial chart window, range shading, status colors, event
   visibility and event colors. Icons and times remain available with colors

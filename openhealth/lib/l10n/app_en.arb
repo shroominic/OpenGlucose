@@ -212,6 +212,9 @@
   "appPurpose": "OpenGlucose is wellness/reference software, not a medical device. Do not use it for diagnosis, medication or insulin dosing, treatment decisions, or emergency monitoring.",
   "unit": "Unit",
   "chartStyle": "Chart style",
+  "chartLineHint": "Lines connect readings in Now and the archive, and medians in Trends.",
+  "chartDotsHint": "Dots show readings in Now and the archive, and medians in Trends. Choose a shorter time range to see more detail.",
+  "chartCandlesHint": "In Now and the archive, hollow candles show a rise and solid ones a fall. Wicks show the low and high. Trends shows medians and spread.",
   "targetLow": "Target low (mg/dL)",
   "targetHigh": "Target high (mg/dL)",
   "targetRangeInvalid": "Enter two positive limits. The upper limit must be higher than the lower limit.",
@@ -1006,6 +1009,8 @@
   "trendsDetails": "Details",
   "trendsDailyDescription": "Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.",
   "trendsDayDescription": "Median glucose for each half hour in the last 24 hours. Gaps mark missing data.",
+  "trendsDayCandlesDescription": "Each half hour shows the median reading. Boxes show the middle 50% of readings and whiskers show the middle 90%. Gaps mark missing data.",
+  "trendsDailyCandlesDescription": "Each half hour shows the median of the daily medians. Boxes show the middle 50% of daily medians and whiskers show the middle 90%. Gaps mark missing data.",
   "trendsAdjusted": "Display adjustment applied",
   "trendsRangeSummary": "{below}% below · {inside}% in range · {above}% above",
   "@trendsRangeSummary": {

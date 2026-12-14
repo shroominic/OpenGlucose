@@ -71,9 +71,11 @@ class _GlanceTrendsState extends State<GlanceTrends> {
         : null;
     final adjusted =
         prefs.calibrationScale != 1 || prefs.calibrationOffset != 0;
-    final explanation = _timeframe == AnalyticsTimeframe.last24h
-        ? l10n.trendsDayDescription
-        : l10n.trendsDailyDescription;
+    final explanation = _profileExplanation(
+      context,
+      _timeframe,
+      prefs.chartStyle,
+    );
     final range = '${prefs.targetLabel} ${prefs.unit.label}';
     final subtitle = theme.textTheme.bodyMedium?.copyWith(
       color: colors.onSurfaceVariant,
@@ -162,10 +164,13 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                         child: CustomPaint(
                           key: const ValueKey('trendDailyProfile'),
                           painter: _ProfilePainter(
+                            style: prefs.chartStyle,
                             points: dailyProfile(
                               window,
                               timeframe: _timeframe,
                               now: now,
+                              includeRollingSpread:
+                                  prefs.chartStyle == ChartStyle.candles,
                             ),
                             bounds: prefs.targetRange,
                             low: prefs.targetLowLabel,
@@ -230,6 +235,21 @@ class _GlanceTrendsState extends State<GlanceTrends> {
   }
 }
 
+String _profileExplanation(
+  BuildContext context,
+  AnalyticsTimeframe timeframe,
+  ChartStyle style,
+) {
+  final l10n = context.l10n;
+  final rolling = timeframe == AnalyticsTimeframe.last24h;
+  if (style == ChartStyle.candles) {
+    return rolling
+        ? l10n.trendsDayCandlesDescription
+        : l10n.trendsDailyCandlesDescription;
+  }
+  return rolling ? l10n.trendsDayDescription : l10n.trendsDailyDescription;
+}
+
 List<String> _axisTimes(DateTime now, AnalyticsTimeframe timeframe) {
   final rolling = timeframe == AnalyticsTimeframe.last24h;
   final start = rolling
@@ -272,9 +292,11 @@ class _TrendDetails extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     final summary = stats;
-    final explanation = coverage.timeframe == AnalyticsTimeframe.last24h
-        ? l10n.trendsDayDescription
-        : l10n.trendsDailyDescription;
+    final explanation = _profileExplanation(
+      context,
+      coverage.timeframe,
+      preferences.chartStyle,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(l10n.trendsProfile)),
       body: SafeArea(
@@ -379,6 +401,7 @@ class _TrendDetails extends StatelessWidget {
 
 class _ProfilePainter extends CustomPainter {
   _ProfilePainter({
+    required this.style,
     required this.points,
     required this.bounds,
     required this.low,
@@ -391,6 +414,7 @@ class _ProfilePainter extends CustomPainter {
     required this.scaler,
   });
 
+  final ChartStyle style;
   final List<ProfilePoint?> points;
   final GlucoseRangeBounds bounds;
   final String low;
@@ -424,7 +448,6 @@ class _ProfilePainter extends CustomPainter {
         top = math.max(top, point.p95 + span * .1);
       }
       double y(double value) => height * (top - value) / (top - bottom);
-      double x(int index) => width * (index + .5) / points.length;
 
       final upper = y(bounds.highMgdl);
       final lower = y(bounds.lowMgdl);
@@ -458,45 +481,97 @@ class _ProfilePainter extends CustomPainter {
         label.paint(canvas, Offset(left, height + 10));
       }
 
-      // Paint each contiguous run separately. Empty buckets remain gaps.
-      final ink = Paint()..color = lineColor;
-      for (var start = 0; start < points.length; start++) {
-        if (points[start] == null) continue;
-        var last = start;
-        while (last + 1 < points.length && points[last + 1] != null) {
-          last++;
+      _paintProfile(canvas, width / points.length, y);
+    }
+    for (final label in [lowLabel, highLabel, ...labels]) {
+      label.dispose();
+    }
+  }
+
+  void _paintProfile(Canvas canvas, double step, double Function(double) y) {
+    double x(int index) => step * (index + .5);
+    if (style == ChartStyle.candles) {
+      // Show the middle 90%, middle 50% and median of each occupied bucket.
+      final halfWidth = math.min<double>(6, step * .33);
+      final wick = Paint()
+        ..color = lineColor.withValues(alpha: .65)
+        ..strokeWidth = 1.2;
+      final body = Paint()..color = lineColor.withValues(alpha: .35);
+      final median = Paint()
+        ..color = lineColor
+        ..strokeWidth = 2;
+      for (final (index, p) in points.indexed) {
+        if (p == null) continue;
+        final mid = x(index);
+        final left = mid - halfWidth;
+        final right = mid + halfWidth;
+        if (p.p95 > p.p75) {
+          canvas.drawLine(Offset(mid, y(p.p95)), Offset(mid, y(p.p75)), wick);
         }
-        if (start == last) {
-          canvas.drawCircle(Offset(x(start), y(points[start]!.median)), 2, ink);
-        } else {
-          final median = Path();
-          final center = Path();
-          final outer = Path();
+        if (p.p25 > p.p05) {
+          canvas.drawLine(Offset(mid, y(p.p25)), Offset(mid, y(p.p05)), wick);
+        }
+        if (p.p75 > p.p25) {
+          canvas.drawRect(Rect.fromLTRB(left, y(p.p75), right, y(p.p25)), body);
+        }
+        canvas.drawLine(
+          Offset(left, y(p.median)),
+          Offset(right, y(p.median)),
+          median,
+        );
+      }
+      return;
+    }
+
+    // Paint each contiguous run separately. Empty buckets remain gaps.
+    final ink = Paint()..color = lineColor;
+    final radius = style == ChartStyle.dots ? math.min(2.6, step * .32) : 2.0;
+    for (var start = 0; start < points.length; start++) {
+      if (points[start] == null) continue;
+      var last = start;
+      while (last + 1 < points.length && points[last + 1] != null) {
+        last++;
+      }
+      if (start == last) {
+        canvas.drawCircle(
+          Offset(x(start), y(points[start]!.median)),
+          radius,
+          ink,
+        );
+      } else {
+        final median = style == ChartStyle.line ? Path() : null;
+        final center = Path();
+        final outer = Path();
+        for (var i = start; i <= last; i++) {
+          final p = points[i]!;
+          if (i == start) {
+            median?.moveTo(x(i), y(p.median));
+            center.moveTo(x(i), y(p.p25));
+            outer.moveTo(x(i), y(p.p05));
+          } else {
+            median?.lineTo(x(i), y(p.median));
+            center.lineTo(x(i), y(p.p25));
+            outer.lineTo(x(i), y(p.p05));
+          }
+        }
+        for (var i = last; i >= start; i--) {
+          final p = points[i]!;
+          center.lineTo(x(i), y(p.p75));
+          outer.lineTo(x(i), y(p.p95));
+        }
+        canvas.drawPath(
+          outer..close(),
+          Paint()..color = lineColor.withValues(alpha: .065),
+        );
+        canvas.drawPath(
+          center..close(),
+          Paint()..color = lineColor.withValues(alpha: .11),
+        );
+        if (median == null) {
           for (var i = start; i <= last; i++) {
-            final p = points[i]!;
-            if (i == start) {
-              median.moveTo(x(i), y(p.median));
-              center.moveTo(x(i), y(p.p25));
-              outer.moveTo(x(i), y(p.p05));
-            } else {
-              median.lineTo(x(i), y(p.median));
-              center.lineTo(x(i), y(p.p25));
-              outer.lineTo(x(i), y(p.p05));
-            }
+            canvas.drawCircle(Offset(x(i), y(points[i]!.median)), radius, ink);
           }
-          for (var i = last; i >= start; i--) {
-            final p = points[i]!;
-            center.lineTo(x(i), y(p.p75));
-            outer.lineTo(x(i), y(p.p95));
-          }
-          canvas.drawPath(
-            outer..close(),
-            Paint()..color = lineColor.withValues(alpha: .065),
-          );
-          canvas.drawPath(
-            center..close(),
-            Paint()..color = lineColor.withValues(alpha: .11),
-          );
+        } else {
           canvas.drawPath(
             median,
             Paint()
@@ -507,16 +582,14 @@ class _ProfilePainter extends CustomPainter {
               ..strokeCap = StrokeCap.round,
           );
         }
-        start = last;
       }
-    }
-    for (final label in [lowLabel, highLabel, ...labels]) {
-      label.dispose();
+      start = last;
     }
   }
 
   @override
   bool shouldRepaint(_ProfilePainter oldDelegate) =>
+      oldDelegate.style != style ||
       oldDelegate.points != points ||
       oldDelegate.lineColor != lineColor ||
       oldDelegate.scheme != scheme ||

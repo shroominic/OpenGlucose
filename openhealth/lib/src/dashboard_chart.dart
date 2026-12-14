@@ -8,6 +8,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import 'app_localizations_extension.dart';
 import 'dashboard_chart_events.dart';
+import 'dashboard_chart_marks.dart';
 import 'dashboard_chart_scale.dart';
 import 'dashboard_chart_series.dart';
 import 'design_preferences.dart';
@@ -621,28 +622,28 @@ class _ChartPainter extends CustomPainter {
         canvas.drawPath(provisional, paint..color = scheme.onSurfaceVariant);
       }
       paint.style = PaintingStyle.fill;
+    } else if (style == ChartStyle.dots) {
+      final indices = chartDots(
+        series,
+        points,
+        width: plot.width,
+        low: low,
+        high: high,
+      );
+      for (final i in indices) {
+        canvas.drawCircle(points[i], 2, paint..color = color(i));
+      }
+    } else {
+      _paintCandles(canvas, points);
     }
-    for (var i = 0; i < points.length; i++) {
-      final point = points[i];
-      paint.color = color(i);
-      if (style == ChartStyle.dots) canvas.drawCircle(point, 2.5, paint);
-      if (style == ChartStyle.candles) {
-        canvas.drawLine(
-          point,
-          Offset(point.dx, plot.bottom),
-          paint
-            ..color = color(i).withValues(alpha: .65)
-            ..strokeWidth = 3,
-        );
-      }
-      if (i == points.length - 1) {
-        final provisional = samples[i].reading.isDisplayProvisional;
-        canvas.drawCircle(point, 6.4, paint..color = scheme.surface);
-        canvas.drawCircle(point, 4.5, paint..color = color(i));
-        if (provisional || muted) {
-          canvas.drawCircle(point, 2.4, paint..color = scheme.surface);
-        }
-      }
+    canvas.drawCircle(points.last, 6.4, paint..color = scheme.surface);
+    canvas.drawCircle(
+      points.last,
+      4.5,
+      paint..color = color(points.length - 1),
+    );
+    if (samples.last.reading.isDisplayProvisional || muted) {
+      canvas.drawCircle(points.last, 2.4, paint..color = scheme.surface);
     }
     if (selectedIndex >= 0) {
       final point = points[selectedIndex];
@@ -654,6 +655,47 @@ class _ChartPainter extends CustomPainter {
       }
       canvas.drawCircle(point, 6, paint..color = color(selectedIndex));
       canvas.drawCircle(point, 3.8, paint..color = scheme.surface);
+    }
+  }
+
+  void _paintCandles(Canvas canvas, List<Offset> points) {
+    final plot = scale.plot;
+    final interval = candleInterval(series, plot.width);
+    final top = scale.y(scale.high);
+    final bottom = scale.y(scale.low);
+    for (final group in chartIntervals(series, interval)) {
+      final first = points[group.first];
+      final last = points[group.last];
+      final high = points[group.high].dy;
+      final low = points[group.low].dy;
+      final width = ((last.dx - first.dx) * .8).clamp(4.0, 14.0);
+      void draw(Color ink) => paintCandle(
+        canvas,
+        x: (first.dx + last.dx) / 2,
+        width: width,
+        openY: first.dy,
+        closeY: last.dy,
+        highY: high,
+        lowY: low,
+        color: ink,
+      );
+
+      if (muted || series.samples[group.first].reading.isDisplayProvisional) {
+        draw(scheme.onSurfaceVariant);
+        continue;
+      }
+      // A wick can cross both limits even when the body is in range.
+      draw(scheme.onSurface);
+      void accent(double from, double to, Color color) {
+        if (color == scheme.onSurface) return;
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(plot.left - 8, from, plot.right + 8, to));
+        draw(color);
+        canvas.restore();
+      }
+
+      if (high < top) accent(0, top, highColor);
+      if (low > bottom) accent(bottom, plot.bottom + 6, lowColor);
     }
   }
 
