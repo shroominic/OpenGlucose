@@ -41,8 +41,14 @@ CgmDriver buildPlatformDriver() {
   return buildNativeRegistry(const FlutterBluePlusTransport());
 }
 
-CgmDriverRegistry buildNativeRegistry(BleTransport transport) {
-  final aidex = AidexSensorDriver(transport);
+CgmDriverRegistry buildNativeRegistry(
+  BleTransport transport, {
+  // A table opts this entire protocol family into exact revision matching.
+  // Keep the established shared implementation until the physical matrix
+  // covers existing devices. Never turn test observations into an allowlist.
+  CgmFirmwareRouter<AidexReadingDecoder>? aidexFirmware,
+}) {
+  final aidex = AidexSensorDriver(transport, firmwareRouter: aidexFirmware);
   return CgmDriverRegistry(
     transport: transport,
     betaFamilies: BetaSensorFamily.values,

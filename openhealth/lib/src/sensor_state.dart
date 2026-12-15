@@ -9,17 +9,22 @@ String encodedSensorStateIdentity(String driverId, String storageKey) =>
         .encode(utf8.encode(jsonEncode([driverId, storageKey])))
         .replaceAll('=', '');
 
+String _stateSuffix(String driverId, String storageKey) => switch (driverId) {
+  'aidex' || 'demo-aidex' => storageKey,
+  _ => 'v2.${encodedSensorStateIdentity(driverId, storageKey)}',
+};
+
+String sensorTransferKey(String driverId, String storageKey) =>
+    'openHealth.bondTransfer.${_stateSuffix(driverId, storageKey)}';
+
 extension SensorStateIdentity on DiscoveredSensor {
   bool sameStoredSensor(DiscoveredSensor? other) =>
       driverId == other?.driverId && storageKey == other?.storageKey;
 
-  String get stateSuffix => switch (driverId) {
-    'aidex' || 'demo-aidex' => storageKey,
-    _ => 'v2.${encodedSensorStateIdentity(driverId, storageKey)}',
-  };
+  String get stateSuffix => _stateSuffix(driverId, storageKey);
 
   String get historyKey => 'openHealth.history.$stateSuffix';
-  String get transferKey => 'openHealth.bondTransfer.$stateSuffix';
+  String get transferKey => sensorTransferKey(driverId, storageKey);
 
   String archiveId(DateTime time) {
     final millis = time.toUtc().millisecondsSinceEpoch;

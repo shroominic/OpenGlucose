@@ -39,6 +39,7 @@ import 'package:openglucose/src/nearby_sensor_card.dart';
 import 'package:openglucose/src/onboarding/onboarding_flow.dart';
 import 'package:openglucose/src/onboarding/onboarding_store.dart';
 import 'package:openglucose/src/sensor_lifecycle_card.dart';
+import 'package:openglucose/src/sensor_handoff.dart';
 import 'package:openglucose/src/sensor_compatibility.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:openglucose/src/sensor_archive_export.dart';
@@ -1107,7 +1108,7 @@ class _ScanView extends StatelessWidget {
                           ? l10n.sampleDataNotSensor
                           : null,
                       feedback: interrupted && !canReview
-                          ? l10n.unknownSensorResponse
+                          ? l10n.interruptedMoveUnknown
                           : selection == ScanSelection.ambiguous
                           ? l10n.sensorAmbiguous
                           : null,
@@ -1205,6 +1206,8 @@ Future<void> _confirmInterruptedSensorTransferRecovery(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 540),
+      scrollable: true,
       title: Text(context.l10n.reviewInterruptedSensorMove),
       content: Text(context.l10n.interruptedSensorMoveReview),
       actions: <Widget>[
@@ -1546,7 +1549,13 @@ class _DashboardFeedback extends StatelessWidget {
                 ),
                 OutlinedButton(
                   key: const ValueKey('chooseAnotherSensorButton'),
-                  onPressed: () => unawaited(controller.chooseAnotherSensor()),
+                  onPressed: () => unawaited(
+                    confirmSensorDisconnect(
+                      context,
+                      controller,
+                      chooseAnother: true,
+                    ),
+                  ),
                   child: Text(context.l10n.chooseAnotherSensor),
                 ),
               ],
@@ -1730,9 +1739,20 @@ class _SettingsOverview extends StatelessWidget {
             listenable: controller,
             builder: (context) {
               final current = controller.snapshot;
-              return current == null
-                  ? const _InactiveSensorSettingsPane()
-                  : _buildSensorSettingsPane(context, controller, current);
+              return PopScope<void>(
+                canPop: !controller.bondTransferInFlight,
+                child: current != null
+                    ? _buildSensorSettingsPane(context, controller, current)
+                    // An Apple release keeps its marker while the Bluetooth
+                    // checklist is open. Only show recovery for a real error.
+                    : controller.transferCleanupFailed &&
+                          controller.sensorHasInterruptedTransfer(
+                            snapshot.sensor,
+                          ) &&
+                          !controller.bondTransferInFlight
+                    ? _pendingMoveCleanup(context, controller, snapshot.sensor)
+                    : const _InactiveSensorSettingsPane(),
+              );
             },
           )
         else
@@ -2055,6 +2075,40 @@ class _SettingsIcon extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The selection may already be archived when clearing its move marker fails.
+/// Keep a local recovery path here without reconnecting to the sensor.
+Widget _pendingMoveCleanup(
+  BuildContext context,
+  CgmAppController controller,
+  DiscoveredSensor sensor,
+) {
+  final canReview = controller.canAcknowledgeInterruptedSensorTransfer(sensor);
+  return ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        canReview
+            ? context.l10n.interruptedSensorMoveCouldNotClear
+            : context.l10n.interruptedMoveUnknown,
+      ),
+      if (canReview) ...[
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const ValueKey('reviewPendingMoveCleanup'),
+          onPressed: () => unawaited(
+            _confirmInterruptedSensorTransferRecovery(
+              context,
+              controller,
+              sensor,
+            ),
+          ),
+          child: Text(context.l10n.reviewMove),
+        ),
+      ],
+    ],
+  );
 }
 
 class _InactiveSensorSettingsPane extends StatelessWidget {
@@ -2679,11 +2733,18 @@ Widget _buildSensorSettingsPane(
   final sessionStart = info.sessionStart;
   final interruptedTransferState =
       snapshot.metadata[cgmBondTransferStateMetadataKey];
-  final hasInterruptedTransfer = interruptedTransferState != null;
+  // A failed write can leave the durable marker before the driver's final
+  // snapshot reaches the UI. Never offer another move during that gap.
+  final hasInterruptedTransfer =
+      !controller.bondTransferInFlight &&
+      (interruptedTransferState != null ||
+          controller.sensorHasInterruptedTransfer(snapshot.sensor));
   final canAcknowledgeInterruptedTransfer =
-      interruptedTransferState == 'sensor-accepted';
-  final supportsAndroidSensorTransfer =
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      hasInterruptedTransfer &&
+      controller.canAcknowledgeInterruptedSensorTransfer(snapshot.sensor) &&
+      (interruptedTransferState == null ||
+          interruptedTransferState == 'sensor-accepted' ||
+          interruptedTransferState == 'complete');
   final supportsLiveGlucoseConsent =
       !kIsWeb &&
       !controller.isMockDriver &&
@@ -2697,9 +2758,16 @@ Widget _buildSensorSettingsPane(
       SensorLifecycleCard(
         snapshot: snapshot,
         latestReading: controller.displayLatestReading,
-        onReplaceSensor: () => unawaited(controller.replaceCurrentSensor()),
+        onReplaceSensor:
+            hasInterruptedTransfer || controller.bondTransferInFlight
+            ? null
+            : () => unawaited(controller.replaceCurrentSensor()),
         outerPadding: EdgeInsets.zero,
       ),
+      if (!hasInterruptedTransfer) ...[
+        const SizedBox(height: 12),
+        buildSensorConnectionActions(context, controller, snapshot),
+      ],
       if (supportsLiveGlucoseConsent) ...<Widget>[
         const SizedBox(height: 18),
         Card(
@@ -2763,63 +2831,33 @@ Widget _buildSensorSettingsPane(
         label: context.l10n.history,
         value: context.l10n.readingCount(snapshot.history.length),
       ),
-      const SizedBox(height: 18),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: <Widget>[
-          FilledButton(
-            key: ValueKey<String>(
-              hasInterruptedTransfer
-                  ? 'reviewSelectedInterruptedMoveButton'
-                  : 'disconnectSensorButton',
-            ),
-            onPressed:
-                controller.bondTransferInFlight ||
-                    (hasInterruptedTransfer &&
-                        !canAcknowledgeInterruptedTransfer)
-                ? null
-                : canAcknowledgeInterruptedTransfer
-                ? () => unawaited(
-                    _confirmInterruptedSelectedSensorTransferRecovery(
-                      context,
-                      controller,
-                    ),
-                  )
-                : () async {
-                    await controller.disconnect();
-                    if (context.mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-            child: Text(
-              hasInterruptedTransfer
-                  ? canAcknowledgeInterruptedTransfer
-                        ? context.l10n.reviewSelectedInterruptedMove
-                        : context.l10n.moveNeedsSupport
-                  : context.l10n.disconnect,
-            ),
+      if (hasInterruptedTransfer) ...[
+        const SizedBox(height: 18),
+        FilledButton(
+          key: const ValueKey('reviewSelectedInterruptedMoveButton'),
+          onPressed: canAcknowledgeInterruptedTransfer
+              ? () => unawaited(
+                  _confirmInterruptedSelectedSensorTransferRecovery(
+                    context,
+                    controller,
+                  ),
+                )
+              : null,
+          child: Text(
+            canAcknowledgeInterruptedTransfer
+                ? context.l10n.reviewSelectedInterruptedMove
+                : context.l10n.moveNeedsSupport,
           ),
-          if (supportsAndroidSensorTransfer &&
-              (controller.canMoveSensorToAnotherPhone ||
-                  controller.bondTransferInFlight))
-            OutlinedButton.icon(
-              key: const ValueKey<String>('moveSensorToAnotherPhoneButton'),
-              onPressed: controller.canMoveSensorToAnotherPhone
-                  ? () => unawaited(
-                      _confirmAndMoveSensorToAnotherPhone(context, controller),
-                    )
-                  : null,
-              icon: const Icon(Icons.phonelink_erase_rounded),
-              label: Text(context.l10n.moveSensorToAnotherPhone),
-            ),
-        ],
-      ),
+        ),
+      ],
       if (hasInterruptedTransfer &&
-          !canAcknowledgeInterruptedTransfer) ...<Widget>[
+          (!canAcknowledgeInterruptedTransfer ||
+              snapshot.stage == CgmSyncStage.disconnected)) ...<Widget>[
         const SizedBox(height: 12),
         Text(
-          context.l10n.unknownSensorResponse,
+          canAcknowledgeInterruptedTransfer
+              ? context.l10n.interruptedSensorMoveCouldNotClear
+              : context.l10n.interruptedMoveUnknown,
           style: TextStyle(
             color: Theme.of(context).colorScheme.error,
             height: 1.35,
@@ -2834,9 +2872,14 @@ Future<void> _confirmInterruptedSelectedSensorTransferRecovery(
   BuildContext context,
   CgmAppController controller,
 ) async {
+  final generation = controller.sensorSessionGeneration;
+  final sensor = controller.snapshot?.sensor;
+  if (sensor == null || generation == null) return;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 540),
+      scrollable: true,
       title: Text(context.l10n.reviewInterruptedSensorMove),
       content: Text(context.l10n.interruptedSelectedSensorMoveReview),
       actions: <Widget>[
@@ -2856,8 +2899,15 @@ Future<void> _confirmInterruptedSelectedSensorTransferRecovery(
     return;
   }
   try {
+    if (generation != controller.sensorSessionGeneration ||
+        !controller.canAcknowledgeInterruptedSensorTransfer(sensor)) {
+      return;
+    }
     await controller.acknowledgeInterruptedSelectedSensorTransfer();
-    if (context.mounted) {
+    if (context.mounted &&
+        ModalRoute.of(context)?.isCurrent == true &&
+        controller.snapshot == null &&
+        !controller.sensorHasInterruptedTransfer(sensor)) {
       Navigator.of(context).pop();
     }
   } catch (_) {
@@ -2867,80 +2917,6 @@ Future<void> _confirmInterruptedSelectedSensorTransferRecovery(
           content: Text(
             controller.lastError ??
                 context.l10n.interruptedSensorMoveCouldNotClear,
-          ),
-        ),
-      );
-    }
-  }
-}
-
-Future<void> _confirmAndMoveSensorToAnotherPhone(
-  BuildContext context,
-  CgmAppController controller,
-) async {
-  CgmBondTransferPlan plan;
-  try {
-    plan = await controller.inspectSensorTransfer();
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            controller.lastError ?? context.l10n.sensorCannotMoveSafely,
-          ),
-        ),
-      );
-    }
-    return;
-  }
-  if (!context.mounted) {
-    return;
-  }
-
-  final removesAllBonds = plan.removesAllLeBonds;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(
-        removesAllBonds
-            ? context.l10n.removeAllSensorPhoneBonds
-            : context.l10n.moveSensorToAnotherPhoneQuestion,
-      ),
-      content: Text(
-        removesAllBonds
-            ? context.l10n.removeAllSensorPhoneBondsDescription
-            : context.l10n.moveSensorToAnotherPhoneDescription,
-      ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey<String>('confirmMoveSensorButton'),
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text(context.l10n.moveSensor),
-        ),
-      ],
-    ),
-  );
-  if (confirmed != true || !context.mounted) {
-    return;
-  }
-
-  try {
-    await controller.moveSensorToAnotherPhone(plan);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.sensorReadyToPairAnotherPhone)),
-      );
-    }
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            controller.lastError ?? context.l10n.sensorTransferStopped,
           ),
         ),
       );

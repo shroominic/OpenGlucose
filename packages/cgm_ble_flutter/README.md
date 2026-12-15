@@ -41,7 +41,10 @@ propagates failure so a privacy-sensitive release can fail closed.
 
 - Android supports explicit bond lifecycle operations through the adapter.
 - iOS and macOS configure `flutter_blue_plus` power alerts and optional state
-  restoration.
+  restoration. They opt into `BleSensorBondRelease` for confirmed writes
+  followed by disconnection. CoreBluetooth does not expose local pairing
+  inspection or removal. The adapter reports `BleBondState.unknown`, and
+  callers must account for manual cleanup in Bluetooth settings.
 - Web is not the OpenGlucose hardware path; the reference app uses its demo
   driver there.
 

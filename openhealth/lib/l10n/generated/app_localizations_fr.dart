@@ -45,6 +45,65 @@ class AppLocalizationsFr extends AppLocalizations {
   String get disconnect => 'Déconnecter';
 
   @override
+  String get disconnectSummary =>
+      'Arrêter les mesures en direct et conserver le jumelage Bluetooth.';
+
+  @override
+  String get disconnectSensorQuestion => 'Déconnecter ce capteur ?';
+
+  @override
+  String get disconnectSensorDescription =>
+      'OpenGlucose cessera de recevoir les mesures et ne se reconnectera pas automatiquement. Le jumelage Bluetooth et les mesures enregistrées resteront sur cet appareil.';
+
+  @override
+  String get sensorMoveGuide => 'Changer d’appareil';
+
+  @override
+  String get sensorMoveBusy =>
+      'Vérification en cours. Gardez le capteur à proximité.';
+
+  @override
+  String get moveSensorSummary =>
+      'Supprimez le jumelage et déconnectez le capteur pour le configurer sur un autre appareil.';
+
+  @override
+  String get moveDeviceUnsupported =>
+      'OpenGlucose ne peut pas supprimer le jumelage sur cet appareil. La déconnexion conserve le jumelage du capteur.';
+
+  @override
+  String get sensorSessionChanged =>
+      'La connexion a changé. Vérifiez le capteur actuel et réessayez.';
+
+  @override
+  String get moveHistoryLocal =>
+      'Les mesures enregistrées restent sur cet appareil. Le nouvel appareil synchronise les mesures encore stockées sur le capteur.';
+
+  @override
+  String get removeAllSensorPairings => 'Supprimer tous les jumelages';
+
+  @override
+  String get unpairAppleCleanup =>
+      'Si le capteur apparaît encore comme jumelé dans les réglages Bluetooth de cet appareil, sélectionnez « Oublier cet appareil ».';
+
+  @override
+  String get unpairAppleDescription =>
+      'Le capteur supprimera uniquement le jumelage avec cet appareil et se déconnectera. La session du capteur continuera. Gardez le capteur à proximité. En cas d’erreur, ne réessayez pas.';
+
+  @override
+  String get unpairAccepted => 'Capteur déconnecté';
+
+  @override
+  String get unpairCleanupLater => 'Plus tard';
+
+  @override
+  String get moveDestination =>
+      'Sur le nouvel appareil, ouvrez OpenGlucose et sélectionnez « Trouver mon capteur ».';
+
+  @override
+  String get moveMatchSensor =>
+      'Vérifiez que le capteur correspond à l’étiquette de l’emballage, puis sélectionnez « Connecter ».';
+
+  @override
   String get tryAgain => 'Réessayer';
 
   @override
@@ -117,6 +176,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sensorCompatibility => 'Compatibilité des capteurs';
 
   @override
+  String get sensorRevisionUnsupported =>
+      'OpenGlucose n’a pas pu vérifier cette version du capteur. Consultez la rubrique Compatibilité des capteurs avant de vous reconnecter.';
+
+  @override
   String get sensorGuideSearch => 'Rechercher une marque ou un modèle';
 
   @override
@@ -149,7 +212,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 ou plus récent, iOS ou iPadOS 14 ou plus récent, ou un Mac avec puce Apple sous macOS 11 ou plus récent. Le transfert de capteur est indisponible sur Mac.';
+      'Android 8 ou version ultérieure, iOS ou iPadOS 14 ou version ultérieure, ou un Mac avec puce Apple sous macOS 11 ou version ultérieure.';
 
   @override
   String get sensorGuideVariants =>
@@ -358,14 +421,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get chooseAnotherSensor => 'Choisir un autre capteur';
 
   @override
-  String get reviewMove => 'Vérifier le transfert';
+  String get reviewMove => 'Vérifier le déjumelage';
 
   @override
-  String get moveNeedsSupport => 'Assistance requise pour le transfert';
+  String get moveNeedsSupport => 'Assistance requise pour le déjumelage';
 
   @override
-  String get moveSensorToAnotherPhone =>
-      'Transférer le capteur vers un autre téléphone';
+  String get moveSensorToAnotherPhone => 'Déjumeler le capteur';
 
   @override
   String get sensorDetails => 'Détails du capteur';
@@ -672,11 +734,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sensorMoveCheckFailed =>
-      'Impossible de vérifier le transfert du capteur en toute sécurité. Vérifiez les réglages Bluetooth avant de réessayer.';
+      'Impossible de vérifier si le capteur peut être déjumelé. Vérifiez les réglages Bluetooth avant de réessayer.';
 
   @override
   String get sensorMoveStopped =>
-      'Le transfert du capteur a été interrompu. Ne réessayez pas avant d’avoir vérifié les réglages Bluetooth.';
+      'Le déjumelage s’est arrêté. Ne réessayez pas. Vérifiez l’état du capteur dans les réglages.';
 
   @override
   String get sessionCleanupFailed =>
@@ -692,7 +754,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get clearSensorMoveFailed =>
-      'Impossible d’effacer l’état du transfert du capteur. Vérifiez les réglages et réessayez.';
+      'Impossible d’effacer l’état du déjumelage. Vérifiez les réglages avant de continuer.';
 
   @override
   String get lockPrivacyFailed =>
@@ -720,11 +782,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get moveAndroidOnly =>
-      'Le transfert d’un capteur est disponible uniquement sur Android.';
+      'OpenGlucose ne peut pas déjumeler de capteur sur cet appareil.';
 
   @override
   String get moveConnectFirst =>
-      'Connectez ce téléphone au capteur avant de le transférer.';
+      'Connectez-vous au capteur avant de le déjumeler.';
 
   @override
   String get moveUnauthenticated =>
@@ -732,7 +794,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get moveNoLocalBond =>
-      'Le jumelage actif du capteur ne correspond pas à ce téléphone.';
+      'Le jumelage actif du capteur ne correspond pas à cet appareil.';
 
   @override
   String get moveBondUnconfirmed =>
@@ -740,7 +802,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get moveUnsupported =>
-      'Ce capteur ne signale aucune procédure sûre de transfert vers un autre téléphone.';
+      'Ce capteur ne permet pas de supprimer le jumelage dans OpenGlucose.';
 
   @override
   String get moveCodeRequired =>
@@ -748,18 +810,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get moveFeatureChanged =>
-      'La fonction de transfert du capteur a changé. Rouvrez les réglages et réessayez.';
+      'Les options de déjumelage du capteur ont changé. Rouvrez les réglages et vérifiez-les.';
 
   @override
   String get moveSaveFailed =>
-      'L’app n’a pas pu enregistrer l’état du transfert en toute sécurité. Ne réessayez pas.';
+      'L’app n’a pas pu enregistrer l’état du déjumelage. Ne réessayez pas.';
 
   @override
-  String get moveUnknownResponse =>
-      'La réponse du capteur est inconnue. Ne réessayez pas. Vérifiez les réglages Bluetooth.';
-
-  @override
-  String get moveRejected => 'Le capteur a refusé la demande de transfert.';
+  String get moveRejected => 'Le capteur a refusé la demande de déjumelage.';
 
   @override
   String get moveDisconnectUnconfirmed =>
@@ -771,15 +829,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get interruptedMoveUnknown =>
-      'La réponse du capteur au transfert est inconnue. Ne vous reconnectez pas, ne supprimez pas le jumelage Android, ne vous déconnectez pas et ne réessayez pas. Contactez l’assistance pour faire vérifier la procédure de récupération.';
+      'La réponse du capteur est inconnue. Ne vous reconnectez pas, n’oubliez pas le capteur dans les réglages Bluetooth, ne vous déconnectez pas et ne réessayez pas. Contactez l’assistance.';
 
   @override
   String get interruptedMoveAccepted =>
-      'Le capteur a accepté le transfert, mais le nettoyage de l’app a été interrompu. Ne réessayez pas. Vérifiez les réglages Bluetooth d’Android et oubliez l’ancien jumelage s’il figure encore dans la liste. Vérifiez ensuite le transfert dans les réglages.';
+      'Le capteur a accepté la demande de déjumelage. Ne réessayez pas. Vérifiez les réglages Bluetooth et terminez le déjumelage dans OpenGlucose.';
 
   @override
   String get interruptedMoveReview =>
-      'Le transfert du capteur doit être vérifié. Ne réessayez pas avant d’avoir vérifié les réglages Bluetooth d’Android.';
+      'Vérifiez l’état du jumelage dans les réglages Bluetooth. Ne réessayez pas.';
 
   @override
   String timeframeMinutesShort(int minutes) {
@@ -970,27 +1028,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get demoTransport => 'Transport de démonstration';
 
   @override
-  String get unknownSensorResponse =>
-      'Réponse du capteur inconnue. Ne vous reconnectez pas et ne supprimez pas le jumelage Android. Contactez l’assistance pour obtenir une procédure de récupération adaptée.';
-
-  @override
-  String get reviewInterruptedSensorMove =>
-      'Vérifier le transfert interrompu du capteur';
+  String get reviewInterruptedSensorMove => 'Terminer le déjumelage';
 
   @override
   String get interruptedSensorMoveReview =>
-      'Avant de continuer, ouvrez les paramètres Bluetooth d’Android. Vérifiez que le capteur ne figure pas parmi les appareils associés. S’il y figure, choisissez d’abord « Oublier ». Cette action efface uniquement l’indicateur de sécurité de l’app. Elle ne contacte pas le capteur et ne modifie aucun jumelage Bluetooth.';
+      'Dans les réglages Bluetooth, attendez que le capteur soit déconnecté. S’il est encore jumelé, oubliez-le dans ces réglages. Continuez uniquement après la suppression du jumelage. OpenGlucose effacera l’avertissement sans contacter le capteur.';
 
   @override
   String get interruptedSelectedSensorMoveReview =>
-      'Ouvrez les paramètres Bluetooth d’Android. Vérifiez que le capteur ne figure pas parmi les appareils associés. S’il y figure, choisissez d’abord « Oublier ». Si vous continuez, l’app effacera son indicateur de sécurité et archivera cette sélection. Elle ne contactera pas le capteur et ne modifiera aucun jumelage Bluetooth.';
+      'Dans les réglages Bluetooth, attendez que le capteur soit déconnecté. S’il est encore jumelé, oubliez-le dans ces réglages. Continuez uniquement après la suppression du jumelage. OpenGlucose archivera cette session et effacera l’avertissement sans contacter le capteur.';
 
   @override
   String get checkedBluetooth => 'J’ai vérifié le Bluetooth';
 
   @override
   String get interruptedSensorMoveCouldNotClear =>
-      'Impossible d’effacer le transfert interrompu du capteur.';
+      'Impossible de terminer le déjumelage dans OpenGlucose.';
 
   @override
   String get sensorNoLongerActive => 'Ce capteur n’est plus actif';
@@ -1189,39 +1242,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String get targetHighMgdl => 'Limite haute (mg/dL)';
 
   @override
-  String get reviewSelectedInterruptedMove =>
-      'Vérifier le transfert interrompu';
+  String get reviewSelectedInterruptedMove => 'Vérifier le déjumelage';
 
   @override
   String get removeAllSensorPhoneBonds =>
-      'Supprimer les jumelages du capteur avec tous les téléphones ?';
+      'Supprimer tous les jumelages du capteur ?';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion =>
-      'Transférer le capteur vers un autre téléphone ?';
+  String get moveSensorToAnotherPhoneQuestion => 'Déjumeler le capteur ?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'Ce capteur permet uniquement de supprimer tous les jumelages avec des téléphones enregistrés par l’émetteur. Il se déconnectera de ce téléphone et de tous les autres. La session du capteur ne sera pas réinitialisée. Gardez le capteur à proximité et ne réessayez pas si une erreur apparaît.';
+      'Ce capteur ne permet pas de supprimer un seul jumelage Bluetooth LE. Il supprimera tous ses jumelages, avec cet appareil et tous les autres, puis se déconnectera. La session du capteur continuera. Gardez le capteur à proximité. En cas d’erreur, ne réessayez pas.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'Cette action supprime le jumelage de ce téléphone sur le capteur et dans Android, puis interrompt la connexion. La session du capteur ne sera pas réinitialisée. Gardez le capteur à proximité et ne réessayez pas si une erreur apparaît.';
+      'Le capteur se déconnectera et le jumelage sera supprimé du capteur et de cet appareil Android. La session du capteur continuera. Gardez le capteur à proximité. En cas d’erreur, ne réessayez pas.';
 
   @override
-  String get moveSensor => 'Transférer le capteur';
+  String get moveSensor => 'Déjumeler le capteur';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
-      'Le capteur est prêt à être jumelé avec un autre téléphone.';
+      'Prêt à jumeler sur le nouvel appareil';
 
   @override
   String get sensorCannotMoveSafely =>
-      'Impossible de transférer le capteur en toute sécurité.';
+      'OpenGlucose ne peut pas déjumeler ce capteur en toute sécurité.';
 
   @override
   String get sensorTransferStopped =>
-      'Transfert du capteur interrompu. Ne relancez pas automatiquement le transfert.';
+      'Le déjumelage s’est arrêté. Ne réessayez pas.';
 
   @override
   String get developer => 'Développement';
@@ -2288,7 +2339,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'Tests effectués avec un seul Mac et un seul capteur. Les autres configurations restent à vérifier. Cette app ne peut ni supprimer un jumelage Bluetooth du système ni transférer un capteur. Sur Android, utilisez « Transférer le capteur » si disponible.';
+      'La synchronisation a été testée avec un seul Mac et un seul capteur. Les autres configurations restent à vérifier. « Déjumeler le capteur » est une fonction expérimentale. OpenGlucose ne peut pas supprimer le jumelage Bluetooth du système sur le Mac.';
 
   @override
   String get messageWarmupTitle => 'Préchauffage en cours';

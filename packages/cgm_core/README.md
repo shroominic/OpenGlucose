@@ -12,6 +12,8 @@ drivers. This package has no Flutter or vendor-protocol dependency.
 - normalized glucose readings, trends, session information, calibrations, and
   diagnostics;
 - sensor discovery metadata and capability negotiation;
+- `CgmFirmwareRouter<T>` for exact manufacturer, model and revision selection
+  from fresh observations, with optional regional and security constraints;
 - immutable session snapshots and structured log entries;
 - `CgmDriver` and `CgmSession` contracts for vendor implementations; and
 - an explicitly separated `CgmUnsafeAdmin` interface for destructive sensor

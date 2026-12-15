@@ -90,6 +90,8 @@ abstract interface class BleTransport {
 abstract interface class BleConnection {
   String get deviceId;
   Stream<BleConnectionState> get connectionStates;
+
+  /// True only if this host can inspect and remove the local Bluetooth bond.
   bool get supportsBondLifecycle;
 
   Future<void> ensureBonded();
@@ -120,4 +122,12 @@ abstract interface class BleConnection {
   Future<void> removeBond();
 
   Future<void> disconnect();
+}
+
+/// Optional support for a sensor-side release on hosts that cannot inspect
+/// or delete a local pairing. A successful write confirms only peer acceptance.
+/// [disconnect] must then wait for link closure or throw. The caller remains
+/// responsible for confirming any required cleanup in system settings.
+abstract interface class BleSensorBondRelease implements BleConnection {
+  bool get supportsSensorBondRelease;
 }
