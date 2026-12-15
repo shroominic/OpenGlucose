@@ -9,9 +9,9 @@ privacy owner before public distribution.
 
 | Class                  | Examples                                                                              | Required handling                                                                                                                    |
 | ---------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Restricted health data | glucose values/times, calibrations, health events, derived metrics, AI inputs/outputs | Local by design; no automatic upload; native backup, logging, export, and deletion controls require the verification described below |
+| Restricted health data | glucose values/times, calibrations, health events, derived metrics, imported source application/device identifiers, AI inputs/outputs | Local by design; no automatic upload; native backup, logging, export, and deletion controls require the verification described below |
 | Sensitive device data  | sensor serial/device ID, BLE advertisements, diagnostics, firmware                    | Minimize, keep on device, redact from filenames/logs/lock screen                                                                     |
-| Secret                 | API keys, signing keys, store credentials                                             | Platform secret store or ephemeral release environment; never repository/preferences/logs                                            |
+| Secret                 | API keys, signing keys, store credentials                                             | Platform secret store, session memory for Mac API keys, or ephemeral release environment. Keep secrets out of code, preferences and logs. |
 | Operational            | app version, non-sensitive error class, check result                                  | May be retained only when documented and stripped of health/device identifiers                                                       |
 
 Native persistence is implemented to keep sensor identity and glucose history
@@ -22,6 +22,37 @@ file is durable. Schema-three history blobs use deterministic SHA-256 filenames
 instead of reversible base64 storage keys. Startup atomically renames
 schema-two blobs, resumes mixed pre/post-rename states, and preserves both
 copies while failing closed if an unexpected conflict prevents safe migration.
+The same check applies to sensor data in preferences, embedded histories and
+the restricted directory. Legacy archive entries that share the active slot
+receive separate copies in that directory before the index changes. Startup
+validates archived readings locally. Recovery messages omit paths, readings
+and identifiers. The Trends display window does not limit data retention.
+
+Version 0.2.0 can retain the observed model, protocol family, variant,
+market, revision and security generation with the session start, warm-up,
+expected wear duration and sampling interval. The restricted selection and
+archive store these descriptions for display and history recovery. A saved
+description cannot authorize a live profile. The app never derives the
+sensor market from the phone language. The compound key for a new driver
+is sensitive even when encoded. The on-disk filename remains a digest.
+Activation permission and the resume buffer stay out of the saved selection.
+
+In 0.2.0, the foreground sensor search receives unfiltered Bluetooth
+advertisements for up to six seconds. It ignores unrelated devices. The app
+keeps beta candidate routing IDs in memory and displays only the possible
+family and a signal icon. Consent applies to one check. The check inspects
+service and characteristic properties, then requests disconnection. It never
+reads characteristic values or copies candidate data to the archive, health
+stores, menu bar, notifications, exports, AI summaries or a server.
+
+The live sensor search shows only the last four characters of a recognized
+serial. Select the matching result directly. There is no serial entry or
+camera access. Normal storage of the selected sensor identity still applies. The offline
+compatibility guide does not send searches anywhere. **Connection diagnostics**
+previews the app version, platform, setup phase and status. Only **Copy
+summary** puts these fields on the system clipboard, which other apps may
+be able to read. The summary excludes raw errors, logs, identifiers and readings.
+
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
 `UserDefaults`. The upgrade purges an old raw Live Activity payload before
@@ -49,6 +80,13 @@ relies on the application sandbox and operating-system at-rest protections;
 their device-state behavior and threat-model sufficiency remain verification
 work. Backup exclusion is not encryption.
 
+The local health SQLite store can retain platform-owned import identities,
+source application/package, source name/device, recording method, revision, and
+deletion tombstones for deterministic reconciliation. These are restricted
+health metadata. They are not included in the current archive export, default
+timeline, analytics or production logs. The foreground chart readers do
+not supply these identifiers to the repository.
+
 Display-only preferences may remain in platform preferences. In an actual web
 build, `PreferencesHealthStateStore` delegates to `shared_preferences`, whose
 web implementation uses origin-scoped browser `localStorage`; browser clearing,
@@ -73,9 +111,38 @@ outstanding.
 
 The macOS app shows the current sensor value and its unit in the unlocked
 desktop menu bar, including while the main window is closed. The native status
-item receives display text and an expiry time in memory. It clears the value
-on expiry or session loss, and hides it while the Mac is locked or the user
-session is inactive. Screen sharing can expose this part of the desktop.
+item receives display text, reading and expiry times, optional direction
+and change, and up to 61 normalized chart positions from the last hour.
+These are sensitive even without raw glucose values. AppKit uses them
+only in memory. The change has its own expiry. The reading and trace
+clear on expiry or session loss and hide when the Mac is locked or the
+user session is inactive. Screen sharing can expose the panel.
+
+## Manual journal
+
+The native app stores manual event types, times, durations, notes, moods
+and optional meal names, nutrition and favorites in
+`OpenGlucose/HealthDatabase/openhealth_journal.db`
+under Application Support. Each entry has a random ID. The chart and Log use
+these records locally across sensor changes. The journal is separate from the
+optional AI database. Entries do not go to AI providers, Apple Health,
+Health Connect, sensor exports, notifications or platform preferences.
+Copying a meal fills a draft with the name and nutrition. Saving creates
+a separate event with its own time and ID. Search and copy use only
+manual journal entries.
+
+The journal uses the existing SQLite repository. Before opening it on iOS,
+the native storage gate must confirm protection and backup exclusion. If open
+or read fails, Log offers a retry. There is no fallback to unprotected storage.
+The Android backup policy still applies. Physical backup and restore checks
+for this new file and sidecars remain open, including macOS backup behavior.
+The app supplies no additional database encryption. Sample and demo events,
+including web events, stay in memory and disappear when that session ends.
+
+Entries remain until individually deleted in Log or the app data is removed.
+Sensor disconnect, cache clearing, event visibility and design reset leave
+them in place. Confirmed deletion removes a row, with no promise of secure
+erasure from filesystem copies. There is no automatic journal retention limit.
 
 ## Retention and deletion
 
@@ -84,38 +151,119 @@ can recover. The exact product retention period is **planned, not yet approved**
 Until a complete delete-all path and retention setting exist, this is a release
 risk rather than an implicit indefinite-retention policy.
 
-“Clear cache” is not a verified account/data erasure control. A complete erase
-must stop active writes, clear every sensor history, selected sensor, native
-background target and payload, live activity/notification, journal/database,
-AI insight, API key, temporary export, and derived cache, then verify absence
-after relaunch. See `docs/runbooks/data-recovery.md`.
+**Clear cache** removes the selected sensor's saved history. It leaves the
+journal, health integration switches and export progress in place. A complete
+erase must stop active writes, clear every sensor history, selected sensor,
+native background target and payload, live activity/notification, journal,
+AI insight, API key, temporary export, integration preference, export
+progress and derived cache, then verify absence after relaunch. Copies
+already written to Apple Health must be managed separately in Health.
+See the [recovery runbook](../runbooks/data-recovery.md).
 
 The current app does not provide a verified delete-all flow. Disconnecting or
 clearing one selected sensor is not equivalent to complete erasure.
 
+## Health records on the chart
+
+The iPhone app reads from Apple Health through HealthKit. The Android app
+reads from Health Connect. These optional records appear on **Now** and in
+**View records**. All [19 chart categories](../../openhealth/README.md#show-health-records-on-the-chart)
+start off. Each has a separate switch. The app requests access when you
+enable a category. Refreshing never opens a permission prompt.
+
+If the system does not answer a permission request within 90 seconds,
+the app leaves that category off. A late reply cannot enable it. Check
+system permissions and retry the switch. Opening the sample dashboard
+also cancels a pending opt-in.
+
+### What the phone permits
+
+- On iPhone, **Food & calories** requests six quantities together. You can
+  choose which to share. Other switches request one type each. HealthKit
+  can return an empty result for missing records or denied access. The app
+  cannot infer read permission from completion of the system prompt.
+- Android uses 17 Health Connect read permissions. **Food & calories** and
+  **Caffeine** share Nutrition. **Workouts** and **Exercise minutes** share
+  Exercise. The system can grant access to a whole record type. OpenGlucose
+  uses only the fields for enabled switches. It checks permission again
+  before each read. It does not request write, route, extended history or
+  background Health Connect access.
+
+### What the chart receives
+
+The native readers pass category and times to Flutter, plus a metric and
+value for quantities. Food records may include a name. The readers remove
+or replace control and formatting characters, trim the name and limit it
+to 80 UTF-16 code units. Names may still reveal personal information.
+Record IDs, device identifiers, source app names, routes and free-text
+notes do not cross the chart channel. The chart identifies the provider.
+Neither reader requests glucose from the provider.
+
+| Data | Treatment in the chart |
+| --- | --- |
+| Sleep, workouts, mindfulness | Adjacent or overlapping asleep stages form one period. Matching start and end times for workouts or mindfulness sessions appear once per category. |
+| Food, water, caffeine | Available calories, carbohydrates, protein, fat, sugar and fiber appear with food. Water and caffeine have separate controls. |
+| Active and resting calories, steps, distance, exercise minutes, flights climbed | Hourly totals |
+| Heart rate, breathing rate | Hourly averages |
+| Resting heart rate, heart rate variability, blood oxygen, weight, body fat | Individual measurements |
+
+Quantities with the same category, times and optional food name appear
+together. The app preserves repeated values in the group. It does not add
+them together. Manual entries stay separate. See
+[provider differences](../compatibility.md#health-records-on-the-chart)
+for sleep stages, estimates and units.
+
+### Refresh, retention and removal
+
+OpenGlucose checks the last 24 hours when you enable a category, open or
+resume the app, tap **Refresh chart** or pull to refresh the dashboard.
+It also checks every five minutes while active. Each refresh replaces one
+category in memory. Empty results, errors, a 30-second read timeout or
+more than 4,096 returned rows clear that category. Edits and deletions at
+the source appear on the next successful refresh.
+
+Only the switch choices persist in app preferences. The chart does not
+write these records to the journal, Trends, AI requests, exports,
+notifications or Live Activities. OpenGlucose makes no network requests
+to read or display them. On Android, **Open Health Connect** may open the
+provider's Play Store listing for installation or an update. The link
+contains no health records. Each provider manages its own storage and
+sharing.
+
+The app clears these records when it leaves the foreground or opens the
+sample dashboard. Sample and demo sessions do not request personal
+records. Turning off a category stops new requests, removes its records
+and discards late responses. **Show events on chart** in Design changes
+visibility only. Manage system permissions and original records in Health
+or Health Connect. If the app cannot save a switch change, revoke system
+access before reopening OpenGlucose.
+
 ## Sharing and export
 
-Apple Health export on iOS is write-only. The app verifies write access
-after the permission sheet closes. Only an explicit opt-in and **Sync now**
-send confirmed sensor glucose in mg/dL and its timestamp. The app skips
-simulated, provisional, raw, calibration, invalid and future-dated samples.
-Display adjustments do not change export values. Apple Health controls the
-retention, backup and deletion of written samples.
+Apple Health glucose export has a separate opt-in and write permission. The
+app checks write access again after the permission sheet closes. Only
+**Sync now** sends eligible glucose values and timestamps. The app uses the
+original sensor values in mg/dL and skips simulated, provisional, raw,
+calibration, invalid and future-dated readings. Apple Health's privacy,
+retention, backup and deletion behavior applies once a sample is written.
 
-The backup-excluded restricted store holds the last sync time and the last
-fully written timestamp. When the app skips provisional readings and sends
-newer ones, it retains up to 32,768 of the most recent skipped timestamps.
-The retry list contains no glucose values or sensor identifiers. A later
-manual sync can send a confirmation at a saved time if the reading remains
-visible in history. Completed timestamps leave the list. Older readings that
-were absent, dropped from the list or corrected after export can be missed.
+On iPhone the backup-excluded restricted store holds the last-sync time and
+the latest timestamp for which all eligible samples were written. If the app
+skips provisional readings and exports newer ones, it also remembers up to
+32,768 of the most recent skipped timestamps. Export progress contains no
+glucose values or sensor identifiers. On a later **Sync now**, a confirmed
+reading still visible in history at a saved time can be exported. Completed
+timestamps leave the retry list. Unseen older readings, dropped timestamps
+and corrections to samples already exported can be missed.
 
-Turning off export or receiving a write denial clears the list after a
-successful save. After an interrupted cleanup, the app clears old retries
-before it can save a new opt-in. It keeps the last sync time and export
-position to limit duplicates. An interruption between a HealthKit write
-and the local progress update can cause duplicate samples on retry. The app
-discloses this risk. Manage access and previously sent samples in Health.
+Turning off export or receiving a write denial clears the retry list after a
+successful save. The app keeps the last-sync time and export position to
+limit duplicate writes. If saving the off switch succeeds but cleanup is
+interrupted, the app must remove the old retry list before it can save a
+new opt-in. Manage system access and previously exported samples in Health. An
+interrupted sync can still write duplicates on retry because the HealthKit
+write and the local progress update are separate operations. The UI
+discloses this risk.
 
 Archived sensor details provide an explicit single-file export through the
 platform share sheet. A confirmation preview displays the sensor-session date
@@ -162,12 +310,41 @@ review. Follow
 
 ## AI
 
-AI is off by default and requires a user-supplied key. The current Generate
-action sends a 24-hour aggregate to the HTTPS provider URL shown in settings:
-reading count, average, range, standard deviation, time in/below/above range,
-estimated A1c, meal/exercise/note counts, and total logged carbohydrates. It
-does not send raw readings or note text. The UI discloses those categories and
-that provider retention terms apply. Redirects, credentials in URLs, query
-parameters, and non-HTTPS endpoints are rejected. Before public distribution,
-the prompt/model/policy still requires representative medical/dosing
-adversarial evaluation and an accountable privacy/safety owner.
+Cloud AI is off by default. iPhone and Android use platform secure storage
+for the API key. The ad-hoc Mac app has no Keychain access group. It warns
+before accepting a session key and keeps it in memory only. The provider
+URL, model and authentication scheme can persist in preferences. On Mac,
+**Remove key**, turning off cloud AI or quitting the app clears the
+session key. Closing the window leaves the app running. Cloud AI starts
+off on the next launch.
+
+On iPhone and Android the app stores a key with its resolved destination
+and authentication scheme in secure storage. A key saved by an older
+version must be entered again. The app does not infer its destination
+from display preferences. **Remove key** also clears the old credential.
+
+Saving provider settings makes no request. On every supported platform,
+**Test with aggregates** requires confirmation of the destination, model
+and reference limits before each send. The app checks
+for sufficient glucose coverage and sends the key in an authentication
+header to the selected HTTPS provider. It rejects redirects, credentials
+in URLs, query parameters and fragments.
+
+The prompt covers 24 hours. It contains the reading count, unit, mean,
+minimum, maximum, standard deviation and percentages below, within and
+above the selected dashboard range. The provider receives both reference
+limits in mg/dL. New profiles use 70–120 mg/dL. Event counts for meals,
+exercise and notes and any carbohydrate total come from the separate AI
+database. The request excludes individual
+readings, note text, Log entries and records from Apple Health or Health
+Connect.
+
+The provider can choose two or three statistics from a fixed set. The app
+rejects other output, including prose and provider-supplied values. It saves
+the locally computed summary, limits, model and time window in the separate
+AI database. See the [summary contract](../architecture/ai-summary-evidence.md).
+Removing a key does not delete prior insights, revoke the provider
+credential or withdraw
+data already sent. Provider retention terms apply. Before public distribution,
+the prompt, model and policy still require representative medical and dosing
+adversarial evaluation and an accountable privacy and safety owner.

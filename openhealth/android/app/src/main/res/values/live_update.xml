@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_channel_name">Live glucose</string>
+    <string name="live_channel_description">Live glucose updates while the CGM session is active.</string>
+    <string name="live_open_app">Open the app to view your glucose</string>
+    <string name="live_sensor_warming_up">Sensor warming up</string>
+    <string name="live_minutes">%1$d min</string>
+    <string name="live_stale">Stale</string>
+    <string name="live_updated">Updated %1$s</string>
+    <string name="live_error">Error</string>
+    <string name="live_connecting">Connecting</string>
+    <string name="live_waiting_for_glucose">Waiting for glucose update</string>
+    <string name="live_waiting_for_sensor">Waiting for sensor</string>
+</resources>

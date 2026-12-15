@@ -1,11 +1,23 @@
-## Unreleased
+## 1.1.0
 
+- Validate provider selections against local summary statistics. Reject
+  arbitrary provider text to prevent invented measurements and unsafe
+  instructions. Custom providers must return a JSON selection such as
+  `["average","range"]`. Keep existing insight JSON and method signatures.
+  Add `generateVerifiedSummary` for local values and optional range limits.
+- Add optional sensor variant, expected wear duration and sample interval to
+  `CgmSessionInfo`. Add exact, unambiguous profile matching for observations
+  from a driver. Restored variant metadata cannot select a live profile.
+- Allow a snapshot copy to explicitly clear an unverified latest reading.
 - Add validated health events and samples, repository contracts and in-memory
   implementation, timeline composition, explainable glucose analytics, weekly
   recap aggregation, and privacy-minimized AI provider/insight APIs.
-
-These additive public APIs require a minor version bump before any independent
-package publication.
+- Add optional typed import provenance and platform-scoped source identity for
+  activity, sleep, and heart-rate samples. Repository implementations now
+  replace provenance-bearing source records deterministically and retain typed
+  source-deletion tombstones; manual and legacy samples remain append-only.
+- Add pure-Dart, evidence-linked meal-response analytics with deterministic
+  coverage, gap, duplicate, provisional, and mixed-source qualification.
 
 ## 1.0.0
 

@@ -106,6 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('预热中'), findsOneWidget);
-    expect(find.text('传感器正在稳定。大约一小时后开始显示读数，无需操作。'), findsOneWidget);
+    expect(find.text('传感器预热完成后将显示读数。'), findsOneWidget);
+    expect(find.textContaining('一小时'), findsNothing);
   });
 }

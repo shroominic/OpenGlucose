@@ -8,6 +8,34 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('shared and standalone discovery preserve AiDEX identity', () async {
+    final transport = _FakeBleTransport();
+    final result = await transport.scan().first;
+    const discovery = AidexDiscovery();
+    final mapped = discovery.mapScanResult(result)!;
+    final standalone = await AidexSensorDriver(transport).scan().first;
+    expect(mapped.toJson(), standalone.toJson());
+    expect(mapped.driverId, 'aidex');
+    expect(mapped.storageKey, 'serial:${mapped.metadata['serial']}');
+    expect(mapped.capabilities, same(AidexSensorDriver.capabilities));
+    expect(AidexDiscovery.scanServiceUuids, [AidexUuids.cgmService]);
+  });
+
+  test('a shared CGM service alone does not identify AiDEX', () {
+    const discovery = AidexDiscovery();
+    expect(
+      discovery.mapScanResult(
+        const BleScanResult(
+          deviceId: 'other',
+          deviceName: 'Other sensor',
+          rssi: -45,
+          serviceUuids: [AidexUuids.cgmService],
+        ),
+      ),
+      isNull,
+    );
+  });
+
   test('session initializes, pairs, and syncs vendor history', () async {
     final transport = _FakeBleTransport();
     final driver = AidexSensorDriver(
@@ -55,6 +83,18 @@ void main() {
     );
 
     expect(ready.sessionInfo.serial, '2222293Q2E');
+    expect(ready.sessionInfo.warmupMinutes, 60);
+    expect(ready.sessionInfo.expectedLifetimeMinutes, 15 * 24 * 60);
+    expect(ready.sessionInfo.sampleIntervalMinutes, 1);
+    final variant = ready.sessionInfo.sensorVariant!;
+    expect(variant.source, CgmSensorVariantSource.deviceInformation);
+    expect(variant.protocolFamily, 'aidex');
+    expect(variant.model, 'GX-01S');
+    expect(variant.softwareRevision, '1.8.1');
+    expect(variant.softwareRevision, ready.sessionInfo.firmware);
+    expect(variant.firmwareRevision, isNull);
+    expect(variant.hardwareRevision, isNull);
+    expect(variant.region, isNull);
     expect(ready.history.map((reading) => reading.valueMgdl).toList(), <double>[
       85,
       86,

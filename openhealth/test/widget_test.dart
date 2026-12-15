@@ -45,6 +45,16 @@ void main() {
     final copyButton = find.byKey(
       const ValueKey<String>('copyBleSupportCodeButton'),
     );
+    final diagnostics = find.text('Connection diagnostics');
+    await tester.ensureVisible(diagnostics);
+    await tester.pumpAndSettle();
+    await tester.tap(diagnostics);
+    await tester.pumpAndSettle();
+    expect(find.text('Live update setup'), findsOneWidget);
+    expect(find.text('Pairing incomplete'), findsOneWidget);
+    expect(find.textContaining('fake.subscribe'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
     if (kOgPrivateSupport) {
       expect(copyButton, findsOneWidget);
       String? copiedText;
@@ -60,6 +70,8 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
+      await tester.ensureVisible(copyButton);
+      await tester.pumpAndSettle();
       await tester.tap(copyButton);
       await tester.pumpAndSettle();
       expect(find.text('Support code copied'), findsOneWidget);
@@ -110,7 +122,7 @@ void main() {
     expect(controller.mockScenario, MockScenario.activeNormal);
 
     // Open settings -> Advanced route.
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('settingsOverview')),
@@ -133,13 +145,27 @@ void main() {
       findsOneWidget,
     );
 
+    // A comma keyboard must not change the scale's magnitude.
+    final scale = find.byKey(
+      const ValueKey<String>('advancedCalibrationScale'),
+    );
+    await tester.ensureVisible(scale);
+    await tester.enterText(scale, '1,01');
+    final save = find.text('Save engineering settings');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(controller.displayPreferences.calibrationScale, 1.01);
+
     // Return to Settings, then prove it reacts to a sensor change that occurs
     // inside a nested destination without requiring the route to be reopened.
-    Navigator.of(tester.element(picker)).pop();
+    Navigator.of(tester.element(save)).pop();
     await tester.pumpAndSettle();
     await tester.drag(find.byType(CustomScrollView), const Offset(0, 900));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Glucose & display'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Glucose & display'));
     await tester.pumpAndSettle();
     expect(find.text('Calibration scale'), findsNothing);
@@ -193,6 +219,14 @@ void main() {
     await tester.pump();
 
     expect(find.text('OpenGlucose'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 288'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+    expect(controller.snapshot, isNull);
+    expect(controller.scanning, isFalse);
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Find my sensor'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -202,21 +236,29 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Connected'), findsOneWidget);
-    expect(find.text('OpenGlucose'), findsOneWidget);
+    expect(find.byKey(const ValueKey('glanceReading')), findsOneWidget);
+    expect(find.text('In range'), findsOneWidget);
     expect(find.text('AiDEX Demo 07A12'), findsNothing);
-    expect(find.text('History'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('dashboardHistorySection')),
+      findsOneWidget,
+    );
     expect(find.text('DEMO DATA — NOT REAL GLUCOSE'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    // Sensor identity stays inside the dedicated detail screen.
+    expect(find.text('AiDEX Demo 07A12'), findsNothing);
+    await tester.tap(find.text('Current sensor'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('AiDEX Demo 07A12'));
     expect(find.text('AiDEX Demo 07A12'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
   });
 
-  testWidgets('warmup hides every history-derived dashboard section', (
+  testWidgets('warmup allows empty Trends but hides current sensor data', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(800, 2400));
@@ -245,6 +287,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('Warming up'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('glance-trends')));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 288'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trendDailyProfile')), findsNothing);
+    expect(find.byKey(const ValueKey('trendRangeValue')), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('dashboardHistorySection')),
       findsNothing,
@@ -258,6 +305,9 @@ void main() {
       findsNothing,
     );
 
+    await tester.tap(find.byKey(const ValueKey('glance-now')));
+    await tester.pumpAndSettle();
+    expect(find.text('Warming up'), findsWidgets);
     controller.applyMockScenario(MockScenario.activeNormal);
     await tester.pump();
 
@@ -265,6 +315,10 @@ void main() {
       find.byKey(const ValueKey<String>('dashboardHistorySection')),
       findsOneWidget,
     );
+    await tester.tap(find.text('Trends'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('dashboardPatternsSection')),
       findsOneWidget,
@@ -385,7 +439,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Current sensor'));
     await tester.tap(find.text('Current sensor'));
@@ -469,7 +523,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Current sensor'));
       await tester.tap(find.text('Current sensor'));
@@ -538,12 +592,12 @@ void main() {
       await tester.pumpAndSettle();
 
       final connectFinder = find.byKey(
-        ValueKey<String>('connectButton-${driver.sensor.deviceId}'),
+        const ValueKey('connectButton'),
       );
       expect(tester.widget<FilledButton>(connectFinder).onPressed, isNull);
       await tester.tap(
         find.byKey(
-          ValueKey<String>('resolveInterruptedMove-${driver.sensor.deviceId}'),
+          const ValueKey('resolveInterruptedMove'),
         ),
       );
       await tester.pumpAndSettle();
@@ -597,7 +651,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Current sensor'));
     await tester.tap(find.text('Current sensor'));
@@ -637,7 +691,7 @@ class _TransferWidgetDriver implements CgmDriver {
        );
 
   static const sensorDefinition = DiscoveredSensor(
-    driverId: 'transfer-widget-test',
+    driverId: 'aidex',
     deviceId: 'transfer-widget-device',
     displayName: 'AiDEX Transfer Test',
     storageKey: 'aidex:transfer-widget-test',

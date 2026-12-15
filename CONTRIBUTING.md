@@ -85,6 +85,9 @@ the pull request's R0-R3 risk class.
 
 ## Architecture rules
 
+For a new sensor, follow the [driver guide](docs/architecture/sensor-drivers.md).
+It covers registration, variant evidence, wear sessions and the test matrix.
+
 Follow the [architecture overview](docs/architecture/README.md) and accepted
 [ADRs](docs/architecture/adr/README.md):
 

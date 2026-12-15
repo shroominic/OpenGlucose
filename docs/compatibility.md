@@ -45,6 +45,18 @@ does not offer sensor transfer there. See the
 Changes to a platform floor require a user-impact assessment, updated manifests
 and docs, affected platform builds, and an entry in the root changelog.
 
+## App language compatibility
+
+From 0.2.0, System uses the first supported language in device order.
+Spanish, German and French join English and Simplified Chinese. Regional
+variants use the base language. All Chinese variants use Simplified Chinese.
+The final fallback is English. Previously saved language choices still work.
+
+The same local preference key accepts three more values, `es`, `de` and
+`fr`. Older builds interpret these as System. To use the previous behavior,
+select English or Simplified Chinese in Settings. No sensor record, export
+format or unit changes. See [ADR 0008](architecture/adr/0008-additional-app-languages.md).
+
 ## Package contracts
 
 The public API of a package is the surface exported from its top-level library:
@@ -52,6 +64,8 @@ The public API of a package is the surface exported from its top-level library:
 - `package:cgm_core/cgm_core.dart`
 - `package:cgm_ble/cgm_ble.dart`
 - `package:cgm_aidex/cgm_aidex.dart`
+- `package:cgm_cbio/cgm_cbio.dart` (unpublished, offline only)
+- `package:cgm_discovery/cgm_discovery.dart` (unpublished, classification only)
 - `package:cgm_ble_flutter/cgm_ble_flutter.dart`
 
 Declarations below `lib/src/`, unexported helpers, test fixtures, and diagnostic
@@ -106,6 +120,141 @@ last-verified release/date. A shared name, service UUID, or demo-driver result
 alone is not compatibility evidence. Protocol changes should remain tolerant
 of unknown data while failing safely on malformed or unauthenticated input.
 
+### Cloud summaries in 0.2.0
+
+The `cgm_core` 1.1.0 summary service requires a JSON array of two or three
+supported metric names from the provider. Existing method signatures and
+stored insights remain readable. Arbitrary prose could contain fabricated
+measurements or unsafe instructions, so the service rejects it immediately.
+See the [compatibility and safety note](architecture/ai-summary-evidence.md#compatibility-and-safety)
+for the migration example and review owner. The app uses the selected
+dashboard range. Library callers that omit bounds retain 70–180 mg/dL.
+
+Mobile keys from older versions have no trusted destination. Re-enter the
+key to bind it to the selected endpoint and authentication scheme. Losing
+or modifying provider preferences cannot redirect a stored credential.
+The Mac preview continues to use only a temporary key.
+
+### Dashboard data in 0.2.0
+
+The dashboard adds two independent, optional stores. The versioned
+`openHealth.design.v1` preference holds presentation choices only. Missing
+or invalid fields use their defaults. The journal creates a separate SQLite
+file using the existing health repository schema and event codec. Sleep is
+a custom event tagged `journal.sleep` with a UTC `journal.end:` timestamp.
+Exercise uses the existing duration payload. The start is a UTC instant.
+Older builds ignore both stores. Neither store contains migrated sensor
+readings. Preserve the app container when reverting and roll forward to
+regain access to journal entries.
+
+### Local health repository
+
+The local health SQLite repository schema two adds nullable source-platform and
+external-record identity columns plus a local tombstone table. Schema-one rows
+remain byte-for-byte JSON-compatible and are not retroactively assigned an
+identity. The forward migration is additive and transaction-backed. A
+schema-one binary can read the stored sample JSON after the upgrade, but cannot
+preserve the identity columns when it writes new imports; do not continue
+imports after a downgrade. Roll forward to a schema-two build before importing
+again. A schema-one binary can lower SQLite's `user_version` while leaving the
+additive schema-two columns in place. Schema two probes the table shape before
+each additive migration, so a later schema-two launch restores the version
+marker without duplicate-column failure. That recovery preserves existing rows;
+it does not make schema-one writes source-aware.
+
+The schema-two binary rejects an attempt to open a higher, unknown SQLite
+schema version. It leaves that higher version marker unchanged rather than
+silently relabelling an unrecognized schema as version two.
+
+Existing `HealthRepository` implementations remain valid. Stores that
+support deletion reconciliation implement `SourceAwareHealthRepository`.
+The chart readers do not use this storage capability.
+
+### Health records on the chart
+
+The deployment floors remain iOS 14 and Android API 26. Health records on
+the chart require an iPhone with HealthKit or a supported Android device
+with Health Connect. Health Connect requires Android 9 (API 28) or later.
+On Android 9 through 13, install or update the Health Connect app where
+available. Android 14 and later include it in the system. The app checks
+provider availability at runtime. Mindfulness also requires the provider's
+mindfulness session feature. These integrations are unavailable on macOS
+and web. They do not add direct connections to watches or sensors.
+
+The 19 category switches use `openHealth.appleHealthChart.v1.<kind>` or
+`openHealth.healthConnectChart.v1.<kind>` boolean preferences, depending on
+the provider. Missing choices default to off. Earlier releases ignore
+these keys. Records, provider IDs and read positions stay out of app
+storage. The switches are independent of iPhone glucose export. Android
+access is read-only.
+
+| Category | Apple Health | Health Connect |
+| --- | --- | --- |
+| Sleep | Asleep stages on iOS 16 and later, asleep category on earlier versions. Awake and in-bed samples are excluded. | Asleep stages when present. A session with no stages uses the full recorded duration, which may include awake time. |
+| Food & calories | Six independently authorized quantities. Food name comes from available food type metadata. | Available fields and optional name from Nutrition. Caffeine uses the same permission with a separate switch. |
+| Distance | Walking and running distance | Recorded distance across activities |
+| Exercise minutes | Apple Exercise Time | Exercise duration. Workouts use the same permission with a separate switch. |
+| Resting calories | Basal energy burned | Health Connect may estimate energy from basal metabolic rate. The chart starts at the first available rate measurement in the window. |
+| Heart rate variability | SDNN in milliseconds | RMSSD in milliseconds |
+
+SDNN measures the spread of beat intervals. RMSSD measures the variation
+between successive intervals. These values are not interchangeable.
+The chart uses kcal for energy, grams for nutrients, mL for water, mg for
+caffeine, km for distance, kg for weight and percentages for blood oxygen
+and body fat. It shows exercise duration in minutes, heart rate in beats
+per minute and breathing rate in breaths per minute.
+
+The rolling window covers 24 elapsed hours. Completed records can retain
+a start before the window. Duration bars are clipped to the displayed
+range. Hourly totals and averages follow local clock hours, so the edge
+hours can be partial. HealthKit includes only samples fully inside the
+query window in hourly statistics. The providers can aggregate overlapping
+sources differently. A badge for an hourly value has no duration bar or
+guide to a single reading. See
+[privacy and data handling](privacy/data-handling.md#health-records-on-the-chart).
+
+### Apple Health glucose export progress from 0.1.8
+
+The iPhone app reads the existing millisecond export position on upgrade.
+After an export completes a group of readings at the same timestamp, it saves
+`openHealth.healthExport.progress.v1` as a separate backup-excluded file in
+`HistoryBlobs`. Its name uses the same SHA-256 scheme as history files.
+The JSON contains the last completed position (`watermarkUs`) and up to
+32,768 earlier provisional timestamps (`deferredUs`), all in microseconds
+since the Unix epoch. The app keeps the newest timestamps when the list
+fills. It retries a confirmed reading at a saved instant on manual sync if
+the reading is still visible. Successfully disabling export clears this
+list and retains the position. If cleanup stops after the off switch is
+saved, the app finishes cleanup before saving a new opt-in.
+
+The app updates `openHealth.healthExport.watermarkMs` after saving the
+precise position and retry list together. The schema-three metadata format
+and sensor histories are unchanged. Version 0.1.7 ignores the separate file
+and uses the millisecond position. It cannot retry deferred readings or
+apply the new filters. Avoid syncing in an older app. A downgrade can
+repeat writes if the position lost precision or the second save failed.
+On return to 0.2.0, the app uses the later of the two positions. Unreadable
+export progress disables export and preserves the file for recovery.
+
+### Restricted sensor history
+
+An in-place update from 0.1.7 or 0.1.8 keeps the app identity, restricted directory,
+schema-three keys, selection and session-specific history files. Opening a
+valid archive requires no rewrite. The app checks each indexed history for
+readable records and at least the saved count before completing startup.
+The 14-day Trends window controls display only. Older sessions remain in
+**Settings → Sensor archive**.
+
+Before upgrading a legacy archive entry that points to a mutable sensor
+slot, the app checks all references, copies the original bytes to a
+session-specific file and verifies the copy. It switches the index only
+after all copies succeed. A retry reuses matching copies. Conflicting
+copies, malformed records or missing indexed readings stop recovery
+without replacing them with an empty archive. A newly scanned sensor
+also protects a nonempty history left without a selection by older apps
+before reusing that slot. An activation request on reconnect archives
+the saved session before removing the selection.
+
 Restricted health-state schema three changes history-blob filenames from a
 reversible base64 storage key to `history-<sha256>.blob`. Schema-zero/one
 embedded histories and schema-two filenames migrate automatically. The rename
@@ -120,25 +269,36 @@ disk. Roll forward to a schema-three build and preserve the original app
 container read-only for recovery; do not manually rename or edit live health
 state. See [the recovery runbook](runbooks/data-recovery.md).
 
-### Apple Health export progress in 0.1.8
+### Driver and wear-session identity in 0.2.0
 
-On upgrade the iPhone app reads the existing millisecond export position.
-After writing a complete group of samples with the same timestamp, it saves
-the precise position and skipped provisional timestamps together in a
-backup-excluded blob. The logical key is `openHealth.healthExport.progress.v1`.
-Its filename follows the SHA-256 rule for history files. The JSON fields
-`watermarkUs` and `deferredUs` use microseconds since the Unix epoch. The
-list retains the newest 32,768 unresolved timestamps. A later **Sync now**
-can send visible confirmations at those times. Disabling export clears the
-list while retaining the position.
+The native foreground scan now includes [beta candidates](supported-sensors.md).
+An unfiltered scan uses the local name in the current advertisement. A cached
+platform name alone cannot identify a sensor. Existing service-filtered
+transport callers keep the previous name fallback. Beta checks do not create
+wear sessions, login counters or durable consent. Removing them requires no
+data migration.
 
-The app saves the legacy `openHealth.healthExport.watermarkMs` after the
-precise position. The schema-three metadata format and sensor histories
-stay unchanged. Version 0.1.7 ignores the new blob and uses the older
-position. Avoid sync after a downgrade. Older builds lack the new filters
-and retry handling, and can repeat writes after a loss of precision or an
-interrupted save. On return to 0.1.8 the app uses the later position.
-Unreadable progress disables export and preserves the file for recovery.
+The public 1.1.0 additions to `cgm_core` and `cgm_aidex` preserve existing
+constructors, standalone scans and the AiDEX storage key. The optional
+`sessionInfo` field in the existing selection and archive contains timing
+and descriptive variant data. Older rows stay readable. AiDEX falls back
+to 15 days of wear and a 60-minute warm-up. An unknown wear duration for
+another driver does not trigger expiry. The AiDEX software revision still
+populates the older `firmware` display field for compatibility.
+
+New drivers use `openHealth.history.v2.<identity>` and
+`openHealth.bondTransfer.v2.<identity>`. Identity is unpadded base64url
+of the UTF-8 JSON array `[driverId, storageKey]`. A reusable transmitter
+needs a distinct storage key per wear session. Only legacy drivers can
+migrate a bare mutable history reference. A development archive under
+`openHealth.history.normalized.v1.` must match the exact CBio driver,
+storage key and archive ID. This does not enable that driver or import
+raw protocol data.
+
+Removing a registration disables reconnection. Keep the original store
+and use a forward update for access to unsupported selections. An older
+build may ignore new metadata and cannot operate another brand. See the
+[driver guide](architecture/sensor-drivers.md) for release evidence.
 
 ## Application releases
 

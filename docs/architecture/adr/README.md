@@ -10,6 +10,10 @@ enforcement detail is already implemented.
 | [0002](0002-local-first-health-data.md) | Accepted | Keep health data local by default and make movement explicit                            |
 | [0003](0003-platform-release-model.md)  | Accepted | Build source-bound mobile artifacts and release only through fail-closed platform lanes |
 | [0004](0004-app-localization.md)        | Accepted | Use a user-controlled English/Simplified Chinese language policy across app and live UI |
+| [0005](0005-health-chart.md)            | Proposed | Keep Apple Health and Health Connect records in memory for the foreground chart         |
+| [0006](0006-sensor-registry.md)         | Proposed | Share BLE discovery and isolate sensor profiles, commands and stored sessions by driver |
+| [0007](0007-source-aware-import-identity.md) | Proposed | Reconcile source records and deletions locally while preserving older entries |
+| [0008](0008-additional-app-languages.md) | Proposed | Add Spanish, German and French with ordered device preferences and offline overrides |
 
 ## Adding an ADR
 

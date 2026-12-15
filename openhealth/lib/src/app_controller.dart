@@ -3,20 +3,30 @@ import 'dart:convert';
 
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_discovery/cgm_discovery.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'android_live_update_bridge.dart';
 import 'app_language_controller.dart';
+import 'cgm_driver_registry.dart';
 import 'demo_driver.dart';
 import 'display_preferences.dart';
+import 'display_preferences_store.dart';
 import 'health_state_store.dart';
 import 'ios_live_activity_bridge.dart';
 import 'live_activity_payload.dart';
 import 'macos_menu_bar.dart';
 import 'mock_scenarios.dart';
 import 'sensor_archive.dart';
+import 'sensor_driver_policy.dart';
+import 'sensor_history_migration.dart';
+import 'sensor_state.dart';
 import 'session_presentation.dart';
+
+export 'cgm_driver_registry.dart' show BetaCheckResult;
+
+enum ScanSelection { unavailable, direct, ambiguous }
 
 typedef LiveActivityPrivacySetter =
     Future<void> Function({required bool enabled});
@@ -36,7 +46,7 @@ class CgmAppController extends ChangeNotifier {
     required CgmDriver driver,
     HealthStateStore? healthStateStore,
     Duration reconnectDelay = const Duration(seconds: 3),
-    @visibleForTesting AppLanguage initialAppLanguage = AppLanguage.english,
+    AppLanguage initialAppLanguage = AppLanguage.english,
     @visibleForTesting LiveActivityPrivacySetter? liveActivityPrivacySetter,
     @visibleForTesting Future<void> Function()? liveActivityPrivacyRefresh,
   }) : _preferences = preferences,
@@ -54,10 +64,8 @@ class CgmAppController extends ChangeNotifier {
     }
   }
 
-  static const _displayPreferencesKey = 'openHealth.displayPreferences';
   static const _lastSensorKey = 'openHealth.lastSensor';
   static const _sensorArchiveKey = 'openHealth.sensorArchive';
-  static const _bondTransferTombstonePrefix = 'openHealth.bondTransfer.';
   static const _bondTransferOutcomeUnknown = 'outcome-unknown';
   static const _bondTransferSensorAccepted = 'sensor-accepted';
   static const _scanTimeout = Duration(seconds: 6);
@@ -65,7 +73,7 @@ class CgmAppController extends ChangeNotifier {
   static const _restoredConnectDelay = Duration(milliseconds: 700);
   static const _maxReconnectAttempts = 4;
   static const _menuBarRecoveryInterval = Duration(minutes: 5);
-  static const _liveRefreshThreshold = Duration(minutes: 2);
+  static const _liveRefreshGrace = Duration(minutes: 1);
   static const _historyCatchUpThreshold = Duration(minutes: 5);
   static const _resumeOffsetMetadataKey = 'resumeOffset';
   static const _resumeCountMetadataKey = 'resumeCount';
@@ -78,8 +86,7 @@ class CgmAppController extends ChangeNotifier {
   MacosMenuBar? _macosMenuBar;
   final LiveActivityPrivacySetter? _liveActivityPrivacySetter;
   final Future<void> Function()? _liveActivityPrivacyRefresh;
-  final Map<String, DiscoveredSensor> _sensorsById =
-      <String, DiscoveredSensor>{};
+  final _sensorsById = <(String, String), DiscoveredSensor>{};
   final List<CgmLogEntry> _logs = <CgmLogEntry>[];
 
   CgmSession? _session;
@@ -102,8 +109,12 @@ class CgmAppController extends ChangeNotifier {
   AppLanguage _appLanguage;
   bool _liveActivityPrivacyUpdateInFlight = false;
   bool _scanning = false;
+  bool _checkingBetaSensor = false;
   BleFailure? _scanFailure;
+  bool _scanFailed = false;
   Completer<void>? _scanDone;
+  bool _completedScan = false;
+  int? _registryScan;
   bool _disposed = false;
   int _disconnectGeneration = 0;
   int _disconnectsInProgress = 0;
@@ -112,26 +123,175 @@ class CgmAppController extends ChangeNotifier {
   bool _bondTransferInFlight = false;
   bool _finalizingBondTransfer = false;
   CgmBondTransferSession? _inspectedBondTransferSession;
-  String? _inspectedBondTransferStorageKey;
+  (String, String)? _inspectedBondTransferIdentity;
   CgmBondTransferPlan? _inspectedBondTransferPlan;
   bool _retiringExpiredSensor = false;
   bool _clearingActivationRequiredSensor = false;
   bool _allowSessionActivation = false;
   bool _selectionPersisted = false;
   Future<void>? _selectionPromotion;
-  String? _backgroundSensorStorageKey;
+  (String, String, String)? _backgroundIdentity;
+  CgmSessionInfo? _verifiedInfo;
+  String? _savedSessionDescription;
+
+  SensorDriverPolicy? _policy(String driverId) {
+    final driver = _driver;
+    if (driver is CgmDriverRegistry) return driver.policyFor(driverId);
+    if (driver.driverId != driverId) return null;
+    return driverId == 'aidex' || driverId == 'demo-aidex'
+        ? SensorDriverPolicy.aidex
+        : const SensorDriverPolicy();
+  }
+
+  // Native background services currently understand only the AiDEX protocol.
+  bool get supportsNativeLiveUpdates =>
+      !isMockDriver &&
+      (_selectedSensor?.driverId ?? 'aidex') == 'aidex' &&
+      _policy('aidex') != null;
   String? _lastError;
   final Map<String, String> _persistenceErrors = <String, String>{};
 
   List<DiscoveredSensor> get sensors {
-    final values = _sensorsById.values.toList(growable: false);
-    values.sort((left, right) => right.rssi.compareTo(left.rssi));
+    final registry = _driver;
+    final values = _sensorsById.values
+        .where(
+          (sensor) =>
+              registry is! CgmDriverRegistry ||
+              !registry.hasConflictingEvidence(sensor.deviceId),
+        )
+        .toList(growable: false);
+    int strength(int value) => value >= 0 || value <= -127 ? -128 : value;
+    values.sort(
+      (left, right) => strength(right.rssi).compareTo(strength(left.rssi)),
+    );
     return values;
   }
 
   bool get scanning => _scanning;
 
+  bool get hasCompletedScan => _completedScan;
+
+  bool get scanHasConflicts {
+    final driver = _driver;
+    return hasCompletedScan &&
+        driver is CgmDriverRegistry &&
+        driver.hasConflicts;
+  }
+
+  bool get checkingBetaSensor => _checkingBetaSensor;
+
+  String? _serialFor(DiscoveredSensor sensor) =>
+      _policy(sensor.driverId)?.labelIdentity?.call(sensor)?.serial;
+
+  String? scanFamilyName(DiscoveredSensor sensor) =>
+      _policy(sensor.driverId)?.labelIdentity?.call(sensor)?.family;
+
+  String? serialSuffix(DiscoveredSensor sensor) {
+    final serial = _serialFor(sensor);
+    return serial == null || serial.length <= 4
+        ? null
+        : serial.substring(serial.length - 4);
+  }
+
+  ScanSelection scanSelection(DiscoveredSensor sensor) {
+    final registry = _driver;
+    if (_disposed ||
+        !_completedScan ||
+        _scanning ||
+        _checkingBetaSensor ||
+        _connectInProgress ||
+        _session != null ||
+        _selectedSensor != null ||
+        _disconnectsInProgress != 0 ||
+        _bondTransferInFlight ||
+        !sensor.capabilities.supportsDirectBle ||
+        _policy(sensor.driverId) == null ||
+        !identical(_sensorsById[(sensor.driverId, sensor.deviceId)], sensor) ||
+        (registry is CgmDriverRegistry &&
+            (_registryScan != registry.scanNumber ||
+                !registry.permitsSession(sensor.deviceId)))) {
+      return ScanSelection.unavailable;
+    }
+    // A discarded peripheral may have claimed another result's serial.
+    // Only a clean scan can authorize a new live session.
+    if (registry is CgmDriverRegistry && registry.hasConflicts) {
+      return ScanSelection.ambiguous;
+    }
+    if (_sensorsById.length == 1) return ScanSelection.direct;
+    final suffix = serialSuffix(sensor);
+    if (suffix == null ||
+        (registry is CgmDriverRegistry &&
+            registry.suffixSeenElsewhere(sensor.deviceId, suffix)) ||
+        _sensorsById.values.any(
+          (other) =>
+              !identical(other, sensor) &&
+              other.metadata['serial']?.trim().toUpperCase().endsWith(suffix) ==
+                  true,
+        )) {
+      return ScanSelection.ambiguous;
+    }
+    return ScanSelection.direct;
+  }
+
+  /// This guard is only for new selections. Saved reconnects already have
+  /// a verified identity and must never select a nearby replacement.
+  Future<bool> connectScannedSensor(DiscoveredSensor sensor) async {
+    final registry = _driver;
+    if (scanSelection(sensor) != ScanSelection.direct ||
+        (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
+      return false;
+    }
+    await connect(sensor);
+    return true;
+  }
+
+  BetaSensorFamily? betaFamilyFor(DiscoveredSensor sensor) {
+    final registry = _driver;
+    return registry is CgmDriverRegistry
+        ? registry.betaFamilyFor(sensor.driverId)
+        : null;
+  }
+
+  /// A compatibility check never selects a sensor or starts a glucose session.
+  Future<BetaCheckResult> checkBetaSensor(
+    DiscoveredSensor sensor, {
+    required Future<bool> Function() confirm,
+  }) async {
+    final registry = _driver;
+    final generation = _disconnectGeneration;
+    final key = (sensor.driverId, sensor.deviceId);
+    bool available() =>
+        !_disposed &&
+        generation == _disconnectGeneration &&
+        _selectedSensor == null &&
+        _session == null &&
+        !_connectInProgress &&
+        _disconnectsInProgress == 0 &&
+        !_bondTransferInFlight &&
+        _scanFailure == null &&
+        _sensorsById.containsKey(key);
+    if (registry is! CgmDriverRegistry ||
+        _checkingBetaSensor ||
+        !identical(_sensorsById[key], sensor) ||
+        !available()) {
+      return BetaCheckResult.unavailable;
+    }
+    _checkingBetaSensor = true;
+    notifyListeners();
+    try {
+      return await registry.checkBetaSensor(
+        sensor,
+        confirm: confirm,
+        stillCurrent: available,
+      );
+    } finally {
+      _checkingBetaSensor = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   BleFailure? get scanFailure => _scanFailure;
+  bool get scanFailed => _scanFailed;
 
   String? get scanFailureMessage => switch (_scanFailure) {
     final failure? => userMessageForBleFailure(
@@ -182,17 +342,17 @@ class CgmAppController extends ChangeNotifier {
 
   bool get canMoveSensorToAnotherPhone =>
       !_bondTransferInFlight &&
-      _snapshot?.stage == CgmSyncStage.ready &&
+      _commandSnapshot != null &&
       _session is CgmBondTransferSession &&
       (_selectedSensor == null ||
-          _bondTransferTombstone(_selectedSensor!.storageKey) == null);
+          _bondTransferTombstone(_selectedSensor!) == null);
 
   bool sensorHasInterruptedTransfer(DiscoveredSensor sensor) =>
-      !isMockDriver && _bondTransferTombstone(sensor.storageKey) != null;
+      !isMockDriver && _bondTransferTombstone(sensor) != null;
 
   bool canAcknowledgeInterruptedSensorTransfer(DiscoveredSensor sensor) =>
       !isMockDriver &&
-      _bondTransferTombstone(sensor.storageKey) == _bondTransferSensorAccepted;
+      _bondTransferTombstone(sensor) == _bondTransferSensorAccepted;
 
   List<ArchivedSensorSession> get archivedSensors {
     final sessions = List<ArchivedSensorSession>.of(_archivedSensors);
@@ -211,6 +371,29 @@ class CgmAppController extends ChangeNotifier {
     return List<CgmReading>.unmodifiable(_loadHistoryAtKey(session.historyKey));
   }
 
+  bool get hasArchivedHistory => _archivedSensors.any((s) => s.hasReadings);
+
+  /// The current sensor can be warming up while an older one still has
+  /// useful history. Skip whole sessions outside the longest Trends window.
+  List<CgmReading> readingsForTrends() {
+    final cutoff = DateTime.now().subtract(AnalyticsTimeframe.last14d.duration);
+    final current = _snapshot;
+    final warming =
+        current != null &&
+        computeWarmupStatus(current)?.phase == WarmupPhase.warming;
+    final readings = [
+      if (!warming) ...visibleHistory,
+      for (final session in _archivedSensors)
+        if (session.lastReadingAt?.isBefore(cutoff) != true)
+          ...displayReadingsForArchivedSensor(session),
+    ];
+    readings.sort(
+      (left, right) =>
+          left.timelineTimestamp.compareTo(right.timelineTimestamp),
+    );
+    return readings;
+  }
+
   /// Archived readings suitable for charts and wellness analytics.
   ///
   /// The raw retained history remains available through
@@ -221,7 +404,9 @@ class CgmAppController extends ChangeNotifier {
     return readingsAfterWarmup(
       _loadHistoryAtKey(session.historyKey),
       sessionStart: session.startedAt,
-      warmupMinutes: const CgmSessionInfo().warmupMinutes,
+      warmupMinutes:
+          session.sessionInfo?.warmupMinutes ??
+          const CgmSessionInfo().warmupMinutes,
     );
   }
 
@@ -229,23 +414,29 @@ class CgmAppController extends ChangeNotifier {
   /// Duplicate records are collapsed so an archive hand-off cannot inflate
   /// long-range summaries.
   List<CgmReading> get allHistoricalReadings {
-    final byIdentity = <String, CgmReading>{};
-    void addAll(Iterable<CgmReading> readings) {
+    final byIdentity = <(String, String, String), CgmReading>{};
+    void addAll(String driver, String storage, Iterable<CgmReading> readings) {
       for (final reading in readings) {
         final recordedAt = reading.recordedAt?.toUtc().toIso8601String() ?? '';
         final key =
             '$recordedAt|${reading.sensorMinute ?? ''}|'
             '${reading.valueMgdl}|${reading.source.name}';
-        byIdentity[key] = reading;
+        byIdentity[(driver, storage, key)] = reading;
       }
     }
 
     for (final session in _archivedSensors) {
-      addAll(displayReadingsForArchivedSensor(session));
+      addAll(
+        session.driverId,
+        session.storageKey,
+        displayReadingsForArchivedSensor(session),
+      );
     }
     final current = snapshot;
     if (current != null) {
       addAll(
+        current.sensor.driverId,
+        current.sensor.storageKey,
         readingsAfterWarmup(
           current.history,
           sessionStart: current.sessionInfo.sessionStart,
@@ -254,10 +445,14 @@ class CgmAppController extends ChangeNotifier {
       );
     } else {
       addAll(
+        _selectedSensor?.driverId ?? '',
+        _selectedSensor?.storageKey ?? '',
         readingsAfterWarmup(
           _persistedHistory,
           sessionStart: inferSensorStart(_persistedHistory),
-          warmupMinutes: const CgmSessionInfo().warmupMinutes,
+          warmupMinutes:
+              _verifiedInfo?.warmupMinutes ??
+              const CgmSessionInfo().warmupMinutes,
         ),
       );
     }
@@ -322,7 +517,10 @@ class CgmAppController extends ChangeNotifier {
 
   // The merged app snapshot includes disk history. Only a reading from the
   // selected driver's current connection can establish a live value.
-  CgmSessionSnapshot? get _readySessionSnapshot {
+  CgmSessionSnapshot? get _readySessionSnapshot =>
+      _lastError == null ? _commandSnapshot : null;
+
+  CgmSessionSnapshot? get _commandSnapshot {
     final session = _session;
     final current = _snapshot;
     if (_disposed ||
@@ -330,12 +528,13 @@ class CgmAppController extends ChangeNotifier {
         current == null ||
         current.stage != CgmSyncStage.ready ||
         !_isSelectedSensor(session.sensor) ||
-        !_isSelectedSensor(current.sensor) ||
-        _lastError != null) {
+        !_isSelectedSensor(current.sensor)) {
       return null;
     }
     final live = session.currentSnapshot;
-    return _isSelectedSensor(live.sensor) ? live : null;
+    return _isSelectedSensor(live.sensor) && live.stage == CgmSyncStage.ready
+        ? live
+        : null;
   }
 
   CgmReading? get dashboardReading {
@@ -394,15 +593,13 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> initialize() async {
     if (!isMockDriver) {
-      await _healthStateStore.initialize();
-    }
-    final rawPreferences = _preferences.getString(_displayPreferencesKey);
-    if (rawPreferences != null && rawPreferences.isNotEmpty) {
-      final decoded = jsonDecode(rawPreferences);
-      if (decoded is Map<String, Object?>) {
-        _displayPreferences = DisplayPreferences.fromJson(decoded);
+      try {
+        await _healthStateStore.initialize();
+      } catch (_) {
+        throw const SensorHistoryRecoveryRequired();
       }
     }
+    _displayPreferences = DisplayPreferencesStore(_preferences).load();
 
     if (!isMockDriver) {
       await _restoreLiveActivityPrivacyPreference();
@@ -412,23 +609,36 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
 
-    _archivedSensors = _loadSensorArchive();
+    try {
+      await _restoreSensorState();
+    } catch (_) {
+      // A failed read or interrupted expiry hand-off must not be treated
+      // as a fresh installation. Keep the original data for a safe retry.
+      throw const SensorHistoryRecoveryRequired();
+    }
+  }
+
+  Future<void> _restoreSensorState() async {
+    _archivedSensors = await restoreSensorArchive(_healthStateStore);
 
     final restoredSensor = _loadPersistedSensor();
-    if (restoredSensor == null || restoredSensor.driverId != _driver.driverId) {
+    if (restoredSensor == null) return;
+    final policy = _policy(restoredSensor.driverId);
+    if (policy == null) {
+      await _clearPlatformBackgroundState();
       return;
     }
+    _verifiedInfo = _loadStoredInfo();
 
     _selectedSensor = restoredSensor;
     _selectionPersisted = true;
-    _persistedHistory = _loadPersistedHistory(restoredSensor.storageKey);
-    final interruptedTransfer = _bondTransferTombstone(
-      restoredSensor.storageKey,
-    );
+    _persistedHistory = _loadHistoryAtKey(restoredSensor.historyKey);
+    final interruptedTransfer = _bondTransferTombstone(restoredSensor);
     if (interruptedTransfer != null) {
       _snapshot = CgmSessionSnapshot(
         stage: CgmSyncStage.error,
         statusText: 'Sensor transfer needs attention',
+        sessionInfo: _verifiedInfo ?? const CgmSessionInfo(),
         sensor: restoredSensor,
         capabilities: restoredSensor.capabilities,
         lastAdvertisement: restoredSensor.advertisement,
@@ -454,20 +664,26 @@ class CgmAppController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final inferredStart = inferSensorStart(_persistedHistory);
+    final inferredStart =
+        _verifiedInfo?.sessionStart ?? inferSensorStart(_persistedHistory);
     if (_persistedSensorHasExpired(
+      sensor: restoredSensor,
       history: _persistedHistory,
       inferredStart: inferredStart,
     )) {
       await _archiveSensor(
         sensor: restoredSensor,
         history: _persistedHistory,
+        original: _healthStateStore.getString(
+          restoredSensor.historyKey,
+        ),
         reason: SensorArchiveReason.expired,
         startedAt: inferredStart,
       );
       await _healthStateStore.remove(_lastSensorKey);
-      await _healthStateStore.remove(_historyKey(restoredSensor.storageKey));
+      await _healthStateStore.remove(restoredSensor.historyKey);
       _selectionPersisted = false;
+      _verifiedInfo = null;
       _selectedSensor = null;
       _persistedHistory = const <CgmReading>[];
       await _clearPlatformBackgroundState();
@@ -475,14 +691,18 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     _snapshot = CgmSessionSnapshot(
-      stage: CgmSyncStage.connecting,
-      statusText: 'Reconnecting',
+      stage: policy.automaticReconnect
+          ? CgmSyncStage.connecting
+          : CgmSyncStage.disconnected,
+      statusText: policy.automaticReconnect ? 'Reconnecting' : 'Disconnected',
       sensor: restoredSensor,
       capabilities: restoredSensor.capabilities,
       lastAdvertisement: restoredSensor.advertisement,
       history: _persistedHistory,
       latestReading: _persistedHistory.isEmpty ? null : _persistedHistory.last,
-      sessionInfo: CgmSessionInfo(sessionStart: inferredStart),
+      sessionInfo: (_verifiedInfo ?? const CgmSessionInfo()).copyWith(
+        sessionStart: inferredStart,
+      ),
       metadata: <String, String>{
         'deviceId': restoredSensor.deviceId,
         ...restoredSensor.metadata,
@@ -492,11 +712,15 @@ class CgmAppController extends ChangeNotifier {
       _pushLiveActivity(),
       'Updating private lock-screen state',
     );
+    if (!supportsNativeLiveUpdates) await _clearPlatformBackgroundState();
+    if (!policy.automaticReconnect) {
+      _reconnectPaused = true;
+      notifyListeners();
+      return;
+    }
     _reconnectTimer = Timer(_restoredConnectDelay, () {
       _reconnectTimer = null;
-      if (_disposed ||
-          _session != null ||
-          _selectedSensor?.storageKey != restoredSensor.storageKey) {
+      if (_disposed || _session != null || !_isSelectedSensor(restoredSensor)) {
         return;
       }
       unawaited(connect(restoredSensor, allowSessionActivation: false));
@@ -505,7 +729,7 @@ class CgmAppController extends ChangeNotifier {
   }
 
   Future<void> scan() async {
-    if (_disposed) {
+    if (_disposed || _checkingBetaSensor) {
       return;
     }
     _invalidateScan();
@@ -521,27 +745,68 @@ class CgmAppController extends ChangeNotifier {
     _scanning = true;
     _scanFailure = null;
     _lastError = null;
-    _sensorsById.clear();
     notifyListeners();
 
     try {
       if (done.isCompleted) return;
-      subscription = _driver
-          .scan(timeout: _scanTimeout)
-          .listen(
-            (sensor) {
-              if (done.isCompleted) return;
-              _sensorsById[sensor.deviceId] = sensor;
-              notifyListeners();
-            },
-            onDone: finish,
-            onError: (Object error, StackTrace stack) {
-              if (!done.isCompleted) done.completeError(error, stack);
-            },
-          );
+      final registry = _driver;
+      final stream = registry is CgmDriverRegistry
+          ? registry.scan(
+              timeout: _scanTimeout,
+              onConflict: (deviceId) {
+                if (done.isCompleted) return;
+                _sensorsById.removeWhere((key, _) => key.$2 == deviceId);
+                notifyListeners();
+              },
+            )
+          : registry.scan(timeout: _scanTimeout);
+      subscription = stream.listen(
+        (sensor) {
+          if (done.isCompleted) return;
+          if (_policy(sensor.driverId) == null &&
+              betaFamilyFor(sensor) == null) {
+            return;
+          }
+          final key = (sensor.driverId, sensor.deviceId);
+          final previous = _sensorsById[key];
+          // Some radios alternate the named response and a nameless packet.
+          // Carry the validated identity only within this scan and driver.
+          if (previous != null &&
+              _serialFor(previous) != null &&
+              sensor.metadata['serial'] == null &&
+              sensor.displayName == sensor.deviceId &&
+              sensor.storageKey == sensor.deviceId) {
+            _sensorsById[key] = DiscoveredSensor(
+              driverId: previous.driverId,
+              deviceId: previous.deviceId,
+              displayName: previous.displayName,
+              storageKey: previous.storageKey,
+              capabilities: previous.capabilities,
+              metadata: previous.metadata,
+              notes: previous.notes,
+              rssi: sensor.rssi,
+              advertisement: sensor.advertisement,
+            );
+          } else {
+            _sensorsById[key] = sensor;
+          }
+          notifyListeners();
+        },
+        onDone: finish,
+        onError: (Object error, StackTrace stack) {
+          if (!done.isCompleted) done.completeError(error, stack);
+        },
+      );
+      final number = registry is CgmDriverRegistry ? registry.scanNumber : null;
       await done.future;
+      if (_scanDone == done) {
+        _completedScan = true;
+        _registryScan = number;
+      }
     } catch (error) {
       if (_scanDone != done) return;
+      _scanFailed = true;
+      _sensorsById.removeWhere((_, sensor) => betaFamilyFor(sensor) != null);
       if (error is BleFailure) {
         _scanFailure = error;
         _lastError = userMessageForBleFailure(error, language: _appLanguage);
@@ -574,6 +839,13 @@ class CgmAppController extends ChangeNotifier {
     required bool allowSessionActivation,
     bool automatic = false,
   }) async {
+    final registry = _driver;
+    if (_checkingBetaSensor ||
+        betaFamilyFor(sensor) != null ||
+        (registry is CgmDriverRegistry &&
+            !registry.permitsSession(sensor.deviceId))) {
+      return;
+    }
     _invalidateScan();
     if (_disposed ||
         _connectInProgress ||
@@ -586,7 +858,10 @@ class CgmAppController extends ChangeNotifier {
     _cancelReconnect();
     if (!automatic) _resetReconnectBudget();
     try {
-      if (sensor.driverId != _driver.driverId) {
+      final policy = _policy(sensor.driverId);
+      if (policy == null ||
+          sensor.storageKey.trim().isEmpty ||
+          sensor.deviceId.trim().isEmpty) {
         _lastError = safeOperationFailureText(
           'Connection',
           language: _appLanguage,
@@ -594,19 +869,24 @@ class CgmAppController extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      if (!isMockDriver && _bondTransferTombstone(sensor.storageKey) != null) {
+      if (!isMockDriver && _bondTransferTombstone(sensor) != null) {
         _lastError = interruptedBondTransferText(
-          _bondTransferTombstone(sensor.storageKey),
+          _bondTransferTombstone(sensor),
           language: _appLanguage,
         );
         notifyListeners();
         return;
       }
       _clearInspectedBondTransfer();
+      final hasVerifiedSelection = _selectionPersisted || _verifiedInfo != null;
       final resumeVerifiedSelection =
-          _selectionPersisted &&
-          _selectedSensor?.storageKey == sensor.storageKey;
-      if (isMockDriver || !_isSelectedSensor(sensor)) {
+          hasVerifiedSelection && sensor.sameStoredSensor(_selectedSensor);
+      final replacing =
+          !isMockDriver &&
+          !resumeVerifiedSelection &&
+          _selectedSensor != null &&
+          hasVerifiedSelection;
+      if (isMockDriver || !sensor.sameStoredSensor(_selectedSensor)) {
         _restoredThroughMinute = null;
         _restoredThroughTime = null;
       } else {
@@ -615,20 +895,43 @@ class CgmAppController extends ChangeNotifier {
       }
       // Disconnect invalidates earlier attempts before asynchronous teardown.
       // A later user disconnect must also cancel this pending attachment.
-      final teardown = disconnect(clearSelection: false);
+      final teardown = disconnect(
+        clearSelection: replacing,
+        archiveReason: SensorArchiveReason.replaced,
+      );
       generation = _disconnectGeneration;
       await teardown;
-      if (_disposed || generation != _disconnectGeneration) return;
-      _allowSessionActivation = allowSessionActivation;
+      if (_disposed ||
+          generation != _disconnectGeneration ||
+          (replacing && _selectedSensor != null)) {
+        return;
+      }
+      if (!isMockDriver && !resumeVerifiedSelection) {
+        try {
+          await _protectPreviousHistory(sensor);
+          _clearPersistenceFailure('Clearing the selected sensor');
+        } catch (error) {
+          _recordPersistenceFailure('Clearing the selected sensor', error);
+          notifyListeners();
+          return;
+        }
+        if (_disposed || generation != _disconnectGeneration) return;
+      }
+      if (!resumeVerifiedSelection) _verifiedInfo = null;
+      _allowSessionActivation =
+          allowSessionActivation &&
+          policy.allowActivation &&
+          !resumeVerifiedSelection;
       _selectedSensor = sensor;
-      _selectionPersisted = resumeVerifiedSelection;
-      _persistedHistory = isMockDriver || !resumeVerifiedSelection
-          ? const <CgmReading>[]
-          : _loadPersistedHistory(sensor.storageKey);
+      _selectionPersisted = resumeVerifiedSelection && _selectionPersisted;
+      if (isMockDriver || !resumeVerifiedSelection) {
+        _persistedHistory = const <CgmReading>[];
+      }
       _markPreviousReadings(_persistedHistory);
       _snapshot = CgmSessionSnapshot(
         stage: CgmSyncStage.connecting,
         statusText: 'Connecting',
+        sessionInfo: _verifiedInfo ?? const CgmSessionInfo(),
         sensor: sensor,
         capabilities: sensor.capabilities,
         lastAdvertisement: sensor.advertisement,
@@ -653,14 +956,53 @@ class CgmAppController extends ChangeNotifier {
         _connectionSensorFor(
           sensor,
           _persistedHistory,
-          allowSessionActivation: allowSessionActivation,
+          allowSessionActivation: _allowSessionActivation,
         ),
       );
       if (_disposed || generation != _disconnectGeneration) {
         await session.disconnect();
         return;
       }
+      if (!_isSelectedSensor(session.sensor) ||
+          !_isSelectedSensor(session.currentSnapshot.sensor)) {
+        await session.disconnect();
+        throw StateError('Unexpected sensor session.');
+      }
       _session = session;
+      var verified = false;
+      CgmSessionSnapshot reconcileSetup(CgmSessionSnapshot value) {
+        if (value.stage == CgmSyncStage.ready) {
+          verified = true;
+          // Live-only protocols need no history command. Save confirmed,
+          // timestamped values using the same normalized history format.
+          final reading = value.latestReading;
+          if (!value.capabilities.supportsHistory &&
+              reading != null &&
+              reading.recordedAt != null &&
+              isConfirmedGlucose(reading)) {
+            return value.copyWith(
+              history: _mergeHistory(value.history, [reading]),
+            );
+          }
+        }
+        if (verified || isMockDriver) {
+          return value;
+        }
+        // The driver can rebase restored timestamps while it reads the
+        // baseline, before it knows whether this is still the same session.
+        return value.copyWith(
+          history: _persistedHistory,
+          latestReading: _persistedHistory.lastOrNull,
+          clearLatestReading: _persistedHistory.isEmpty,
+          rawHistory: const [],
+          sessionInfo: (_verifiedInfo ?? value.sessionInfo).copyWith(
+            sessionStart:
+                _verifiedInfo?.sessionStart ??
+                inferSensorStart(_persistedHistory),
+          ),
+        );
+      }
+
       final resumeOffset = int.tryParse(
         session.sensor.metadata[_resumeOffsetMetadataKey] ?? '',
       );
@@ -668,12 +1010,31 @@ class CgmAppController extends ChangeNotifier {
           resumeOffset > (_restoredThroughMinute ?? -1)) {
         _restoredThroughMinute = resumeOffset;
       }
-      _snapshotSubscription = session.snapshots.listen((nextSnapshot) {
+      _snapshotSubscription = session.snapshots.listen((incoming) {
         if (!identical(_session, session) || _disposed) return;
-        final isErrorSnapshot = nextSnapshot.stage == CgmSyncStage.error;
+        if (!_isSelectedSensor(incoming.sensor)) {
+          _clearInspectedBondTransfer();
+          // Invalidate live surfaces without merging foreign readings,
+          // activating a sensor or changing the selected session.
+          _startPlatformTask(
+            _pushLiveActivity(),
+            'Updating private lock-screen state',
+          );
+          notifyListeners();
+          return;
+        }
+        final isErrorSnapshot = incoming.stage == CgmSyncStage.error;
         if (isErrorSnapshot) {
           _debugAppSessionTrace('error-snapshot-received');
         }
+        if (!isMockDriver &&
+            incoming.metadata['activationRequired'] == 'true') {
+          // A new, unverified session may reuse minutes from the saved one.
+          // Never merge its payload into history before retiring that session.
+          unawaited(_clearActivationRequiredSelection());
+          return;
+        }
+        final nextSnapshot = reconcileSetup(incoming);
         final nextHistory = isMockDriver
             ? nextSnapshot.history
             : _mergeHistory(_persistedHistory, nextSnapshot.history);
@@ -704,21 +1065,20 @@ class CgmAppController extends ChangeNotifier {
         } else if (!reconnectingStage) {
           _lastError = null;
         }
-        if (!isMockDriver &&
+        if (verified &&
+            !isMockDriver &&
             _selectedSensor != null &&
             nextHistory.isNotEmpty) {
+          final liveOnly = !nextSnapshot.capabilities.supportsHistory;
+          final changed =
+              !liveOnly || !_sameHistory(_persistedHistory, nextHistory);
           _persistedHistory = nextHistory;
-          if (!nextSnapshot.historySync.inProgress) {
-            _schedulePersistHistory(_selectedSensor!.storageKey, nextHistory);
+          if (changed && !nextSnapshot.historySync.inProgress) {
+            _schedulePersistHistory(_selectedSensor!, nextHistory);
           }
         }
         if (!isMockDriver && _snapshotHasExpired(nextSnapshot)) {
           unawaited(_retireExpiredSensor());
-          return;
-        }
-        if (!isMockDriver &&
-            nextSnapshot.metadata['activationRequired'] == 'true') {
-          unawaited(_clearActivationRequiredSelection());
           return;
         }
         if (nextSnapshot.stage == CgmSyncStage.activating) {
@@ -753,7 +1113,29 @@ class CgmAppController extends ChangeNotifier {
       // Attach to the non-replaying stream before reading currentSnapshot.
       // This closes the gap in which setup can publish a terminal state after
       // the first read but before the listener exists.
-      _snapshot = session.currentSnapshot;
+      final current = session.currentSnapshot;
+      if (!_isSelectedSensor(current.sensor)) {
+        await _snapshotSubscription?.cancel();
+        _snapshotSubscription = null;
+        _session = null;
+        await session.disconnect();
+        throw StateError('Unexpected initial snapshot.');
+      }
+      if (!isMockDriver && current.metadata['activationRequired'] == 'true') {
+        // Keep the verified cache on screen and on disk even if saving the
+        // archive fails. Do not promote or display the new session's data.
+        await _clearActivationRequiredSelection();
+        return;
+      }
+      _snapshot = reconcileSetup(current);
+      if (verified && !isMockDriver && _snapshot!.history.isNotEmpty) {
+        final merged = _mergeHistory(_persistedHistory, _snapshot!.history);
+        if (!_sameHistory(merged, _persistedHistory) &&
+            !_snapshot!.historySync.inProgress) {
+          _schedulePersistHistory(sensor, merged);
+        }
+        _persistedHistory = merged;
+      }
       final initialErrorSnapshot = _snapshot;
       if (initialErrorSnapshot != null &&
           (initialErrorSnapshot.stage == CgmSyncStage.error ||
@@ -792,9 +1174,7 @@ class CgmAppController extends ChangeNotifier {
         if (initialSnapshot.stage == CgmSyncStage.activating) {
           _allowSessionActivation = false;
         }
-        if (initialSnapshot.metadata['activationRequired'] == 'true') {
-          unawaited(_clearActivationRequiredSelection());
-        } else if (_snapshotHasExpired(initialSnapshot)) {
+        if (_snapshotHasExpired(initialSnapshot)) {
           unawaited(_retireExpiredSensor());
         }
       }
@@ -857,19 +1237,22 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     if (session == null || currentSnapshot == null) {
-      await connect(sensor, allowSessionActivation: false);
+      if (_policy(sensor.driverId)?.automaticReconnect == true) {
+        await connect(sensor, allowSessionActivation: false);
+      }
       return;
     }
     // Refresh only a session that completed setup. A forced foreground
     // refresh must not run against a torn-down or user-action BLE failure and
     // overwrite its terminal phase/support metadata with a syncing snapshot.
-    if (currentSnapshot.stage != CgmSyncStage.ready ||
-        currentSnapshot.historySync.inProgress) {
+    if (_commandSnapshot == null || currentSnapshot.historySync.inProgress) {
       return;
     }
 
     final needsLiveRefresh = force || _needsLiveRefresh(currentSnapshot);
-    final needsHistoryCatchUp = force || _needsHistoryCatchUp(currentSnapshot);
+    final needsHistoryCatchUp =
+        currentSnapshot.capabilities.supportsHistory &&
+        (force || _needsHistoryCatchUp(currentSnapshot));
     if (!needsLiveRefresh && !needsHistoryCatchUp) {
       return;
     }
@@ -880,11 +1263,12 @@ class CgmAppController extends ChangeNotifier {
       if (needsLiveRefresh) {
         await session.refreshLiveData();
       }
-      final refreshedSnapshot = snapshot;
+      final refreshedSnapshot = _commandSnapshot;
       if (!_disposed &&
           identical(session, _session) &&
           refreshedSnapshot != null &&
           refreshedSnapshot.stage == CgmSyncStage.ready &&
+          refreshedSnapshot.capabilities.supportsHistory &&
           !refreshedSnapshot.historySync.inProgress &&
           (force || _needsHistoryCatchUp(refreshedSnapshot))) {
         await session.syncHistory(
@@ -903,10 +1287,17 @@ class CgmAppController extends ChangeNotifier {
 
   bool get connectionRequiresUserAction {
     final current = snapshot;
-    return current != null &&
-        (_reconnectPaused ||
-            (snapshotHasBleFailure(current) &&
-                !_canAutomaticallyReconnect(current)));
+    if (current == null ||
+        current.metadata.containsKey(cgmBondTransferStateMetadataKey)) {
+      return false;
+    }
+    final manual = _policy(current.sensor.driverId)?.automaticReconnect != true;
+    return _reconnectPaused ||
+        (manual &&
+            (current.stage == CgmSyncStage.disconnected ||
+                current.stage == CgmSyncStage.error)) ||
+        (snapshotHasBleFailure(current) &&
+            !_canAutomaticallyReconnect(current));
   }
 
   Future<void> retryConnection() async {
@@ -930,9 +1321,9 @@ class CgmAppController extends ChangeNotifier {
     final sensor = _selectedSensor;
     if (session == null ||
         sensor == null ||
-        _snapshot?.stage != CgmSyncStage.ready ||
+        _commandSnapshot == null ||
         _bondTransferInFlight ||
-        _bondTransferTombstone(sensor.storageKey) != null) {
+        _bondTransferTombstone(sensor) != null) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sessionNotReady,
         outcome: CgmBondTransferOutcome.notStarted,
@@ -951,14 +1342,15 @@ class CgmAppController extends ChangeNotifier {
     try {
       final plan = await transferSession.inspectBondTransfer();
       if (!identical(_session, session) ||
-          _selectedSensor?.storageKey != sensor.storageKey) {
+          _commandSnapshot == null ||
+          !_isSelectedSensor(sensor)) {
         throw const CgmBondTransferException(
           CgmBondTransferFailureKind.sessionNotReady,
           outcome: CgmBondTransferOutcome.notStarted,
         );
       }
       _inspectedBondTransferSession = transferSession;
-      _inspectedBondTransferStorageKey = sensor.storageKey;
+      _inspectedBondTransferIdentity = (sensor.driverId, sensor.storageKey);
       _inspectedBondTransferPlan = plan;
       return plan;
     } catch (error) {
@@ -975,12 +1367,13 @@ class CgmAppController extends ChangeNotifier {
     final sensor = _selectedSensor;
     if (session == null ||
         sensor == null ||
-        _snapshot?.stage != CgmSyncStage.ready ||
+        _commandSnapshot == null ||
         _bondTransferInFlight ||
         !identical(_inspectedBondTransferSession, session) ||
-        _inspectedBondTransferStorageKey != sensor.storageKey ||
+        _inspectedBondTransferIdentity !=
+            (sensor.driverId, sensor.storageKey) ||
         _inspectedBondTransferPlan != plan ||
-        _bondTransferTombstone(sensor.storageKey) != null) {
+        _bondTransferTombstone(sensor) != null) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sessionNotReady,
         outcome: CgmBondTransferOutcome.notStarted,
@@ -1002,7 +1395,7 @@ class CgmAppController extends ChangeNotifier {
     try {
       try {
         await _healthStateStore.setString(
-          _bondTransferTombstoneKey(sensor.storageKey),
+          sensor.transferKey,
           _bondTransferOutcomeUnknown,
         );
         tombstoneWritten = true;
@@ -1013,10 +1406,18 @@ class CgmAppController extends ChangeNotifier {
         );
         Error.throwWithStackTrace(failure, stackTrace);
       }
+      if (!identical(_session, session) ||
+          _commandSnapshot == null ||
+          !_isSelectedSensor(sensor)) {
+        throw const CgmBondTransferException(
+          CgmBondTransferFailureKind.sessionNotReady,
+          outcome: CgmBondTransferOutcome.notStarted,
+        );
+      }
       await transferSession.executeBondTransfer(
         plan,
         onSensorAccepted: () => _healthStateStore.setString(
-          _bondTransferTombstoneKey(sensor.storageKey),
+          sensor.transferKey,
           _bondTransferSensorAccepted,
         ),
       );
@@ -1032,8 +1433,7 @@ class CgmAppController extends ChangeNotifier {
       } finally {
         _finalizingBondTransfer = false;
       }
-      if (_selectedSensor != null ||
-          _bondTransferTombstone(sensor.storageKey) != null) {
+      if (_selectedSensor != null || _bondTransferTombstone(sensor) != null) {
         throw const CgmBondTransferException(
           CgmBondTransferFailureKind.statePersistenceFailed,
           outcome: CgmBondTransferOutcome.sensorAccepted,
@@ -1046,7 +1446,7 @@ class CgmAppController extends ChangeNotifier {
           error.outcome == CgmBondTransferOutcome.notStarted) {
         try {
           await _healthStateStore.remove(
-            _bondTransferTombstoneKey(sensor.storageKey),
+            sensor.transferKey,
           );
         } catch (_) {
           // Retaining the fail-closed tombstone is safer than allowing a
@@ -1064,7 +1464,7 @@ class CgmAppController extends ChangeNotifier {
   Future<void> acknowledgeInterruptedSensorTransfer(
     DiscoveredSensor sensor,
   ) async {
-    final transferState = _bondTransferTombstone(sensor.storageKey);
+    final transferState = _bondTransferTombstone(sensor);
     if (transferState == _bondTransferOutcomeUnknown) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sensorResponseUnknown,
@@ -1076,7 +1476,7 @@ class CgmAppController extends ChangeNotifier {
         transferState != _bondTransferSensorAccepted) {
       return;
     }
-    if (_session != null || _selectedSensor?.storageKey == sensor.storageKey) {
+    if (_session != null || sensor.sameStoredSensor(_selectedSensor)) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sessionNotReady,
         outcome: CgmBondTransferOutcome.notStarted,
@@ -1084,7 +1484,7 @@ class CgmAppController extends ChangeNotifier {
     }
     try {
       await _healthStateStore.remove(
-        _bondTransferTombstoneKey(sensor.storageKey),
+        sensor.transferKey,
       );
       _clearPersistenceFailure('Clearing sensor transfer state');
       _lastError = null;
@@ -1101,7 +1501,7 @@ class CgmAppController extends ChangeNotifier {
     if (sensor == null || _bondTransferInFlight) {
       return;
     }
-    final transferState = _bondTransferTombstone(sensor.storageKey);
+    final transferState = _bondTransferTombstone(sensor);
     if (transferState == _bondTransferOutcomeUnknown) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sensorResponseUnknown,
@@ -1116,7 +1516,7 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> refresh() async {
     final session = _session;
-    if (session == null) {
+    if (session == null || _commandSnapshot == null) {
       return;
     }
     try {
@@ -1130,18 +1530,19 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> sync() async {
     final session = _session;
-    if (session == null || snapshot?.stage != CgmSyncStage.ready) {
+    if (session == null || _commandSnapshot == null) {
       return;
     }
     try {
       _lastError = null;
       notifyListeners();
       await session.refreshLiveData();
-      final refreshedSnapshot = snapshot;
+      final refreshedSnapshot = _commandSnapshot;
       if (_disposed ||
           !identical(session, _session) ||
           refreshedSnapshot == null ||
           refreshedSnapshot.stage != CgmSyncStage.ready ||
+          !refreshedSnapshot.capabilities.supportsHistory ||
           refreshedSnapshot.historySync.inProgress ||
           (_isCurrentEnough(refreshedSnapshot) &&
               !_needsHistoryCatchUp(refreshedSnapshot))) {
@@ -1160,7 +1561,8 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> refreshHistory() async {
     final session = _session;
-    if (session == null || snapshot?.stage != CgmSyncStage.ready) {
+    if (session == null ||
+        _commandSnapshot?.capabilities.supportsHistory != true) {
       return;
     }
     try {
@@ -1174,7 +1576,8 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> refreshDiagnostics() async {
     final session = _session;
-    if (session == null) {
+    if (session == null ||
+        _commandSnapshot?.capabilities.supportsDiagnostics != true) {
       return;
     }
     try {
@@ -1188,7 +1591,8 @@ class CgmAppController extends ChangeNotifier {
 
   Future<void> loadCalibrations() async {
     final session = _session;
-    if (session == null) {
+    if (session == null ||
+        _commandSnapshot?.capabilities.supportsCalibration != true) {
       return;
     }
     try {
@@ -1212,7 +1616,7 @@ class CgmAppController extends ChangeNotifier {
     final selectedSensor = _selectedSensor;
     final interruptedTransfer = selectedSensor == null
         ? null
-        : _bondTransferTombstone(selectedSensor.storageKey);
+        : _bondTransferTombstone(selectedSensor);
     if (clearSelection &&
         !_finalizingBondTransfer &&
         interruptedTransfer != null &&
@@ -1251,7 +1655,8 @@ class CgmAppController extends ChangeNotifier {
     _historyPersistTimer?.cancel();
     _historyPersistTimer = null;
     final sensorToArchive = clearSelection ? _selectedSensor : null;
-    final snapshotToArchive = clearSelection ? snapshot : null;
+    final snapshotToArchive =
+        clearSelection && !_clearingActivationRequiredSensor ? snapshot : null;
     final historyToArchive = clearSelection
         ? List<CgmReading>.of(
             snapshotToArchive?.history ?? _persistedHistory,
@@ -1284,33 +1689,46 @@ class CgmAppController extends ChangeNotifier {
       _clearPersistenceFailure('Disconnecting sensor session');
     }
 
+    await _selectionPromotion;
     if (clearSelection) {
-      final selectionPromotion = _selectionPromotion;
-      if (selectionPromotion != null) {
-        await selectionPromotion;
-      }
       Object? selectionError;
       if (!isMockDriver) {
         try {
           if (sensorToArchive != null && archiveWhenClearing) {
-            if (historyToArchive.isNotEmpty) {
-              await _persistHistory(
-                sensorToArchive.storageKey,
+            final activeKey = sensorToArchive.historyKey;
+            final saved = _healthStateStore.getString(activeKey);
+            final savedRows = saved == null ? null : decodeSensorHistory(saved);
+            final unchanged =
+                savedRows != null &&
+                (_sameHistory(savedRows, historyToArchive) ||
+                    _sameHistory(
+                      _mergeHistory(savedRows, const []),
+                      historyToArchive,
+                    ));
+            if (historyToArchive.isNotEmpty && !unchanged) {
+              await _persistHistoryAtKey(
+                sensorToArchive.historyKey,
                 historyToArchive,
               );
             }
             await _archiveSensor(
               sensor: sensorToArchive,
-              history: historyToArchive,
+              history: unchanged ? savedRows : historyToArchive,
+              original: unchanged ? saved : null,
               reason: archiveReason,
               snapshot: snapshotToArchive,
             );
           }
-          await _healthStateStore.remove(_lastSensorKey);
           if (sensorToArchive != null) {
+            final selected = _loadPersistedSensor();
+            if (selected == null ||
+                (selected.storageKey == sensorToArchive.storageKey &&
+                    selected.driverId == sensorToArchive.driverId)) {
+              await _healthStateStore.remove(_lastSensorKey);
+            }
             try {
               await _healthStateStore.remove(
-                _historyKey(sensorToArchive.storageKey),
+                sensorToArchive.historyKey,
               );
             } catch (error) {
               // The durable active pointer is already gone, so retaining an
@@ -1329,7 +1747,9 @@ class CgmAppController extends ChangeNotifier {
         _persistedHistory = const <CgmReading>[];
         _allowSessionActivation = false;
         _selectionPersisted = false;
-        _backgroundSensorStorageKey = null;
+        _backgroundIdentity = null;
+        _verifiedInfo = null;
+        _savedSessionDescription = null;
       } else {
         _snapshot = _snapshot?.copyWith(
           stage: CgmSyncStage.disconnected,
@@ -1350,10 +1770,10 @@ class CgmAppController extends ChangeNotifier {
         }
         if (_selectedSensor == null &&
             sensorToArchive != null &&
-            _bondTransferTombstone(sensorToArchive.storageKey) != null) {
+            _bondTransferTombstone(sensorToArchive) != null) {
           try {
             await _healthStateStore.remove(
-              _bondTransferTombstoneKey(sensorToArchive.storageKey),
+              sensorToArchive.transferKey,
             );
             _clearPersistenceFailure('Clearing sensor transfer state');
           } catch (error) {
@@ -1362,6 +1782,25 @@ class CgmAppController extends ChangeNotifier {
         }
       }
     } else {
+      // Reconnect can beat the debounce or interrupt a sync. A live-only
+      // sensor cannot backfill these rows. Keep them in memory on I/O failure.
+      final selected = _selectedSensor;
+      if (selected != null && !isMockDriver && _persistedHistory.isNotEmpty) {
+        try {
+          final saved = _loadHistoryAtKey(selected.historyKey);
+          if (!_sameHistory(saved, _persistedHistory)) {
+            final rows = _mergeHistory(saved, _persistedHistory);
+            if (rows.length < saved.length) {
+              throw const SensorHistoryRecoveryRequired();
+            }
+            await _persistHistoryAtKey(selected.historyKey, rows);
+            _persistedHistory = rows;
+          }
+          _clearPersistenceFailure('Saving history');
+        } catch (error) {
+          _recordPersistenceFailure('Saving history', error);
+        }
+      }
       _snapshot = _snapshot?.copyWith(
         stage: CgmSyncStage.disconnected,
         statusText: 'Disconnected',
@@ -1399,6 +1838,10 @@ class CgmAppController extends ChangeNotifier {
   }
 
   void _invalidateScan() {
+    _sensorsById.clear();
+    _scanFailed = false;
+    _completedScan = false;
+    _registryScan = null;
     final done = _scanDone;
     _scanDone = null;
     if (done != null && !done.isCompleted) done.complete();
@@ -1406,14 +1849,24 @@ class CgmAppController extends ChangeNotifier {
     _scanFailure = null;
   }
 
-  void updateDisplayPreferences(DisplayPreferences preferences) {
+  void reloadDisplayPreferences() {
+    _applyDisplayPreferences(DisplayPreferencesStore(_preferences).load());
+  }
+
+  Future<bool> updateDisplayPreferences(DisplayPreferences preferences) async {
+    try {
+      if (!await DisplayPreferencesStore(_preferences).save(preferences)) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+    if (!_disposed) _applyDisplayPreferences(preferences);
+    return true;
+  }
+
+  void _applyDisplayPreferences(DisplayPreferences preferences) {
     _displayPreferences = preferences;
-    unawaited(
-      _preferences.setString(
-        _displayPreferencesKey,
-        jsonEncode(preferences.toJson()),
-      ),
-    );
     _startPlatformTask(
       _pushLiveActivity(),
       'Updating private lock-screen state',
@@ -1541,7 +1994,7 @@ class CgmAppController extends ChangeNotifier {
     _historyPersistTimer?.cancel();
     _historyPersistTimer = null;
     try {
-      await _healthStateStore.remove(_historyKey(sensor.storageKey));
+      await _healthStateStore.remove(sensor.historyKey);
     } catch (error) {
       _recordPersistenceFailure('Clearing stored history', error);
       notifyListeners();
@@ -1565,17 +2018,12 @@ class CgmAppController extends ChangeNotifier {
     return disconnect(archiveReason: reason);
   }
 
-  String _historyKey(String storageKey) => 'openHealth.history.$storageKey';
-
-  String _bondTransferTombstoneKey(String storageKey) =>
-      '$_bondTransferTombstonePrefix$storageKey';
-
-  String? _bondTransferTombstone(String storageKey) {
+  String? _bondTransferTombstone(DiscoveredSensor sensor) {
     if (isMockDriver) {
       return null;
     }
     final value = _healthStateStore.getString(
-      _bondTransferTombstoneKey(storageKey),
+      sensor.transferKey,
     );
     if (value == null || value.isEmpty) {
       return null;
@@ -1587,58 +2035,78 @@ class CgmAppController extends ChangeNotifier {
 
   void _clearInspectedBondTransfer() {
     _inspectedBondTransferSession = null;
-    _inspectedBondTransferStorageKey = null;
+    _inspectedBondTransferIdentity = null;
     _inspectedBondTransferPlan = null;
   }
 
-  List<ArchivedSensorSession> _loadSensorArchive() {
-    final raw = _healthStateStore.getString(_sensorArchiveKey);
-    if (raw == null || raw.isEmpty) {
-      return const <ArchivedSensorSession>[];
-    }
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List<dynamic>) {
-        return const <ArchivedSensorSession>[];
+  /// Old releases could leave a history file after removing the selection.
+  /// Protect it before a newly scanned sensor can reuse the same slot.
+  Future<void> _protectPreviousHistory(DiscoveredSensor next) async {
+    final previous = _loadPersistedSensor();
+    final candidates = [
+      if (previous != null) previous,
+      if (!next.sameStoredSensor(previous)) next,
+    ];
+    for (final sensor in candidates) {
+      final key = sensor.historyKey;
+      final saved = _healthStateStore.getString(key);
+      if (saved == null) continue;
+      final history = decodeSensorHistory(saved);
+      if (history.isEmpty) continue;
+      if (!_archivedSensors.any(
+        (session) =>
+            session.driverId == sensor.driverId &&
+            session.storageKey == sensor.storageKey &&
+            _healthStateStore.getString(session.historyKey) == saved,
+      )) {
+        await _archiveSensor(
+          sensor: sensor,
+          history: history,
+          original: saved,
+          reason: SensorArchiveReason.disconnected,
+        );
       }
-      return decoded
-          .whereType<Map<dynamic, dynamic>>()
-          .map(
-            (value) => ArchivedSensorSession.fromJson(
-              Map<String, Object?>.from(value),
-            ),
-          )
-          .where((session) => session.storageKey.isNotEmpty)
-          .toList(growable: false);
-    } on FormatException {
-      return const <ArchivedSensorSession>[];
+      // Only remove the mutable copy after the archive and index are durable.
+      if (sensor.sameStoredSensor(previous)) {
+        await _healthStateStore.remove(_lastSensorKey);
+      }
+      await _healthStateStore.remove(key);
     }
   }
 
-  Future<void> _persistSensorArchive() {
-    return _healthStateStore.setString(
-      _sensorArchiveKey,
-      jsonEncode(
-        _archivedSensors
-            .map((session) => session.toJson())
-            .toList(growable: false),
-      ),
+  Future<void> _persistSensorArchive() async {
+    final encoded = jsonEncode(
+      _archivedSensors.map((s) => s.toJson()).toList(),
     );
+    await _healthStateStore.setString(_sensorArchiveKey, encoded);
+    if (_healthStateStore.getString(_sensorArchiveKey) != encoded) {
+      throw const SensorHistoryRecoveryRequired();
+    }
   }
 
   Future<void> _archiveSensor({
     required DiscoveredSensor sensor,
     required List<CgmReading> history,
     required SensorArchiveReason reason,
+    String? original,
     CgmSessionSnapshot? snapshot,
     DateTime? startedAt,
   }) async {
-    final sessionInfo = snapshot?.sessionInfo;
+    final sessionInfo =
+        snapshot?.sessionInfo ??
+        (sensor.sameStoredSensor(_selectedSensor) ? _verifiedInfo : null) ??
+        (sensor.sameStoredSensor(_loadPersistedSensor())
+            ? _loadStoredInfo()
+            : null);
     final start =
         sessionInfo?.sessionStart ?? startedAt ?? inferSensorStart(history);
     final incomingLastReadingAt = latestReadingTime(history);
     final now = DateTime.now();
-    final naturalEnd = start?.add(kSensorLifeDuration);
+    final lifetime = sensorLifetime(
+      sessionInfo ?? const CgmSessionInfo(),
+      sensor.driverId,
+    );
+    final naturalEnd = lifetime == null ? null : start?.add(lifetime);
     final endedAt =
         reason == SensorArchiveReason.expired &&
             naturalEnd != null &&
@@ -1646,32 +2114,62 @@ class CgmAppController extends ChangeNotifier {
         ? naturalEnd
         : now;
     final identityTime = start ?? incomingLastReadingAt ?? endedAt;
-    final archiveId = base64Url
-        .encode(
-          utf8.encode(
-            '${sensor.driverId}|${sensor.storageKey}|'
-            '${identityTime.toUtc().millisecondsSinceEpoch}',
-          ),
-        )
-        .replaceAll('=', '');
-    final archiveHistoryKey = 'openHealth.history.archive.$archiveId';
+    final archiveId = sensor.archiveId(identityTime);
     ArchivedSensorSession? existingEntry;
     for (final entry in _archivedSensors) {
       if (entry.id == archiveId) {
+        if (entry.driverId != sensor.driverId ||
+            entry.storageKey != sensor.storageKey) {
+          throw const SensorHistoryRecoveryRequired();
+        }
         existingEntry = entry;
         break;
       }
     }
-    final existingHistory = existingEntry == null
+    final archiveHistoryKey =
+        existingEntry?.historyKey ?? 'openHealth.history.archive.$archiveId';
+    final existing = _healthStateStore.getString(archiveHistoryKey);
+    final existingHistory = existing == null
         ? const <CgmReading>[]
-        : _loadHistoryAtKey(existingEntry.historyKey);
-    final archivedHistory = _mergeHistory(existingHistory, history);
+        : decodeSensorHistory(existing);
+    if (existingHistory.length < (existingEntry?.readingCount ?? 0) ||
+        _archivedSensors.any(
+          (entry) =>
+              entry.id != archiveId && entry.historyKey == archiveHistoryKey,
+        )) {
+      throw const SensorHistoryRecoveryRequired();
+    }
+    // After interruption we can safely finish an identical orphaned write,
+    // but we cannot infer ownership of a different, unindexed file.
+    if (existingEntry == null &&
+        existing != null &&
+        existing != (original ?? _encodeHistory(history))) {
+      throw const SensorHistoryRecoveryRequired();
+    }
+    final List<CgmReading> archivedHistory;
+    final String bytes;
+    if (existingHistory.isEmpty) {
+      archivedHistory = history;
+      bytes = original ?? _encodeHistory(history);
+    } else if (history.isEmpty || _sameHistory(existingHistory, history)) {
+      archivedHistory = existingHistory;
+      bytes = existing!;
+    } else {
+      archivedHistory = _mergeHistory(existingHistory, history);
+      if (archivedHistory.length < existingHistory.length) {
+        throw const SensorHistoryRecoveryRequired();
+      }
+      bytes = _encodeHistory(archivedHistory);
+    }
     final lastReadingAt =
         latestReadingTime(archivedHistory) ??
         existingEntry?.lastReadingAt ??
         incomingLastReadingAt;
-    if (archivedHistory.isNotEmpty) {
-      await _persistHistoryAtKey(archiveHistoryKey, archivedHistory);
+    if (archivedHistory.isNotEmpty && bytes != existing) {
+      await _healthStateStore.setString(archiveHistoryKey, bytes);
+      if (_healthStateStore.getString(archiveHistoryKey) != bytes) {
+        throw const SensorHistoryRecoveryRequired();
+      }
     }
     final entry = ArchivedSensorSession(
       id: archiveId,
@@ -1695,6 +2193,7 @@ class CgmAppController extends ChangeNotifier {
         sensor.metadata['firmware'],
         existingEntry?.firmware,
       ]),
+      sessionInfo: sessionInfo ?? existingEntry?.sessionInfo,
       reason: existingEntry?.reason ?? reason,
       readingCount: archivedHistory.length,
       startedAt: start ?? existingEntry?.startedAt,
@@ -1716,18 +2215,24 @@ class CgmAppController extends ChangeNotifier {
   }
 
   bool _persistedSensorHasExpired({
+    required DiscoveredSensor sensor,
     required List<CgmReading> history,
     required DateTime? inferredStart,
     DateTime? now,
   }) {
+    final lifetime = sensorLifetime(
+      _verifiedInfo ?? const CgmSessionInfo(),
+      sensor.driverId,
+    );
+    if (lifetime == null) return false;
     final reference = now ?? DateTime.now();
     if (inferredStart != null &&
-        !inferredStart.add(kSensorLifeDuration).isAfter(reference)) {
+        !inferredStart.add(lifetime).isAfter(reference)) {
       return true;
     }
     final lastReadingAt = latestReadingTime(history);
     return lastReadingAt != null &&
-        !lastReadingAt.add(kSensorLifeDuration).isAfter(reference);
+        !lastReadingAt.add(lifetime).isAfter(reference);
   }
 
   bool _snapshotHasExpired(CgmSessionSnapshot value) {
@@ -1752,23 +2257,31 @@ class CgmAppController extends ChangeNotifier {
   }
 
   void _promoteVerifiedSelection(DiscoveredSensor sensor) {
-    if (isMockDriver ||
-        _selectionPromotion != null ||
-        _selectedSensor?.deviceId != sensor.deviceId ||
-        (_selectionPersisted &&
-            _backgroundSensorStorageKey == sensor.storageKey)) {
-      return;
-    }
+    if (isMockDriver || !_isSelectedSensor(sensor)) return;
+    _verifiedInfo = _snapshot!.sessionInfo;
+    if (_selectionPromotion != null) return;
+    final identity = (sensor.driverId, sensor.storageKey, sensor.deviceId);
+    bool needsSave() =>
+        !_selectionPersisted ||
+        _backgroundIdentity != identity ||
+        _savedSessionDescription !=
+            jsonEncode(storedSessionInfo(_verifiedInfo!));
+    if (!needsSave()) return;
     _selectionPromotion = () async {
       try {
-        if (!_selectionPersisted) {
-          await _persistSelectedSensor(sensor);
+        // Metadata can change while a write is pending. Drain the most recent
+        // verified description, and only advance the marker after success.
+        do {
+          final info = _verifiedInfo!;
+          await _persistSelectedSensor(sensor, info);
+          if (!_isSelectedSensor(sensor)) return;
+          _savedSessionDescription = jsonEncode(storedSessionInfo(info));
           _selectionPersisted = true;
-        }
-        if (_backgroundSensorStorageKey != sensor.storageKey) {
-          await _setBackgroundSensorBridges(sensor);
-          _backgroundSensorStorageKey = sensor.storageKey;
-        }
+          if (_backgroundIdentity != identity) {
+            await _setBackgroundSensorBridges(sensor);
+            _backgroundIdentity = identity;
+          }
+        } while (!_disposed && _isSelectedSensor(sensor) && needsSave());
         _clearPersistenceFailure('Saving verified sensor selection');
       } catch (error) {
         _recordPersistenceFailure('Saving verified sensor selection', error);
@@ -1785,7 +2298,12 @@ class CgmAppController extends ChangeNotifier {
     }
     _clearingActivationRequiredSensor = true;
     try {
-      await disconnect(clearSelection: true, archiveWhenClearing: false);
+      await disconnect(
+        clearSelection: true,
+        archiveWhenClearing:
+            (_selectionPersisted || _verifiedInfo != null) &&
+            _persistedHistory.isNotEmpty,
+      );
     } finally {
       _clearingActivationRequiredSensor = false;
     }
@@ -1800,33 +2318,12 @@ class CgmAppController extends ChangeNotifier {
     return '';
   }
 
-  List<CgmReading> _loadPersistedHistory(String storageKey) {
-    return _loadHistoryAtKey(_historyKey(storageKey));
-  }
-
   List<CgmReading> _loadHistoryAtKey(String key) {
     if (isMockDriver) {
       return const <CgmReading>[];
     }
     final raw = _healthStateStore.getString(key);
-    if (raw == null || raw.isEmpty) {
-      return const <CgmReading>[];
-    }
-    final decoded = jsonDecode(raw);
-    if (decoded is! List<dynamic>) {
-      return const <CgmReading>[];
-    }
-    return decoded
-        .whereType<Map<dynamic, dynamic>>()
-        .map((value) => CgmReading.fromJson(Map<String, Object?>.from(value)))
-        .toList(growable: false);
-  }
-
-  Future<void> _persistHistory(
-    String storageKey,
-    List<CgmReading> history,
-  ) async {
-    return _persistHistoryAtKey(_historyKey(storageKey), history);
+    return raw == null ? const <CgmReading>[] : decodeSensorHistory(raw);
   }
 
   Future<void> _persistHistoryAtKey(
@@ -1836,16 +2333,18 @@ class CgmAppController extends ChangeNotifier {
     if (isMockDriver) {
       return;
     }
-    final trimmedHistory = _historyForPersistence(history);
-    await _healthStateStore.setString(
-      key,
-      jsonEncode(
-        trimmedHistory
-            .map((reading) => reading.toJson())
-            .toList(growable: false),
-      ),
-    );
+    await _healthStateStore.setString(key, _encodeHistory(history));
   }
+
+  String _encodeHistory(List<CgmReading> rows) => jsonEncode(
+    rows.map((reading) => reading.toJson()).toList(growable: false),
+  );
+
+  bool _sameHistory(List<CgmReading> left, List<CgmReading> right) =>
+      left.length == right.length &&
+      left.asMap().entries.every(
+        (entry) => mapEquals(entry.value.toJson(), right[entry.key].toJson()),
+      );
 
   void _updateMacosMenuBar() {
     final menuBar = _macosMenuBar;
@@ -1879,7 +2378,7 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     final snapshot = this.snapshot;
-    if (snapshot == null) {
+    if (snapshot == null || !supportsNativeLiveUpdates) {
       await IosLiveActivityBridge.end();
       await AndroidLiveUpdateBridge.end();
       return;
@@ -1904,6 +2403,10 @@ class CgmAppController extends ChangeNotifier {
     if (isMockDriver) {
       return;
     }
+    if (!supportsNativeLiveUpdates) {
+      await _clearPlatformBackgroundState();
+      return;
+    }
     await IosLiveActivityBridge.setBackgroundSensor(
       sensorName: sensor.displayName,
       serial: sensor.metadata['serial'],
@@ -1914,15 +2417,18 @@ class CgmAppController extends ChangeNotifier {
     );
   }
 
-  void _schedulePersistHistory(String storageKey, List<CgmReading> history) {
+  void _schedulePersistHistory(
+    DiscoveredSensor sensor,
+    List<CgmReading> history,
+  ) {
     if (isMockDriver) {
       return;
     }
     final snapshot = _historyForPersistence(history);
     _historyPersistTimer?.cancel();
-    _historyPersistTimer = Timer(_historyPersistDebounce, () {
+    void save() {
       unawaited(
-        _persistHistory(storageKey, snapshot)
+        _persistHistoryAtKey(sensor.historyKey, snapshot)
             .then((_) {
               if (_disposed) return;
               if (_persistenceErrors.containsKey('Saving history')) {
@@ -1936,7 +2442,14 @@ class CgmAppController extends ChangeNotifier {
               notifyListeners();
             }),
       );
-    });
+    }
+
+    // A driver without backfill cannot recover a sample lost on close.
+    if (_snapshot?.capabilities.supportsHistory == false) {
+      save();
+    } else {
+      _historyPersistTimer = Timer(_historyPersistDebounce, save);
+    }
   }
 
   void _recordPersistenceFailure(String context, Object error) {
@@ -2049,22 +2562,47 @@ class CgmAppController extends ChangeNotifier {
 
   DiscoveredSensor? _loadPersistedSensor() {
     final raw = _healthStateStore.getString(_lastSensorKey);
-    if (raw == null || raw.isEmpty) {
-      return null;
+    if (raw == null) return null;
+    try {
+      final sensor = DiscoveredSensor.fromJson(
+        jsonDecode(raw) as Map<String, Object?>,
+      );
+      if (sensor.storageKey.isEmpty || sensor.driverId.isEmpty) {
+        throw const SensorHistoryRecoveryRequired();
+      }
+      return sensor;
+    } catch (_) {
+      throw const SensorHistoryRecoveryRequired();
     }
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map<String, Object?>) {
-      return null;
-    }
-    return DiscoveredSensor.fromJson(decoded);
   }
 
-  Future<void> _persistSelectedSensor(DiscoveredSensor sensor) async {
-    await _healthStateStore.setString(
-      _lastSensorKey,
-      jsonEncode(sensor.toJson()),
+  CgmSessionInfo? _loadStoredInfo() {
+    final raw = _healthStateStore.getString(_lastSensorKey);
+    if (raw == null) return null;
+    return restoreSessionInfo(
+      (jsonDecode(raw) as Map<String, Object?>)['sessionInfo'],
     );
   }
+
+  Future<void> _persistSelectedSensor(
+    DiscoveredSensor sensor,
+    CgmSessionInfo info,
+  ) async {
+    await _healthStateStore.setString(
+      _lastSensorKey,
+      jsonEncode({
+        ...sensor.toJson(),
+        'metadata': _discoveryMetadata(sensor),
+        'sessionInfo': storedSessionInfo(info),
+      }),
+    );
+  }
+
+  Duration _cadence(CgmSessionSnapshot snapshot) =>
+      Duration(minutes: snapshot.sessionInfo.sampleIntervalMinutes ?? 1);
+
+  bool _usesMinuteCursor(DiscoveredSensor sensor) =>
+      _policy(sensor.driverId)?.historyResume == HistoryResume.sensorMinute;
 
   bool _needsLiveRefresh(CgmSessionSnapshot snapshot) {
     final latest = latestReading;
@@ -2073,14 +2611,15 @@ class CgmAppController extends ChangeNotifier {
     }
     final recordedAt = latest.recordedAt;
     if (recordedAt != null &&
-        DateTime.now().difference(recordedAt) >= _liveRefreshThreshold) {
+        DateTime.now().difference(recordedAt) >=
+            _cadence(snapshot) + _liveRefreshGrace) {
       return true;
     }
     final latestMinute = latest.sensorMinute;
     final elapsedMinutes = snapshot.sessionInfo.elapsedMinutes;
     if (latestMinute != null &&
         elapsedMinutes != null &&
-        elapsedMinutes - latestMinute >= 2) {
+        elapsedMinutes - latestMinute > _cadence(snapshot).inMinutes) {
       return true;
     }
     return recordedAt == null && latestMinute == null;
@@ -2096,7 +2635,7 @@ class CgmAppController extends ChangeNotifier {
     }
     final latestMinute = latest.sensorMinute;
     final latestStoredOffset = snapshot.historySync.latestStoredOffset;
-    if (latestMinute != null) {
+    if (_usesMinuteCursor(snapshot.sensor) && latestMinute != null) {
       if (latestStoredOffset == null && snapshot.history.isEmpty) {
         return true;
       }
@@ -2106,7 +2645,8 @@ class CgmAppController extends ChangeNotifier {
     }
     final recordedAt = latest.recordedAt;
     if (recordedAt != null &&
-        DateTime.now().difference(recordedAt) >= _historyCatchUpThreshold) {
+        DateTime.now().difference(recordedAt) >= _historyCatchUpThreshold &&
+        DateTime.now().difference(recordedAt) > _cadence(snapshot)) {
       return true;
     }
     return false;
@@ -2117,18 +2657,19 @@ class CgmAppController extends ChangeNotifier {
     final latest = latestReading;
     final recordedAt = latest?.recordedAt;
     if (recordedAt != null &&
-        now.difference(recordedAt).abs() <= const Duration(minutes: 1)) {
+        now.difference(recordedAt).abs() <= _cadence(snapshot)) {
       return true;
     }
     final lastSyncAt = snapshot.historySync.lastSyncAt;
     if (lastSyncAt != null &&
-        now.difference(lastSyncAt).abs() <= const Duration(minutes: 1)) {
+        now.difference(lastSyncAt).abs() <= _cadence(snapshot)) {
       return true;
     }
     return false;
   }
 
   int? _resumeHistoryStartOffset(CgmSessionSnapshot snapshot) {
+    if (!_usesMinuteCursor(snapshot.sensor)) return null;
     final latestStoredOffset = snapshot.historySync.latestStoredOffset;
     return latestStoredOffset == null ? null : latestStoredOffset + 1;
   }
@@ -2195,7 +2736,7 @@ class CgmAppController extends ChangeNotifier {
         : _reconnectDelay * (1 << _reconnectAttempts);
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
-      if (_disposed || _selectedSensor?.storageKey != sensor.storageKey) {
+      if (_disposed || !_isSelectedSensor(sensor)) {
         return;
       }
       final nextSnapshot = snapshot;
@@ -2244,7 +2785,8 @@ class CgmAppController extends ChangeNotifier {
   }
 
   bool _canAutomaticallyReconnect(CgmSessionSnapshot currentSnapshot) {
-    if (!snapshotAllowsAutomaticReconnect(currentSnapshot)) {
+    if (_policy(currentSnapshot.sensor.driverId)?.automaticReconnect != true ||
+        !snapshotAllowsAutomaticReconnect(currentSnapshot)) {
       return false;
     }
     final verifiedOrPreviouslyUseful =
@@ -2255,14 +2797,24 @@ class CgmAppController extends ChangeNotifier {
     return verifiedOrPreviouslyUseful;
   }
 
+  Map<String, String> _discoveryMetadata(DiscoveredSensor sensor) =>
+      Map.of(sensor.metadata)
+        ..remove(cgmAllowSessionActivationMetadataKey)
+        ..remove(_resumeOffsetMetadataKey)
+        ..remove(_resumeCountMetadataKey)
+        ..remove(_resumeHistoryMetadataKey);
+
   DiscoveredSensor _connectionSensorFor(
     DiscoveredSensor sensor,
     List<CgmReading> history, {
     required bool allowSessionActivation,
   }) {
-    final resumableHistory = history
-        .where((reading) => reading.sensorMinute != null)
-        .toList(growable: false);
+    final resumableHistory =
+        (_usesMinuteCursor(sensor) && sensor.capabilities.supportsHistory
+                ? history
+                : const <CgmReading>[])
+            .where((reading) => reading.sensorMinute != null)
+            .toList(growable: false);
     final latestOffset = resumableHistory.isEmpty
         ? null
         : resumableHistory.last.sensorMinute;
@@ -2284,7 +2836,7 @@ class CgmAppController extends ChangeNotifier {
       advertisement: sensor.advertisement,
       notes: sensor.notes,
       metadata: <String, String>{
-        ...sensor.metadata,
+        ..._discoveryMetadata(sensor),
         cgmAllowSessionActivationMetadataKey: allowSessionActivation.toString(),
         if (hasFullEnoughPrefix) ...<String, String>{
           _resumeOffsetMetadataKey: latestOffset.toString(),

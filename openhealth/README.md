@@ -8,6 +8,194 @@ package name are OpenGlucose and `openglucose`.
 > This early-stage wellness/reference app is not a medical device. Do not use it
 > for diagnosis, dosing, treatment, or emergency decisions.
 
+## Upgrade without losing sensor history
+
+Update the existing installation. **Do not uninstall or clear app data**
+if an update fails. Keep the old app, especially on Android builds signed
+with a different key such as `v0.0.1+10`. See the
+[upgrade and recovery instructions](../docs/release-notes/v0.2.0.md#keep-your-sensor-history).
+
+Open **Settings → Sensor archive** to view past sessions. **Trends** includes
+eligible readings from previous sensors in the selected period. The 14-day
+chart limit does not delete older history.
+
+## Choose a language
+
+Open **Settings → Language** and choose **English**, **简体中文**, **Español**,
+**Deutsch** or **Français**. To follow your device again, select the first
+option. The app uses the first supported language in your device list and
+falls back to English. Your choice stays on this device.
+
+The app, Android notifications, iOS Live Activities and Mac menu-bar panel
+use the same language. The operating system chooses the language for system
+permission prompts and standard Mac menus.
+
+| Español · Registro | Deutsch · Jetzt | Français · Tendances |
+| --- | --- | --- |
+| ![Spanish log with sample events](../docs/images/glance-es.png) | ![German chart with sample readings](../docs/images/glance-de.png) | ![French trends with sample readings](../docs/images/glance-fr.png) |
+
+## Dashboard
+
+Choose **Explore sample data** to try the dashboard without a sensor.
+On Mac and iPad, use the sidebar. When space is limited, the sidebar
+shows only icons. Phones keep their tabs at the bottom.
+
+| Mac dashboard | Waiting for the first reading |
+| --- | --- |
+| ![Now with sidebar and time controls](../docs/images/glance-mac.png) | ![A single progress ring during sync](../docs/images/glance-sync.png) |
+
+| Mac Settings | Reference range |
+| --- | --- |
+| ![Sensor, preferences, data and app options](../docs/images/glance-settings.png) | ![Units, reference limits and chart style](../docs/images/glance-display.png) |
+
+These Flutter renders use synthetic readings and events. The phone views
+below use an iOS layout without the system status bar.
+
+| Now in light mode | Now in dark mode | Design |
+| --- | --- | --- |
+| ![Light glucose chart with sleep, meal and exercise](../docs/images/glance-light.png) | ![Dark glucose chart with duration tracks](../docs/images/glance-dark.png) | ![Design preferences](../docs/images/glance-design.png) |
+
+| Trends | Log | Add an event |
+| --- | --- | --- |
+| ![Readings in range and daily profile](../docs/images/glance-trends.png) | ![Sample events and time spans](../docs/images/glance-log.png) | ![Six event types](../docs/images/glance-quick.png) |
+
+| Dots over 24 hours | Candles over 24 hours | Trends with Candles |
+| --- | --- | --- |
+| ![Separate dots for observed readings](../docs/images/glance-dots.png) | ![First and last readings with high and low wicks](../docs/images/glance-candles.png) | ![Half-hour medians with percentile boxes](../docs/images/glance-trend-candles.png) |
+
+| Events in this period | Glucose around a meal | Status and event colors off |
+| --- | --- | --- |
+| ![Chart events in time order](../docs/images/glance-events.png) | ![A saved meal with enough confirmed observations](../docs/images/glance-meal.png) | ![A filled square beside the in-range status](../docs/images/glance-mono.png) |
+
+| Add a meal | Copy a meal | Inspect a candle |
+| --- | --- | --- |
+| ![Meal name, calories, macros and favorite](../docs/images/glance-meal-editor.png) | ![Search favorites and recent meals](../docs/images/glance-meal-copy.png) | ![Cursor on a candle with its closing reading](../docs/images/glance-selection.png) |
+
+- Tap or drag across **Now** to inspect a reading. **Back to latest** clears
+  the selection. Gaps remain blank. The current value disappears during
+  connection faults, after sensor expiry, and when more than ten minutes
+  old. A hollow dot indicates a muted or provisional endpoint.
+- Choose a time range below the chart. Longer ranges appear as history
+  becomes available. If the row is full, select **…** for more ranges.
+  The last button shows your selection. Tap it again to change the range.
+  Now and Trends remember their periods separately while you switch tabs.
+  Changing sensors resets both. Changing the default window resets Now.
+- The chart and Trends start with a **70–120 mg/dL** reference range
+  (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
+  **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.
+  **Use default** resets only the limits. Tap **Save settings** to apply them.
+- Choose **Line**, **Dots** or **Candles** and tap **Save settings**. On
+  Now and in the archive, each dot is an observed reading. The chart skips
+  overlapping dots. Each candle groups readings over a time interval that
+  adjusts to the chart width and sample rate. Its body spans the first and
+  last readings. Hollow means a rise, solid means a fall, and a dash means
+  little or no visible change or just one reading. Wicks extend to the
+  lowest and highest readings. The cursor selects visible dots or candle
+  centers. Each candle shows its closing reading and that reading’s time.
+- Choose **Meal** to save a time alone or add a name, calories, carbohydrates,
+  protein and fat. Star an entry for quick access. **Copy previous meal**
+  shows favorites and recent manual meals with a name or nutrition.
+  Edit the draft and save it at the selected time. The original stays intact.
+- Select **Add event** or **+** to log an event at the selected time or the
+  current time. Check dates and times for sleep or exercise. Vertical bands
+  and matching bars show the part of each activity in the chart window.
+- Tap a chart icon or duration bar for details. When the chart has multiple
+  markers, the list button on the right shows the events in this period,
+  newest first. Tap a grouped marker to choose between nearby events.
+- Open **Log** to filter your entries by type, edit one or confirm deletion.
+  The filter changes only the list. Open a saved meal to compare the average
+  over the preceding 30 minutes with the highest reading over the next two
+  hours. The app uses confirmed readings from the current sensor and withholds
+  results if coverage is insufficient. [How this works](../docs/architecture/meal-response-evidence.md).
+- Use **Trends** for 24 hours, 7 days or 14 days. The range percentage counts
+  eligible readings, so periods with more readings carry more weight. Gaps
+  contribute no readings. The profile groups readings into half hours. In
+  the multi-day view, each day contributes one median per half hour. Open
+  **Details** for coverage, metrics and the weekly recap. Before a summary
+  is available, the bars show how many readings and days count and the
+  time from the first reading to the last. You can open Trends before
+  pairing and during warmup. [See an example](../docs/images/glance-coverage.png).
+- In **Trends**, the line or dots show half-hour medians. With **Candles**,
+  the center marks the median. Boxes show the middle 50% and whiskers the
+  middle 90% of readings for 24 hours or of daily medians for 7 or 14 days.
+- In **Settings → Design**, choose System (default), Light or Dark. Change
+  the text size, initial chart window, range shading, status colors, event
+  visibility and event colors. Icons and times remain available with colors
+  off. With status colors off, a filled square marks an in-range reading.
+  An outline marks a reading outside the limits. The text shows which side.
+  **Reset design** preserves glucose units, target limits and records.
+  The sample dashboard keeps changes to the unit, reference range and chart
+  style in memory with the sample readings. Appearance changes persist.
+
+### Show health records on the chart
+
+These Flutter renders use simulated providers and synthetic records.
+
+| Separate read and export controls | Chart periods | Read-only detail |
+| --- | --- | --- |
+| ![Apple Health options](../docs/images/glance-apple-health.png) | ![Sleep and workout intervals](../docs/images/glance-apple-periods.png) | ![Apple Health sleep detail](../docs/images/glance-apple-detail.png) |
+
+| Health Connect | Nutrition on Android | Nutrition on iPhone |
+| --- | --- | --- |
+| ![Health Connect options](../docs/images/glance-android-health.png) | ![Health Connect meal detail](../docs/images/glance-android-nutrition.png) | ![Apple Health meal detail](../docs/images/glance-apple-nutrition.png) |
+
+1. Open **Settings → Apple Health** on iPhone or **Settings → Health
+   Connect** on Android. Under **Show on chart**, turn on the categories
+   you want. All 19 start off. Allow access when your phone asks.
+2. Open **Now**. Tap an icon or duration bar to see the source, time and
+   available values. Tap a group to choose a record. To see records outside
+   the visible chart window, return to the integration settings and tap
+   **View records**. This action appears when data is available.
+3. Use **Refresh chart** to check for changes. The app checks the last
+   24 hours when you enable a category, open or return to the app and
+   every five minutes while active.
+
+| Setting | Available records |
+| --- | --- |
+| Sleep and Workouts | Periods on the chart. Workouts appear as exercise. |
+| Food & calories | Food name when available, calories eaten, carbohydrates, protein, fat, sugar and fiber |
+| Water & caffeine | Water and caffeine amounts |
+| Movement & energy | Active calories, resting calories, steps, distance, exercise minutes and flights climbed |
+| Body & mindfulness | Heart rate, resting heart rate, heart rate variability, breathing rate, blood oxygen, weight, body fat and mindfulness sessions |
+
+**Food & calories** shows only the nutrients the source recorded and shared.
+On iPhone you can grant access to each of the six nutrients. On Android,
+food and caffeine share the Nutrition permission. Workouts and exercise
+minutes share the Exercise permission. Each chart switch still works
+independently.
+
+Movement and energy show hourly totals. Heart rate and breathing rate show
+hourly averages. Their icons have no dotted guide because a whole period
+cannot be assigned to one glucose reading. The first and last hours can
+be partial. Sleep, workouts and mindfulness show duration bars.
+
+If a record is missing, check the time window and **Settings → Design →
+Show events on chart**. Check the source app and its permissions. HealthKit
+can return an empty result when there are no records or access is off.
+On Android, **Open Health Connect** opens settings or helps you install or
+update the provider on a supported device.
+
+Hiding events changes only the display. To stop reads and remove a category,
+turn it off in the integration settings. Edit or delete source records and
+manage system access in Health or Health Connect. These records stay in
+memory and out of **Log**. The app clears them when it leaves the foreground
+or opens the sample dashboard. OpenGlucose never writes to Health Connect.
+Apple Health glucose export requires a separate opt-in and **Sync now**.
+
+See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
+and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
+for limits on availability, data access and retention.
+
+### Optional cloud AI
+
+Open **Settings → AI & models → Custom cloud provider** in the main app.
+On iPhone and Android, re-enter a key from an older version to bind it
+to your provider. The Mac preview keeps your API key in memory until you
+remove it, disable cloud AI or quit. Closing the window keeps the app running.
+Before each **Test with aggregates** request, check the destination, model
+and range. The provider selects statistics. The app computes their values.
+See [what the provider receives](../docs/privacy/data-handling.md#ai).
+
 ## Driver selection
 
 - iOS and Android builds create `AidexSensorDriver` with the
@@ -53,12 +241,23 @@ For Mac installation and hardware limitations, see
 
 ### Find and reconnect a sensor
 
-A search takes up to six seconds. Keep the sensor nearby. If you need to
+Version 0.2.0 supports one active glucose session with AiDEX/LinX. It
+also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
+The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
+SIBIONICS and Anytime services after confirmation. Libre is discovery only.
+The [driver guide](../docs/architecture/sensor-drivers.md)
+explains how other integrations can use the same screens and archive.
+No additional hardware or regional variants are claimed as tested.
+
+A search takes up to six seconds. Keep the screen on and the sensor nearby. If you need to
 retry, start a new search. The previous search cannot add late results.
 
 After a temporary link failure, the app waits 3, 6, 12 and 24 seconds
 between retries. On a phone, use **Try again** after the last attempt.
-The Mac menu bar continues checking for a saved sensor every five minutes.
+Click the Mac menu-bar item for a [compact panel](../docs/images/glance-menu.png).
+Choose **Open app**
+to show the full window. Apple Health is unavailable on Mac.
+The Mac app continues checking for a saved sensor every five minutes.
 Pairing or permission errors need user action. Keep the existing selection
 and wait for a new sensor reading. The chart can already show saved history
 while the main value is unavailable.

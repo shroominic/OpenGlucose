@@ -183,15 +183,14 @@ entitlement_read() {
   die 'app sandbox entitlement is missing'
 [ "$(entitlement_read com.apple.security.device.bluetooth)" = true ] ||
   die 'Bluetooth entitlement is missing'
-if entitlement_read com.apple.security.network.client >/dev/null 2>&1; then
-  die 'release app must not have outgoing-network access'
-fi
-if entitlement_read keychain-access-groups >/dev/null 2>&1; then
-  die 'ad-hoc app must keep Keychain-backed AI disabled'
-fi
-if entitlement_read com.apple.security.get-task-allow >/dev/null 2>&1; then
-  die 'release app must not contain get-task-allow'
-fi
+[ "$(entitlement_read com.apple.security.network.client)" = true ] ||
+  die 'outgoing-network entitlement is missing for optional cloud AI'
+for forbidden in com.apple.security.network.server com.apple.security.cs.allow-jit \
+  keychain-access-groups com.apple.security.get-task-allow; do
+  if entitlement_read "$forbidden" >/dev/null 2>&1; then
+    die "release app must not contain $forbidden"
+  fi
+done
 
 mkdir -p "$output_input"
 output_dir=$(CDPATH='' cd -- "$output_input" && pwd)
@@ -213,7 +212,10 @@ cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS.md"
 mkdir "$stage/images"
-cp "$repo_root/docs/images/macos-welcome.png" "$stage/images/"
+guide_images='images/macos-welcome.png images/glance-ai-session.png'
+for image in $guide_images; do
+  cp "$repo_root/docs/$image" "$stage/images/"
+done
 cat >"$stage/BUILD-INFO.txt" <<EOF
 OpenGlucose for macOS
 App version: $version_record
@@ -246,7 +248,7 @@ diskutil info -plist "$mount_point" >"$temporary_root/mounted.plist"
   die 'Mac disk image must mount read-only'
 [ "$(readlink "$mount_point/Applications")" = /Applications ] ||
   die 'Mac disk image must include the Applications shortcut'
-for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS.md BUILD-INFO.txt images/macos-welcome.png; do
+for name in LICENSE NOTICE.md THIRD-PARTY-NOTICES.txt README-macOS.md BUILD-INFO.txt $guide_images; do
   cmp "$stage/$name" "$mount_point/$name" || die "Mac disk image changed $name"
 done
 mounted_app="$mount_point/OpenGlucose.app"

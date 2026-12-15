@@ -5,33 +5,47 @@ import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/ai/ai_settings_pane.dart';
+import 'package:openglucose/src/ai/ai_settings_store.dart';
+import 'package:openglucose/src/ai/ai_summary_readings.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/beta_sensor_card.dart';
+import 'package:openglucose/src/connection_diagnostics.dart';
+import 'package:openglucose/src/health_chart_scope.dart';
+import 'package:openglucose/src/health_chart.dart';
 import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/driver_factory.dart';
 import 'package:openglucose/src/healthkit_export.dart';
+import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
-import 'package:openglucose/src/live_activity_payload.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
-import 'package:openglucose/src/metrics_section.dart';
+import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_display_settings.dart';
+import 'package:openglucose/src/glance_settings.dart';
+import 'package:openglucose/src/glance_navigation.dart';
+import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/messaging/message_catalog.dart';
 import 'package:openglucose/src/messaging/message_context_builder.dart';
 import 'package:openglucose/src/messaging/message_controller.dart';
 import 'package:openglucose/src/messaging/message_host.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
+import 'package:openglucose/src/nearby_sensor_card.dart';
 import 'package:openglucose/src/onboarding/onboarding_flow.dart';
 import 'package:openglucose/src/onboarding/onboarding_store.dart';
 import 'package:openglucose/src/sensor_lifecycle_card.dart';
+import 'package:openglucose/src/sensor_compatibility.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:openglucose/src/sensor_archive_export.dart';
 import 'package:openglucose/src/sensor_archive_share_file.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:openglucose/src/session_presentation.dart';
+import 'package:openglucose/src/trends/daily_profile.dart';
 import 'package:openglucose/src/weekly_recap/weekly_recap_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +74,7 @@ Future<void> main() async {
   runApp(const OpenGlucoseBootstrap());
 }
 
-Future<OpenGlucoseStartup> _bootstrap() async {
+Future<OpenGlucoseStartup> _bootstrap(ValueChanged<Locale> onLocale) async {
   // On a locked launch, even loading preferences can cache missing values.
   // Start the Flutter stores only after iOS verifies the shared directory.
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
@@ -75,10 +89,15 @@ Future<OpenGlucoseStartup> _bootstrap() async {
     // Share-cache cleanup is privacy hygiene, never a reason to block launch.
   }
   final preferences = await SharedPreferences.getInstance();
+  final languageController = AppLanguageController(preferences: preferences);
+  final initialLanguage = languageController.resolvedLanguage;
+  onLocale(initialLanguage.locale);
+  languageController.dispose();
   final healthStateStore = createHealthStateStore(preferences);
   final controller = CgmAppController(
     preferences: preferences,
     driver: buildDefaultDriver(),
+    initialAppLanguage: initialLanguage,
     healthStateStore: healthStateStore,
   );
   late final HealthExportController healthExport;
@@ -129,21 +148,24 @@ Future<void> _autoConnectDemoSensor(CgmAppController controller) async {
 }
 
 class OpenGlucoseBootstrap extends StatefulWidget {
-  const OpenGlucoseBootstrap({super.key, this.start = _bootstrap});
+  const OpenGlucoseBootstrap({super.key, this.start});
 
   /// The root owns the sensor controller returned by this factory.
-  final Future<OpenGlucoseStartup> Function() start;
+  final Future<OpenGlucoseStartup> Function()? start;
 
   @override
   State<OpenGlucoseBootstrap> createState() => _BootstrapAppState();
 }
 
 class _BootstrapAppState extends State<OpenGlucoseBootstrap> {
+  Locale? _locale;
   Future<OpenGlucoseStartup>? _future;
   CgmAppController? _ownedController;
 
   Future<OpenGlucoseStartup> _start() async {
-    final result = await widget.start();
+    final result =
+        await (widget.start?.call() ??
+            _bootstrap((locale) => _locale = locale));
     final controller = result.controller;
     if (!mounted) {
       controller.dispose();
@@ -170,13 +192,13 @@ class _BootstrapAppState extends State<OpenGlucoseBootstrap> {
       future: _future ??= _start(),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const _SplashApp();
+          return const StartupSplash();
         }
         if (snapshot.hasError) {
-          return _SplashApp(
-            onRetry: () => setState(() {
-              _future = null;
-            }),
+          return StartupSplash(
+            locale: _locale,
+            error: snapshot.error,
+            onRetry: () => setState(() => _future = null),
           );
         }
         final result = snapshot.data!;
@@ -191,46 +213,56 @@ class _BootstrapAppState extends State<OpenGlucoseBootstrap> {
   }
 }
 
-class _SplashApp extends StatelessWidget {
-  const _SplashApp({this.onRetry});
+class StartupSplash extends StatelessWidget {
+  const StartupSplash({super.key, this.error, this.locale, this.onRetry});
 
+  final Object? error;
+  final Locale? locale;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      locale: AppLanguageController.resolveDeviceLocales(
-        WidgetsBinding.instance.platformDispatcher.locales,
-      ).locale,
+      locale:
+          locale ??
+          AppLanguageController.resolveDeviceLocales(
+            WidgetsBinding.instance.platformDispatcher.locales,
+          ).locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       debugShowCheckedModeBanner: false,
+      theme: glanceTheme(Brightness.light),
+      darkTheme: glanceTheme(Brightness.dark),
       home: Builder(
         builder: (context) => Scaffold(
-          backgroundColor: Colors.white,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (onRetry == null)
-                  const _SpinningLogo()
-                else ...<Widget>[
-                  const SizedBox(height: 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    child: Text(
-                      context.l10n.failedToStart,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFB24A3B)),
+          body: SafeArea(
+            child: Center(
+              child: error == null
+                  ? const _SpinningLogo()
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.shield_outlined, size: 44),
+                          const SizedBox(height: 24),
+                          Text(
+                            error is SensorHistoryRecoveryRequired
+                                ? context.l10n.sensorHistoryRecovery
+                                : context.l10n.failedToStart,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                          if (onRetry != null) ...[
+                            const SizedBox(height: 24),
+                            FilledButton(
+                              onPressed: onRetry,
+                              child: Text(context.l10n.tryAgain),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onRetry,
-                    child: Text(context.l10n.tryAgain),
-                  ),
-                ],
-              ],
             ),
           ),
         ),
@@ -371,12 +403,14 @@ class OpenGlucoseApp extends StatefulWidget {
     this.languageController,
     this.messageController,
     this.archivedSensorShareAction,
+    this.chartReader,
   });
 
   final CgmAppController controller;
   final HealthExportController healthExport;
   final SharedPreferences preferences;
   final AppLanguageController? languageController;
+  final HealthChartReader? chartReader;
 
   /// Optional contextual-messaging engine. When null (e.g. in some tests) the
   /// dashboard simply renders no message host.
@@ -393,11 +427,27 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
   late final AppLanguageController _languageController =
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
+  late final _design = DesignController(widget.preferences);
+  // The Mac menu bar outlives the window. A temporary key belongs to this
+  // app session, never to a route, static variable or preferences file.
+  late final _aiStore =
+      shouldDisableMacosSecureStorage(
+        platform: defaultTargetPlatform,
+        isWeb: kIsWeb,
+      )
+      ? AiSettingsStore.session(preferences: widget.preferences)
+      : AiSettingsStore(preferences: widget.preferences);
+  late final _healthChart = HealthChartController(
+    preferences: widget.preferences,
+    readsAllowed: !widget.controller.isMockDriver,
+    reader: widget.chartReader,
+  );
   late final bool _ownsLanguageController = widget.languageController == null;
 
   @override
   void initState() {
     super.initState();
+    _healthChart.initialize();
     _languageController.addListener(_syncLiveSurfaceLanguage);
     _syncLiveSurfaceLanguage();
   }
@@ -410,6 +460,9 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   void dispose() {
+    _aiStore.dispose();
+    _healthChart.dispose();
+    _design.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
       _languageController.dispose();
@@ -419,71 +472,57 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF0B6E69);
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.light,
-      surface: const Color(0xFFFFF8F1),
-    );
-    return AnimatedBuilder(
-      animation: _languageController,
-      builder: (context, _) => AppLanguageScope(
-        controller: _languageController,
-        child: _ArchivedSensorShareScope(
-          share: widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
-          child: HealthExportScope(
-            controller: widget.healthExport,
-            child: MaterialApp(
-              title: 'OpenGlucose',
-              locale: _languageController.resolvedLocale,
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              debugShowCheckedModeBanner: false,
-              theme: ThemeData(
-                colorScheme: colorScheme,
-                scaffoldBackgroundColor: const Color(0xFFF6EFE6),
-                useMaterial3: true,
-                appBarTheme: const AppBarTheme(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  surfaceTintColor: Colors.transparent,
-                ),
-                cardTheme: CardThemeData(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  surfaceTintColor: Colors.transparent,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                inputDecorationTheme: InputDecorationTheme(
-                  filled: true,
-                  fillColor: const Color(0xFFF4F6F2),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8E3DE)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFFD8E3DE)),
-                  ),
-                ),
-              ),
-              // --- TASK-007 onboarding gate ---
-              // First-run only: show the skippable onboarding flow, then hand
-              // off to the existing scan/connect home. Persisted via
-              // OnboardingStore; once completed/skipped the gate falls straight
-              // through on later launches.
-              home: _OnboardingGate(
-                store: OnboardingStore(widget.preferences),
-                controller: widget.controller,
-                unit: widget.controller.displayPreferences.unit,
-                home: CgmHomePage(
+    return DesignScope(
+      controller: _design,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_languageController, _design]),
+        builder: (context, _) => AppLanguageScope(
+          controller: _languageController,
+          child: _ArchivedSensorShareScope(
+            share: widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
+            child: HealthExportScope(
+              controller: widget.healthExport,
+              child: MaterialApp(
+                title: 'OpenGlucose',
+                locale: _languageController.resolvedLocale,
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                debugShowCheckedModeBanner: false,
+                theme: glanceTheme(Brightness.light),
+                darkTheme: glanceTheme(Brightness.dark),
+                themeMode: _design.value.mode,
+                builder: (context, child) {
+                  final media = MediaQuery.of(context);
+                  return MediaQuery(
+                    data: media.copyWith(
+                      textScaler: DesignTextScaler(
+                        media.textScaler,
+                        _design.value.size,
+                      ),
+                    ),
+                    child: HealthChartScope(
+                      controller: _healthChart,
+                      child: child!,
+                    ),
+                  );
+                },
+                // --- TASK-007 onboarding gate ---
+                // First-run only: show the skippable onboarding flow, then hand
+                // off to the existing scan/connect home. Persisted via
+                // OnboardingStore; once completed/skipped the gate falls straight
+                // through on later launches.
+                home: _OnboardingGate(
+                  store: OnboardingStore(widget.preferences),
                   controller: widget.controller,
-                  messageController: widget.messageController,
+                  unit: widget.controller.displayPreferences.unit,
+                  home: CgmHomePage(
+                    controller: widget.controller,
+                    aiStore: _aiStore,
+                    messageController: widget.messageController,
+                  ),
                 ),
+                // --- end TASK-007 onboarding gate ---
               ),
-              // --- end TASK-007 onboarding gate ---
             ),
           ),
         ),
@@ -560,12 +599,7 @@ class _OnboardingGateState extends State<_OnboardingGate> {
       store: widget.store,
       unit: widget.unit,
       onFinished: () {
-        widget.controller.updateDisplayPreferences(
-          widget.controller.displayPreferences.copyWith(
-            targetLowMgdl: widget.store.targetLowMgdl,
-            targetHighMgdl: widget.store.targetHighMgdl,
-          ),
-        );
+        widget.controller.reloadDisplayPreferences();
         setState(() => _showOnboarding = false);
       },
     );
@@ -576,22 +610,31 @@ class _OnboardingGateState extends State<_OnboardingGate> {
 Future<void> _openSampleDashboard(
   BuildContext context,
   DisplayPreferences preferences,
-) {
-  return Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => SampleDashboardScreen(preferences: preferences),
-    ),
-  );
+) async {
+  // The real dashboard stays mounted under the sample route.
+  final chart = HealthChartScope.maybeOf(context);
+  chart?.setSampleMode(sample: true);
+  try {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SampleDashboardScreen(preferences: preferences),
+      ),
+    );
+  } finally {
+    chart?.setSampleMode(sample: false);
+  }
 }
 
 class CgmHomePage extends StatefulWidget {
   const CgmHomePage({
     super.key,
     required this.controller,
+    required this.aiStore,
     this.messageController,
   });
 
   final CgmAppController controller;
+  final AiSettingsStore aiStore;
   final MessageController? messageController;
 
   @override
@@ -660,26 +703,49 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
             );
           });
         }
+        final controller = widget.controller;
+        final history = snapshot == null
+            ? controller.allHistoricalReadings
+            : controller.visibleHistory;
         return Scaffold(
-          body: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[
-                  Color(0xFFF7F0E4),
-                  Color(0xFFE9F3EF),
-                  Color(0xFFF7F5EE),
-                ],
-              ),
-            ),
-            child: SafeArea(
-              child: snapshot == null
-                  ? _ScanView(controller: widget.controller)
-                  : _DashboardView(
-                      controller: widget.controller,
+          body: SafeArea(
+            child: GlanceDashboard(
+              sample: controller.isMockDriver,
+              preferences: controller.displayPreferences,
+              readings: history,
+              loadTrendReadings:
+                  snapshot != null && controller.hasArchivedHistory
+                  ? controller.readingsForTrends
+                  : null,
+              latest: controller.dashboardReading,
+              snapshot: snapshot,
+              scan: snapshot == null
+                  ? (layout) => _ScanView(
+                      controller: controller,
+                      layout: layout,
+                      onSettings: () =>
+                          _showSettings(context, controller, widget.aiStore),
+                    )
+                  : null,
+              onSettings: () =>
+                  _showSettings(context, controller, widget.aiStore),
+              onEditRange: () => _showDisplaySettings(context, controller),
+              onRefresh: controller.sync,
+              onDemo: controller.isMockDriver
+                  ? () => _showDemoScenarios(context, controller)
+                  : null,
+              feedback: snapshot == null
+                  ? null
+                  : _DashboardFeedback(
+                      controller: controller,
                       snapshot: snapshot,
-                      messageController: widget.messageController,
+                    ),
+              messages: messageController == null
+                  ? null
+                  : MessageHost(
+                      controller: messageController,
+                      padding: const EdgeInsets.only(top: 16),
+                      messageTextResolver: localizedCatalogMessageText,
                     ),
             ),
           ),
@@ -689,312 +755,444 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
   }
 }
 
+Future<void> _showDemoScenarios(
+  BuildContext context,
+  CgmAppController controller,
+) async {
+  if (!controller.isMockDriver) return;
+  final scenario = await showModalBottomSheet<MockScenario>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (context) => ListView(
+      shrinkWrap: true,
+      children: [
+        for (final option in MockScenario.values)
+          ListTile(
+            title: Text(_mockScenarioLabel(context, option)),
+            trailing: controller.mockScenario == option
+                ? const Icon(Icons.check_rounded)
+                : null,
+            onTap: () => Navigator.pop(context, option),
+          ),
+      ],
+    ),
+  );
+  if (context.mounted && scenario != null && controller.isMockDriver) {
+    controller.applyMockScenario(scenario);
+  }
+}
+
+/// Preserve the correct result when signal strength reorders the scan list.
+/// Keep native identifiers out of widget descriptions.
+class _SensorCandidateKey extends ValueKey<(String, String)> {
+  _SensorCandidateKey(DiscoveredSensor sensor)
+    : super((sensor.driverId, sensor.deviceId));
+
+  @override
+  String toString() => 'Nearby sensor';
+}
+
 class _ScanView extends StatelessWidget {
-  const _ScanView({required this.controller});
+  const _ScanView({
+    required this.controller,
+    required this.layout,
+    required this.onSettings,
+  });
 
   final CgmAppController controller;
+  final GlanceLayout layout;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final archivedSensors = controller.archivedSensors;
-    final latestArchived = archivedSensors.isEmpty
-        ? null
-        : archivedSensors.first;
-    final inactiveMessage = switch (latestArchived?.reason) {
+    final found = controller.sensors;
+    // Keep the most useful actions first. Signal strength never selects a device.
+    final live = found
+        .where((s) => controller.betaFamilyFor(s) == null)
+        .toList();
+    final sensors = [
+      ...live,
+      ...found.where((s) => controller.betaFamilyFor(s) != null),
+    ];
+    final checking = controller.checkingBetaSensor;
+    final searching = controller.scanning;
+    final showResults =
+        sensors.isNotEmpty || searching || controller.hasCompletedScan;
+    final failed = controller.scanFailed;
+    final showSample = controller.allHistoricalReadings.isEmpty;
+    final phone = layout == GlanceLayout.phone;
+    final inactiveMessage = switch (archivedSensors.firstOrNull?.reason) {
       SensorArchiveReason.expired => l10n.inactiveSensorExpired,
       SensorArchiveReason.replaced => l10n.inactiveSensorReplaced,
       SensorArchiveReason.disconnected => l10n.inactiveSensorDisconnected,
-      null => l10n.inactiveSensorWelcome,
+      null => l10n.scanReadyHint,
     };
-    return CustomScrollView(
-      slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Card(
-              color: const Color(0xFF103B3C),
+    final start = searching || checking
+        ? null
+        : () => unawaited(controller.scan());
+    final guide = TextButton.icon(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => GlanceSettingsPage(
+            title: context.l10n.sensorCompatibility,
+            child: SensorCompatibilityPane(sample: controller.isMockDriver),
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.fact_check_outlined, size: 19),
+      label: Text(l10n.sensorCompatibility),
+    );
+    final secondary = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      children: [
+        guide,
+        if (showSample)
+          TextButton.icon(
+            key: const ValueKey('sampleDashboardButton'),
+            onPressed: () =>
+                _openSampleDashboard(context, controller.displayPreferences),
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            label: Text(l10n.exploreSampleData),
+          ),
+      ],
+    );
+    final hint = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.4,
+    );
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            l10n.appTitle,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (phone)
+                      Row(
+                        children: [
+                          const ExcludeSemantics(child: GlanceMark()),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l10n.appTitle,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: l10n.settings,
-                          onPressed: () => _showSettings(context, controller),
-                          color: Colors.white,
-                          icon: const Icon(Icons.settings_outlined),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      inactiveMessage,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: const Color(0xFFD8EEE8),
-                        height: 1.35,
+                          IconButton(
+                            tooltip: l10n.settings,
+                            onPressed: onSettings,
+                            icon: const Icon(Icons.settings_outlined),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: <Widget>[
-                        FilledButton.icon(
-                          key: const ValueKey<String>('scanSensorsButton'),
-                          onPressed: controller.scanning
-                              ? null
-                              : () => unawaited(controller.scan()),
-                          icon: controller.scanning
-                              ? const SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.bluetooth_searching_rounded),
-                          label: Text(
-                            controller.scanning
-                                ? l10n.scanning
-                                : l10n.findMySensor,
+                    if (showResults) ...[
+                      SizedBox(height: phone ? 14 : 6),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.nearbySensors,
+                              style: theme.textTheme.headlineSmall,
+                            ),
+                          ),
+                          if (!failed)
+                            TextButton.icon(
+                              key: const ValueKey('scanSensorsButton'),
+                              onPressed: start,
+                              icon: searching
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.refresh_rounded, size: 19),
+                              label: Text(
+                                searching ? l10n.scanning : l10n.scanAgain,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (searching || sensors.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            !searching &&
+                                    !failed &&
+                                    sensors.length > 1 &&
+                                    live.any(
+                                      (s) =>
+                                          controller.scanSelection(s) ==
+                                          ScanSelection.direct,
+                                    )
+                                ? l10n.scanMatchHint
+                                : l10n.sensorsFound(sensors.length),
+                            style: hint,
                           ),
                         ),
-                        if (controller.allHistoricalReadings.isEmpty)
-                          OutlinedButton.icon(
-                            key: const ValueKey<String>(
-                              'sampleDashboardButton',
-                            ),
-                            onPressed: () => _openSampleDashboard(
-                              context,
-                              controller.displayPreferences,
-                            ),
-                            icon: const Icon(Icons.visibility_outlined),
-                            label: Text(l10n.exploreSampleData),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              side: const BorderSide(color: Color(0xFF9CC9C1)),
-                            ),
-                          ),
                       ],
-                    ),
+                    ] else if (!failed) ...[
+                      SizedBox(height: archivedSensors.isEmpty ? 36 : 10),
+                      if (archivedSensors.isEmpty) ...[
+                        const Center(child: SensorMark(size: 80)),
+                        const SizedBox(height: 20),
+                      ],
+                      Text(
+                        l10n.connectSensor,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        inactiveMessage,
+                        textAlign: TextAlign.center,
+                        style: hint,
+                      ),
+                      const SizedBox(height: 22),
+                      Center(
+                        child: FilledButton.icon(
+                          key: const ValueKey('scanSensorsButton'),
+                          onPressed: start,
+                          icon: const Icon(Icons.bluetooth_searching_rounded),
+                          label: Text(l10n.findMySensor),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      secondary,
+                    ],
                     if (controller.lastError != null &&
-                        controller.scanFailure == null) ...<Widget>[
+                        controller.scanFailure == null) ...[
                       const SizedBox(height: 16),
                       Text(
                         controller.lastError!,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: const Color(0xFFFFC4AA),
-                        ),
+                        style: hint?.copyWith(color: theme.colorScheme.error),
                       ),
+                      if (failed) ...[
+                        const ConnectionDiagnosticsButton(
+                          ConnectionDiagnostics.scan(BleFailureKind.unexpected),
+                        ),
+                        Center(
+                          child: FilledButton.icon(
+                            key: const ValueKey('scanSensorsButton'),
+                            onPressed: start,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(l10n.tryAgain),
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),
               ),
             ),
-          ),
-        ),
-        if (shouldShowMacosPreviewNotice(
-          platform: defaultTargetPlatform,
-          isWeb: kIsWeb,
-        ))
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: MacosPreviewNotice(),
-            ),
-          ),
-        if (controller.archivedSensors.isNotEmpty)
-          SliverToBoxAdapter(
-            child: _HistoricalOverviewCard(controller: controller),
-          ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-            child: Row(
-              children: <Widget>[
-                Text(
-                  l10n.nearbySensors,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  l10n.sensorsFound(controller.sensors.length),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFF5E726D),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (controller.sensors.isNotEmpty &&
-            !controller.scanning &&
-            controller.scanFailure != null)
-          SliverToBoxAdapter(child: _ScanFailureBanner(controller: controller)),
-        if (controller.sensors.isEmpty &&
-            !controller.scanning &&
-            controller.scanFailure != null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: _ScanFailureState(controller: controller),
-          )
-        else if (controller.sensors.isEmpty && !controller.scanning)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(l10n.noSensorsFound, textAlign: TextAlign.center),
+            if (sensors.isNotEmpty &&
+                !searching &&
+                controller.scanFailure != null)
+              SliverToBoxAdapter(
+                child: _ScanFailureBanner(controller: controller),
               ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            sliver: SliverList.separated(
-              itemCount: controller.sensors.length,
-              itemBuilder: (context, index) {
-                final sensor = controller.sensors[index];
-                final advertisement = sensor.advertisement;
-                final serial = sensor.metadata['serial'];
-                final hasValue = advertisement?.displayValueMgdl != null;
-                final hasInterruptedTransfer = controller
-                    .sensorHasInterruptedTransfer(sensor);
-                final canAcknowledgeInterruptedTransfer = controller
-                    .canAcknowledgeInterruptedSensorTransfer(sensor);
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    sensor.displayName,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w800),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    serial?.isNotEmpty == true
-                                        ? serial!
-                                        : sensor.deviceId,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: const Color(0xFF5E726D),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: <Widget>[
-                                if (hasInterruptedTransfer)
-                                  OutlinedButton(
-                                    key: ValueKey<String>(
-                                      'resolveInterruptedMove-'
-                                      '${sensor.deviceId}',
-                                    ),
-                                    onPressed: canAcknowledgeInterruptedTransfer
-                                        ? () => unawaited(
-                                            _confirmInterruptedSensorTransferRecovery(
-                                              context,
-                                              controller,
-                                              sensor,
-                                            ),
-                                          )
-                                        : null,
-                                    child: Text(
-                                      canAcknowledgeInterruptedTransfer
-                                          ? l10n.reviewMove
-                                          : l10n.moveNeedsSupport,
-                                    ),
-                                  ),
-                                FilledButton(
-                                  key: ValueKey<String>(
-                                    'connectButton-${sensor.deviceId}',
-                                  ),
-                                  onPressed:
-                                      sensor.capabilities.supportsDirectBle &&
-                                          !hasInterruptedTransfer
-                                      ? () => unawaited(
-                                          controller.connect(sensor),
-                                        )
-                                      : null,
-                                  child: Text(l10n.connect),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            _MetricChip(label: 'RSSI ${sensor.rssi} dBm'),
-                            if (hasValue)
-                              _MetricChip(
-                                label:
-                                    '${advertisement!.displayValueMgdl!.toStringAsFixed(0)} mg/dL',
-                              ),
-                            if (advertisement?.counter != null)
-                              _MetricChip(
-                                label: l10n.counter(advertisement!.counter!),
-                              ),
-                            if (sensor.metadata['mode'] == 'demo')
-                              _MetricChip(label: l10n.demoTransport),
-                          ],
-                        ),
-                        if (hasInterruptedTransfer &&
-                            !canAcknowledgeInterruptedTransfer) ...<Widget>[
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.unknownSensorResponse,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: const Color(0xFF9A4D00),
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                        if (sensor.notes?.isNotEmpty == true) ...<Widget>[
-                          const SizedBox(height: 12),
-                          Text(
-                            sensor.notes!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+            if (sensors.isEmpty && !searching && controller.scanFailure != null)
+              SliverToBoxAdapter(
+                child: _ScanFailureState(controller: controller),
+              )
+            else if (sensors.isEmpty && controller.hasCompletedScan)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 48,
                   ),
-                );
-              },
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-            ),
-          ),
-      ],
+                  child: Column(
+                    children: [
+                      const Icon(Icons.bluetooth_searching_rounded, size: 42),
+                      const SizedBox(height: 16),
+                      Text(
+                        controller.scanHasConflicts
+                            ? l10n.sensorAmbiguous
+                            : l10n.noSensorsFound,
+                        textAlign: TextAlign.center,
+                        style: hint,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (sensors.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                sliver: SliverList.separated(
+                  itemCount: sensors.length,
+                  findItemIndexCallback: (key) {
+                    if (key is! _SensorCandidateKey) return null;
+                    final index = sensors.indexWhere(
+                      (sensor) =>
+                          key.value == (sensor.driverId, sensor.deviceId),
+                    );
+                    return index < 0 ? null : index;
+                  },
+                  itemBuilder: (context, index) {
+                    final sensor = sensors[index];
+                    final family = controller.betaFamilyFor(sensor);
+                    if (family != null) {
+                      return Column(
+                        key: _SensorCandidateKey(sensor),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (index == live.length && live.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 14,
+                                bottom: 12,
+                              ),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  l10n.scanOtherDevices,
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                              ),
+                            ),
+                          BetaSensorCard(
+                            family: family,
+                            rssi: sensor.rssi,
+                            busy: checking || searching,
+                            multipleNearby: sensors.any(
+                              (other) =>
+                                  other.deviceId != sensor.deviceId &&
+                                  controller.betaFamilyFor(other) == family,
+                            ),
+                            onCheck: (confirm) => controller.checkBetaSensor(
+                              sensor,
+                              confirm: confirm,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    final suffix = controller.serialSuffix(sensor);
+                    final selection = controller.scanSelection(sensor);
+                    final canSelect = selection == ScanSelection.direct;
+                    final title = controller.isMockDriver
+                        ? sensor.displayName
+                        : controller.scanFamilyName(sensor) ?? l10n.sensor;
+                    final interrupted = controller.sensorHasInterruptedTransfer(
+                      sensor,
+                    );
+                    final canReview = controller
+                        .canAcknowledgeInterruptedSensorTransfer(sensor);
+                    return NearbySensorCard(
+                      key: _SensorCandidateKey(sensor),
+                      title: title,
+                      rssi: sensor.rssi,
+                      detail: suffix != null
+                          ? '${l10n.serial} ••••$suffix'
+                          : controller.isMockDriver
+                          ? l10n.sampleDataNotSensor
+                          : null,
+                      feedback: interrupted && !canReview
+                          ? l10n.unknownSensorResponse
+                          : selection == ScanSelection.ambiguous
+                          ? l10n.sensorAmbiguous
+                          : null,
+                      error: interrupted && !canReview,
+                      action: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (interrupted)
+                            OutlinedButton(
+                              key: const ValueKey('resolveInterruptedMove'),
+                              onPressed: canReview && canSelect
+                                  ? () => unawaited(
+                                      _confirmInterruptedSensorTransferRecovery(
+                                        context,
+                                        controller,
+                                        sensor,
+                                      ),
+                                    )
+                                  : null,
+                              child: Text(
+                                canReview
+                                    ? l10n.reviewMove
+                                    : l10n.moveNeedsSupport,
+                              ),
+                            ),
+                          FilledButton(
+                            key: const ValueKey('connectButton'),
+                            onPressed: canSelect && !interrupted
+                                ? () async {
+                                    final started = await controller
+                                        .connectScannedSensor(sensor);
+                                    if (!started && context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(l10n.sensorScanExpired),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                : null,
+                            child: Text(
+                              l10n.connect,
+                              semanticsLabel: suffix == null
+                                  ? null
+                                  : '${l10n.connect} · $title · $suffix',
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                ),
+              ),
+            if ((showResults || failed) && !searching)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 16,
+                  ),
+                  child: secondary,
+                ),
+              ),
+            if (shouldShowMacosPreviewNotice(
+              platform: defaultTargetPlatform,
+              isWeb: kIsWeb,
+            ))
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: MacosPreviewNotice(),
+                ),
+              ),
+            if (archivedSensors.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _HistoricalOverviewCard(controller: controller),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1058,7 +1256,6 @@ class _ScanFailureState extends StatelessWidget {
             const Icon(
               Icons.bluetooth_disabled_rounded,
               size: 48,
-              color: Color(0xFF0B6E69),
             ),
             const SizedBox(height: 14),
             Text(
@@ -1067,7 +1264,7 @@ class _ScanFailureState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
@@ -1075,18 +1272,21 @@ class _ScanFailureState extends StatelessWidget {
               key: const ValueKey<String>('sensorScanFailureMessage'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: const Color(0xFF5B6E6A),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 height: 1.35,
               ),
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
               key: const ValueKey<String>('retrySensorScanButton'),
-              onPressed: controller.scanning
+              onPressed: controller.scanning || controller.checkingBetaSensor
                   ? null
                   : () => unawaited(controller.scan()),
               icon: const Icon(Icons.refresh_rounded),
               label: Text(context.l10n.tryAgain),
+            ),
+            ConnectionDiagnosticsButton(
+              ConnectionDiagnostics.scan(failure.kind),
             ),
           ],
         ),
@@ -1107,7 +1307,7 @@ class _ScanFailureBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
       child: Card(
         key: const ValueKey<String>('sensorScanInlineFailure'),
-        color: const Color(0xFFFFF3E8),
+        color: Theme.of(context).colorScheme.errorContainer,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -1117,14 +1317,13 @@ class _ScanFailureBanner extends StatelessWidget {
                 children: <Widget>[
                   const Icon(
                     Icons.bluetooth_disabled_rounded,
-                    color: Color(0xFF9A4D00),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       _scanFailureTitle(context, failure),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1135,16 +1334,21 @@ class _ScanFailureBanner extends StatelessWidget {
                 controller.scanFailureMessage ??
                     context.l10n.scanSensorHelpShort,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF6B5542),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   height: 1.35,
                 ),
               ),
               const SizedBox(height: 10),
               FilledButton.tonalIcon(
                 key: const ValueKey<String>('retryPartialSensorScanButton'),
-                onPressed: () => unawaited(controller.scan()),
+                onPressed: controller.scanning || controller.checkingBetaSensor
+                    ? null
+                    : () => unawaited(controller.scan()),
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(context.l10n.scanAgain),
+              ),
+              ConnectionDiagnosticsButton(
+                ConnectionDiagnostics.scan(failure.kind),
               ),
             ],
           ),
@@ -1163,6 +1367,22 @@ String _scanFailureTitle(
   BleFailureKind.bluetoothUnavailable => context.l10n.bluetoothUnavailableTitle,
   _ => context.l10n.scanSensorsFailedTitle,
 };
+
+WeeklyRecapScreen _archivedRecap(
+  BuildContext context,
+  List<CgmReading> readings,
+  DisplayPreferences preferences,
+  DateTime? anchor,
+) {
+  final now = anchor ?? DateTime.now();
+  return WeeklyRecapScreen(
+    readings: trendReadings(readings, preferences, now),
+    preferences: preferences,
+    isAdjusted: preferences.adjusted,
+    showRangeColors: DesignScope.of(context).showRangeColors,
+    now: now,
+  );
+}
 
 class _HistoricalOverviewCard extends StatelessWidget {
   const _HistoricalOverviewCard({required this.controller});
@@ -1194,13 +1414,13 @@ class _HistoricalOverviewCard extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  const Icon(Icons.history_rounded, color: Color(0xFF0B6E69)),
+                  const Icon(Icons.history_rounded),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       l10n.yourGlucoseHistory,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1215,7 +1435,7 @@ class _HistoricalOverviewCard extends StatelessWidget {
                     l10n.lastAt(_localizedShortDateTime(context, latest)),
                 ].join(' · '),
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: const Color(0xFF5B6E6A),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               if (timestampedReadings.isNotEmpty) ...<Widget>[
@@ -1224,7 +1444,7 @@ class _HistoricalOverviewCard extends StatelessWidget {
                   key: const ValueKey<String>('historicalTimestampSummary'),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F4),
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
@@ -1243,7 +1463,9 @@ class _HistoricalOverviewCard extends StatelessWidget {
                       ),
                       Text(
                         l10n.historySessionSeparation,
-                        style: TextStyle(color: Color(0xFF5B6E6A)),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -1254,10 +1476,11 @@ class _HistoricalOverviewCard extends StatelessWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => WeeklyRecapScreen(
-                          readings: readings,
-                          preferences: controller.displayPreferences,
-                          now: latest,
+                        builder: (context) => _archivedRecap(
+                          context,
+                          readings,
+                          controller.displayPreferences,
+                          latest,
                         ),
                       ),
                     ),
@@ -1274,510 +1497,76 @@ class _HistoricalOverviewCard extends StatelessWidget {
   }
 }
 
-class _DashboardView extends StatelessWidget {
-  const _DashboardView({
-    required this.controller,
-    required this.snapshot,
-    this.messageController,
-  });
-
-  final CgmAppController controller;
-  final CgmSessionSnapshot snapshot;
-  final MessageController? messageController;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    final preferences = controller.displayPreferences;
-    final history = controller.visibleHistory;
-    final warmup = computeWarmupStatus(
-      snapshot,
-      latestReading: controller.displayLatestReading,
-    );
-    final isWarmingUp = warmup?.phase == WarmupPhase.warming;
-    final remainingLife = sensorLifeText(
-      snapshot.sessionInfo.sessionStart,
-      language: context.appLanguage,
-    );
-
-    return RefreshIndicator(
-      onRefresh: controller.sync,
-      edgeOffset: 8,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: <Widget>[
-          if (controller.isMockDriver)
-            SliverToBoxAdapter(
-              child: ColoredBox(
-                color: Color(0xFFFFD166),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  child: Text(
-                    l10n.demoDataWarning,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Color(0xFF4A2B00),
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'OpenGlucose',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          key: const ValueKey<String>('sensorExpiryIndicator'),
-                          children: <Widget>[
-                            const Icon(
-                              Icons.event_outlined,
-                              size: 16,
-                              color: Color(0xFF5B6E6A),
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                remainingLife,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: const Color(0xFF5B6E6A),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton.filledTonal(
-                    onPressed: () => _showSettings(context, controller),
-                    icon: const Icon(Icons.tune_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // Contextual messaging host (TASK-004). Self-contained; renders the
-          // current top tip/info/alert as a dismissible card, or nothing.
-          if (messageController != null)
-            SliverToBoxAdapter(
-              child: MessageHost(
-                controller: messageController!,
-                messageTextResolver: localizedCatalogMessageText,
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: _DashboardHeroCard(
-              controller: controller,
-              snapshot: snapshot,
-            ),
-          ),
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardHistorySection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: Text(
-                                l10n.history,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              l10n.readingCount(history.length),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: const Color(0xFF5B6E6A),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (history.isNotEmpty)
-                          SizedBox(
-                            height: 336,
-                            child: CgmDashboardChart(
-                              readings: history,
-                              preferences: preferences,
-                              historySync: snapshot.historySync,
-                            ),
-                          )
-                        else if (snapshot.historySync.inProgress &&
-                            snapshot.stage != CgmSyncStage.error &&
-                            snapshot.stage != CgmSyncStage.disconnected) ...[
-                          const ExcludeSemantics(
-                            child: LinearProgressIndicator(),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(l10n.syncingSensorHistory),
-                        ] else
-                          Text(l10n.noPostWarmupHistory),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // History-derived UI stays hidden until the sensor finishes warmup;
-          // early equilibration values are excluded from its shared input.
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardPatternsSection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: MetricsSection(
-                  readings: history,
-                  preferences: preferences,
-                ),
-              ),
-            ),
-          if (!isWarmingUp)
-            SliverToBoxAdapter(
-              key: const ValueKey<String>('dashboardWeeklyRecapSection'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                child: FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => WeeklyRecapScreen(
-                        readings: history,
-                        preferences: preferences,
-                      ),
-                    ),
-                  ),
-                  icon: const Icon(Icons.insights_rounded),
-                  label: Text(l10n.weeklyRecap),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-              ),
-            ),
-          // --- end TASK-028 weekly recap entry point ---
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
-      ),
-    );
-  }
-}
-
-class _MetricChip extends StatelessWidget {
-  const _MetricChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: const Color(0xFFE6EFEA),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: const Color(0xFF24443F),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashboardHeroCard extends StatefulWidget {
-  const _DashboardHeroCard({required this.controller, required this.snapshot});
-
+class _DashboardFeedback extends StatelessWidget {
+  const _DashboardFeedback({required this.controller, required this.snapshot});
   final CgmAppController controller;
   final CgmSessionSnapshot snapshot;
 
   @override
-  State<_DashboardHeroCard> createState() => _DashboardHeroCardState();
-}
-
-class _DashboardHeroCardState extends State<_DashboardHeroCard> {
-  Timer? _ticker;
-
-  Future<void> _copySupportCode(String supportCode) async {
-    await Clipboard.setData(ClipboardData(text: supportCode));
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(context.l10n.supportCodeCopied)));
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    _ticker = null;
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final preferences = widget.controller.displayPreferences;
-    final snapshot = widget.snapshot;
-    final latest = widget.controller.dashboardReading;
-    final previous = snapshot.latestReading;
-    final hasHistory =
-        previous != null &&
-        isConfirmedGlucose(previous) &&
-        readingsAfterWarmup(
-          [previous],
-          sessionStart: snapshot.sessionInfo.sessionStart,
-          warmupMinutes: snapshot.sessionInfo.warmupMinutes,
-        ).isNotEmpty;
-    final now = DateTime.now();
-    final warmup = computeWarmupStatus(
-      snapshot,
-      latestReading: latest ?? (hasHistory ? previous : null),
-      now: now,
-    );
-    final showWarmupStage =
-        warmup != null && snapshot.stage == CgmSyncStage.ready;
-    final at = previous?.recordedAt;
-    final stale =
-        hasHistory && at != null && now.difference(at) >= liveReadingFreshness;
-    final waitingForUpdate =
-        latest == null && hasHistory && snapshot.stage == CgmSyncStage.ready;
-    final primaryError = primaryErrorTextForSnapshot(
+    final error = primaryErrorTextForSnapshot(
       snapshot,
       language: context.appLanguage,
     );
-    final privateSupportCode =
+    final supportCode =
         kOgPrivateSupport && shouldOfferPrivateBleSupportCode(snapshot)
         ? privateBleSupportCodeForSnapshot(snapshot)
         : null;
-
-    final String bigValue;
-    final String unitLabel;
-    final String subtitle;
-    final stageLabel = showWarmupStage
-        ? warmupStageLabel(warmup, language: context.appLanguage)
-        : waitingForUpdate
-        ? (stale ? context.l10n.stale : context.l10n.waiting)
-        : stageLabelForSnapshot(snapshot, language: context.appLanguage);
-    if (warmup != null &&
-        (showWarmupStage || warmup.phase == WarmupPhase.warming)) {
-      bigValue = warmupBigValueText(warmup);
-      unitLabel = warmupUnitText(warmup, language: context.appLanguage);
-      subtitle = warmupSubtext(warmup, language: context.appLanguage);
-    } else if (latest != null && warmup == null) {
-      bigValue = preferences.formatDisplayValue(
-        latest.displayValue(preferences),
-      );
-      unitLabel = preferences.unit.label;
-      subtitle = context.l10n.latestReadingAt(
-        readingTimeText(latest, language: context.appLanguage),
-      );
-    } else {
-      bigValue = '--';
-      unitLabel = '';
-      if (stale) {
-        final lastAt = context.l10n.latestReadingAt(
-          _localizedShortDateTime(context, at),
-        );
-        subtitle = waitingForUpdate
-            ? lastAt
-            : '${context.l10n.stale} · $lastAt';
-      } else if (waitingForUpdate) {
-        subtitle = context.l10n.waitingForGlucoseUpdate;
-      } else {
-        subtitle = context.l10n.glucoseUnavailable;
-      }
+    final requiresAction = controller.connectionRequiresUserAction;
+    final details = ConnectionDiagnostics.fromSnapshot(snapshot);
+    if (error == null &&
+        supportCode == null &&
+        !requiresAction &&
+        details == null) {
+      return const SizedBox.shrink();
     }
-
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Card(
-        color: const Color(0xFF113437),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            bigValue,
-                            maxLines: 1,
-                            overflow: TextOverflow.fade,
-                            softWrap: false,
-                            style: theme.textTheme.displayMedium?.copyWith(
-                              color: Colors.white,
-                              height: 0.92,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Text(
-                            unitLabel,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: const Color(0xFFC7E4DD),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: _StagePill(
-                      label: stageLabel,
-                      stageCode: showWarmupStage || waitingForUpdate
-                          ? 'progress'
-                          : stageCodeForSnapshot(snapshot),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: const Color(0xFFD6ECE7),
-                ),
-              ),
-              if (primaryError != null) ...<Widget>[
-                const SizedBox(height: 12),
-                Text(
-                  primaryError,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFFFFC4AA),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          if (error != null)
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (requiresAction)
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonal(
+                  key: const ValueKey('retryBleSetupButton'),
+                  onPressed: () => unawaited(controller.retryConnection()),
+                  child: Text(
+                    error == null
+                        ? context.l10n.connect
+                        : context.l10n.tryAgain,
                   ),
                 ),
-                if (widget.controller.connectionRequiresUserAction) ...<Widget>[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: <Widget>[
-                      FilledButton.tonal(
-                        key: const ValueKey<String>('retryBleSetupButton'),
-                        onPressed: () =>
-                            unawaited(widget.controller.retryConnection()),
-                        child: Text(context.l10n.tryAgain),
-                      ),
-                      OutlinedButton(
-                        key: const ValueKey<String>(
-                          'chooseAnotherSensorButton',
-                        ),
-                        onPressed: () =>
-                            unawaited(widget.controller.chooseAnotherSensor()),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Color(0xFF9CC9C1)),
-                        ),
-                        child: Text(context.l10n.chooseAnotherSensor),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-              if (privateSupportCode != null) ...<Widget>[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('copyBleSupportCodeButton'),
-                  onPressed: () =>
-                      unawaited(_copySupportCode(privateSupportCode)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFD6ECE7),
-                    side: const BorderSide(color: Color(0xFF9CC9C1)),
-                  ),
-                  icon: const Icon(Icons.copy_rounded),
-                  label: Text(context.l10n.copySupportCode),
+                OutlinedButton(
+                  key: const ValueKey('chooseAnotherSensorButton'),
+                  onPressed: () => unawaited(controller.chooseAnotherSensor()),
+                  child: Text(context.l10n.chooseAnotherSensor),
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StagePill extends StatelessWidget {
-  const _StagePill({required this.label, required this.stageCode});
-
-  final String label;
-  final String stageCode;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = switch (stageCode) {
-      'live' => const Color(0xFF2AB67D),
-      'error' => const Color(0xFFF26D5B),
-      'progress' => const Color(0xFFF2A65A),
-      _ => const Color(0xFF78A5A3),
-    };
-    return DecoratedBox(
-      key: const ValueKey<String>('sessionStagePill'),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Color(0xFF102A2B),
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0,
-          ),
-        ),
+            ),
+          if (details != null) ConnectionDiagnosticsButton(details),
+          if (supportCode != null)
+            OutlinedButton.icon(
+              key: const ValueKey('copyBleSupportCodeButton'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: supportCode));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(context.l10n.supportCodeCopied)),
+                  );
+                }
+              },
+              icon: const Icon(Icons.copy_rounded),
+              label: Text(context.l10n.copySupportCode),
+            ),
+        ],
       ),
     );
   }
@@ -1812,9 +1601,7 @@ class _KeyValueRow extends StatelessWidget {
 }
 
 String _localizedDateTime(BuildContext context, DateTime value) {
-  final locale = context.appLanguage == AppLanguage.simplifiedChinese
-      ? 'zh'
-      : 'en';
+  final locale = context.l10n.localeName;
   return DateFormat.yMMMd(locale).add_Hm().format(value.toLocal());
 }
 
@@ -1822,40 +1609,35 @@ String _localizedShortDateTime(BuildContext context, DateTime? value) {
   if (value == null) {
     return '--';
   }
-  final locale = context.appLanguage == AppLanguage.simplifiedChinese
-      ? 'zh'
-      : 'en';
+  final locale = context.l10n.localeName;
   return DateFormat.MMMd(locale).add_Hm().format(value.toLocal());
 }
 
-Future<void> _showSettings(
+Future<bool?> _showSettings(
   BuildContext context,
   CgmAppController controller,
+  AiSettingsStore aiStore,
 ) async {
-  if (controller.snapshot != null) {
+  final capabilities = controller.snapshot?.capabilities;
+  if (capabilities?.supportsDiagnostics ?? false) {
     unawaited(controller.refreshDiagnostics());
+  }
+  if (capabilities?.supportsCalibration ?? false) {
     unawaited(controller.loadCalibrations());
   }
   final healthExport = HealthExportScope.of(context);
-  var working = controller.displayPreferences;
+  final working = controller.displayPreferences;
   final scaleController = TextEditingController(
-    text: working.calibrationScale.toStringAsFixed(2),
+    text: context.localizeDecimal(working.calibrationScale.toStringAsFixed(2)),
   );
   final offsetController = TextEditingController(
-    text: working.calibrationOffset.toStringAsFixed(1),
+    text: context.localizeDecimal(working.calibrationOffset.toStringAsFixed(1)),
   );
   final cropController = TextEditingController(
     text: working.cropFirstSamples.toString(),
   );
-  final targetLowController = TextEditingController(
-    text: working.targetLowMgdl.toStringAsFixed(0),
-  );
-  final targetHighController = TextEditingController(
-    text: working.targetHighMgdl.toStringAsFixed(0),
-  );
-
-  await Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
+  final shouldConnect = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AnimatedBuilder(
           animation: controller,
@@ -1867,26 +1649,16 @@ Future<void> _showSettings(
             final calibrations =
                 snapshot?.calibrations ?? const <CgmCalibrationEntry>[];
 
-            final displayPane = _buildDisplaySettingsPane(
-              context: context,
-              controller: controller,
-              working: working,
-              targetLowController: targetLowController,
-              targetHighController: targetHighController,
-              setState: setState,
-              onWorkingChanged: (next) => working = next,
-            );
-
-            return Scaffold(
-              body: CustomScrollView(
+            return GlanceSettingsPage(
+              title: context.l10n.settings,
+              overview: true,
+              child: CustomScrollView(
                 slivers: <Widget>[
-                  SliverAppBar.large(title: Text(context.l10n.settings)),
                   SliverToBoxAdapter(
                     child: _SettingsOverview(
                       controller: controller,
+                      aiStore: aiStore,
                       healthExport: healthExport,
-                      displayPane: displayPane,
-                      hasActiveSensor: snapshot != null,
                       developerPane: snapshot == null
                           ? null
                           : _buildDeveloperSettingsPane(
@@ -1917,246 +1689,216 @@ Future<void> _showSettings(
   scaleController.dispose();
   offsetController.dispose();
   cropController.dispose();
-  targetLowController.dispose();
-  targetHighController.dispose();
+  return shouldConnect;
 }
 
 class _SettingsOverview extends StatelessWidget {
   const _SettingsOverview({
     required this.controller,
+    required this.aiStore,
     required this.healthExport,
-    required this.displayPane,
-    required this.hasActiveSensor,
     this.developerPane,
   });
 
   final CgmAppController controller;
+  final AiSettingsStore aiStore;
   final HealthExportController healthExport;
-  final Widget displayPane;
-  final bool hasActiveSensor;
   final Widget? developerPane;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final archivedCount = controller.archivedSensors.length;
-    final macosSecureStorageDisabled = shouldDisableMacosSecureStorage(
-      platform: defaultTargetPlatform,
-      isWeb: kIsWeb,
-    );
-    return Column(
-      key: const ValueKey<String>('settingsOverview'),
-      children: <Widget>[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: _SettingsHero(controller: controller),
+    final chart = HealthChartScope.maybeOf(context);
+    final healthConnect =
+        chart != null &&
+        chart.isSupported &&
+        chart.source == DataSource.healthConnect;
+    final showHealth =
+        healthExport.isSupported || (chart?.isSupported ?? false);
+    final prefs = controller.displayPreferences;
+    final design = DesignScope.of(context);
+    final snapshot = controller.snapshot;
+    final sensor = GlanceSettingsGroup(
+      label: l10n.sensor,
+      children: [
+        if (snapshot != null)
+          _SettingsDestination(
+            icon: Icons.sensors_rounded,
+            title: l10n.currentSensor,
+            value: sensorLifeText(snapshot, language: context.appLanguage),
+            listenable: controller,
+            builder: (context) {
+              final current = controller.snapshot;
+              return current == null
+                  ? const _InactiveSensorSettingsPane()
+                  : _buildSensorSettingsPane(context, controller, current);
+            },
+          )
+        else
+          GlanceSettingsRow(
+            icon: Icons.add_circle_outline_rounded,
+            title: l10n.connectSensor,
+            value: l10n.noActiveSensor,
+            onTap: () => Navigator.of(context).pop(true),
+          ),
+        _SettingsDestination(
+          icon: Icons.archive_outlined,
+          title: l10n.sensorArchive,
+          value: archivedCount.toString(),
+          listenable: controller,
+          builder: (_) => _SensorArchivePane(controller: controller),
         ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.sensor.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              if (hasActiveSensor)
-                _SettingsDestination(
-                  icon: Icons.sensors_rounded,
-                  title: l10n.currentSensor,
-                  subtitle: l10n.sensorStatusSubtitle,
-                  listenable: controller,
-                  builder: (context) {
-                    final snapshot = controller.snapshot;
-                    if (snapshot == null) {
-                      return const _InactiveSensorSettingsPane();
-                    }
-                    return _buildSensorSettingsPane(
-                      context,
-                      controller,
-                      snapshot,
-                    );
-                  },
-                )
-              else
-                _SettingsAction(
-                  icon: Icons.add_circle_outline_rounded,
-                  title: l10n.connectSensor,
-                  subtitle: l10n.noSensorActive,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-              _SettingsDestination(
-                icon: Icons.archive_outlined,
-                title: l10n.sensorArchive,
-                subtitle: l10n.archivedSensorsCount(archivedCount),
-                listenable: controller,
-                builder: (_) => _SensorArchivePane(controller: controller),
-              ),
-            ],
+        _SettingsDestination(
+          icon: Icons.fact_check_outlined,
+          title: l10n.sensorCompatibility,
+          builder: (_) => SensorCompatibilityPane(
+            sample: controller.isMockDriver,
           ),
         ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.preferencesSection.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.language_rounded,
-                title: l10n.language,
-                subtitle: _appLanguageSummary(context),
-                builder: (_) => const _AppLanguagePane(),
-              ),
-              _SettingsDestination(
-                icon: Icons.monitor_heart_outlined,
-                title: l10n.glucoseAndDisplay,
-                subtitle:
-                    '${controller.displayPreferences.unit.label} · '
-                    '${controller.displayPreferences.targetLowMgdl.toStringAsFixed(0)}–'
-                    '${controller.displayPreferences.targetHighMgdl.toStringAsFixed(0)}',
-                child: displayPane,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(
-            l10n.dataAndIntegrationsSection.toUpperCase(),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.favorite_outline_rounded,
-                title: l10n.appleHealth,
-                subtitle: l10n.appleHealthSubtitle,
-                child: IntegrationsSettingsPane(
-                  healthExport: healthExport,
-                  controller: controller,
-                ),
-              ),
-              if (macosSecureStorageDisabled)
-                _SettingsDestination(
-                  icon: Icons.auto_awesome_outlined,
-                  title: l10n.aiAndModels,
-                  subtitle: l10n.aiUnavailableInMacosPreview,
-                  child: MacosPreviewUnavailableAiPane(),
-                )
-              else
-                _SettingsDestination(
-                  icon: Icons.auto_awesome_outlined,
-                  title: l10n.aiAndModels,
-                  subtitle: l10n.cloudAiDisabledByDefault,
-                  child: AiSettingsPane(
-                    recentReadings: controller.allHistoricalReadings,
-                    unit: controller.displayPreferences.unit,
-                  ),
-                ),
-              _SettingsDestination(
-                icon: Icons.shield_outlined,
-                title: l10n.privacyAndData,
-                subtitle: l10n.privacySubtitle,
-                child: _PrivacyDataPane(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsSectionLabel(l10n.appSection.toUpperCase()),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: _SettingsGroup(
-            children: <Widget>[
-              _SettingsDestination(
-                icon: Icons.info_outline_rounded,
-                title: l10n.aboutOpenGlucose,
-                subtitle: l10n.aboutSubtitle,
-                child: const _AboutPane(),
-              ),
-              if ((kDebugMode || controller.isMockDriver) &&
-                  developerPane != null)
-                _SettingsDestination(
-                  icon: Icons.developer_mode_rounded,
-                  title: l10n.advanced,
-                  subtitle: l10n.advancedSubtitle,
-                  child: developerPane,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 32),
       ],
     );
-  }
-}
-
-class _SettingsHero extends StatelessWidget {
-  const _SettingsHero({required this.controller});
-
-  final CgmAppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final snapshot = controller.snapshot;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF103B3C),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: const BoxDecoration(
-              color: Color(0xFF245756),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.water_drop_rounded, color: Colors.white),
+    final preferences = GlanceSettingsGroup(
+      label: l10n.preferencesSection,
+      children: [
+        GlanceSettingsRow(
+          icon: Icons.show_chart_rounded,
+          title: l10n.glucoseAndDisplay,
+          value:
+              '${context.localizeDecimal(prefs.targetLabel)} ${prefs.unit.label}',
+          onTap: () => _showDisplaySettings(context, controller),
+        ),
+        _SettingsDestination(
+          icon: Icons.contrast_rounded,
+          title: l10n.glanceDesign,
+          value:
+              '${switch (design.size) {
+                DesignTextSize.standard => l10n.glanceStandard,
+                DesignTextSize.large => l10n.glanceLarge,
+                DesignTextSize.larger => l10n.glanceLarger,
+              }} · ${l10n.timeframeHoursShort(design.hours)}',
+          builder: (_) => const DesignPane(),
+        ),
+        _SettingsDestination(
+          icon: Icons.language_rounded,
+          title: l10n.language,
+          routeTitle: (context) => context.l10n.language,
+          value: _appLanguageName(
+            context,
+            AppLanguageScope.of(context).resolvedLanguage,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  snapshot == null
-                      ? context.l10n.noActiveSensor
-                      : snapshot.sensor.displayName,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  snapshot == null
-                      ? context.l10n.previousDataStaysOnThisPhone
-                      : sensorLifeText(
-                          snapshot.sessionInfo.sessionStart,
-                          language: context.appLanguage,
+          builder: (_) => const _AppLanguagePane(),
+        ),
+      ],
+    );
+    final privacy = _SettingsDestination(
+      icon: Icons.shield_outlined,
+      title: l10n.privacyAndData,
+      builder: (_) => _PrivacyDataPane(),
+    );
+    final data = GlanceSettingsGroup(
+      label: l10n.dataAndIntegrationsSection,
+      children: [
+        if (showHealth)
+          _SettingsDestination(
+            icon: Icons.favorite_outline_rounded,
+            title: healthConnect ? l10n.healthConnect : l10n.appleHealth,
+            builder: (_) => IntegrationsSettingsPane(
+              healthExport: healthExport,
+              controller: controller,
+            ),
+          ),
+        _SettingsDestination(
+          icon: Icons.auto_awesome_outlined,
+          title: l10n.aiAndModels,
+          builder: (_) => AiSettingsPane(
+            store: aiStore,
+            recentReadings: aiSummaryReadings(
+              controller.allHistoricalReadings,
+              controller.displayPreferences,
+              DateTime.now(),
+            ),
+            unit: controller.displayPreferences.unit,
+            bounds: controller.displayPreferences.targetRange,
+          ),
+        ),
+        privacy,
+      ],
+    );
+    final app = GlanceSettingsGroup(
+      label: l10n.appSection,
+      children: [
+        _SettingsDestination(
+          icon: Icons.info_outline_rounded,
+          title: l10n.aboutOpenGlucose,
+          value: appBuildLabel,
+          builder: (_) => const _AboutPane(),
+        ),
+        if ((kDebugMode || controller.isMockDriver) && developerPane != null)
+          _SettingsDestination(
+            icon: Icons.developer_mode_rounded,
+            title: l10n.advanced,
+            builder: (_) => developerPane!,
+          ),
+      ],
+    );
+    return LayoutBuilder(
+      key: const ValueKey<String>('settingsOverview'),
+      builder: (context, box) {
+        final wide =
+            box.maxWidth >= 740 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 20;
+        final inset = wide ? 32.0 : 18.0;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: wide ? 1000 : 640),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(inset, 8, inset, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (wide)
+                    Row(
+                      key: const ValueKey('settingsColumns'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              sensor,
+                              const SizedBox(height: 26),
+                              preferences,
+                            ],
+                          ),
                         ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xFFD8EEE8),
-                  ),
-                ),
-              ],
+                        const SizedBox(width: 52),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              data,
+                              const SizedBox(height: 26),
+                              app,
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    sensor,
+                    const SizedBox(height: 20),
+                    preferences,
+                    const SizedBox(height: 20),
+                    data,
+                    const SizedBox(height: 20),
+                    app,
+                  ],
+                ],
+              ),
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -2165,17 +1907,10 @@ String _appLanguageName(BuildContext context, AppLanguage language) {
   return switch (language) {
     AppLanguage.english => context.l10n.languageEnglish,
     AppLanguage.simplifiedChinese => context.l10n.languageSimplifiedChinese,
+    AppLanguage.spanish => context.l10n.languageSpanish,
+    AppLanguage.german => context.l10n.languageGerman,
+    AppLanguage.french => context.l10n.languageFrench,
   };
-}
-
-String _appLanguageSummary(BuildContext context) {
-  final controller = AppLanguageScope.of(context);
-  final current = context.l10n.languageCurrent(
-    _appLanguageName(context, controller.resolvedLanguage),
-  );
-  return controller.preference == AppLanguagePreference.system
-      ? '${context.l10n.languageSystem} · $current'
-      : current;
 }
 
 class _AppLanguagePane extends StatelessWidget {
@@ -2185,6 +1920,17 @@ class _AppLanguagePane extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = AppLanguageScope.of(context);
     final l10n = context.l10n;
+
+    Widget choice(String key, AppLanguagePreference preference, String native) {
+      final translated = _appLanguageName(context, preference.language!);
+      return RadioListTile<AppLanguagePreference>(
+        key: ValueKey<String>('appLanguage$key'),
+        value: preference,
+        title: Text(native),
+        subtitle: translated == native ? null : Text(translated),
+      );
+    }
+
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) => ListView(
@@ -2194,12 +1940,15 @@ class _AppLanguagePane extends StatelessWidget {
             l10n.appLanguage,
             style: Theme.of(
               context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           Text(
             l10n.languageChangeDescription,
-            style: const TextStyle(color: Color(0xFF5B6E6A), height: 1.35),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              height: 1.35,
+            ),
           ),
           const SizedBox(height: 16),
           Card(
@@ -2222,18 +1971,19 @@ class _AppLanguagePane extends StatelessWidget {
                     ),
                   ),
                   const Divider(height: 1),
-                  RadioListTile<AppLanguagePreference>(
-                    key: const ValueKey<String>('appLanguageEnglish'),
-                    value: AppLanguagePreference.english,
-                    title: Text(l10n.languageEnglish),
+                  choice('English', AppLanguagePreference.english, 'English'),
+                  const Divider(height: 1),
+                  choice(
+                    'Chinese',
+                    AppLanguagePreference.simplifiedChinese,
+                    l10n.languageSimplifiedChineseNative,
                   ),
                   const Divider(height: 1),
-                  RadioListTile<AppLanguagePreference>(
-                    key: const ValueKey<String>('appLanguageChinese'),
-                    value: AppLanguagePreference.simplifiedChinese,
-                    title: Text(l10n.languageSimplifiedChineseNative),
-                    subtitle: Text(l10n.languageSimplifiedChinese),
-                  ),
+                  choice('Spanish', AppLanguagePreference.spanish, 'Español'),
+                  const Divider(height: 1),
+                  choice('German', AppLanguagePreference.german, 'Deutsch'),
+                  const Divider(height: 1),
+                  choice('French', AppLanguagePreference.french, 'Français'),
                 ],
               ),
             ),
@@ -2244,122 +1994,42 @@ class _AppLanguagePane extends StatelessWidget {
   }
 }
 
-class _SettingsSectionLabel extends StatelessWidget {
-  const _SettingsSectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 7),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: const Color(0xFF5B6E6A),
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.96),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: <Widget>[
-          for (var index = 0; index < children.length; index++) ...<Widget>[
-            children[index],
-            if (index != children.length - 1)
-              const Divider(height: 1, indent: 64),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 class _SettingsDestination extends StatelessWidget {
   const _SettingsDestination({
     required this.icon,
     required this.title,
-    required this.subtitle,
-    this.child,
-    this.builder,
+    required this.builder,
+    this.value,
+    this.routeTitle,
     this.listenable,
-  }) : assert(
-         child != null || builder != null,
-         'A settings destination needs either a child or a builder.',
-       );
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? child;
-  final WidgetBuilder? builder;
-  final Listenable? listenable;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      minTileHeight: 68,
-      leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (routeContext) {
-            Widget buildBody(BuildContext context) =>
-                builder?.call(context) ?? child!;
-            return Scaffold(
-              appBar: AppBar(title: Text(title)),
-              body: listenable == null
-                  ? buildBody(routeContext)
-                  : AnimatedBuilder(
-                      animation: listenable!,
-                      builder: (context, _) => buildBody(context),
-                    ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _SettingsAction extends StatelessWidget {
-  const _SettingsAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
   });
 
   final IconData icon;
   final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final String? value;
+  final WidgetBuilder builder;
+  final String Function(BuildContext)? routeTitle;
+  final Listenable? listenable;
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      minTileHeight: 68,
-      leading: _SettingsIcon(icon),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
+    return GlanceSettingsRow(
+      icon: icon,
+      title: title,
+      value: value,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (routeContext) => GlanceSettingsPage(
+            title: routeTitle?.call(routeContext) ?? title,
+            child: listenable == null
+                ? builder(routeContext)
+                : AnimatedBuilder(
+                    animation: listenable!,
+                    builder: (context, _) => builder(context),
+                  ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2375,10 +2045,14 @@ class _SettingsIcon extends StatelessWidget {
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: const Color(0xFFE6EFEA),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(icon, size: 20, color: const Color(0xFF0B6E69)),
+      child: Icon(
+        icon,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
     );
   }
 }
@@ -2397,7 +2071,6 @@ class _InactiveSensorSettingsPane extends StatelessWidget {
             const Icon(
               Icons.sensors_off_rounded,
               size: 42,
-              color: Color(0xFF0B6E69),
             ),
             const SizedBox(height: 14),
             Text(
@@ -2405,7 +2078,7 @@ class _InactiveSensorSettingsPane extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2458,7 +2131,7 @@ class _SensorArchivePane extends StatelessWidget {
             leading: const _SettingsIcon(Icons.sensors_off_rounded),
             title: Text(
               session.serial.isEmpty ? session.displayName : session.serial,
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
               context.l10n.archiveSessionSummary(
@@ -2546,6 +2219,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     final session = widget.session;
+    final design = DesignScope.of(context);
     final rawReadings = controller.readingsForArchivedSensor(session);
     final readings = controller.displayReadingsForArchivedSensor(session);
     final theme = Theme.of(context);
@@ -2566,7 +2240,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
           Text(
             session.serial.isEmpty ? session.displayName : session.serial,
             style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
@@ -2575,7 +2249,7 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
               _archiveReasonLabel(context, session.reason),
             ),
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: const Color(0xFF5B6E6A),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 16),
@@ -2611,12 +2285,17 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
           ),
           if (readings.isNotEmpty) ...<Widget>[
             const SizedBox(height: 16),
+            if (controller.displayPreferences.adjusted)
+              Text(context.l10n.trendsAdjusted),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: SizedBox(
                   height: 300,
                   child: CgmDashboardChart(
+                    initialHours: design.hours,
+                    showRangeBand: design.showRangeBand,
+                    showRangeColors: design.showRangeColors,
                     readings: readings,
                     preferences: controller.displayPreferences,
                     historySync: const CgmHistorySyncState(),
@@ -2628,10 +2307,11 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
             FilledButton.tonalIcon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => WeeklyRecapScreen(
-                    readings: readings,
-                    preferences: controller.displayPreferences,
-                    now: recapAnchor,
+                  builder: (context) => _archivedRecap(
+                    context,
+                    readings,
+                    controller.displayPreferences,
+                    recapAnchor,
                   ),
                 ),
               ),
@@ -2730,7 +2410,7 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
               const SizedBox(height: 18),
               Text(
                 context.l10n.fileFormat,
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -2774,7 +2454,7 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
               const SizedBox(height: 18),
               Text(
                 context.l10n.includedInFile,
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Text(context.l10n.exportIncludesGlucose),
@@ -2788,7 +2468,6 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
                   Icon(
                     Icons.privacy_tip_outlined,
                     size: 20,
-                    color: Color(0xFF0B6E69),
                   ),
                   SizedBox(width: 8),
                   Expanded(child: Text(context.l10n.exportExcludesIdentity)),
@@ -2921,10 +2600,10 @@ class _PrivacyDataPane extends StatelessWidget {
         !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
     final storageTitle = isMacosPreview
         ? context.l10n.storedInMacAppContainer
-        : context.l10n.storedOnIphone;
+        : context.l10n.storedOnDevice;
     final storageDescription = isMacosPreview
         ? context.l10n.localDataMacDescription
-        : context.l10n.localDataIphoneDescription;
+        : context.l10n.localDataDeviceDescription;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: <Widget>[
@@ -2960,7 +2639,6 @@ class _AboutPane extends StatelessWidget {
         const Icon(
           Icons.water_drop_rounded,
           size: 56,
-          color: Color(0xFF0B6E69),
         ),
         const SizedBox(height: 12),
         Text(
@@ -2968,11 +2646,11 @@ class _AboutPane extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(
             context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 6),
         Text(
-          context.l10n.appVersion('0.1.6 (28)'),
+          context.l10n.appVersion(appBuildLabel),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 20),
@@ -2982,134 +2660,23 @@ class _AboutPane extends StatelessWidget {
   }
 }
 
-Widget _buildDisplaySettingsPane({
-  required BuildContext context,
-  required CgmAppController controller,
-  required DisplayPreferences working,
-  required TextEditingController targetLowController,
-  required TextEditingController targetHighController,
-  required void Function(void Function()) setState,
-  required void Function(DisplayPreferences) onWorkingChanged,
-}) {
-  return ListView(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-    children: <Widget>[
-      Text(
-        context.l10n.displaySettings,
-        style: Theme.of(
-          context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 16),
-      DropdownButtonFormField<GlucoseUnit>(
-        initialValue: working.unit,
-        decoration: InputDecoration(labelText: context.l10n.unit),
-        items: GlucoseUnit.values
-            .map(
-              (value) => DropdownMenuItem<GlucoseUnit>(
-                value: value,
-                child: Text(_glucoseUnitLabel(context, value)),
-              ),
-            )
-            .toList(growable: false),
-        onChanged: (value) =>
-            setState(() => onWorkingChanged(working.copyWith(unit: value))),
-      ),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<ChartStyle>(
-        initialValue: working.chartStyle,
-        decoration: InputDecoration(labelText: context.l10n.chartStyle),
-        items: ChartStyle.values
-            .map(
-              (value) => DropdownMenuItem<ChartStyle>(
-                value: value,
-                child: Text(_chartStyleLabel(context, value)),
-              ),
-            )
-            .toList(growable: false),
-        onChanged: (value) => setState(
-          () => onWorkingChanged(working.copyWith(chartStyle: value)),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: <Widget>[
-          Expanded(
-            child: TextField(
-              controller: targetLowController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: context.l10n.targetLowMgdl,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: targetHighController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: context.l10n.targetHighMgdl,
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 18),
-      Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        children: <Widget>[
-          FilledButton(
-            onPressed: () {
-              final targetLow = double.tryParse(targetLowController.text);
-              final targetHigh = double.tryParse(targetHighController.text);
-              if (targetLow == null ||
-                  targetHigh == null ||
-                  !targetLow.isFinite ||
-                  !targetHigh.isFinite ||
-                  targetLow <= 0 ||
-                  targetHigh <= targetLow) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.targetRangeInvalid)),
-                );
-                return;
-              }
-              controller.updateDisplayPreferences(
-                working.copyWith(
-                  targetLowMgdl: targetLow,
-                  targetHighMgdl: targetHigh,
-                ),
-              );
-              Navigator.of(context).pop();
-            },
-            child: Text(context.l10n.saveSettings),
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-String _glucoseUnitLabel(BuildContext _, GlucoseUnit unit) => unit.label;
-
-String _chartStyleLabel(BuildContext context, ChartStyle style) =>
-    switch (style) {
-      ChartStyle.line => context.l10n.line,
-      ChartStyle.dots => context.l10n.dots,
-      ChartStyle.candles => context.l10n.candles,
-    };
+Future<void> _showDisplaySettings(
+  BuildContext context,
+  CgmAppController controller,
+) => showGlanceDisplaySettings(
+  context,
+  initial: controller.displayPreferences,
+  onSave: controller.updateDisplayPreferences,
+);
 
 Widget _buildSensorSettingsPane(
   BuildContext context,
   CgmAppController controller,
   CgmSessionSnapshot snapshot,
 ) {
-  final sessionStart = snapshot.sessionInfo.sessionStart;
+  final info = snapshot.sessionInfo;
+  final variant = info.sensorVariant;
+  final sessionStart = info.sessionStart;
   final interruptedTransferState =
       snapshot.metadata[cgmBondTransferStateMetadataKey];
   final hasInterruptedTransfer = interruptedTransferState != null;
@@ -3120,6 +2687,8 @@ Widget _buildSensorSettingsPane(
   final supportsLiveGlucoseConsent =
       !kIsWeb &&
       !controller.isMockDriver &&
+      (controller.supportsNativeLiveUpdates ||
+          controller.sensitiveLiveActivityContentEnabled) &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
   return ListView(
@@ -3156,21 +2725,34 @@ Widget _buildSensorSettingsPane(
         context.l10n.sensorDetails,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
+      _KeyValueRow(
+        label: context.l10n.sensor,
+        value: snapshot.sensor.displayName,
+      ),
       _KeyValueRow(
         label: context.l10n.serial,
         value: snapshot.sessionInfo.serial,
       ),
       _KeyValueRow(
         label: context.l10n.model,
-        value: snapshot.sessionInfo.model,
+        value: variant?.model ?? info.model,
       ),
-      _KeyValueRow(
-        label: context.l10n.firmware,
-        value: snapshot.sessionInfo.firmware,
-      ),
+      if (variant?.region case final String region)
+        _KeyValueRow(label: context.l10n.sensorRegion, value: region),
+      if (variant?.hardwareRevision case final String hardware)
+        _KeyValueRow(label: context.l10n.sensorHardware, value: hardware),
+      if (variant?.softwareRevision case final String software)
+        _KeyValueRow(label: context.l10n.sensorSoftware, value: software),
+      // Legacy drivers can store software in the firmware field. When a
+      // variant is available, only show the explicitly identified revision.
+      if (variant == null || variant.firmwareRevision != null)
+        _KeyValueRow(
+          label: context.l10n.firmware,
+          value: variant?.firmwareRevision ?? info.firmware,
+        ),
       _KeyValueRow(
         label: context.l10n.sensorStart,
         value: sessionStart == null
@@ -3238,7 +2820,10 @@ Widget _buildSensorSettingsPane(
         const SizedBox(height: 12),
         Text(
           context.l10n.unknownSensorResponse,
-          style: TextStyle(color: Color(0xFF9A4D00), height: 1.35),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.error,
+            height: 1.35,
+          ),
         ),
       ],
     ],
@@ -3416,9 +3001,15 @@ Widget _buildDeveloperSettingsPane({
     MapEntry('deviceId', snapshot.sensor.deviceId),
     MapEntry('driverId', snapshot.sensor.driverId),
     MapEntry('serial', snapshot.sessionInfo.serial),
-    MapEntry('firmware', snapshot.sessionInfo.firmware),
+    if (snapshot.sessionInfo.sensorVariant case final variant?)
+      ...variant.toJson().entries.map(
+        (entry) => MapEntry(entry.key, '${entry.value}'),
+      )
+    else
+      MapEntry('firmware', snapshot.sessionInfo.firmware),
     MapEntry('history', '${snapshot.history.length} records'),
-    MapEntry('rawHistory', '${snapshot.rawHistory.length} records'),
+    if (snapshot.capabilities.supportsRawHistory)
+      MapEntry('rawHistory', '${snapshot.rawHistory.length} records'),
     ...snapshot.metadata.entries,
   ];
 
@@ -3429,7 +3020,7 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.developer,
         style: Theme.of(
           context,
-        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 16),
       if (controller.isMockDriver) ...<Widget>[
@@ -3437,7 +3028,7 @@ Widget _buildDeveloperSettingsPane({
           context.l10n.mockScenario,
           style: Theme.of(
             context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<MockScenario>(
@@ -3467,9 +3058,12 @@ Widget _buildDeveloperSettingsPane({
             context,
             controller.mockScenario ?? MockScenario.activeNormal,
           ),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: const Color(0xFF5B6E6A)),
+          style:
+              Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
         ),
         const Divider(height: 28),
       ],
@@ -3477,12 +3071,12 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.engineeringControls,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 6),
       Text(
         context.l10n.engineeringControlsDescription,
-        style: TextStyle(color: Color(0xFF5B6E6A)),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -3509,9 +3103,13 @@ Widget _buildDeveloperSettingsPane({
         runSpacing: 12,
         children: <Widget>[
           FilledButton(
-            onPressed: () {
-              final scale = double.tryParse(scaleController.text);
-              final offset = double.tryParse(offsetController.text);
+            onPressed: () async {
+              final scale = double.tryParse(
+                scaleController.text.replaceAll(',', '.'),
+              );
+              final offset = double.tryParse(
+                offsetController.text.replaceAll(',', '.'),
+              );
               final crop = int.tryParse(cropController.text);
               if (scale == null ||
                   offset == null ||
@@ -3527,15 +3125,22 @@ Widget _buildDeveloperSettingsPane({
                 );
                 return;
               }
-              controller.updateDisplayPreferences(
+              final saved = await controller.updateDisplayPreferences(
                 controller.displayPreferences.copyWith(
                   calibrationScale: scale,
                   calibrationOffset: offset,
                   cropFirstSamples: crop,
                 ),
               );
+              if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.l10n.engineeringSettingsSaved)),
+                SnackBar(
+                  content: Text(
+                    saved
+                        ? context.l10n.engineeringSettingsSaved
+                        : context.l10n.displaySaveError,
+                  ),
+                ),
               );
             },
             child: Text(context.l10n.saveEngineeringSettings),
@@ -3554,7 +3159,9 @@ Widget _buildDeveloperSettingsPane({
         const SizedBox(height: 8),
         Text(
           context.l10n.clearActiveSensorCacheDescription,
-          style: TextStyle(color: Color(0xFF5B6E6A)),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
       const Divider(height: 28),
@@ -3562,67 +3169,75 @@ Widget _buildDeveloperSettingsPane({
         context.l10n.metadata,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       for (final entry in metadataEntries) _MetadataRow(entry: entry),
-      const SizedBox(height: 16),
-      Text(
-        context.l10n.diagnostics,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 8),
-      if (diagnostics.isEmpty)
-        Text(context.l10n.noDiagnosticsLoaded)
-      else
-        for (final item in diagnostics) ...<Widget>[
-          Text(item.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-          if (item.summary.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 4),
-            Text(item.summary),
-          ],
-          if (item.rawHex.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            SelectableText(
-              item.rawHex,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+      if (snapshot.capabilities.supportsDiagnostics) ...<Widget>[
+        const SizedBox(height: 16),
+        Text(
+          context.l10n.diagnostics,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (diagnostics.isEmpty)
+          Text(context.l10n.noDiagnosticsLoaded)
+        else
+          for (final item in diagnostics) ...<Widget>[
+            Text(
+              item.title,
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
-          ],
-          if (item.fields.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 6),
-            for (final field in item.fields.entries)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${field.key}: ${field.value}'),
+            if (item.summary.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 4),
+              Text(item.summary),
+            ],
+            if (item.rawHex.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              SelectableText(
+                item.rawHex,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
+            ],
+            if (item.fields.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              for (final field in item.fields.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${field.key}: ${field.value}'),
+                ),
+            ],
+            const Divider(height: 28),
           ],
-          const Divider(height: 28),
-        ],
-      Text(
-        context.l10n.calibrations,
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-      ),
-      const SizedBox(height: 8),
-      if (calibrations.isEmpty)
-        Text(context.l10n.noCalibrationEntries)
-      else
-        for (final entry in calibrations)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : DateFormat('MMM d, HH:mm').format(entry.recordedAt!.toLocal())}',
+      ],
+      if (snapshot.capabilities.supportsCalibration) ...<Widget>[
+        const SizedBox(height: 16),
+        Text(
+          context.l10n.calibrations,
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        if (calibrations.isEmpty)
+          Text(context.l10n.noCalibrationEntries)
+        else
+          for (final entry in calibrations)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '#${entry.index}  ${entry.glucoseMgdl ?? '--'} mg/dL  ${entry.recordedAt == null ? '' : _localizedShortDateTime(context, entry.recordedAt)}',
+              ),
             ),
-          ),
+      ],
       const SizedBox(height: 16),
       Text(
         context.l10n.logs,
         style: Theme.of(
           context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 8),
       if (logs.isEmpty)
@@ -3643,7 +3258,9 @@ Widget _buildDeveloperSettingsPane({
                 width: 72,
                 child: Text(
                   entry.level.name.toUpperCase(),
-                  style: const TextStyle(color: Color(0xFF5B6E6A)),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               Expanded(child: Text(entry.message)),

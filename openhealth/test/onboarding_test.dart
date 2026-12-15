@@ -11,13 +11,47 @@ Future<OnboardingStore> _store([Map<String, Object> seed = const {}]) async {
   return OnboardingStore(await SharedPreferences.getInstance());
 }
 
+class _RetryStore extends Fake implements SharedPreferences {
+  bool reject = true;
+  final values = <String, Object>{
+    'openHealth.onboarding.targetLowMgdl': 80.0,
+    'openHealth.onboarding.targetHighMgdl': 155.0,
+  };
+
+  @override
+  Object? get(String key) => values[key];
+
+  @override
+  bool? getBool(String key) => values[key] as bool?;
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    values[key] = value;
+    return !reject;
+  }
+
+  @override
+  Future<void> reload() async {
+    if (reject) values.remove('openHealth.displayPreferences');
+  }
+
+  @override
+  Future<bool> setBool(String key, bool value) async {
+    values[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool> remove(String key) async => values.remove(key) != null;
+}
+
 void main() {
   group('OnboardingStore', () {
-    test('defaults to not completed with the default 70-180 range', () async {
+    test('defaults to not completed with the default 70-120 range', () async {
       final store = await _store();
       expect(store.isCompleted, isFalse);
       expect(store.targetLowMgdl, 70);
-      expect(store.targetHighMgdl, 180);
+      expect(store.targetHighMgdl, 120);
     });
 
     test('persists completion and chosen range', () async {
@@ -68,11 +102,15 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('onboardingPrimaryButton')));
       await tester.pumpAndSettle();
-      expect(find.text('Set your target range'), findsOneWidget);
+      expect(find.text('Set your reference range'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('onboardingRangeSlider')),
         findsOneWidget,
       );
+      final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+      expect(slider.values, const RangeValues(70, 120));
+      slider.onChanged!(const RangeValues(75, 140));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('onboardingPrimaryButton')));
       await tester.pumpAndSettle();
@@ -87,7 +125,41 @@ void main() {
 
       expect(finished, isTrue);
       expect(store.isCompleted, isTrue);
+      expect(store.targetLowMgdl, 75);
+      expect(store.targetHighMgdl, 140);
     });
+
+    testWidgets(
+      'an untouched picker retains a saved range outside its usual bounds',
+      (tester) async {
+        const key = 'openHealth.displayPreferences';
+        const previous = '{"targetLowMgdl":45,"targetHighMgdl":260}';
+        final store = await _store({key: previous});
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: OnboardingFlow(store: store, onFinished: () {}),
+          ),
+        );
+        final next = find.byKey(const ValueKey('onboardingPrimaryButton'));
+        for (var i = 0; i < 2; i++) {
+          await tester.tap(next);
+          await tester.pumpAndSettle();
+        }
+        final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+        expect(slider.values, const RangeValues(45, 260));
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        await tester.tap(next);
+        await tester.pump();
+        expect(store.isCompleted, isTrue);
+        expect(
+          (await SharedPreferences.getInstance()).getString(key),
+          previous,
+        );
+      },
+    );
 
     testWidgets('Skip persists completion without forcing the range', (
       tester,
@@ -111,7 +183,50 @@ void main() {
       expect(store.isCompleted, isTrue);
       // Skipped without touching the slider -> default range retained.
       expect(store.targetLowMgdl, 70);
-      expect(store.targetHighMgdl, 180);
+      expect(store.targetHighMgdl, 120);
+    });
+
+    testWidgets('a failed range save retains legacy values and allows retry', (
+      tester,
+    ) async {
+      final preferences = _RetryStore();
+      final store = OnboardingStore(preferences);
+      var finished = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: OnboardingFlow(store: store, onFinished: () => finished = true),
+        ),
+      );
+      final next = find.byKey(const ValueKey('onboardingPrimaryButton'));
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      final slider = tester.widget<RangeSlider>(find.byType(RangeSlider));
+      slider.onChanged!(const RangeValues(75, 140));
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not save display settings. Try again.'),
+        findsOneWidget,
+      );
+      expect(finished, isFalse);
+      expect(store.isCompleted, isFalse);
+      expect(store.targetLowMgdl, 80);
+      expect(store.targetHighMgdl, 155);
+
+      preferences.reject = false;
+      await tester.tap(next);
+      await tester.pump();
+      expect(finished, isTrue);
+      expect(store.isCompleted, isTrue);
+      expect(store.targetLowMgdl, 75);
+      expect(store.targetHighMgdl, 140);
     });
   });
 }

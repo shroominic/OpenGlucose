@@ -3,11 +3,27 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:flutter/foundation.dart' show compute, listEquals;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'health_state_store.dart';
+import 'sensor_history_migration.dart';
+
+void _checkArchiveFiles(Map<String, int> files) {
+  try {
+    for (final entry in files.entries) {
+      final file = File(entry.key);
+      validateSensorHistory(
+        file.existsSync() ? file.readAsStringSync() : null,
+        entry.value,
+      );
+    }
+  } catch (_) {
+    throw const SensorHistoryRecoveryRequired();
+  }
+}
 
 typedef HealthStateDirectoryProvider = Future<Directory> Function();
 typedef BackupExclusionMarker = Future<void> Function(String path);
@@ -17,7 +33,7 @@ typedef BackupExclusionMarker = Future<void> Function(String path);
 /// Small metadata values live in a versioned snapshot. Each glucose-history
 /// key lives in its own atomically replaced blob, so updating the active sensor
 /// never rewrites archived sensor histories.
-class FileHealthStateStore implements HealthStateStore {
+class FileHealthStateStore implements ArchiveHistoryValidator {
   FileHealthStateStore({
     required SharedPreferences legacyPreferences,
     HealthStateDirectoryProvider? directoryProvider,
@@ -112,31 +128,18 @@ class FileHealthStateStore implements HealthStateStore {
       metadataValues = Map<String, String>.of(decoded.values);
       needsRewrite = decoded.isLegacy;
       await _excludeFromBackup(file.path);
-      await _discardTransactionArtifacts(file);
     } else {
-      await _discardIfPresent(File('${file.path}.next'));
       needsRewrite = true;
     }
 
-    // Validate the metadata schema before recovering history transactions or
-    // changing the persisted blob naming format. Future app versions must
-    // remain untouched rather than being partially downgraded by an older
-    // binary.
-    await _recoverHistoryTransactions(historyDirectory);
-    await _migrateLegacyHistoryBlobNames(historyDirectory);
-    await _verifyHistoryBlobs(historyDirectory);
-
-    final embeddedHistoryKeys = metadataValues.keys
-        .where(_isHistoryKey)
-        .toList(growable: false);
-    for (final key in embeddedHistoryKeys) {
-      final embeddedValue = metadataValues.remove(key)!;
-      if (!_historyBlobExists(key)) {
-        await _persistHistoryBlob(key, embeddedValue);
-      }
+    // Compare every sensor source before committing any migration. A retry
+    // can leave identical copies, but different copies may each hold readings
+    // or archive references that the other source no longer contains.
+    final histories = <String, String>{};
+    for (final key in metadataValues.keys.where(_isHistoryKey).toList()) {
+      histories[key] = metadataValues.remove(key)!;
       needsRewrite = true;
     }
-
     final migratedKeys =
         _legacyPreferences
             .getKeys()
@@ -145,13 +148,26 @@ class FileHealthStateStore implements HealthStateStore {
           ..sort();
     for (final key in migratedKeys) {
       final legacyValue = _legacyRestrictedValue(key);
-      if (_isHistoryKey(key)) {
-        if (!_historyBlobExists(key)) {
-          await _persistHistoryBlob(key, legacyValue);
-        }
-      } else if (!metadataValues.containsKey(key)) {
-        metadataValues[key] = legacyValue;
-        needsRewrite = true;
+      final isHistory = _isHistoryKey(key);
+      final target = isHistory ? histories : metadataValues;
+      final current = target[key];
+      if (current == null) {
+        target[key] = legacyValue;
+        if (!isHistory) needsRewrite = true;
+      } else if (_isSensorDataKey(key) && current != legacyValue) {
+        throw const SensorHistoryRecoveryRequired();
+      }
+    }
+
+    // Recover committed files only after validating the metadata schema.
+    // Future app versions must remain untouched by an older binary.
+    await _recoverHistoryTransactions(historyDirectory);
+    await _migrateLegacyHistoryBlobNames(historyDirectory, histories);
+    await _verifyHistoryBlobs(historyDirectory);
+    await _discardTransactionArtifacts(file);
+    for (final entry in histories.entries) {
+      if (!_historyBlobExists(entry.key)) {
+        await _persistHistoryBlob(entry.key, entry.value);
       }
     }
     final committedMetadata = Map<String, String>.unmodifiable(metadataValues);
@@ -164,12 +180,23 @@ class FileHealthStateStore implements HealthStateStore {
     for (final key in migratedKeys) {
       final removed = await _legacyPreferences.remove(key);
       if (!removed && _legacyPreferences.containsKey(key)) {
-        throw StateError('Could not remove migrated restricted state: $key');
+        throw StateError('Could not remove migrated restricted state.');
       }
     }
 
     _values = committedMetadata;
     _initialized = true;
+  }
+
+  @override
+  Future<void> validateArchivedHistories(Map<String, int> minimumCounts) async {
+    _requireInitialized();
+    if (minimumCounts.isEmpty) return;
+    // Read one file at a time off the UI isolate, bypassing the live cache.
+    await compute(_checkArchiveFiles, {
+      for (final entry in minimumCounts.entries)
+        _historyBlobFile(_historyDirectory!, entry.key).path: entry.value,
+    });
   }
 
   @override
@@ -306,7 +333,19 @@ class FileHealthStateStore implements HealthStateStore {
     }
   }
 
-  Future<void> _migrateLegacyHistoryBlobNames(Directory directory) async {
+  Future<void> _migrateLegacyHistoryBlobNames(
+    Directory directory,
+    Map<String, String> histories,
+  ) async {
+    for (final entry in histories.entries) {
+      if (!_isSensorDataKey(entry.key)) continue;
+      final blob = _historyBlobFile(directory, entry.key);
+      if (blob.existsSync() &&
+          !listEquals(await blob.readAsBytes(), utf8.encode(entry.value))) {
+        throw const SensorHistoryRecoveryRequired();
+      }
+    }
+
     final files = <File>[];
     await for (final entity in directory.list(followLinks: false)) {
       if (entity is File && entity.path.endsWith(_historyBlobExtension)) {
@@ -315,6 +354,7 @@ class FileHealthStateStore implements HealthStateStore {
     }
     files.sort((left, right) => left.path.compareTo(right.path));
 
+    final migrations = <({File file, File migrated, bool duplicate})>[];
     for (final file in files) {
       final fileName = _basename(file.path);
       if (_historyBlobFileNamePattern.hasMatch(fileName)) {
@@ -323,13 +363,24 @@ class FileHealthStateStore implements HealthStateStore {
 
       final key = _historyKeyFromLegacyBlob(file);
       final migrated = _historyBlobFile(directory, key);
-      if (migrated.existsSync()) {
+      final duplicate = migrated.existsSync();
+      if (duplicate) {
         await _excludeFromBackup(migrated.path);
         if (!await _filesHaveEqualContents(file, migrated)) {
-          throw StateError(
-            'Conflicting restricted history files cannot be migrated safely.',
-          );
+          throw const SensorHistoryRecoveryRequired();
         }
+      } else if (_isSensorDataKey(key) &&
+          histories.containsKey(key) &&
+          !listEquals(await file.readAsBytes(), utf8.encode(histories[key]!))) {
+        throw const SensorHistoryRecoveryRequired();
+      }
+      migrations.add((file: file, migrated: migrated, duplicate: duplicate));
+    }
+
+    // Check the entire set first. A conflict on a later key must leave
+    // earlier schema-two filenames intact so the old reader can find them.
+    for (final (:file, :migrated, :duplicate) in migrations) {
+      if (duplicate) {
         try {
           await file.delete();
         } on FileSystemException catch (error) {
@@ -371,14 +422,7 @@ class FileHealthStateStore implements HealthStateStore {
     if (leftLength != await right.length()) {
       return false;
     }
-    final leftBytes = await left.readAsBytes();
-    final rightBytes = await right.readAsBytes();
-    for (var index = 0; index < leftBytes.length; index += 1) {
-      if (leftBytes[index] != rightBytes[index]) {
-        return false;
-      }
-    }
-    return true;
+    return listEquals(await left.readAsBytes(), await right.readAsBytes());
   }
 
   Future<void> _discardIfPresent(File file) async {
@@ -642,6 +686,11 @@ class FileHealthStateStore implements HealthStateStore {
         key == _healthExportWatermarkKey;
   }
 
+  static bool _isSensorDataKey(String key) =>
+      key == _lastSensorKey ||
+      key == _sensorArchiveKey ||
+      key.startsWith(_historyPrefix);
+
   // Keep the precise export cursor and retry timestamps in one excluded
   // blob. Older schema-three builds reject unknown metadata keys but leave
   // hashed blobs alone. The distinct key cannot collide with a sensor.
@@ -653,6 +702,7 @@ class FileHealthStateStore implements HealthStateStore {
     if (value is String) {
       return value;
     }
+    if (_isSensorDataKey(key)) throw const SensorHistoryRecoveryRequired();
     if ((key == _healthExportLastSyncedKey ||
             key == _healthExportWatermarkKey) &&
         value is int &&

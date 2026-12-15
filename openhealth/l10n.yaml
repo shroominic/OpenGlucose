@@ -6,4 +6,7 @@ output-class: AppLocalizations
 preferred-supported-locales:
   - en
   - zh
+  - es
+  - de
+  - fr
 nullable-getter: false

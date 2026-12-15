@@ -20,12 +20,16 @@ an AiDEX/LinX protocol driver.
 | [`packages/cgm_core/`](packages/cgm_core/)               | Sensor-neutral readings, capabilities, snapshots, and session contracts | Dart    |
 | [`packages/cgm_ble/`](packages/cgm_ble/)                 | Platform-neutral BLE transport interfaces                               | Dart    |
 | [`packages/cgm_aidex/`](packages/cgm_aidex/)             | AiDEX/LinX protocol, session, history, calibration, and diagnostics     | Dart    |
+| [`packages/cgm_cbio/`](packages/cgm_cbio/)               | Offline GS1 discovery and frame tests with synthetic inputs            | Dart    |
+| [`packages/cgm_discovery/`](packages/cgm_discovery/)     | Beta sensor family and Bluetooth service checks                        | Dart    |
 | [`packages/cgm_ble_flutter/`](packages/cgm_ble_flutter/) | `flutter_blue_plus` adapter for the BLE contracts                       | Flutter |
 
 The package dependency direction and extension rules are documented in the
 [architecture overview](docs/architecture/README.md). Mobile builds use the
 real BLE-backed driver. Web and widget tests use a deterministic demo driver;
-the web build is not evidence of hardware compatibility.
+the web build is not evidence of hardware compatibility. See the
+[sensor support guide](docs/supported-sensors.md) for enabled drivers,
+platform requirements and the limits of experimental work.
 
 ## Development
 
@@ -43,8 +47,9 @@ Hooks are fast local feedback; `make check` and CI remain authoritative.
 
 On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
 open OpenGlucose. Choose **Explore sample data** on first launch to
-try the dashboard without a sensor. The menu-bar item opens the app and shows
-a fresh sensor reading when available. Use `make package-macos` to create a
+try the dashboard without a sensor. Click the menu-bar item to see the
+reading, its age and a recent trend when available. Choose **Open app**
+to show the full window. Use `make package-macos` to create a
 DMG. See the [macOS installation guide](docs/macos-preview.md).
 
 Useful focused commands include:
@@ -78,22 +83,38 @@ cd openhealth
 flutter run -d chrome
 ```
 
+Open **Sensor compatibility** on the search screen or in Settings to
+check a model before pairing. See the [sensor guide](docs/supported-sensors.md)
+for sensor selection and connection diagnostics.
+
 Mobile development requires the platform Bluetooth permissions and a supported
 sensor. See the [app README](openhealth/README.md) and
 [compatibility policy](docs/compatibility.md) before interpreting hardware
 results.
 
+## Explore the dashboard
+
+Use **Now** to inspect the glucose chart, **Trends** to compare readings
+across a day or several days, and **Log** to add meals, exercise, sleep,
+coffee, moods and notes. **Settings → Design** controls appearance, text
+size and chart options. See the [screenshots and app guide](openhealth/README.md#dashboard).
+
+Open **Settings → Apple Health** on iPhone or **Settings → Health Connect**
+on Android to show sleep, workouts, meals, calories and other records beside
+glucose. Choose from [19 optional categories](openhealth/README.md#show-health-records-on-the-chart).
+OpenGlucose refreshes the last 24 hours while active and keeps the records
+in memory. Health Connect access is read-only. Exporting glucose to Apple
+Health requires separate permission and a manual sync.
+
 ## Product boundaries
 
-OpenGlucose is designed around these constraints:
-
-- core use remains available without an account or mandatory cloud service;
-- normalized domain models do not depend on a particular sensor vendor;
-- protocol logic stays separate from the native BLE plugin boundary;
-- portable file/data export and complete deletion are required product goals,
-  but neither is a verified complete capability in the current app (the Apple
-  Health integration is a separate opt-in write-only path);
-- analytics must remain explainable, and optional AI must not become a dosing
+- Core use remains available without an account or mandatory cloud service.
+- Normalized domain models do not depend on a particular sensor vendor.
+- Protocol logic stays separate from the native BLE plugin boundary.
+- Archived sensor exports cover one session at a time. Complete data export
+  and deletion remain unverified. See
+  [privacy and data handling](docs/privacy/data-handling.md).
+- Analytics must remain explainable, and optional AI must not become a dosing
   or emergency-decision path.
 
 On native platforms, the baseline moves restricted sensor state to a dedicated

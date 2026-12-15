@@ -50,7 +50,7 @@ void main() {
       expect(find.byType(SensorLifecycleCard), findsNothing);
       expect(_compactExpiryText(), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.tune_rounded));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Current sensor'));
       await tester.pumpAndSettle();

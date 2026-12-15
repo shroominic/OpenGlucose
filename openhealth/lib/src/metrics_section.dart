@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
 import 'display_preferences.dart';
+import 'glance_theme.dart';
+import 'trends/coverage_progress.dart';
 
 /// Explainable, wellness-framed metrics section for the dashboard.
 ///
@@ -16,25 +18,30 @@ class MetricsSection extends StatefulWidget {
     required this.readings,
     required this.preferences,
     this.now,
+    this.fixedTimeframe,
   });
 
   final List<CgmReading> readings;
   final DisplayPreferences preferences;
   final DateTime? now;
 
+  /// In a profile drill-down the parent owns the selected window.
+  final AnalyticsTimeframe? fixedTimeframe;
+
   @override
   State<MetricsSection> createState() => _MetricsSectionState();
 }
 
 class _MetricsSectionState extends State<MetricsSection> {
-  AnalyticsTimeframe _timeframe = AnalyticsTimeframe.last24h;
-
-  static const Color _muted = Color(0xFF5B6E6A);
+  AnalyticsTimeframe _selected = AnalyticsTimeframe.last24h;
+  AnalyticsTimeframe get _timeframe => widget.fixedTimeframe ?? _selected;
 
   String _formatGlucose(double mgdl) {
     final value = widget.preferences.unit.convertFromMgdl(mgdl);
-    final digits = widget.preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    return '${value.toStringAsFixed(digits)} ${widget.preferences.unit.label}';
+    final text = context.localizeDecimal(
+      widget.preferences.formatDisplayValue(value),
+    );
+    return '$text ${widget.preferences.unit.label}';
   }
 
   @override
@@ -59,30 +66,30 @@ class _MetricsSectionState extends State<MetricsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    l10n.patterns,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                _TimeframeSelector(
-                  value: _timeframe,
-                  onChanged: (value) => setState(() => _timeframe = value),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
+            Text(l10n.patterns, style: theme.textTheme.titleLarge),
+            const SizedBox(height: 10),
+            if (widget.fixedTimeframe == null)
+              _TimeframeSelector(
+                value: _timeframe,
+                onChanged: (value) => setState(() => _selected = value),
+              )
+            else
+              Text(_analyticsTimeframeLabel(context, _timeframe)),
+            const SizedBox(height: 8),
             Text(
-              l10n.patternsDescription,
-              style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+              coverage.isSufficient
+                  ? l10n.patternsDescription
+                  : l10n.trendsCoverageHint,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 14),
             if (!coverage.isSufficient)
-              _InsufficientCoverage(coverage: coverage)
+              TrendCoverageProgress(
+                key: const ValueKey('patternsInsufficientData'),
+                coverage: coverage,
+              )
             else
               Column(
                 children: <Widget>[
@@ -121,7 +128,7 @@ class _MetricsSectionState extends State<MetricsSection> {
                     _MetricRow(
                       label: l10n.estimatedGmi,
                       value:
-                          '~${stats.estimatedGmiPercent!.toStringAsFixed(1)}%',
+                          '~${context.localizeDecimal(stats.estimatedGmiPercent!.toStringAsFixed(1))}%',
                       explanation: l10n.estimatedGmiExplanation,
                     ),
                   _MetricRow(
@@ -141,52 +148,6 @@ class _MetricsSectionState extends State<MetricsSection> {
   }
 }
 
-class _InsufficientCoverage extends StatelessWidget {
-  const _InsufficientCoverage({required this.coverage});
-
-  final AnalyticsCoverage coverage;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    return Container(
-      key: const ValueKey<String>('patternsInsufficientData'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F4),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Icon(
-            Icons.hourglass_empty_rounded,
-            size: 20,
-            color: _MetricsSectionState._muted,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.patternsInsufficientCoverage(
-                _analyticsTimeframeLabel(context, coverage.timeframe),
-                coverage.readingCount,
-                coverage.activeDays,
-                coverage.minimumReadings,
-                coverage.minimumActiveDays,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: _MetricsSectionState._muted,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _TimeframeSelector extends StatelessWidget {
   const _TimeframeSelector({required this.value, required this.onChanged});
 
@@ -195,21 +156,13 @@ class _TimeframeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<AnalyticsTimeframe>(
-      style: const ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      segments: <ButtonSegment<AnalyticsTimeframe>>[
+    return GlanceSegments<AnalyticsTimeframe>(
+      selected: value,
+      onChanged: onChanged,
+      values: {
         for (final timeframe in AnalyticsTimeframe.values)
-          ButtonSegment<AnalyticsTimeframe>(
-            value: timeframe,
-            label: Text(_analyticsTimeframeLabel(context, timeframe)),
-          ),
-      ],
-      selected: <AnalyticsTimeframe>{value},
-      showSelectedIcon: false,
-      onSelectionChanged: (selection) => onChanged(selection.first),
+          timeframe: _analyticsTimeframeLabel(context, timeframe),
+      },
     );
   }
 }
@@ -239,9 +192,6 @@ class _MetricRow extends StatelessWidget {
   final String explanation;
   final bool isLast;
 
-  static const Color _muted = Color(0xFF5B6E6A);
-  static const Color _accent = Color(0xFF24443F);
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -262,11 +212,14 @@ class _MetricRow extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                value,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: _accent,
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -274,7 +227,9 @@ class _MetricRow extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             explanation,
-            style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

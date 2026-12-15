@@ -5,6 +5,7 @@ import UIKit
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var exportShareChannel: ExportShareChannel?
   private var privacyStorageChannel: PrivacyStorageChannel?
+  private var appleHealthChartChannel: AppleHealthChartChannel?
   private let protectedData = ProtectedDataGate()
   private var backgroundMonitorStarted = false
 
@@ -63,5 +64,6 @@ import UIKit
         try self.prepareStartup()
       }
     )
+    appleHealthChartChannel = AppleHealthChartChannel(messenger: messenger)
   }
 }

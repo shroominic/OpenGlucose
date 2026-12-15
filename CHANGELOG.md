@@ -10,10 +10,101 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.0] - In development
+
+### Added
+
+- See nearby sensors with signal bars that update during a search.
+  Sensors with glucose support appear above beta devices.
+- Search the offline sensor guide before pairing. When several sensors
+  are nearby, select the matching serial ending without typing. Review
+  connection progress and copy a short, redacted support summary.
+- Log a meal name, calories, carbohydrates, protein and fat. Star a favorite
+  or copy a previous manual meal into an editable entry.
+- Show reading age, change and a one-hour trace in the Mac menu panel
+  when fresh data is available. Keep Appearance in **Settings → Design**.
+- Snap the chart cursor to visible dots and candle centers. Selecting
+  a candle shows its closing reading and the actual time of that reading.
+- Select Spanish, German or French in **Settings → Language**. The app,
+  Android notifications, iOS Live Activities and Mac menu-bar panel follow
+  the choice. System uses the first supported device language.
+- Reject conflicting warmup and reading fields on the lock screen.
+- The local repository can reconcile repeated activity, sleep and heart-rate
+  records by source. Existing rows stay intact. The chart still keeps Apple
+  Health and Health Connect records in memory only.
+
+- Register Bluetooth sensor drivers through one scanner. The app routes each
+  connection and its saved history by driver. AiDEX/LinX supplies glucose.
+  New drivers can specify a sensor profile, lifetime, warm-up and cadence.
+- Document [sensor support](docs/supported-sensors.md). Add an offline
+  GS1 package for testing synthetic frames without connecting to a device.
+- Show possible SIBIONICS, Yuwell Anytime and FreeStyle Libre sensors.
+  Offer a read-only Bluetooth service check for the first two families
+  after confirmation. Keep experimental data out of glucose sessions.
+- Show progress toward the readings, days and elapsed time required for
+  each Trends window. Trends opens before pairing and during warmup.
+- Include the 0.1.8 fixes for reconnects, live readings, export and iOS startup.
+- Use a sidebar on Mac and iPad. Keep the chart window selected when
+  the sidebar collapses to icons.
+- Keep separate Now and Trends periods across tab changes. Announce a stale
+  or unavailable connection to screen readers. Use filled and outlined
+  status marks when range colors are off.
+- List the events in the visible chart period and filter Log by type.
+  Open a logged meal to review confirmed readings before and after it.
+  Sparse or conflicting windows do not produce a comparison.
+- Click the Mac menu-bar item to see a compact reading panel. Open the
+  full window from the panel. Settings hides unsupported Mac integrations.
+- Use optional cloud AI on Mac without Keychain access. Confirm the use of
+  a session-only key and review the provider before sending a summary.
+- The default chart range is 70–120 mg/dL. Upgrades keep saved ranges.
+  Select the range in Now or Trends to edit the limits, units and chart style.
+- Preview **Line**, **Dots** and **Candles** in Display settings. Dots stay
+  separate on dense charts. Candles show the first, last, lowest and highest
+  readings in each interval. Trends uses the same style for its daily profile.
+- **Now** shows the latest eligible glucose reading, direction, age and a
+  chart you can inspect. Selecting a gap shows the time and a dash.
+- **Trends** shows the percentage of eligible readings in range and a
+  half-hour profile for 24 hours, 7 days or 14 days when enough readings
+  are available. **Details** includes coverage and access to a weekly recap.
+- **Settings → Design** controls system, light or dark appearance, text size,
+  the initial chart window, range shading and status and event colors.
+- **Log** lets you add, edit and delete meals, coffee, exercise, sleep, moods
+  and notes on this device. Activity icons sit below the glucose trace.
+  Sleep and exercise have editable start and end times. Vertical bands
+  and duration bars mark those intervals. Sample entries are temporary.
+- **Now** can show records from Apple Health on iPhone or Health Connect
+  on Android. Choose from 19 categories, including sleep, workouts, food,
+  calories, steps and heart rate. Each starts off. Tap **View records** in
+  the integration settings to inspect the last 24 hours. The app refreshes
+  the records in memory while active. Health Connect access is read-only.
+- **Food & calories** shows available food names, calories, carbohydrates,
+  protein, fat, sugar and fiber. Activity totals and heart and breathing
+  rate averages appear by hour without a line to a single glucose reading.
+
 ### Changed
 
+- Confirm every optional cloud summary. The provider sees the configured
+  limits and aggregates and can only select statistics calculated locally.
+  Re-enter older mobile keys to bind them to the provider and authentication
+  scheme. See [privacy and data handling](docs/privacy/data-handling.md#ai).
+- Format staged Dart files in the correct package. Verify automatic internal
+  TestFlight group membership when checking the intended audience.
+- Show available time ranges in one row below the Now chart. On narrow
+  screens, the last button opens the remaining ranges and shows your choice.
 - Updated the archive package to 4.5.2 for ZIP compatibility fixes in
   spreadsheet exports.
+
+### Fixed
+
+- Declare approximate location alongside fine location on Android.
+  The app makes no additional location request.
+- Show one progress indicator during sensor sync and keep the chart
+  period selector visible at the default Mac window size.
+- Keep saved sensor histories on upgrade, sensor replacement and reconnect
+  when a device requests activation. Check earlier archives before reuse.
+  Stop and show recovery guidance if saved copies conflict or are incomplete.
+- Include eligible readings from earlier sensors in the selected Trends
+  window, including when the new sensor is warming up.
 
 ## [0.1.8] - 2026-12-14
 

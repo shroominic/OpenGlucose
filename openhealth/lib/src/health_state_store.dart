@@ -1,5 +1,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Existing sensor data cannot be safely reconciled. Keep all copies for
+/// recovery without attaching identifiers, file paths or records to the error.
+final class SensorHistoryRecoveryRequired implements Exception {
+  const SensorHistoryRecoveryRequired();
+}
+
 /// Minimal key/value store for restricted sensor identity and glucose history.
 ///
 /// Implementations may store different key families independently. Callers

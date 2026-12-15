@@ -72,25 +72,24 @@ void main() {
       );
     });
 
-    test(
-      'wraps transport failure in AiGenerationException (no crash)',
-      () async {
-        final provider = HttpChatAiProvider(
-          config: config(),
-          transport: (_, _) async => throw Exception('network down'),
-        );
-        await expectLater(
-          provider.generate(_req()),
-          throwsA(
-            isA<AiGenerationException>().having(
-              (e) => e.cause.toString(),
-              'cause',
-              contains('network down'),
-            ),
-          ),
-        );
-      },
-    );
+    test('redacts transport failures, including raw causes', () async {
+      final provider = HttpChatAiProvider(
+        config: config(),
+        transport: (_, _) async => throw Exception('network down'),
+      );
+      await expectLater(
+        provider.generate(_req()),
+        throwsA(
+          isA<AiGenerationException>()
+              .having((e) => e.cause, 'cause', isNull)
+              .having(
+                (e) => e.toString(),
+                'diagnostic',
+                isNot(contains('network down')),
+              ),
+        ),
+      );
+    });
 
     test('empty response is an error', () async {
       final provider = HttpChatAiProvider(
@@ -132,9 +131,12 @@ void main() {
       expect(HttpChatAiProvider.parseResponseBody(body), 'from anthropic');
     });
 
-    test('parseResponseBody surfaces provider error message', () {
+    test('parseResponseBody rejects an error even alongside choices', () {
       final body = jsonEncode({
         'error': {'message': 'invalid key'},
+        'choices': [
+          {'text': 'discard'},
+        ],
       });
       expect(
         () => HttpChatAiProvider.parseResponseBody(body),
@@ -142,11 +144,42 @@ void main() {
           isA<AiGenerationException>().having(
             (e) => e.message,
             'message',
-            contains('invalid key'),
+            isNot(contains('invalid key')),
           ),
         ),
       );
     });
+
+    test(
+      'a provider cannot echo the API key or throw it as a typed error',
+      () async {
+        for (final transport in <AiTransport>[
+          (_, config) async => 'Bearer ${config.apiKey}',
+          (_, config) async => throw AiGenerationException(config.apiKey),
+        ]) {
+          final provider = HttpChatAiProvider(
+            config: config(),
+            transport: transport,
+          );
+          await expectLater(
+            provider.generate(_req()),
+            throwsA(
+              isA<AiGenerationException>()
+                  .having(
+                    (e) => e.toString(),
+                    'diagnostic',
+                    isNot(contains('sk-test')),
+                  )
+                  .having((e) => e.cause, 'cause', isNull),
+            ),
+          );
+        }
+        expect(
+          const AiGenerationException('failed', cause: 'private').toString(),
+          isNot(contains('private')),
+        );
+      },
+    );
 
     test('parseResponseBody rejects malformed JSON', () {
       expect(

@@ -67,6 +67,7 @@ void main() {
       scrollable: scrollable,
     );
     expect(find.text('Versus last week'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Days by time in range'),
       300,
@@ -100,6 +101,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not enough readings yet'), findsOneWidget);
+    expect(find.text('0 / 144'), findsOneWidget);
+    expect(find.text('0 / 4'), findsOneWidget);
+    expect(find.text('0h / 3d'), findsOneWidget);
     expect(find.text('This week at a glance'), findsNothing);
   });
 
@@ -129,10 +133,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Not enough readings yet'), findsOneWidget);
-      expect(find.textContaining('currently has 3 readings'), findsOneWidget);
+      expect(find.text('3 / 144'), findsOneWidget);
+      expect(find.text('3 / 4'), findsOneWidget);
+      expect(find.text('2d / 3d'), findsOneWidget);
       expect(find.text('This week at a glance'), findsNothing);
     },
   );
+
+  testWidgets('comparison shows only the previous calendar week’s progress', (
+    tester,
+  ) async {
+    final start = DateTime(2026, 6, 16);
+    final current = _twoWeeks().where((r) => !r.recordedAt!.isBefore(start));
+    await tester.pumpWidget(
+      _localizedApp(
+        home: WeeklyRecapScreen(
+          readings: [
+            ...current,
+            _reading(100, start.subtract(const Duration(minutes: 1))),
+          ],
+          preferences: const DisplayPreferences(),
+          now: _now,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('This week at a glance'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Versus last week'), 300);
+    expect(find.text('1 / 144'), findsOneWidget);
+    expect(find.text('1 / 4'), findsOneWidget);
+    expect(find.text('0h / 3d'), findsOneWidget);
+  });
 
   testWidgets('renders mmol/L when preference is set', (tester) async {
     await tester.pumpWidget(

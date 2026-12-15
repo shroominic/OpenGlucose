@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -96,6 +99,9 @@ abstract class AppLocalizations {
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
     Locale('zh'),
+    Locale('es'),
+    Locale('de'),
+    Locale('fr'),
   ];
 
   /// No description provided for @appTitle.
@@ -194,6 +200,54 @@ abstract class AppLocalizations {
   /// **'Scanning…'**
   String get scanning;
 
+  /// No description provided for @signalWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak Bluetooth signal'**
+  String get signalWeak;
+
+  /// No description provided for @signalFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair Bluetooth signal'**
+  String get signalFair;
+
+  /// No description provided for @signalGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good Bluetooth signal'**
+  String get signalGood;
+
+  /// No description provided for @signalStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong Bluetooth signal'**
+  String get signalStrong;
+
+  /// No description provided for @signalUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth signal unavailable'**
+  String get signalUnknown;
+
+  /// No description provided for @scanReadyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your sensor nearby and turn on Bluetooth.'**
+  String get scanReadyHint;
+
+  /// No description provided for @scanMatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the last four characters against the label on your sensor or its packaging.'**
+  String get scanMatchHint;
+
+  /// No description provided for @scanOtherDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices'**
+  String get scanOtherDevices;
+
   /// No description provided for @nearbySensors.
   ///
   /// In en, this message translates to:
@@ -209,7 +263,7 @@ abstract class AppLocalizations {
   /// No description provided for @noSensorsFound.
   ///
   /// In en, this message translates to:
-  /// **'No sensors found yet. Hold your phone near your sensor and try again.'**
+  /// **'No sensors found yet. Move closer to your sensor and try again.'**
   String get noSensorsFound;
 
   /// No description provided for @exploreSampleData.
@@ -247,6 +301,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect a sensor'**
   String get connectSensor;
+
+  /// No description provided for @sensorCompatibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor compatibility'**
+  String get sensorCompatibility;
+
+  /// No description provided for @sensorGuideSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by brand or model'**
+  String get sensorGuideSearch;
+
+  /// No description provided for @sensorGuideEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No match in this guide. Try the brand name on the box.'**
+  String get sensorGuideEmpty;
+
+  /// No description provided for @sensorGuideLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings and history'**
+  String get sensorGuideLive;
+
+  /// No description provided for @sensorGuideLiveDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect one sensor at a time. Past sessions stay in the sensor archive.'**
+  String get sensorGuideLiveDetails;
+
+  /// No description provided for @sensorGuideCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth check only'**
+  String get sensorGuideCheck;
+
+  /// No description provided for @sensorGuideCheckDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'With your permission, the app checks Bluetooth services and disconnects. No glucose readings or history.'**
+  String get sensorGuideCheckDetails;
+
+  /// No description provided for @sensorGuideDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery only'**
+  String get sensorGuideDiscovery;
+
+  /// No description provided for @sensorGuideDiscoveryDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'A scan can suggest the sensor family. It cannot identify the generation, connect or read glucose.'**
+  String get sensorGuideDiscoveryDetails;
+
+  /// No description provided for @sensorGuidePlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Device requirements'**
+  String get sensorGuidePlatforms;
+
+  /// No description provided for @sensorGuideRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.'**
+  String get sensorGuideRequirements;
+
+  /// No description provided for @sensorGuideVariants.
+  ///
+  /// In en, this message translates to:
+  /// **'Support varies by model, region and firmware. Finding a sensor in a scan does not confirm compatibility.'**
+  String get sensorGuideVariants;
+
+  /// No description provided for @sensorGuideSample.
+  ///
+  /// In en, this message translates to:
+  /// **'This demo uses sample data and cannot connect to a physical sensor.'**
+  String get sensorGuideSample;
 
   /// No description provided for @sensorArchive.
   ///
@@ -305,8 +437,26 @@ abstract class AppLocalizations {
   /// No description provided for @languageSystemDescription.
   ///
   /// In en, this message translates to:
-  /// **'Uses Simplified Chinese on Chinese devices and English on other devices.'**
+  /// **'Uses the first supported device language. Defaults to English.'**
   String get languageSystemDescription;
+
+  /// No description provided for @languageSpanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get languageSpanish;
+
+  /// No description provided for @languageGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get languageGerman;
+
+  /// No description provided for @languageFrench.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get languageFrench;
 
   /// No description provided for @languageEnglish.
   ///
@@ -359,13 +509,13 @@ abstract class AppLocalizations {
   /// No description provided for @displaySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Units, target range, and chart style'**
+  /// **'Units, reference range and chart style'**
   String get displaySubtitle;
 
   /// No description provided for @appleHealthSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Glucose export and health data controls'**
+  /// **'Sleep, food, workouts and glucose export'**
   String get appleHealthSubtitle;
 
   /// No description provided for @privacySubtitle.
@@ -428,6 +578,150 @@ abstract class AppLocalizations {
   /// **'Latest reading at {time}'**
   String latestReadingAt(String time);
 
+  /// No description provided for @connectionDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection diagnostics'**
+  String get connectionDiagnostics;
+
+  /// No description provided for @diagnosticScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor search'**
+  String get diagnosticScan;
+
+  /// No description provided for @diagnosticConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connection'**
+  String get diagnosticConnect;
+
+  /// No description provided for @diagnosticPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing'**
+  String get diagnosticPair;
+
+  /// No description provided for @diagnosticServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth service check'**
+  String get diagnosticServices;
+
+  /// No description provided for @diagnosticUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Live update setup'**
+  String get diagnosticUpdates;
+
+  /// No description provided for @diagnosticVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor identification'**
+  String get diagnosticVerify;
+
+  /// No description provided for @diagnosticSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor setup'**
+  String get diagnosticSetup;
+
+  /// No description provided for @diagnosticHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History sync'**
+  String get diagnosticHistory;
+
+  /// No description provided for @diagnosticPairIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing incomplete'**
+  String get diagnosticPairIncomplete;
+
+  /// No description provided for @diagnosticTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out'**
+  String get diagnosticTimeout;
+
+  /// No description provided for @diagnosticInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor may be in use'**
+  String get diagnosticInUse;
+
+  /// No description provided for @diagnosticIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t finish this step'**
+  String get diagnosticIncomplete;
+
+  /// No description provided for @diagnosticWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get diagnosticWorking;
+
+  /// No description provided for @diagnosticAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow OpenGlucose to use Bluetooth in system settings. On Android, check Nearby devices or Location permissions too.'**
+  String get diagnosticAllow;
+
+  /// No description provided for @diagnosticEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that Bluetooth is on in system settings. Keep the sensor nearby and try again.'**
+  String get diagnosticEnable;
+
+  /// No description provided for @diagnosticPairHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the sensor nearby. Check whether another device is connected. Accept a pairing request only for your own sensor.'**
+  String get diagnosticPairHelp;
+
+  /// No description provided for @diagnosticWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep OpenGlucose open and stay near the sensor until this step finishes.'**
+  String get diagnosticWait;
+
+  /// No description provided for @diagnosticRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the sensor closer and check for another connected device. If the problem continues, copy the summary for support. Do not reset an active sensor.'**
+  String get diagnosticRetry;
+
+  /// No description provided for @diagnosticPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Support summary'**
+  String get diagnosticPreview;
+
+  /// No description provided for @diagnosticPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the text above goes to your clipboard. It excludes readings and device IDs. Nothing is sent automatically.'**
+  String get diagnosticPrivacy;
+
+  /// No description provided for @diagnosticCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy summary'**
+  String get diagnosticCopy;
+
+  /// No description provided for @diagnosticCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary copied'**
+  String get diagnosticCopied;
+
+  /// No description provided for @diagnosticCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t copy the summary. Check clipboard access and try again.'**
+  String get diagnosticCopyFailed;
+
   /// No description provided for @supportCodeCopied.
   ///
   /// In en, this message translates to:
@@ -470,6 +764,18 @@ abstract class AppLocalizations {
   /// **'Sensor details'**
   String get sensorDetails;
 
+  /// No description provided for @sensorAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'We can’t identify this sensor uniquely. Move away from other sensors and scan again.'**
+  String get sensorAmbiguous;
+
+  /// No description provided for @sensorScanExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'These results are out of date. Scan again.'**
+  String get sensorScanExpired;
+
   /// No description provided for @serial.
   ///
   /// In en, this message translates to:
@@ -487,6 +793,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Firmware'**
   String get firmware;
+
+  /// No description provided for @sensorSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get sensorSoftware;
+
+  /// No description provided for @sensorHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware'**
+  String get sensorHardware;
+
+  /// No description provided for @sensorRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor region'**
+  String get sensorRegion;
 
   /// No description provided for @sensorStart.
   ///
@@ -551,7 +875,7 @@ abstract class AppLocalizations {
   /// No description provided for @storedLocallyBody.
   ///
   /// In en, this message translates to:
-  /// **'History stays on this device. Optional Apple Health or AI features share data only when you enable them.'**
+  /// **'History stays on this device. Optional integrations and AI features share data only with your permission.'**
   String get storedLocallyBody;
 
   /// No description provided for @openSourceTitle.
@@ -581,7 +905,7 @@ abstract class AppLocalizations {
   /// No description provided for @howItWorksBody.
   ///
   /// In en, this message translates to:
-  /// **'Apply your Aidex X sensor, pair it over Bluetooth, and let it warm up. After that, readings stream straight to your phone.'**
+  /// **'Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.'**
   String get howItWorksBody;
 
   /// No description provided for @applySensorTitle.
@@ -593,49 +917,49 @@ abstract class AppLocalizations {
   /// No description provided for @applySensorBody.
   ///
   /// In en, this message translates to:
-  /// **'A small all-in-one sensor you wear for up to 15 days.'**
+  /// **'Follow the instructions that came with your sensor.'**
   String get applySensorBody;
 
   /// No description provided for @warmupTitle.
   ///
   /// In en, this message translates to:
-  /// **'About 1 hour warm-up'**
+  /// **'Sensor warmup'**
   String get warmupTitle;
 
   /// No description provided for @warmupBody.
   ///
   /// In en, this message translates to:
-  /// **'The sensor calibrates itself before the first reading.'**
+  /// **'Some sensors need time to warm up before the first reading.'**
   String get warmupBody;
 
   /// No description provided for @readingEveryMinuteTitle.
   ///
   /// In en, this message translates to:
-  /// **'A reading every minute'**
+  /// **'Live readings'**
   String get readingEveryMinuteTitle;
 
   /// No description provided for @readingEveryMinuteBody.
   ///
   /// In en, this message translates to:
-  /// **'Live values and trends, refreshed continuously.'**
+  /// **'Your sensor determines how often readings arrive.'**
   String get readingEveryMinuteBody;
 
   /// No description provided for @targetRangeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Set your target range'**
+  /// **'Set your reference range'**
   String get targetRangeTitle;
 
   /// No description provided for @targetRangeBody.
   ///
   /// In en, this message translates to:
-  /// **'Choose the range you want to stay within. You can change this any time in settings.'**
+  /// **'The chart and Trends use this range. You can change it any time in Settings.'**
   String get targetRangeBody;
 
   /// No description provided for @targetRangeHint.
   ///
   /// In en, this message translates to:
-  /// **'Most people start with 70–180 mg/dL (about 3.9–10 mmol/L).'**
+  /// **'The default display range is 70–120 mg/dL (3.9–6.7 mmol/L).'**
   String get targetRangeHint;
 
   /// No description provided for @readyTitle.
@@ -647,7 +971,7 @@ abstract class AppLocalizations {
   /// No description provided for @readyBody.
   ///
   /// In en, this message translates to:
-  /// **'Have your Aidex X sensor on and nearby. We’ll scan for it over Bluetooth and connect — then your live dashboard takes over.'**
+  /// **'Keep your sensor nearby. Choose Connect next to a supported sensor in the Bluetooth results.'**
   String get readyBody;
 
   /// No description provided for @turnOnBluetoothTitle.
@@ -671,7 +995,7 @@ abstract class AppLocalizations {
   /// No description provided for @watchItComeAliveBody.
   ///
   /// In en, this message translates to:
-  /// **'Trends and readings appear as soon as warm-up finishes.'**
+  /// **'The chart updates as readings arrive.'**
   String get watchItComeAliveBody;
 
   /// No description provided for @connectMySensor.
@@ -713,7 +1037,7 @@ abstract class AppLocalizations {
   /// No description provided for @waitingForFirstReading.
   ///
   /// In en, this message translates to:
-  /// **'waiting for first reading'**
+  /// **'Waiting for the first reading'**
   String get waitingForFirstReading;
 
   /// No description provided for @warmingUp.
@@ -860,6 +1184,222 @@ abstract class AppLocalizations {
   /// **'Glucose unavailable'**
   String get glucoseUnavailable;
 
+  /// No description provided for @warmupWaitingUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'waiting for first reading'**
+  String get warmupWaitingUnit;
+
+  /// No description provided for @scanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor scan could not be completed. Check Bluetooth and try again.'**
+  String get scanFailed;
+
+  /// No description provided for @sensorConnectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor could not be connected. Check Bluetooth, keep the phone close, and try again.'**
+  String get sensorConnectionFailed;
+
+  /// No description provided for @sensorRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh sensor data. Keep the phone close and try again.'**
+  String get sensorRefreshFailed;
+
+  /// No description provided for @sensorSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update sensor data. Keep the phone close and try again.'**
+  String get sensorSyncFailed;
+
+  /// No description provided for @sensorHistoryRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update sensor history. Keep the phone close and try again.'**
+  String get sensorHistoryRefreshFailed;
+
+  /// No description provided for @sensorDetailsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load sensor details. Try again.'**
+  String get sensorDetailsFailed;
+
+  /// No description provided for @sensorMoveCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move could not be checked safely. Review Bluetooth settings before trying again.'**
+  String get sensorMoveCheckFailed;
+
+  /// No description provided for @sensorMoveStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move stopped. Do not retry until you review Bluetooth settings.'**
+  String get sensorMoveStopped;
+
+  /// No description provided for @sessionCleanupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor disconnected, but the app could not finish local cleanup. Review Settings before trying again.'**
+  String get sessionCleanupFailed;
+
+  /// No description provided for @localHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update local sensor history. Try again.'**
+  String get localHistoryFailed;
+
+  /// No description provided for @clearSelectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected sensor could not be cleared safely. Try again.'**
+  String get clearSelectionFailed;
+
+  /// No description provided for @clearSensorMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the sensor move state. Review Settings and try again.'**
+  String get clearSensorMoveFailed;
+
+  /// No description provided for @lockPrivacyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update lock-screen privacy. Sensitive values remain hidden.'**
+  String get lockPrivacyFailed;
+
+  /// No description provided for @lockDisplayFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the lock-screen display. Sensitive values remain hidden.'**
+  String get lockDisplayFailed;
+
+  /// No description provided for @saveSelectionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this sensor on the phone. Keep the app open and try again.'**
+  String get saveSelectionFailed;
+
+  /// No description provided for @saveSensorHistoryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the latest sensor data on this phone. It will be retried.'**
+  String get saveSensorHistoryFailed;
+
+  /// No description provided for @clearLockStateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the private lock-screen state. Try again from Settings.'**
+  String get clearLockStateFailed;
+
+  /// No description provided for @appActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not complete this action. Try again.'**
+  String get appActionFailed;
+
+  /// No description provided for @moveAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Moving a sensor is available only on Android.'**
+  String get moveAndroidOnly;
+
+  /// No description provided for @moveConnectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect this phone to the sensor before moving it.'**
+  String get moveConnectFirst;
+
+  /// No description provided for @moveUnauthenticated.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor connection is not authenticated.'**
+  String get moveUnauthenticated;
+
+  /// No description provided for @moveNoLocalBond.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone does not own the active sensor bond.'**
+  String get moveNoLocalBond;
+
+  /// No description provided for @moveBondUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not confirm the sensor bond.'**
+  String get moveBondUnconfirmed;
+
+  /// No description provided for @moveUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This sensor does not advertise a safe phone-transfer procedure.'**
+  String get moveUnsupported;
+
+  /// No description provided for @moveCodeRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This sensor requires an authorization code that the app does not have.'**
+  String get moveCodeRequired;
+
+  /// No description provided for @moveFeatureChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor transfer capability changed. Reopen Settings and try again.'**
+  String get moveFeatureChanged;
+
+  /// No description provided for @moveSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The app could not save the transfer state safely. Do not retry.'**
+  String get moveSaveFailed;
+
+  /// No description provided for @moveUnknownResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor response is unknown. Do not retry. Check Bluetooth settings.'**
+  String get moveUnknownResponse;
+
+  /// No description provided for @moveRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor did not accept the transfer request.'**
+  String get moveRejected;
+
+  /// No description provided for @moveDisconnectUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the request, but disconnection was not confirmed. Do not retry.'**
+  String get moveDisconnectUnconfirmed;
+
+  /// No description provided for @moveOldBondRemains.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the request, but Android still has the old bond. Forget the sensor in Android Bluetooth settings. Do not retry.'**
+  String get moveOldBondRemains;
+
+  /// No description provided for @interruptedMoveUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.'**
+  String get interruptedMoveUnknown;
+
+  /// No description provided for @interruptedMoveAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.'**
+  String get interruptedMoveAccepted;
+
+  /// No description provided for @interruptedMoveReview.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor move needs review. Do not retry until you check Android Bluetooth settings.'**
+  String get interruptedMoveReview;
+
+  /// No description provided for @timeframeMinutesShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String timeframeMinutesShort(int minutes);
+
   /// No description provided for @bluetoothPermissionRequired.
   ///
   /// In en, this message translates to:
@@ -932,6 +1472,24 @@ abstract class AppLocalizations {
   /// **'Chart style'**
   String get chartStyle;
 
+  /// No description provided for @chartLineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines connect readings in Now and the archive, and medians in Trends.'**
+  String get chartLineHint;
+
+  /// No description provided for @chartDotsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots show readings in Now and the archive, and medians in Trends. Choose a shorter time range to see more detail.'**
+  String get chartDotsHint;
+
+  /// No description provided for @chartCandlesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In Now and the archive, hollow candles show a rise and solid ones a fall. Wicks show the low and high. Trends shows medians and spread.'**
+  String get chartCandlesHint;
+
   /// No description provided for @targetLow.
   ///
   /// In en, this message translates to:
@@ -947,7 +1505,7 @@ abstract class AppLocalizations {
   /// No description provided for @targetRangeInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter an increasing target glucose range.'**
+  /// **'Enter two positive limits. The upper limit must be higher than the lower limit.'**
   String get targetRangeInvalid;
 
   /// No description provided for @line.
@@ -1117,6 +1675,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'OpenGlucose could not start. Please try again.'**
   String get failedToStart;
+
+  /// No description provided for @sensorHistoryRecovery.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.'**
+  String get sensorHistoryRecovery;
 
   /// No description provided for @counter.
   ///
@@ -1376,11 +1940,11 @@ abstract class AppLocalizations {
   /// **'Stored in this Mac app container'**
   String get storedInMacAppContainer;
 
-  /// No description provided for @storedOnIphone.
+  /// No description provided for @storedOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'Stored on this iPhone'**
-  String get storedOnIphone;
+  /// **'Stored on this device'**
+  String get storedOnDevice;
 
   /// No description provided for @localDataMacDescription.
   ///
@@ -1388,11 +1952,11 @@ abstract class AppLocalizations {
   /// **'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.'**
   String get localDataMacDescription;
 
-  /// No description provided for @localDataIphoneDescription.
+  /// No description provided for @localDataDeviceDescription.
   ///
   /// In en, this message translates to:
   /// **'Sensor identity and glucose history remain local and are excluded from device backups.'**
-  String get localDataIphoneDescription;
+  String get localDataDeviceDescription;
 
   /// No description provided for @noOpenGlucoseCloud.
   ///
@@ -1417,6 +1981,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A local-first, open-source wellness app for viewing your own glucose data. OpenGlucose is not a medical device and does not provide diagnosis or treatment advice.'**
   String get aboutAppDescription;
+
+  /// No description provided for @referenceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference range'**
+  String get referenceRange;
+
+  /// No description provided for @referenceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower limit'**
+  String get referenceLow;
+
+  /// No description provided for @referenceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Upper limit'**
+  String get referenceHigh;
+
+  /// No description provided for @referenceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default'**
+  String get referenceReset;
+
+  /// No description provided for @displaySaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save display settings. Try again.'**
+  String get displaySaveError;
+
+  /// No description provided for @sampleDisplayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes to units, range and chart style apply only to this sample.'**
+  String get sampleDisplayNote;
 
   /// No description provided for @displaySettings.
   ///
@@ -1655,7 +2255,7 @@ abstract class AppLocalizations {
   /// No description provided for @timeframeAll.
   ///
   /// In en, this message translates to:
-  /// **'ALL'**
+  /// **'All'**
   String get timeframeAll;
 
   /// No description provided for @chartMinute.
@@ -1681,6 +2281,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time in range'**
   String get timeInRange;
+
+  /// No description provided for @trendsReadingsInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings in range'**
+  String get trendsReadingsInRange;
 
   /// No description provided for @belowAbove.
   ///
@@ -1811,7 +2417,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorLifecycleUnknownBody.
   ///
   /// In en, this message translates to:
-  /// **'Life remaining is unavailable while the sensor session is being verified.'**
+  /// **'The sensor start time or expected wear time is unavailable.'**
   String get sensorLifecycleUnknownBody;
 
   /// No description provided for @active.
@@ -1865,7 +2471,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorTotalLife.
   ///
   /// In en, this message translates to:
-  /// **'{days} days'**
+  /// **'{days} {days, plural, one{day} other{days}}'**
   String sensorTotalLife(int days);
 
   /// No description provided for @lastSync.
@@ -1907,7 +2513,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorWarmupLifecycleBanner.
   ///
   /// In en, this message translates to:
-  /// **'Warming up — readings stabilize after the first hour. Keep the sensor on and your phone nearby.'**
+  /// **'Keep your device close to the sensor during warmup.'**
   String get sensorWarmupLifecycleBanner;
 
   /// No description provided for @sensorExpiringSoonBanner.
@@ -1919,7 +2525,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorExpiredDetails.
   ///
   /// In en, this message translates to:
-  /// **'This sensor reached the end of its 15-day life. The readings below are frozen at the last known values — they are kept for your records but are no longer live.'**
+  /// **'This sensor session has ended. Your previous readings are saved in history.'**
   String get sensorExpiredDetails;
 
   /// No description provided for @lastReadingPreservedBelow.
@@ -1949,7 +2555,7 @@ abstract class AppLocalizations {
   /// No description provided for @applyReplacementSensorStep.
   ///
   /// In en, this message translates to:
-  /// **'Apply a new Aidex X sensor and wait for about 1 hour of warmup.'**
+  /// **'Follow the instructions for your replacement sensor.'**
   String get applyReplacementSensorStep;
 
   /// No description provided for @startNewSensorSessionStep.
@@ -2299,6 +2905,144 @@ abstract class AppLocalizations {
   /// **'API key (stored securely)'**
   String get apiKeyStoredSecurely;
 
+  /// No description provided for @aiSessionKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key for this session'**
+  String get aiSessionKey;
+
+  /// No description provided for @aiSessionKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This build can’t save keys in Keychain. Enter a key each time you launch the app.'**
+  String get aiSessionKeyHint;
+
+  /// No description provided for @aiSessionKeyActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Key in memory. Leave blank to keep it for this provider.'**
+  String get aiSessionKeyActive;
+
+  /// No description provided for @aiSessionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Keychain is unavailable. OpenGlucose keeps the key in memory until you remove it or quit the app. Closing the window keeps the app running.'**
+  String get aiSessionWarning;
+
+  /// No description provided for @aiSessionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this key for this session?'**
+  String get aiSessionConfirm;
+
+  /// No description provided for @aiSessionAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Use for this session'**
+  String get aiSessionAccept;
+
+  /// No description provided for @aiSessionLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the provider sends nothing.'**
+  String get aiSessionLocal;
+
+  /// No description provided for @aiSessionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider saved. The key is available until you quit.'**
+  String get aiSessionSaved;
+
+  /// No description provided for @aiSessionPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.'**
+  String get aiSessionPrivacy;
+
+  /// No description provided for @aiSendTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a 24-hour summary?'**
+  String get aiSendTitle;
+
+  /// No description provided for @aiSendDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.'**
+  String get aiSendDetails;
+
+  /// No description provided for @aiSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour glucose summary'**
+  String get aiSummaryTitle;
+
+  /// No description provided for @aiSummaryAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average glucose'**
+  String get aiSummaryAverage;
+
+  /// No description provided for @aiSummaryRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest to highest'**
+  String get aiSummaryRange;
+
+  /// No description provided for @aiSummarySpread.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard deviation'**
+  String get aiSummarySpread;
+
+  /// No description provided for @aiSummaryDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider selected these statistics. OpenGlucose calculated the values on this device. For wellness only.'**
+  String get aiSummaryDisclaimer;
+
+  /// No description provided for @aiSendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send summary'**
+  String get aiSendAction;
+
+  /// No description provided for @aiProviderChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a new key for the changed provider or authentication method.'**
+  String get aiProviderChanged;
+
+  /// No description provided for @aiInvalidProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.'**
+  String get aiInvalidProvider;
+
+  /// No description provided for @aiSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the provider settings. Try again.'**
+  String get aiSaveFailed;
+
+  /// No description provided for @aiStorageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure storage is unavailable. Try again after unlocking your device.'**
+  String get aiStorageFailed;
+
+  /// No description provided for @aiMissingCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.'**
+  String get aiMissingCoverage;
+
+  /// No description provided for @aiNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an API key to enable cloud AI for this session.'**
+  String get aiNeedsKey;
+
   /// No description provided for @apiKeySavedMask.
   ///
   /// In en, this message translates to:
@@ -2404,8 +3148,404 @@ abstract class AppLocalizations {
   /// No description provided for @integrationsIntro.
   ///
   /// In en, this message translates to:
-  /// **'Send your glucose readings to other apps you control. Nothing leaves your device unless you turn it on.'**
+  /// **'Choose what to show on your chart and what to share with Apple Health.'**
   String get integrationsIntro;
+
+  /// No description provided for @healthChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on chart'**
+  String get healthChartTitle;
+
+  /// No description provided for @healthConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect'**
+  String get healthConnect;
+
+  /// No description provided for @healthConnectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep, food, workouts and more'**
+  String get healthConnectSubtitle;
+
+  /// No description provided for @healthConnectIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which Health Connect records to show on your chart. Only read access is requested.'**
+  String get healthConnectIntro;
+
+  /// No description provided for @healthConnectPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn a category off to remove it from the chart. Android may group related permissions. Manage access in Health Connect.'**
+  String get healthConnectPermissions;
+
+  /// No description provided for @healthConnectOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Health Connect'**
+  String get healthConnectOpen;
+
+  /// No description provided for @healthConnectUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect is unavailable. Check for an update or install it on a supported device.'**
+  String get healthConnectUnavailable;
+
+  /// No description provided for @healthConnectDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow access in Health Connect, then try again.'**
+  String get healthConnectDenied;
+
+  /// No description provided for @healthConnectReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only. Manage this record in Health Connect.'**
+  String get healthConnectReadOnly;
+
+  /// No description provided for @healthConnectSleepDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Asleep stages appear together. A session with no stage data shows its recorded duration.'**
+  String get healthConnectSleepDetail;
+
+  /// No description provided for @healthChartDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Health data is unavailable with simulated glucose.'**
+  String get healthChartDemo;
+
+  /// No description provided for @healthChartRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'View records'**
+  String get healthChartRecords;
+
+  /// No description provided for @healthChartFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & calories'**
+  String get healthChartFood;
+
+  /// No description provided for @healthChartFoodDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Food names when available, calories, carbs, protein, fat, sugar and fiber.'**
+  String get healthChartFoodDetail;
+
+  /// No description provided for @healthChartWater.
+  ///
+  /// In en, this message translates to:
+  /// **'Water'**
+  String get healthChartWater;
+
+  /// No description provided for @healthChartCaffeine.
+  ///
+  /// In en, this message translates to:
+  /// **'Caffeine'**
+  String get healthChartCaffeine;
+
+  /// No description provided for @healthChartActiveEnergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Active calories'**
+  String get healthChartActiveEnergy;
+
+  /// No description provided for @healthChartBasalEnergy.
+  ///
+  /// In en, this message translates to:
+  /// **'Resting calories'**
+  String get healthChartBasalEnergy;
+
+  /// No description provided for @healthChartBasalEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect may estimate resting calories from your basal metabolic rate.'**
+  String get healthChartBasalEstimate;
+
+  /// No description provided for @healthChartSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get healthChartSteps;
+
+  /// No description provided for @healthChartDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get healthChartDistance;
+
+  /// No description provided for @healthChartWalkingRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Walking & running distance'**
+  String get healthChartWalkingRunning;
+
+  /// No description provided for @healthChartExerciseTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise minutes'**
+  String get healthChartExerciseTime;
+
+  /// No description provided for @healthChartFlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Flights climbed'**
+  String get healthChartFlights;
+
+  /// No description provided for @healthChartHeartRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate'**
+  String get healthChartHeartRate;
+
+  /// No description provided for @healthChartRestingHeartRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Resting heart rate'**
+  String get healthChartRestingHeartRate;
+
+  /// No description provided for @healthChartHrv.
+  ///
+  /// In en, this message translates to:
+  /// **'Heart rate variability'**
+  String get healthChartHrv;
+
+  /// No description provided for @healthChartRespiratoryRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Breathing rate'**
+  String get healthChartRespiratoryRate;
+
+  /// No description provided for @healthChartOxygen.
+  ///
+  /// In en, this message translates to:
+  /// **'Blood oxygen'**
+  String get healthChartOxygen;
+
+  /// No description provided for @healthChartWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get healthChartWeight;
+
+  /// No description provided for @healthChartBodyFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Body fat'**
+  String get healthChartBodyFat;
+
+  /// No description provided for @healthChartMindful.
+  ///
+  /// In en, this message translates to:
+  /// **'Mindfulness'**
+  String get healthChartMindful;
+
+  /// No description provided for @healthChartCalories.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories eaten'**
+  String get healthChartCalories;
+
+  /// No description provided for @healthChartCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbohydrates'**
+  String get healthChartCarbs;
+
+  /// No description provided for @healthChartProtein.
+  ///
+  /// In en, this message translates to:
+  /// **'Protein'**
+  String get healthChartProtein;
+
+  /// No description provided for @healthChartFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat'**
+  String get healthChartFat;
+
+  /// No description provided for @healthChartSugar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sugar'**
+  String get healthChartSugar;
+
+  /// No description provided for @healthChartFiber.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiber'**
+  String get healthChartFiber;
+
+  /// No description provided for @healthChartDrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Water & caffeine'**
+  String get healthChartDrinks;
+
+  /// No description provided for @healthChartActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Movement & energy'**
+  String get healthChartActivity;
+
+  /// No description provided for @healthChartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Body & mindfulness'**
+  String get healthChartBody;
+
+  /// No description provided for @healthChartHourlyTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total for this time period.'**
+  String get healthChartHourlyTotal;
+
+  /// No description provided for @healthChartHourlyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average for this time period.'**
+  String get healthChartHourlyAverage;
+
+  /// No description provided for @healthChartBreathsUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'breaths/min'**
+  String get healthChartBreathsUnit;
+
+  /// No description provided for @healthChartStepUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'steps'**
+  String get healthChartStepUnit;
+
+  /// No description provided for @healthChartFlightUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'flights'**
+  String get healthChartFlightUnit;
+
+  /// No description provided for @healthChartMinuteUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get healthChartMinuteUnit;
+
+  /// No description provided for @healthChartBeatUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'bpm'**
+  String get healthChartBeatUnit;
+
+  /// No description provided for @healthGlucoseExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose export'**
+  String get healthGlucoseExport;
+
+  /// No description provided for @healthChartIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The last 24 hours refresh when you open the app and every 5 minutes while active. These records stay out of Log.'**
+  String get healthChartIntro;
+
+  /// No description provided for @healthChartSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get healthChartSleep;
+
+  /// No description provided for @healthChartWorkout.
+  ///
+  /// In en, this message translates to:
+  /// **'Workouts'**
+  String get healthChartWorkout;
+
+  /// No description provided for @healthChartRefreshing.
+  ///
+  /// In en, this message translates to:
+  /// **'Refreshing…'**
+  String get healthChartRefreshing;
+
+  /// No description provided for @healthChartAuthorizing.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for permission…'**
+  String get healthChartAuthorizing;
+
+  /// No description provided for @healthChartAuthorizationTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The permission request timed out. Check your health permissions and try again.'**
+  String get healthChartAuthorizationTimeout;
+
+  /// No description provided for @healthChartRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh chart'**
+  String get healthChartRefresh;
+
+  /// No description provided for @healthChartEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No accessible data in the last 24 hours. Check your sharing settings.'**
+  String get healthChartEmpty;
+
+  /// No description provided for @healthChartUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Health is unavailable on this device.'**
+  String get healthChartUnavailable;
+
+  /// No description provided for @healthChartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh. Unlock your phone and try again.'**
+  String get healthChartFailed;
+
+  /// No description provided for @healthChartSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this choice. Check system permissions before reopening the app.'**
+  String get healthChartSaveFailed;
+
+  /// No description provided for @healthChartEventsHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'In Settings → Design, turn on Show events on chart to see these periods.'**
+  String get healthChartEventsHidden;
+
+  /// No description provided for @healthChartReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Read only. Manage this record in Apple Health.'**
+  String get healthChartReadOnly;
+
+  /// No description provided for @healthChartSleepDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.'**
+  String get healthChartSleepDetail;
+
+  /// No description provided for @healthChartWorkoutDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching workout times appear once. Other workouts are shown separately.'**
+  String get healthChartWorkoutDetail;
+
+  /// No description provided for @healthChartPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning a category off removes it from the chart. Manage read access in the Health app.'**
+  String get healthChartPermissions;
+
+  /// No description provided for @chartMissingReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading at this time'**
+  String get chartMissingReading;
 
   /// No description provided for @appleHealthExportDescription.
   ///
@@ -2566,20 +3706,8 @@ abstract class AppLocalizations {
   /// No description provided for @macosTransportPreviewDescription.
   ///
   /// In en, this message translates to:
-  /// **'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.'**
+  /// **'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.'**
   String get macosTransportPreviewDescription;
-
-  /// No description provided for @aiUnavailableInMacosPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'AI unavailable on Mac'**
-  String get aiUnavailableInMacosPreview;
-
-  /// No description provided for @macosPreviewAiUnavailableDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.'**
-  String get macosPreviewAiUnavailableDescription;
 
   /// No description provided for @messageWarmupTitle.
   ///
@@ -2590,7 +3718,7 @@ abstract class AppLocalizations {
   /// No description provided for @messageWarmupBody.
   ///
   /// In en, this message translates to:
-  /// **'Your sensor is settling in. Readings begin after about an hour — no action needed.'**
+  /// **'Readings will appear after the sensor finishes warming up.'**
   String get messageWarmupBody;
 
   /// No description provided for @messageTapReadingTitle.
@@ -2748,6 +3876,714 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hard error with no usable data.'**
   String get scenarioErrorDescription;
+
+  /// No description provided for @glanceNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get glanceNow;
+
+  /// No description provided for @glanceTrends.
+  ///
+  /// In en, this message translates to:
+  /// **'Trends'**
+  String get glanceTrends;
+
+  /// No description provided for @glanceLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get glanceLog;
+
+  /// No description provided for @glanceInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'In range'**
+  String get glanceInRange;
+
+  /// No description provided for @glanceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Above range'**
+  String get glanceHigh;
+
+  /// No description provided for @glanceLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Below range'**
+  String get glanceLow;
+
+  /// No description provided for @glanceDelayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading delayed'**
+  String get glanceDelayed;
+
+  /// No description provided for @glanceUnknownTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time unavailable'**
+  String get glanceUnknownTime;
+
+  /// No description provided for @glanceFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Check reading time'**
+  String get glanceFuture;
+
+  /// No description provided for @glanceHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get glanceHistory;
+
+  /// No description provided for @glanceDesign.
+  ///
+  /// In en, this message translates to:
+  /// **'Design'**
+  String get glanceDesign;
+
+  /// No description provided for @glanceDesignCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance, text and chart'**
+  String get glanceDesignCaption;
+
+  /// No description provided for @glanceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get glanceMode;
+
+  /// No description provided for @glanceLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get glanceLight;
+
+  /// No description provided for @glanceDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get glanceDark;
+
+  /// No description provided for @glanceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get glanceSystem;
+
+  /// No description provided for @glanceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get glanceText;
+
+  /// No description provided for @glanceStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get glanceStandard;
+
+  /// No description provided for @glanceLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get glanceLarge;
+
+  /// No description provided for @glanceLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger'**
+  String get glanceLarger;
+
+  /// No description provided for @glanceDefaultWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Default time range'**
+  String get glanceDefaultWindow;
+
+  /// No description provided for @glanceRangeBand.
+  ///
+  /// In en, this message translates to:
+  /// **'Shade reference range'**
+  String get glanceRangeBand;
+
+  /// No description provided for @glanceRangeColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose status colors'**
+  String get glanceRangeColors;
+
+  /// No description provided for @glanceEventColors.
+  ///
+  /// In en, this message translates to:
+  /// **'Event colors'**
+  String get glanceEventColors;
+
+  /// No description provided for @glanceEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Show events on chart'**
+  String get glanceEvents;
+
+  /// No description provided for @glanceSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save design changes.'**
+  String get glanceSaveError;
+
+  /// No description provided for @glanceAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjusted'**
+  String get glanceAdjusted;
+
+  /// No description provided for @glanceDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get glanceDemo;
+
+  /// No description provided for @glanceReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to latest'**
+  String get glanceReturn;
+
+  /// No description provided for @glanceSteady.
+  ///
+  /// In en, this message translates to:
+  /// **'Steady'**
+  String get glanceSteady;
+
+  /// No description provided for @glanceRising.
+  ///
+  /// In en, this message translates to:
+  /// **'Rising'**
+  String get glanceRising;
+
+  /// No description provided for @glanceFalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Falling'**
+  String get glanceFalling;
+
+  /// No description provided for @glanceSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample data'**
+  String get glanceSample;
+
+  /// No description provided for @glanceReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset design'**
+  String get glanceReset;
+
+  /// No description provided for @glanceSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get glanceSyncing;
+
+  /// No description provided for @chartNoReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'No readings in this period'**
+  String get chartNoReadings;
+
+  /// No description provided for @chartMorePeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'More time ranges'**
+  String get chartMorePeriods;
+
+  /// No description provided for @chartProvisional.
+  ///
+  /// In en, this message translates to:
+  /// **'Provisional'**
+  String get chartProvisional;
+
+  /// No description provided for @chartEventGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} events'**
+  String chartEventGroup(int count);
+
+  /// No description provided for @journalAddEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Add event'**
+  String get journalAddEvent;
+
+  /// No description provided for @mealName.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal name'**
+  String get mealName;
+
+  /// No description provided for @mealCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs'**
+  String get mealCarbs;
+
+  /// No description provided for @mealCalories.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories'**
+  String get mealCalories;
+
+  /// No description provided for @mealFieldsOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'All fields are optional.'**
+  String get mealFieldsOptional;
+
+  /// No description provided for @mealInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number of 0 or more.'**
+  String get mealInvalidAmount;
+
+  /// No description provided for @mealAddFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorite meals'**
+  String get mealAddFavorite;
+
+  /// No description provided for @mealRemoveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorite meals'**
+  String get mealRemoveFavorite;
+
+  /// No description provided for @mealFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite meal'**
+  String get mealFavorite;
+
+  /// No description provided for @journalMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal'**
+  String get journalMeal;
+
+  /// No description provided for @mealGlucoseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose around this meal'**
+  String get mealGlucoseTitle;
+
+  /// No description provided for @mealGlucoseBaseline.
+  ///
+  /// In en, this message translates to:
+  /// **'30 min before · average'**
+  String get mealGlucoseBaseline;
+
+  /// No description provided for @mealGlucosePeak.
+  ///
+  /// In en, this message translates to:
+  /// **'2 hours after · highest'**
+  String get mealGlucosePeak;
+
+  /// No description provided for @mealGlucoseChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from average'**
+  String get mealGlucoseChange;
+
+  /// No description provided for @mealGlucoseWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again two hours after this meal.'**
+  String get mealGlucoseWaiting;
+
+  /// No description provided for @mealGlucoseInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'There aren’t enough confirmed readings around this meal, or there is a gap in the data.'**
+  String get mealGlucoseInsufficient;
+
+  /// No description provided for @mealGlucoseCaveat.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing alone cannot show what caused a change.'**
+  String get mealGlucoseCaveat;
+
+  /// No description provided for @mealGlucoseAtPeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak time'**
+  String get mealGlucoseAtPeak;
+
+  /// No description provided for @mealGlucoseOverlap.
+  ///
+  /// In en, this message translates to:
+  /// **'Another meal was logged in this window.'**
+  String get mealGlucoseOverlap;
+
+  /// No description provided for @journalExercise.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercise'**
+  String get journalExercise;
+
+  /// No description provided for @journalSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get journalSleep;
+
+  /// No description provided for @journalCoffee.
+  ///
+  /// In en, this message translates to:
+  /// **'Coffee'**
+  String get journalCoffee;
+
+  /// No description provided for @journalMood.
+  ///
+  /// In en, this message translates to:
+  /// **'Mood'**
+  String get journalMood;
+
+  /// No description provided for @journalNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get journalNote;
+
+  /// No description provided for @journalEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get journalEvent;
+
+  /// No description provided for @journalEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events'**
+  String get journalEvents;
+
+  /// No description provided for @chartWindowEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'View events in this period'**
+  String get chartWindowEvents;
+
+  /// No description provided for @journalDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get journalDelete;
+
+  /// No description provided for @journalDeleteQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this event?'**
+  String get journalDeleteQuestion;
+
+  /// No description provided for @journalLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open your log.'**
+  String get journalLoadError;
+
+  /// No description provided for @journalSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the event. Try again.'**
+  String get journalSaveError;
+
+  /// No description provided for @journalDeleteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the event. Try again.'**
+  String get journalDeleteError;
+
+  /// No description provided for @journalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No events yet'**
+  String get journalEmpty;
+
+  /// No description provided for @journalStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get journalStart;
+
+  /// No description provided for @journalEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get journalEnd;
+
+  /// No description provided for @journalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get journalTime;
+
+  /// No description provided for @journalInvalidRange.
+  ///
+  /// In en, this message translates to:
+  /// **'End must be after start.'**
+  String get journalInvalidRange;
+
+  /// No description provided for @journalFuture.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time that has already passed.'**
+  String get journalFuture;
+
+  /// No description provided for @copyPreviousMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy previous meal'**
+  String get copyPreviousMeal;
+
+  /// No description provided for @previousMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous meals'**
+  String get previousMeals;
+
+  /// No description provided for @mealFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get mealFavorites;
+
+  /// No description provided for @recentMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent meals'**
+  String get recentMeals;
+
+  /// No description provided for @searchMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Search meals'**
+  String get searchMeals;
+
+  /// No description provided for @noMatchingMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching meals'**
+  String get noMatchingMeals;
+
+  /// No description provided for @noMealsToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'No meals to copy'**
+  String get noMealsToCopy;
+
+  /// No description provided for @journalToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get journalToday;
+
+  /// No description provided for @journalFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by event type'**
+  String get journalFilter;
+
+  /// No description provided for @journalAllEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get journalAllEvents;
+
+  /// No description provided for @journalSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample only · Changes are temporary'**
+  String get journalSample;
+
+  /// No description provided for @journalMoodPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'How do you feel?'**
+  String get journalMoodPrompt;
+
+  /// No description provided for @journalNotePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a note'**
+  String get journalNotePrompt;
+
+  /// No description provided for @journalInvalidTime.
+  ///
+  /// In en, this message translates to:
+  /// **'That local time does not exist. Choose another time.'**
+  String get journalInvalidTime;
+
+  /// No description provided for @trendsProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily profile'**
+  String get trendsProfile;
+
+  /// No description provided for @trendsDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get trendsDetails;
+
+  /// No description provided for @trendsDailyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.'**
+  String get trendsDailyDescription;
+
+  /// No description provided for @trendsDayDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.'**
+  String get trendsDayDescription;
+
+  /// No description provided for @trendsDayCandlesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each half hour shows the median reading. Boxes show the middle 50% of readings and whiskers show the middle 90%. Gaps mark missing data.'**
+  String get trendsDayCandlesDescription;
+
+  /// No description provided for @trendsDailyCandlesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Each half hour shows the median of the daily medians. Boxes show the middle 50% of daily medians and whiskers show the middle 90%. Gaps mark missing data.'**
+  String get trendsDailyCandlesDescription;
+
+  /// No description provided for @trendsAdjusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Display adjustment applied'**
+  String get trendsAdjusted;
+
+  /// No description provided for @trendsRangeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{below}% below · {inside}% in range · {above}% above'**
+  String trendsRangeSummary(int below, int inside, int above);
+
+  /// No description provided for @trendsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'More history is needed for this window.'**
+  String get trendsEmpty;
+
+  /// No description provided for @betaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Beta'**
+  String get betaLabel;
+
+  /// No description provided for @betaPossibleSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible {family} sensor'**
+  String betaPossibleSensor(String family);
+
+  /// No description provided for @betaServicesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth check only. No glucose readings or history.'**
+  String get betaServicesOnly;
+
+  /// No description provided for @betaDiscoveryOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery only. This app can’t connect to this sensor.'**
+  String get betaDiscoveryOnly;
+
+  /// No description provided for @betaCheckConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Check connection'**
+  String get betaCheckConnection;
+
+  /// No description provided for @betaCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the connection to {family}?'**
+  String betaCheckTitle(String family);
+
+  /// No description provided for @betaCheckWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This beta feature may have bugs and could interrupt another receiver’s connection. Only check your own sensor.'**
+  String get betaCheckWarning;
+
+  /// No description provided for @betaCheckScope.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose briefly connects, checks Bluetooth services, then disconnects. It does not read glucose or history. Do not use this check for medical decisions.'**
+  String get betaCheckScope;
+
+  /// No description provided for @betaChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking connection…'**
+  String get betaChecking;
+
+  /// No description provided for @betaCheckMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected Bluetooth services found. This does not confirm the model or enable glucose readings.'**
+  String get betaCheckMatched;
+
+  /// No description provided for @betaCheckMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The Bluetooth services did not match. This device may be a different model.'**
+  String get betaCheckMismatch;
+
+  /// No description provided for @betaCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The check could not finish. Check Bluetooth and keep the sensor nearby.'**
+  String get betaCheckFailed;
+
+  /// No description provided for @betaCheckUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is no longer available for a check. Scan again.'**
+  String get betaCheckUnavailable;
+
+  /// No description provided for @trendsCoverageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trends appear when all requirements are met.'**
+  String get trendsCoverageHint;
+
+  /// No description provided for @trendsCoverageSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'First to last reading'**
+  String get trendsCoverageSpan;
+
+  /// No description provided for @trendsCoverageValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {current}. Minimum {minimum}.'**
+  String trendsCoverageValue(String current, String minimum);
+
+  /// No description provided for @trendsCoverageMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} {minutes, plural, one{minute} other{minutes}}'**
+  String trendsCoverageMinutes(int minutes);
+
+  /// No description provided for @betaMultipleNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'Several devices match. Move away from other sensors and scan again.'**
+  String get betaMultipleNearby;
 }
 
 class _AppLocalizationsDelegate
@@ -2761,7 +4597,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+      <String>['de', 'en', 'es', 'fr', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -2770,8 +4606,14 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
     case 'zh':
       return AppLocalizationsZh();
   }

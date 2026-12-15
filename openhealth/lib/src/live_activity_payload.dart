@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:openglucose/l10n/generated/app_localizations.dart';
 
 import 'app_language_controller.dart';
 import 'display_preferences.dart';
@@ -58,7 +59,7 @@ DateTime? currentReadingDeadline({
     return null;
   }
   var deadline = recordedAt.add(liveReadingFreshness);
-  final sensorEnd = lifecycle.sessionStart?.add(lifecycle.totalLife);
+  final sensorEnd = lifecycle.endsAt;
   if (sensorEnd != null && sensorEnd.isBefore(deadline)) deadline = sensorEnd;
   final value = reading.displayValue(preferences);
   return deadline.isAfter(now) && value.isFinite && value > 0 ? deadline : null;
@@ -96,7 +97,7 @@ class LiveActivityPayload {
   final String deltaText;
   final bool isStale;
 
-  /// Explicit app-language override for native surfaces (`en` or `zh`).
+  /// Resolved app language for native surfaces.
   final String languageCode;
 
   /// Semantic state. Native redaction must never infer this from translated
@@ -128,12 +129,13 @@ bool shouldPublishLiveActivity({
   DateTime? now,
 }) {
   final effectiveNow = now ?? DateTime.now();
-  final warmup = computeWarmupStatus(
+  final lifecycle = computeSensorLifecycle(
     snapshot,
     latestReading: latestReading,
     now: effectiveNow,
   );
-  if (warmup?.phase == WarmupPhase.warming) {
+  if (lifecycle.isExpired) return false;
+  if (lifecycle.isWarmingUp) {
     return true;
   }
   return latestReading != null &&
@@ -146,16 +148,16 @@ bool shouldPublishLiveActivity({
           null;
 }
 
-// History can end with a provisional sample, or still be catching up to a
-// live reading. Never show an arrow calculated for a different endpoint.
-GlucoseTrendSummary _currentTrend(
-  CgmSessionSnapshot snapshot,
-  CgmReading? latest,
-  DisplayPreferences preferences,
-  DateTime now,
-) {
+/// The dashboard and live surfaces must use the same endpoint and freshness.
+/// A sample preview has no session, but still needs two confirmed points.
+GlucoseTrendSummary currentGlucoseTrend({
+  required CgmSessionSnapshot? snapshot,
+  required List<CgmReading> history,
+  required CgmReading? latest,
+  required DisplayPreferences preferences,
+  required DateTime now,
+}) {
   const none = GlucoseTrendSummary();
-  final history = snapshot.history;
   if (history.length < 2 || latest == null || !isConfirmedGlucose(latest)) {
     return none;
   }
@@ -173,6 +175,16 @@ GlucoseTrendSummary _currentTrend(
     return none;
   }
   for (final reading in [previous, end]) {
+    if (snapshot == null) {
+      final age = now.difference(reading.recordedAt!);
+      if (age.isNegative ||
+          age >= liveReadingFreshness ||
+          !isConfirmedGlucose(reading) ||
+          !reading.isChartReading(preferences)) {
+        return none;
+      }
+      continue;
+    }
     if (currentReadingDeadline(
           snapshot: snapshot,
           reading: reading,
@@ -210,7 +222,7 @@ LiveActivityPayload buildLiveActivityPayload({
           : '',
       lastReadingText: '--',
       lifeText: sensorLifeText(
-        snapshot.sessionInfo.sessionStart,
+        snapshot,
         now: effectiveNow,
         language: language,
       ),
@@ -243,27 +255,23 @@ LiveActivityPayload buildLiveActivityPayload({
     language: language,
   );
   final displayRecordedAt = current?.recordedAt;
-  final trend = _currentTrend(
-    snapshot,
-    current,
-    preferences,
-    effectiveNow,
+  final trend = currentGlucoseTrend(
+    snapshot: snapshot,
+    history: snapshot.history,
+    latest: current,
+    preferences: preferences,
+    now: effectiveNow,
   );
   final stageCode = stageCodeForSnapshot(snapshot);
   final stageLabel = stageLabelForSnapshot(snapshot, language: language);
+  final l10n = lookupAppLocalizations(language.locale);
   final detailText = snapshot.lastError != null
-      ? (language == AppLanguage.simplifiedChinese
-            ? '需要注意'
-            : 'Attention needed')
+      ? l10n.attentionNeeded
       : readingTime == '--'
       ? (snapshot.historySync.inProgress
-            ? (language == AppLanguage.simplifiedChinese
-                  ? '正在等待首次读数'
-                  : 'Waiting for first reading')
+            ? l10n.waitingForFirstReading
             : stageLabel)
-      : (language == AppLanguage.simplifiedChinese
-            ? '更新于 $readingTime'
-            : 'Updated $readingTime');
+      : l10n.updatedAt(readingTime);
 
   return LiveActivityPayload(
     sensorName: liveSurfaceBrandName,
@@ -273,7 +281,7 @@ LiveActivityPayload buildLiveActivityPayload({
     unitText: preferences.unit.label,
     lastReadingText: readingTime,
     lifeText: sensorLifeText(
-      snapshot.sessionInfo.sessionStart,
+      snapshot,
       now: effectiveNow,
       language: language,
     ),

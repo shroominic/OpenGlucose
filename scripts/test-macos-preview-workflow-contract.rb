@@ -6,6 +6,7 @@ root = File.expand_path("..", __dir__)
 workflow = File.read(File.join(root, ".github/workflows/macos-preview.yml"))
 packager = File.read(File.join(root, "scripts/package-macos-preview.sh"))
 workspace = File.read(File.join(root, "scripts/flutter-workspace.sh"))
+app = File.read(File.join(root, "openhealth/lib/main.dart"))
 release_entitlements = File.read(
   File.join(root, "openhealth/macos/Runner/Release.entitlements")
 )
@@ -116,14 +117,29 @@ assert(
   "the Mac artifact must use the OpenGlucose name and packaged icon"
 )
 assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signing")
-assert(packager.include?("com.apple.security.device.bluetooth"), "Bluetooth entitlement must be checked")
-assert(packager.include?("com.apple.security.app-sandbox"), "sandbox entitlement must be checked")
-assert(
-  packager.include?("must not have outgoing-network access"),
-  "release package must reject outgoing-network access"
-)
-assert(packager.include?("keychain-access-groups"), "Keychain entitlement must be rejected")
-assert(packager.include?("com.apple.security.get-task-allow"), "debug entitlement must be rejected")
+required_entitlements = %w[
+  com.apple.security.app-sandbox
+  com.apple.security.device.bluetooth
+  com.apple.security.network.client
+]
+required_entitlements.each do |key|
+  assert(
+    packager.include?(%([ "$(entitlement_read #{key})" = true ] ||)),
+    "release package must check #{key}"
+  )
+end
+%w[
+  com.apple.security.network.server
+  com.apple.security.cs.allow-jit
+  keychain-access-groups
+  com.apple.security.get-task-allow
+].each do |key|
+  assert(
+    packager.match?(/for forbidden in [^;]*#{Regexp.escape(key)}(?:\s|;)/) &&
+      packager.include?('if entitlement_read "$forbidden"'),
+    "release package must reject #{key}"
+  )
+end
 assert(packager.include?("arm64"), "arm64 must be checked")
 assert(
   packager.include?('find "$app_path" -type f'),
@@ -149,22 +165,18 @@ assert(
   "verify the app from the read-only mounted disk image"
 )
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
+guide = File.read(File.join(root, "docs/macos-preview.md"))
+images = guide.scan(/!\[[^\]]*\]\((images\/[^)]+)\)/).flatten
+assert(
+  images.sort == packager[/^guide_images='([^']+)'$/, 1].to_s.split.sort &&
+    images.all? { |image| File.file?(File.join(root, "docs", image)) },
+  "the offline Mac guide must include every referenced screenshot"
+)
 
 assert(
-  release_entitlements.include?("com.apple.security.device.bluetooth"),
-  "release target must request sandboxed Bluetooth"
-)
-assert(
-  release_entitlements.include?("com.apple.security.app-sandbox"),
-  "release target must keep the app sandbox"
-)
-assert(
-  !release_entitlements.include?("keychain-access-groups"),
-  "ad-hoc preview cannot claim the Keychain access-group capability"
-)
-assert(
-  !release_entitlements.include?("com.apple.security.get-task-allow"),
-  "release entitlements cannot permit debugger attachment"
+  release_entitlements.scan(%r{<key>([^<]*)</key>}).flatten.sort == required_entitlements.sort &&
+    release_entitlements.scan(%r{<key>([^<]*)</key>\s*<true\s*/>}).flatten.sort == required_entitlements.sort,
+  "release entitlements must enable only the sandbox, Bluetooth and outgoing connections"
 )
 assert(
   release_config.match?(/^ARCHS = arm64$/),
@@ -186,15 +198,15 @@ assert(
   ),
   "the app must disclose the bond-removal gap"
 )
+# The ad-hoc build must select the session store before opening AI settings.
+# Widget tests cover cancellation, confirmation and the key's lifetime.
 assert(
-  preview_notice.include?("l10n.macosPreviewAiUnavailableDescription"),
-  "the app must render the localized secure-storage notice"
+  app.match?(/shouldDisableMacosSecureStorage\([^)]*\)\s*\?\s*AiSettingsStore\.session\(/),
+  "Mac builds without secure storage must use a session-only API key"
 )
 assert(
-  english_catalog.fetch("macosPreviewAiUnavailableDescription").include?(
-    "Cloud AI remains disabled"
-  ),
-  "the app must fail closed when secure API-key storage is unavailable"
+  app.match?(/AiSettingsPane\([^)]*\bstore:/),
+  "the AI settings pane must receive the app-selected store"
 )
 
 source = position!(workflow, "- name: Bind build to immutable source")

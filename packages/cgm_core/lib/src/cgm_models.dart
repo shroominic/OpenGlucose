@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'sensor_variant.dart';
 import 'timeline.dart';
 
 /// Ephemeral connection metadata used to distinguish a user-confirmed new
@@ -170,6 +171,10 @@ class DiscoveredSensor {
   final String driverId;
   final String deviceId;
   final String displayName;
+
+  /// Stable within one wear session, including across Bluetooth address
+  /// changes. New drivers for reusable transmitters must distinguish wear
+  /// sessions here before reporting readings with reset minute counters.
   final String storageKey;
   final int rssi;
   final CgmCapabilities capabilities;
@@ -322,6 +327,9 @@ class CgmReading implements TimelineEntry {
   }
 }
 
+// A duration must remain representable in whole microseconds on Dart web.
+const _maxTimingMinutes = 9007199254740991 ~/ Duration.microsecondsPerMinute;
+
 class CgmSessionInfo {
   const CgmSessionInfo({
     this.manufacturer = '',
@@ -333,7 +341,21 @@ class CgmSessionInfo {
     this.elapsedMinutes,
     this.sessionStopped = false,
     this.warmupMinutes = 60,
-  });
+    this.sensorVariant,
+    int? expectedLifetimeMinutes,
+    int? sampleIntervalMinutes,
+  }) : expectedLifetimeMinutes =
+           expectedLifetimeMinutes != null &&
+               expectedLifetimeMinutes > 0 &&
+               expectedLifetimeMinutes <= _maxTimingMinutes
+           ? expectedLifetimeMinutes
+           : null,
+       sampleIntervalMinutes =
+           sampleIntervalMinutes != null &&
+               sampleIntervalMinutes > 0 &&
+               sampleIntervalMinutes <= _maxTimingMinutes
+           ? sampleIntervalMinutes
+           : null;
 
   final String manufacturer;
   final String model;
@@ -345,6 +367,17 @@ class CgmSessionInfo {
   final bool sessionStopped;
   final int warmupMinutes;
 
+  /// Device description for this session. Stored descriptions cannot
+  /// establish the compatibility of a new connection.
+  final CgmSensorVariant? sensorVariant;
+
+  /// Expected wear duration in minutes. Unknown or invalid values are null.
+  final int? expectedLifetimeMinutes;
+
+  /// Nominal interval between samples, independent of BLE polling or retries.
+  /// Unknown or invalid values are null.
+  final int? sampleIntervalMinutes;
+
   CgmSessionInfo copyWith({
     String? manufacturer,
     String? model,
@@ -355,6 +388,12 @@ class CgmSessionInfo {
     int? elapsedMinutes,
     bool? sessionStopped,
     int? warmupMinutes,
+    CgmSensorVariant? sensorVariant,
+    bool clearSensorVariant = false,
+    int? expectedLifetimeMinutes,
+    bool clearExpectedLifetimeMinutes = false,
+    int? sampleIntervalMinutes,
+    bool clearSampleIntervalMinutes = false,
   }) {
     return CgmSessionInfo(
       manufacturer: manufacturer ?? this.manufacturer,
@@ -367,6 +406,15 @@ class CgmSessionInfo {
       elapsedMinutes: elapsedMinutes ?? this.elapsedMinutes,
       sessionStopped: sessionStopped ?? this.sessionStopped,
       warmupMinutes: warmupMinutes ?? this.warmupMinutes,
+      sensorVariant: clearSensorVariant
+          ? null
+          : sensorVariant ?? this.sensorVariant,
+      expectedLifetimeMinutes: clearExpectedLifetimeMinutes
+          ? null
+          : expectedLifetimeMinutes ?? this.expectedLifetimeMinutes,
+      sampleIntervalMinutes: clearSampleIntervalMinutes
+          ? null
+          : sampleIntervalMinutes ?? this.sampleIntervalMinutes,
     );
   }
 }
@@ -547,6 +595,7 @@ class CgmSessionSnapshot {
     DiscoveredSensor? sensor,
     CgmCapabilities? capabilities,
     CgmReading? latestReading,
+    bool clearLatestReading = false,
     CgmAdvertisement? lastAdvertisement,
     List<CgmReading>? history,
     List<CgmReading>? rawHistory,
@@ -564,7 +613,9 @@ class CgmSessionSnapshot {
       statusText: statusText ?? this.statusText,
       sensor: sensor ?? this.sensor,
       capabilities: capabilities ?? this.capabilities,
-      latestReading: latestReading ?? this.latestReading,
+      latestReading: clearLatestReading
+          ? null
+          : latestReading ?? this.latestReading,
       lastAdvertisement: lastAdvertisement ?? this.lastAdvertisement,
       history: history ?? this.history,
       rawHistory: rawHistory ?? this.rawHistory,

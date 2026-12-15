@@ -16,7 +16,30 @@ final class LiveReadingPolicy {
   // The language is sufficient to recreate the generic foreground notification.
   static Map<String, Object> restartPayload(Map<String, Object> payload) {
     return Collections.singletonMap(
-        "languageCode", "zh".equals(payload.get("languageCode")) ? "zh" : "en");
+        "languageCode", NativeLanguage.fromPayload(payload).locale.getLanguage());
+  }
+
+  /** Never treat a glucose reading as a public countdown, regardless of language. */
+  static Integer validatedWarmupMinutes(Map<String, Object> payload) {
+    if (!Boolean.TRUE.equals(payload.get("isWarmup"))
+        || !"progress".equals(payload.get("stageCode"))
+        || payload.get("recordedAtIso8601") != null
+        || !"--".equals(payload.get("lastReadingText"))
+        || !("min".equals(payload.get("unitText"))
+            || "Min.".equals(payload.get("unitText"))
+            || "分钟".equals(payload.get("unitText")))) {
+      return null;
+    }
+    final Object value = payload.get("valueText");
+    if (!(value instanceof String)) return null;
+    try {
+      final int remainingMinutes = Integer.parseInt((String) value);
+      return remainingMinutes >= 1 && remainingMinutes <= 180
+              && Integer.toString(remainingMinutes).equals(value)
+          ? remainingMinutes : null;
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
   }
 
   /** A zero result means that all glucose, details and trend text must be redacted. */

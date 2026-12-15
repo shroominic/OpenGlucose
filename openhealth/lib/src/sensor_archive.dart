@@ -1,5 +1,7 @@
 import 'package:cgm_core/cgm_core.dart';
 
+import 'sensor_state.dart';
+
 /// Why a sensor stopped being the active sensor.
 enum SensorArchiveReason {
   expired,
@@ -36,6 +38,7 @@ class ArchivedSensorSession {
     this.startedAt,
     this.endedAt,
     this.lastReadingAt,
+    this.sessionInfo,
   });
 
   /// Stable identity for one physical sensor session. This deliberately
@@ -58,6 +61,7 @@ class ArchivedSensorSession {
   final DateTime? startedAt;
   final DateTime? endedAt;
   final DateTime? lastReadingAt;
+  final CgmSessionInfo? sessionInfo;
 
   bool get hasReadings => readingCount > 0;
 
@@ -76,6 +80,7 @@ class ArchivedSensorSession {
     'startedAt': startedAt?.toUtc().toIso8601String(),
     'endedAt': endedAt?.toUtc().toIso8601String(),
     'lastReadingAt': lastReadingAt?.toUtc().toIso8601String(),
+    if (sessionInfo case final info?) 'sessionInfo': storedSessionInfo(info),
   };
 
   factory ArchivedSensorSession.fromJson(Map<String, Object?> json) {
@@ -102,6 +107,7 @@ class ArchivedSensorSession {
       startedAt: startedAt,
       endedAt: endedAt,
       lastReadingAt: lastReadingAt,
+      sessionInfo: restoreSessionInfo(json['sessionInfo']),
     );
   }
 

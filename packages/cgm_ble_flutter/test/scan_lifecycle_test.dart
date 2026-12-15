@@ -9,6 +9,92 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'broad scans preserve exact advertised names without cache fallback',
+    () async {
+      for (final filter in <List<String>?>[null, const []]) {
+        final results = await _scanPackets([
+          {'platform_name': 'Cached name'},
+          {'adv_name': '  Exact name  '},
+          {'adv_name': '   '},
+          {},
+        ], withServices: filter);
+        expect(results.map((result) => result.deviceName), [
+          '',
+          '  Exact name  ',
+          '   ',
+          '',
+        ]);
+      }
+    },
+  );
+
+  test(
+    'unfiltered scans retain service evidence when the local name is missing',
+    () async {
+      final results = await _scanPackets([
+        {
+          'platform_name': 'Cached name',
+          'service_uuids': ['181f'],
+          'service_data': {
+            '181f': Uint8List.fromList([1, 2]),
+          },
+          'manufacturer_data': {
+            89: Uint8List.fromList([3, 4]),
+          },
+        },
+      ], withServices: const []);
+      final result = results.single;
+      expect(result.deviceName, isEmpty);
+      expect(result.serviceUuids, ['181F']);
+      expect(result.serviceData, {
+        '181F': [1, 2],
+      });
+      expect(result.manufacturerData.single.companyId, 89);
+      expect(result.manufacturerData.single.bytes, [3, 4]);
+    },
+  );
+
+  test(
+    'duplicate suppression keeps newly advertised name and service evidence',
+    () async {
+      final results = await _scanPackets(
+        [
+          {'platform_name': 'Cached name'},
+          {'adv_name': 'Name'},
+          {'adv_name': 'Name'},
+          {
+            'adv_name': 'Name',
+            'service_data': {'abcd': Uint8List(0)},
+          },
+        ],
+        withServices: const [],
+        allowDuplicates: false,
+      );
+      expect(results.map((result) => result.deviceName), ['', 'Name', 'Name']);
+      expect(results.last.serviceData.keys, ['ABCD']);
+    },
+  );
+
+  test(
+    'service-filtered scans keep the existing name preference and fallback',
+    () async {
+      final results = await _scanPackets(
+        [
+          {'platform_name': '  Platform name  ', 'adv_name': '  Local name  '},
+          {'adv_name': '   '},
+          {},
+        ],
+        withServices: const ['181F'],
+      );
+      expect(results.map((result) => result.deviceName), [
+        'Local name',
+        'Platform name',
+        'Platform name',
+      ]);
+    },
+  );
+
   testWidgets('stuck listeners cannot postpone the stop or block cleanup', (
     tester,
   ) async {
@@ -139,6 +225,28 @@ void main() {
   });
 }
 
+Future<List<BleScanResult>> _scanPackets(
+  List<Map<String, Object>> packets, {
+  required List<String>? withServices,
+  bool allowDuplicates = true,
+}) async {
+  final radio = _Radio();
+  final results = <BleScanResult>[];
+  final subscription = const FlutterBluePlusTransport()
+      .scan(withServices: withServices, allowDuplicates: allowDuplicates)
+      .listen(results.add);
+  try {
+    await radio.started.future.timeout(const Duration(seconds: 3));
+    for (final fields in packets) {
+      await radio.advertise(fields);
+      await Future<void>.delayed(Duration.zero);
+    }
+    return results;
+  } finally {
+    await subscription.cancel();
+  }
+}
+
 /// Exercises FlutterBluePlus' real scanner, timers and mutex on an in-memory
 /// channel. No platform radio, pairing or user data is used.
 class _Radio {
@@ -185,13 +293,13 @@ class _Radio {
   Completer<void>? holdStart;
   Completer<void>? holdStop;
 
-  Future<void> advertise() async {
+  Future<void> advertise([Map<String, Object> fields = const {}]) async {
     await _messenger.handlePlatformMessage(
       _channel.name,
       _channel.codec.encodeMethodCall(
-        const MethodCall('OnScanResponse', {
+        MethodCall('OnScanResponse', {
           'advertisements': [
-            {'remote_id': '00000000-0000-0000-0000-0000000000AB'},
+            {'remote_id': '00000000-0000-0000-0000-0000000000AB', ...fields},
           ],
         }),
       ),

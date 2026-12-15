@@ -47,12 +47,15 @@ class _FakeRequest implements HttpClientRequest {
 }
 
 class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeResponse({required this.statusCode, required String body})
-    : _body = utf8.encode(body);
+  _FakeResponse({
+    required this.statusCode,
+    required String body,
+    Stream<List<int>>? stream,
+  }) : _body = stream ?? Stream.value(utf8.encode(body));
 
   @override
   final int statusCode;
-  final List<int> _body;
+  final Stream<List<int>> _body;
 
   @override
   StreamSubscription<List<int>> listen(
@@ -60,7 +63,7 @@ class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) => Stream<List<int>>.value(_body).listen(
+  }) => _body.listen(
     onData,
     onError: onError,
     onDone: onDone,
@@ -72,10 +75,19 @@ class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
 }
 
 class _FakeClient implements HttpClient {
-  _FakeClient({required int statusCode, required String responseBody})
-    : _response = _FakeResponse(statusCode: statusCode, body: responseBody);
+  _FakeClient({
+    required int statusCode,
+    required String responseBody,
+    this.onConnect,
+    Stream<List<int>>? stream,
+  }) : _response = _FakeResponse(
+         statusCode: statusCode,
+         body: responseBody,
+         stream: stream,
+       );
 
   final HttpClientResponse _response;
+  final void Function()? onConnect;
   final List<Uri> postedUris = <Uri>[];
   _FakeRequest? lastRequest;
 
@@ -85,6 +97,7 @@ class _FakeClient implements HttpClient {
   @override
   Future<HttpClientRequest> postUrl(Uri url) async {
     postedUris.add(url);
+    onConnect?.call();
     return lastRequest = _FakeRequest(_response);
   }
 
@@ -102,13 +115,115 @@ const _request = AiRequest(
 AiProviderConfig _config(String baseUrl) =>
     AiProviderConfig(baseUrl: baseUrl, apiKey: 'sk-private');
 
-Future<String> _sendWithClient(_FakeClient client, AiProviderConfig config) =>
-    HttpOverrides.runZoned(
-      () => HttpAiTransport().call(_request, config),
-      createHttpClient: (_) => client,
-    );
+Future<String> _sendWithClient(
+  _FakeClient client,
+  AiProviderConfig config, {
+  bool Function()? isAuthorized,
+  Duration? timeout,
+}) => HttpOverrides.runZoned(
+  () => HttpAiTransport(
+    timeout: timeout,
+  ).call(_request, config, isAuthorized: isAuthorized),
+  createHttpClient: (_) => client,
+);
 
 void main() {
+  test('a chunked response stops at the decoded byte limit', () async {
+    for (final extra in [0, 1]) {
+      const completion = '{"choices":[{"text":"ok"}]}';
+      final bytes = utf8.encode(completion);
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: '',
+        stream: Stream.fromIterable([
+          bytes,
+          utf8.encode(' ' * (64 * 1024 - bytes.length + extra)),
+        ]),
+      );
+      final result = _sendWithClient(
+        client,
+        _config('https://api.example.com'),
+      );
+      if (extra == 0) {
+        expect(await result, 'ok');
+      } else {
+        await expectLater(
+          result,
+          throwsA(
+            isA<AiGenerationException>().having(
+              (error) => error.message,
+              'message',
+              'Invalid provider response.',
+            ),
+          ),
+        );
+      }
+    }
+  });
+
+  test(
+    'error status skips the body and a stalled success times out safely',
+    () async {
+      for (final status in [HttpStatus.badGateway, HttpStatus.ok]) {
+        final pending = StreamController<List<int>>();
+        final client = _FakeClient(
+          statusCode: status,
+          responseBody: '',
+          stream: pending.stream,
+        );
+        await expectLater(
+          _sendWithClient(
+            client,
+            _config('https://api.example.com'),
+            timeout: const Duration(milliseconds: 50),
+          ),
+          throwsA(
+            isA<AiGenerationException>().having(
+              (e) => e.message,
+              'message',
+              status == HttpStatus.ok
+                  ? 'AI request timed out.'
+                  : 'Provider returned HTTP 502.',
+            ),
+          ),
+        );
+        if (status != HttpStatus.ok) expect(pending.hasListener, isFalse);
+        unawaited(pending.close());
+      }
+    },
+  );
+
+  test(
+    'revocation while reading the response discards the completion',
+    () async {
+      var allowed = true;
+      final stream = Stream.value(utf8.encode('{"choices":[{"text":"ok"}]}'))
+          .map((bytes) {
+            allowed = false;
+            return bytes;
+          });
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: '',
+        stream: stream,
+      );
+      await expectLater(
+        _sendWithClient(
+          client,
+          _config('https://api.example.com'),
+          isAuthorized: () => allowed,
+        ),
+        throwsA(
+          isA<AiGenerationException>().having(
+            (e) => e.message,
+            'message',
+            'AI settings changed.',
+          ),
+        ),
+      );
+    },
+  );
+
   test(
     'rejects endpoints that could expose credentials or cleartext data',
     () async {
@@ -161,6 +276,82 @@ void main() {
       'Bearer sk-private',
     );
     expect(utf8.decode(request.body.takeBytes()), contains('private glucose'));
+  });
+
+  test('revocation before dispatch prevents a connection', () async {
+    final client = _FakeClient(statusCode: HttpStatus.ok, responseBody: '{}');
+    await expectLater(
+      _sendWithClient(
+        client,
+        _config('https://api.example.com/v1'),
+        isAuthorized: () => false,
+      ),
+      throwsA(isA<AiGenerationException>()),
+    );
+    expect(client.postedUris, isEmpty);
+  });
+
+  test('revocation during connection prevents headers and body', () async {
+    var authorized = true;
+    final client = _FakeClient(
+      statusCode: HttpStatus.ok,
+      responseBody: '{"choices":[{"message":{"content":"unused"}}]}',
+      onConnect: () => authorized = false,
+    );
+
+    await expectLater(
+      _sendWithClient(
+        client,
+        _config('https://api.example.com/v1'),
+        isAuthorized: () => authorized,
+      ),
+      throwsA(isA<AiGenerationException>()),
+    );
+
+    final request = client.lastRequest!;
+    expect(request.fakeHeaders.values, isEmpty);
+    expect(request.body.length, isZero);
+  });
+
+  for (final entry in const {
+    'echoed authorization header':
+        '{"choices":[{"message":{"content":"Bearer sk-private"}}]}',
+    'credential split across content blocks':
+        '{"content":[{"text":"sk-"},{"text":"private"}]}',
+    'provider error envelope':
+        '{"error":{"message":"sk-private and private glucose summary"}}',
+    'malformed JSON': 'sk-private and private glucose summary',
+  }.entries) {
+    test('HTTP 200 rejects ${entry.key} without disclosing details', () async {
+      final client = _FakeClient(
+        statusCode: HttpStatus.ok,
+        responseBody: entry.value,
+      );
+      await expectLater(
+        _sendWithClient(client, _config('https://api.example.com/v1')),
+        throwsA(
+          isA<AiGenerationException>()
+              .having((e) => e.message, 'message', 'Invalid provider response.')
+              .having((e) => e.cause, 'cause', isNull),
+        ),
+      );
+    });
+  }
+
+  test('connection failures discard the underlying exception', () async {
+    final client = _FakeClient(
+      statusCode: HttpStatus.ok,
+      responseBody: '{}',
+      onConnect: () => throw const SocketException('sk-private'),
+    );
+    await expectLater(
+      _sendWithClient(client, _config('https://api.example.com/v1')),
+      throwsA(
+        isA<AiGenerationException>()
+            .having((e) => e.message, 'message', 'AI request failed.')
+            .having((e) => e.cause, 'cause', isNull),
+      ),
+    );
   });
 
   test('a redirect response is a hard failure and is never followed', () async {

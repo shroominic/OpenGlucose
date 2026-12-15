@@ -6,14 +6,20 @@ import Foundation
 enum LiveActivityLanguage: String, Codable, Hashable {
   case english = "en"
   case simplifiedChinese = "zh"
+  case spanish = "es"
+  case german = "de"
+  case french = "fr"
 
   init(payloadLanguageCode: String?) {
     let normalized = payloadLanguageCode?
       .trimmingCharacters(in: .whitespacesAndNewlines)
       .lowercased()
-    self = normalized == Self.simplifiedChinese.rawValue
-      ? .simplifiedChinese
-      : .english
+    self = normalized.flatMap(Self.init(rawValue:)) ?? .english
+  }
+
+  // Keep the payload and its precision intact. Localize only the visible number.
+  func displayNumber(_ value: String) -> String {
+    value.replacingOccurrences(of: ".", with: dateFormatterLocale.decimalSeparator ?? ".")
   }
 
   var dateFormatterLocale: Locale {
@@ -22,6 +28,12 @@ enum LiveActivityLanguage: String, Codable, Hashable {
       return Locale(identifier: "en_US")
     case .simplifiedChinese:
       return Locale(identifier: "zh_CN")
+    case .spanish:
+      return Locale(identifier: "es")
+    case .german:
+      return Locale(identifier: "de")
+    case .french:
+      return Locale(identifier: "fr")
     }
   }
 }
@@ -38,6 +50,12 @@ enum LiveActivityText {
       return "Live glucose"
     case .simplifiedChinese:
       return "实时葡萄糖"
+    case .spanish:
+      return "Glucosa en directo"
+    case .german:
+      return "Live-Glukosewert"
+    case .french:
+      return "Glucose en direct"
     }
   }
 
@@ -47,6 +65,12 @@ enum LiveActivityText {
       return "Sensor warming up"
     case .simplifiedChinese:
       return "传感器预热中"
+    case .spanish:
+      return "Sensor en calentamiento"
+    case .german:
+      return "Sensor in der Aufwärmphase"
+    case .french:
+      return "Préchauffage du capteur en cours"
     }
   }
 
@@ -56,6 +80,12 @@ enum LiveActivityText {
       return "Waiting for sensor"
     case .simplifiedChinese:
       return "正在等待传感器"
+    case .spanish:
+      return "Esperando al sensor"
+    case .german:
+      return "Warten auf Sensor"
+    case .french:
+      return "En attente du capteur"
     }
   }
 
@@ -65,6 +95,12 @@ enum LiveActivityText {
       return "Waiting for glucose update"
     case .simplifiedChinese:
       return "正在等待葡萄糖更新"
+    case .spanish:
+      return "Esperando que se actualice la glucosa"
+    case .german:
+      return "Warten auf neuen Glukosewert"
+    case .french:
+      return "En attente d’une nouvelle mesure de glucose"
     }
   }
 
@@ -74,6 +110,12 @@ enum LiveActivityText {
       return "Connecting"
     case .simplifiedChinese:
       return "正在连接"
+    case .spanish:
+      return "Conectando"
+    case .german:
+      return "Verbindungsaufbau"
+    case .french:
+      return "Connexion"
     }
   }
 
@@ -83,6 +125,12 @@ enum LiveActivityText {
       return "Error"
     case .simplifiedChinese:
       return "出错"
+    case .spanish:
+      return "Error"
+    case .german:
+      return "Fehler"
+    case .french:
+      return "Erreur"
     }
   }
 
@@ -92,6 +140,12 @@ enum LiveActivityText {
       return "Stale"
     case .simplifiedChinese:
       return "数据已过时"
+    case .spanish:
+      return "Sin actualizar"
+    case .german:
+      return "Veraltet"
+    case .french:
+      return "Données anciennes"
     }
   }
 
@@ -101,6 +155,12 @@ enum LiveActivityText {
       return "Open the app to view your glucose"
     case .simplifiedChinese:
       return "打开应用查看你的葡萄糖读数"
+    case .spanish:
+      return "Abre la aplicación para ver tu glucosa"
+    case .german:
+      return "Öffne die App, um deine Glukosewerte zu sehen"
+    case .french:
+      return "Ouvrez l’app pour voir votre taux de glucose"
     }
   }
 
@@ -110,6 +170,12 @@ enum LiveActivityText {
       return "Updated \(time)"
     case .simplifiedChinese:
       return "更新于 \(time)"
+    case .spanish:
+      return "Actualizado a las \(time)"
+    case .german:
+      return "Aktualisiert um \(time)"
+    case .french:
+      return "Mise à jour à \(time)"
     }
   }
 
@@ -119,6 +185,12 @@ enum LiveActivityText {
       return "Glucose unavailable"
     case .simplifiedChinese:
       return "暂无葡萄糖读数"
+    case .spanish:
+      return "Glucosa no disponible"
+    case .german:
+      return "Glukosewert nicht verfügbar"
+    case .french:
+      return "Taux de glucose indisponible"
     }
   }
 
@@ -128,19 +200,32 @@ enum LiveActivityText {
       return "Glucose unavailable, reading stale"
     case .simplifiedChinese:
       return "暂无葡萄糖读数，数据已过时"
+    case .spanish:
+      return "Glucosa no disponible, lectura desactualizada"
+    case .german:
+      return "Glukosewert nicht verfügbar, Messwert veraltet"
+    case .french:
+      return "Taux de glucose indisponible, mesure trop ancienne"
     }
   }
 
   static func glucoseValue(
-    _ value: String,
+    _ number: String,
     unit: String,
     for language: LiveActivityLanguage
   ) -> String {
+    let value = language.displayNumber(number)
     switch language {
     case .english:
       return "Glucose \(value) \(spokenUnit(unit, for: language))"
     case .simplifiedChinese:
       return "葡萄糖读数 \(value) \(spokenUnit(unit, for: language))"
+    case .spanish:
+      return "Glucosa \(value) \(spokenUnit(unit, for: language))"
+    case .german:
+      return "Glukosewert \(value) \(spokenUnit(unit, for: language))"
+    case .french:
+      return "Taux de glucose \(value) \(spokenUnit(unit, for: language))"
     }
   }
 
@@ -150,9 +235,23 @@ enum LiveActivityText {
   ) -> String {
     switch language {
     case .english:
-      return "Sensor warmup, \(minutes) minutes remaining"
+      return minutes == 1
+        ? "Sensor warmup, 1 minute remaining"
+        : "Sensor warmup, \(minutes) minutes remaining"
     case .simplifiedChinese:
       return "传感器预热中，还剩 \(minutes) 分钟"
+    case .spanish:
+      return minutes == 1
+        ? "Sensor en calentamiento, queda 1 minuto"
+        : "Sensor en calentamiento, quedan \(minutes) minutos"
+    case .german:
+      return minutes == 1
+        ? "Sensor in der Aufwärmphase, noch 1 Minute"
+        : "Sensor in der Aufwärmphase, noch \(minutes) Minuten"
+    case .french:
+      return minutes == 1
+        ? "Préchauffage du capteur, encore 1 minute"
+        : "Préchauffage du capteur, encore \(minutes) minutes"
     }
   }
 
@@ -162,13 +261,21 @@ enum LiveActivityText {
       return "reading at \(time)"
     case .simplifiedChinese:
       return "读数时间 \(time)"
+    case .spanish:
+      return "lectura a las \(time)"
+    case .german:
+      return "Messung um \(time)"
+    case .french:
+      return "mesure à \(time)"
     }
   }
 
   static func minuteUnit(for language: LiveActivityLanguage) -> String {
     switch language {
-    case .english:
+    case .english, .spanish, .french:
       return "min"
+    case .german:
+      return "Min."
     case .simplifiedChinese:
       return "分钟"
     }
@@ -176,7 +283,7 @@ enum LiveActivityText {
 
   static func compactMinuteSuffix(for language: LiveActivityLanguage) -> String {
     switch language {
-    case .english:
+    case .english, .spanish, .german, .french:
       return "m"
     case .simplifiedChinese:
       return "分"
@@ -193,6 +300,18 @@ enum LiveActivityText {
       return "毫克每分升"
     case (.simplifiedChinese, "mmol/L"):
       return "毫摩尔每升"
+    case (.spanish, "mg/dL"):
+      return "miligramos por decilitro"
+    case (.spanish, "mmol/L"):
+      return "milimoles por litro"
+    case (.german, "mg/dL"):
+      return "Milligramm pro Deziliter"
+    case (.german, "mmol/L"):
+      return "Millimol pro Liter"
+    case (.french, "mg/dL"):
+      return "milligrammes par décilitre"
+    case (.french, "mmol/L"):
+      return "millimoles par litre"
     default:
       return unit
     }
@@ -252,6 +371,20 @@ enum LiveActivityReadingTime {
   }
 }
 
+/// A public countdown must never reuse a numeric reading, even in a legacy activity.
+enum LiveActivityWarmup {
+  static func minutes(
+    stageCode: String?, isWarmup: Bool, value: String?, unit: String?,
+    lastReading: String?, hasTimestamp: Bool
+  ) -> Int? {
+    guard isWarmup, stageCode == "progress", !hasTimestamp, lastReading == "--",
+          let unit, ["min", "Min.", "分钟"].contains(unit),
+          let value, let minutes = Int(value), (1...180).contains(minutes),
+          String(minutes) == value else { return nil }
+    return minutes
+  }
+}
+
 #if canImport(ActivityKit)
 import ActivityKit
 
@@ -271,6 +404,14 @@ struct GlucoseLiveActivityAttributes: ActivityAttributes {
     var deltaText: String
     var isStale: Bool
     var recordedAt: Date?
+
+    /// Emit only native copy. Legacy display strings can contain private details.
+    func redactedPrompt(isActivityStale: Bool) -> String? {
+      guard !isActivityStale, !isStale, !isWarmup, valueText == "--", unitText.isEmpty,
+            lastReadingText == "--", recordedAt == nil else { return nil }
+      let language = LiveActivityLanguage(payloadLanguageCode: languageCode)
+      return LiveActivityText.openAppToViewGlucose(for: language)
+    }
 
     /// Legacy activities may contain a number or trend with no expiry date.
     /// Generic status and validated warmup minutes need no reading timestamp.

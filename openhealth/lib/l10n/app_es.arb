@@ -1,0 +1,1204 @@
+{
+  "@@locale": "es",
+  "appTitle": "OpenGlucose",
+  "settings": "Ajustes",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "saveSettings": "Guardar ajustes",
+  "close": "Cerrar",
+  "back": "Atrás",
+  "done": "Listo",
+  "continueLabel": "Continuar",
+  "skip": "Omitir",
+  "connect": "Conectar",
+  "disconnect": "Desconectar",
+  "tryAgain": "Reintentar",
+  "scanAgain": "Volver a buscar",
+  "findMySensor": "Buscar mi sensor",
+  "scanning": "Buscando…",
+  "signalWeak": "Señal Bluetooth débil",
+  "signalFair": "Señal Bluetooth moderada",
+  "signalGood": "Señal Bluetooth buena",
+  "signalStrong": "Señal Bluetooth fuerte",
+  "signalUnknown": "Señal Bluetooth no disponible",
+  "scanReadyHint": "Mantén el sensor cerca y activa el Bluetooth.",
+  "scanMatchHint": "Compara los últimos cuatro caracteres con la etiqueta del sensor o de su envase.",
+  "scanOtherDevices": "Otros dispositivos",
+  "nearbySensors": "Sensores cercanos",
+  "sensorsFound": "Encontrados: {count}",
+  "@sensorsFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noSensorsFound": "Aún no se han encontrado sensores. Acércate al sensor y vuelve a intentarlo.",
+  "exploreSampleData": "Explorar datos de ejemplo",
+  "sampleDataNotSensor": "Datos de ejemplo que no proceden de un sensor",
+  "sensor": "Sensor",
+  "sensors": "Sensores",
+  "currentSensor": "Sensor actual",
+  "connectSensor": "Conectar un sensor",
+  "sensorCompatibility": "Compatibilidad de sensores",
+  "sensorGuideSearch": "Buscar por marca o modelo",
+  "sensorGuideEmpty": "Sin resultados. Prueba con la marca que aparece en la caja.",
+  "sensorGuideLive": "Lecturas e historial",
+  "sensorGuideLiveDetails": "Conecta un solo sensor a la vez. Las sesiones anteriores se guardan en el archivo de sensores.",
+  "sensorGuideCheck": "Solo comprobación de Bluetooth",
+  "sensorGuideCheckDetails": "Con tu permiso, la app comprueba los servicios Bluetooth y se desconecta. No obtiene lecturas de glucosa ni datos del historial.",
+  "sensorGuideDiscovery": "Solo detección",
+  "sensorGuideDiscoveryDetails": "La búsqueda puede indicar la familia del sensor. La app no puede identificar la generación, conectarse ni leer la glucosa.",
+  "sensorGuidePlatforms": "Requisitos del dispositivo",
+  "sensorGuideRequirements": "Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior. La transferencia de sensores no está disponible en Mac.",
+  "sensorGuideVariants": "La compatibilidad varía según el modelo, la región y el firmware. Detectar un sensor no garantiza que sea compatible.",
+  "sensorGuideSample": "Esta demostración usa datos de ejemplo y no puede conectarse a un sensor real.",
+  "sensorArchive": "Archivo de sensores",
+  "glucoseAndDisplay": "Glucosa y visualización",
+  "appleHealth": "Salud de Apple",
+  "privacyAndData": "Privacidad y datos",
+  "aboutOpenGlucose": "Acerca de OpenGlucose",
+  "advanced": "Opciones avanzadas",
+  "language": "Idioma",
+  "appLanguage": "Idioma de la aplicación",
+  "languageSystem": "Usar el idioma del dispositivo",
+  "languageSystemDescription": "Se usa el primer idioma compatible del dispositivo. El idioma predeterminado es el inglés.",
+  "languageSpanish": "Español",
+  "languageGerman": "Alemán",
+  "languageFrench": "Francés",
+  "languageEnglish": "Inglés",
+  "languageSimplifiedChinese": "Chino simplificado",
+  "languageSimplifiedChineseNative": "简体中文",
+  "languageCurrent": "Idioma actual: {language}",
+  "@languageCurrent": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "languageChangeDescription": "Elige el idioma de OpenGlucose. Este ajuste no cambia los datos del sensor.",
+  "sensorStatusSubtitle": "Estado, vida útil, identificación y conexión",
+  "noSensorActive": "No hay ningún sensor activo",
+  "sensorArchiveSubtitle": "Sesiones anteriores y exportaciones",
+  "displaySubtitle": "Unidades, intervalo de referencia y estilo del gráfico",
+  "appleHealthSubtitle": "Sueño, alimentación, entrenamientos y exportación de glucosa",
+  "privacySubtitle": "Almacenamiento local y conservación de datos",
+  "aboutSubtitle": "Versión, finalidad y proyecto de código abierto",
+  "advancedSubtitle": "Diagnóstico y herramientas de desarrollo",
+  "history": "Historial",
+  "noPostWarmupHistory": "Aún no hay lecturas tras el calentamiento.",
+  "syncingSensorHistory": "Sincronizando el historial del sensor…",
+  "patterns": "Patrones",
+  "weeklyRecap": "Resumen semanal",
+  "viewWeeklyRecap": "Ver resumen semanal",
+  "latestReadingAt": "Última lectura a las {time}",
+  "@latestReadingAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionDiagnostics": "Diagnóstico de conexión",
+  "diagnosticScan": "Búsqueda de sensores",
+  "diagnosticConnect": "Conexión Bluetooth",
+  "diagnosticPair": "Vinculación",
+  "diagnosticServices": "Verificación de servicios Bluetooth",
+  "diagnosticUpdates": "Configuración de datos en directo",
+  "diagnosticVerify": "Identificación del sensor",
+  "diagnosticSetup": "Configuración del sensor",
+  "diagnosticHistory": "Sincronización del historial",
+  "diagnosticPairIncomplete": "Vinculación incompleta",
+  "diagnosticTimeout": "Tiempo de espera agotado",
+  "diagnosticInUse": "Puede que el sensor esté en uso",
+  "diagnosticIncomplete": "No se pudo completar este paso",
+  "diagnosticWorking": "En curso",
+  "diagnosticAllow": "Permite que OpenGlucose use Bluetooth en los ajustes del sistema. En Android, comprueba también los permisos de dispositivos cercanos o de ubicación.",
+  "diagnosticEnable": "Comprueba que Bluetooth esté activado en los ajustes del sistema. Mantén el sensor cerca y vuelve a intentarlo.",
+  "diagnosticPairHelp": "Mantén el sensor cerca. Comprueba si hay otro dispositivo conectado. Acepta la solicitud de vinculación solo si es para tu sensor.",
+  "diagnosticWait": "Mantén OpenGlucose abierto y el sensor cerca hasta que termine este paso.",
+  "diagnosticRetry": "Acerca el sensor y comprueba si hay otro dispositivo conectado. Si el problema continúa, copia el resumen para el equipo de soporte. No restablezcas un sensor activo.",
+  "diagnosticPreview": "Resumen para soporte",
+  "diagnosticPrivacy": "Solo se copia el texto de arriba, sin lecturas ni identificadores de dispositivos. No se envía nada automáticamente.",
+  "diagnosticCopy": "Copiar resumen",
+  "diagnosticCopied": "Resumen copiado",
+  "diagnosticCopyFailed": "No se pudo copiar el resumen. Comprueba el acceso al portapapeles y vuelve a intentarlo.",
+  "supportCodeCopied": "Código de soporte copiado",
+  "copySupportCode": "Copiar código de soporte",
+  "chooseAnotherSensor": "Elegir otro sensor",
+  "reviewMove": "Revisar la transferencia",
+  "moveNeedsSupport": "Se necesita ayuda para la transferencia",
+  "moveSensorToAnotherPhone": "Transferir el sensor a otro teléfono",
+  "sensorDetails": "Detalles del sensor",
+  "sensorAmbiguous": "No se puede identificar este sensor de forma inequívoca. Aléjate de otros sensores y vuelve a buscar.",
+  "sensorScanExpired": "Estos resultados han caducado. Vuelve a buscar.",
+  "serial": "N.º de serie",
+  "model": "Modelo",
+  "firmware": "Firmware",
+  "sensorSoftware": "Software",
+  "sensorHardware": "Hardware",
+  "sensorRegion": "Región del sensor",
+  "sensorStart": "Inicio del sensor",
+  "readingCount": "{count} {count, plural, one{lectura} other{lecturas}}",
+  "@readingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "showGlucoseInLiveNotification": "Mostrar la glucosa en la notificación en vivo",
+  "showGlucoseInLiveNotificationDescription": "Permite mostrar los valores de glucosa, las tendencias y las horas de actualización en la notificación en vivo de Android o en la actividad en vivo de iOS. Cualquier persona que pueda ver la pantalla de bloqueo podrá ver estos datos de salud.",
+  "showSampleDashboard": "Abrir panel de ejemplo",
+  "sampleDashboard": "Panel de ejemplo",
+  "openSampleWeeklyRecap": "Abrir resumen semanal de ejemplo",
+  "welcomeTitle": "Te damos la bienvenida a OpenGlucose",
+  "welcomeBody": "Una aplicación de código abierto que da prioridad al almacenamiento local para que sigas tu glucosa. Está pensada para el bienestar, el deporte y la experimentación personal. No es un dispositivo médico.",
+  "storedLocallyTitle": "Almacenamiento local por defecto",
+  "storedLocallyBody": "El historial se guarda en este dispositivo. Las integraciones y funciones de IA opcionales solo comparten datos con tu permiso.",
+  "openSourceTitle": "Código abierto y personalizable",
+  "openSourceBody": "Con licencia MIT. Examina el código, amplíalo y adáptalo a tus necesidades.",
+  "wellnessDisclaimer": "OpenGlucose está pensado para el bienestar y la experimentación personal. No es un dispositivo médico ni sustituye el asesoramiento médico.",
+  "howItWorksTitle": "Cómo funciona",
+  "howItWorksBody": "Conecta un sensor compatible por Bluetooth. OpenGlucose muestra cada lectura en cuanto llega.",
+  "applySensorTitle": "Coloca el sensor",
+  "applySensorBody": "Sigue las instrucciones incluidas con el sensor.",
+  "warmupTitle": "Calentamiento del sensor",
+  "warmupBody": "Algunos sensores necesitan un tiempo de calentamiento antes de la primera lectura.",
+  "readingEveryMinuteTitle": "Lecturas en vivo",
+  "readingEveryMinuteBody": "El sensor determina la frecuencia de las lecturas.",
+  "targetRangeTitle": "Define el intervalo de referencia",
+  "targetRangeBody": "El gráfico y la sección Tendencias usan este intervalo. Puedes cambiarlo en cualquier momento en Ajustes.",
+  "targetRangeHint": "El intervalo de visualización predeterminado es de 70 a 120 mg/dL (de 3,9 a 6,7 mmol/L).",
+  "readyTitle": "Todo listo",
+  "readyBody": "Mantén el sensor cerca. En los resultados de Bluetooth, pulsa Conectar junto a un sensor compatible.",
+  "turnOnBluetoothTitle": "Activa Bluetooth",
+  "turnOnBluetoothBody": "Mantén el teléfono cerca del sensor durante el enlace.",
+  "watchItComeAliveTitle": "Mira cómo se actualiza",
+  "watchItComeAliveBody": "El gráfico se actualiza a medida que llegan las lecturas.",
+  "connectMySensor": "Conectar mi sensor",
+  "lifeRemainingUnavailable": "Vida útil restante no disponible",
+  "sensorExpired": "Sensor caducado",
+  "hoursLeft": "{count} {count, plural, one{hora restante} other{horas restantes}}",
+  "@hoursLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysLeft": "{count} {count, plural, one{día restante} other{días restantes}}",
+  "@daysLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "minutesShort": "min",
+  "waitingForFirstReading": "Esperando la primera lectura",
+  "warmingUp": "En calentamiento",
+  "warmupComplete": "Calentamiento completo",
+  "warmup": "Calentamiento",
+  "waiting": "En espera",
+  "notSyncedYet": "Aún sin sincronizar",
+  "syncedJustNow": "Se acaba de sincronizar",
+  "syncedMinutesAgo": "Sincronizado hace {count} min",
+  "@syncedMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncedHoursAgo": "Sincronizado hace {count} {count, plural, one{hora} other{horas}}",
+  "@syncedHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "syncedDaysAgo": "Sincronizado hace {count} {count, plural, one{día} other{días}}",
+  "@syncedDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stageError": "Error",
+  "stageDisconnected": "Desconectado",
+  "stageReconnecting": "Reconectando",
+  "stageSettingUp": "Configurando",
+  "stageConnected": "Conectado",
+  "stageConnecting": "Conectando",
+  "stageLive": "En vivo",
+  "attentionNeeded": "Requiere atención",
+  "updatedAt": "Actualizado a las {time}",
+  "@updatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "openAppToViewGlucose": "Abre la aplicación para ver tu glucosa",
+  "sensorWarmingUp": "Sensor en calentamiento",
+  "waitingForSensor": "Esperando al sensor",
+  "waitingForGlucoseUpdate": "Esperando que se actualice la glucosa",
+  "stale": "Sin actualizar",
+  "glucoseUnavailable": "Glucosa no disponible",
+  "warmupWaitingUnit": "esperando la primera lectura",
+  "scanFailed": "No se pudo completar la búsqueda de sensores. Comprueba el Bluetooth y vuelve a intentarlo.",
+  "sensorConnectionFailed": "No se pudo conectar el sensor. Comprueba el Bluetooth, mantén el teléfono cerca del sensor y vuelve a intentarlo.",
+  "sensorRefreshFailed": "No se pudieron actualizar los datos del sensor. Mantén el teléfono cerca del sensor y vuelve a intentarlo.",
+  "sensorSyncFailed": "No se pudieron sincronizar los datos del sensor. Mantén el teléfono cerca del sensor y vuelve a intentarlo.",
+  "sensorHistoryRefreshFailed": "No se pudo actualizar el historial del sensor. Mantén el teléfono cerca del sensor y vuelve a intentarlo.",
+  "sensorDetailsFailed": "No se pudieron cargar los detalles del sensor. Vuelve a intentarlo.",
+  "sensorMoveCheckFailed": "No se pudo comprobar de forma segura la transferencia del sensor. Revisa los ajustes de Bluetooth antes de volver a intentarlo.",
+  "sensorMoveStopped": "Se detuvo la transferencia del sensor. No vuelvas a intentarlo hasta que revises los ajustes de Bluetooth.",
+  "sessionCleanupFailed": "El sensor se desconectó, pero la app no pudo completar la limpieza local. Revisa los ajustes antes de volver a intentarlo.",
+  "localHistoryFailed": "No se pudo actualizar el historial local del sensor. Vuelve a intentarlo.",
+  "clearSelectionFailed": "No se pudo quitar el sensor seleccionado de forma segura. Vuelve a intentarlo.",
+  "clearSensorMoveFailed": "No se pudo borrar el estado de la transferencia del sensor. Revisa los ajustes y vuelve a intentarlo.",
+  "lockPrivacyFailed": "No se pudo actualizar la privacidad de la pantalla de bloqueo. Los valores sensibles siguen ocultos.",
+  "lockDisplayFailed": "No se pudo actualizar la pantalla de bloqueo. Los valores sensibles siguen ocultos.",
+  "saveSelectionFailed": "No se pudo guardar este sensor en el teléfono. Mantén la app abierta y vuelve a intentarlo.",
+  "saveSensorHistoryFailed": "No se pudieron guardar los últimos datos del sensor en este teléfono. La app volverá a intentarlo.",
+  "clearLockStateFailed": "No se pudo borrar el estado privado de la pantalla de bloqueo. Vuelve a intentarlo desde Ajustes.",
+  "appActionFailed": "La app no pudo completar esta acción. Vuelve a intentarlo.",
+  "moveAndroidOnly": "Solo se puede transferir un sensor desde Android.",
+  "moveConnectFirst": "Conecta este teléfono al sensor antes de transferirlo.",
+  "moveUnauthenticated": "La conexión con el sensor no está autenticada.",
+  "moveNoLocalBond": "El enlace activo del sensor no corresponde a este teléfono.",
+  "moveBondUnconfirmed": "Android no pudo confirmar el enlace con el sensor.",
+  "moveUnsupported": "Este sensor no indica ningún método seguro para transferirlo a otro teléfono.",
+  "moveCodeRequired": "Este sensor requiere un código de autorización que la app no tiene.",
+  "moveFeatureChanged": "La función de transferencia del sensor ha cambiado. Vuelve a abrir Ajustes e inténtalo de nuevo.",
+  "moveSaveFailed": "La app no pudo guardar el estado de la transferencia de forma segura. No vuelvas a intentarlo.",
+  "moveUnknownResponse": "Se desconoce la respuesta del sensor. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth.",
+  "moveRejected": "El sensor no aceptó la solicitud de transferencia.",
+  "moveDisconnectUnconfirmed": "El sensor aceptó la solicitud, pero no se confirmó la desconexión. No vuelvas a intentarlo.",
+  "moveOldBondRemains": "El sensor aceptó la solicitud, pero Android aún conserva el enlace anterior. Desvincula el sensor en los ajustes de Bluetooth de Android. No vuelvas a intentarlo.",
+  "interruptedMoveUnknown": "Se desconoce la respuesta del sensor a la transferencia. No vuelvas a conectarlo, no elimines el enlace de Android, no lo desconectes ni vuelvas a intentarlo. Contacta con soporte para que revisen cómo recuperarlo.",
+  "interruptedMoveAccepted": "El sensor aceptó la transferencia, pero se interrumpió la limpieza de la app. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth de Android y elimina el enlace anterior si aún aparece. Después, revisa la transferencia en Ajustes.",
+  "interruptedMoveReview": "Hay que revisar la transferencia del sensor. No vuelvas a intentarlo hasta que compruebes los ajustes de Bluetooth de Android.",
+  "timeframeMinutesShort": "{minutes} min",
+  "@timeframeMinutesShort": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bluetoothPermissionRequired": "OpenGlucose necesita acceso a Bluetooth. En los ajustes del teléfono, permite el acceso a Bluetooth y concede los permisos para dispositivos cercanos que solicite la aplicación. En algunos teléfonos también debes permitir el acceso a la ubicación y activarla para buscar sensores. Luego vuelve a intentarlo.",
+  "bluetoothOff": "Bluetooth está desactivado. Actívalo en los ajustes rápidos o en Ajustes del teléfono y vuelve a buscar.",
+  "bluetoothUnavailable": "Bluetooth no está disponible en este teléfono en este momento. Reinicia Bluetooth o el teléfono y vuelve a intentarlo.",
+  "pairingRejected": "El teléfono no completó el enlace. Mantenlo cerca del sensor y acepta la solicitud de enlace. Si el sensor ya está enlazado o conectado a otro teléfono, interrumpe esa conexión antes de volver a intentarlo. No restablezcas un sensor activo.",
+  "pairingTimedOut": "Se agotó el tiempo de espera para el enlace. Mantén el teléfono cerca del sensor y acepta la solicitud de enlace del sistema. Si otro teléfono está usando el sensor, interrumpe esa conexión antes de volver a intentarlo.",
+  "sensorPossiblyInUse": "El sensor dejó de estar disponible durante la configuración. Puede que esté fuera de alcance o que ya esté enlazado o conectado a otro teléfono. Mantenlo cerca e interrumpe la otra conexión, si la hay, antes de volver a intentarlo. No restablezcas un sensor activo.",
+  "sensorDisconnected": "El sensor se desconectó. Acerca este dispositivo al sensor hasta que esté dentro del alcance de Bluetooth.",
+  "bluetoothSetupTimedOut": "Se agotó el tiempo de espera para configurar Bluetooth. Acerca este dispositivo al sensor hasta que esté dentro del alcance de Bluetooth.",
+  "bluetoothSetupFailed": "No se pudo completar la configuración de Bluetooth. Reinicia Bluetooth y vuelve a intentarlo.",
+  "appPurpose": "OpenGlucose es una aplicación de bienestar y consulta. No es un dispositivo médico. No la uses para hacer diagnósticos, calcular dosis de medicamentos o insulina, tomar decisiones de tratamiento ni supervisar situaciones de emergencia.",
+  "unit": "Unidad",
+  "chartStyle": "Estilo del gráfico",
+  "chartLineHint": "Las líneas unen las lecturas en Ahora y en el archivo, y las medianas en Tendencias.",
+  "chartDotsHint": "Los puntos muestran las lecturas en Ahora y en el archivo, y las medianas en Tendencias. Elige un periodo más corto para ver más detalles.",
+  "chartCandlesHint": "En Ahora y en el archivo, las velas huecas indican subidas y las rellenas, bajadas. Las mechas muestran el mínimo y el máximo. Tendencias muestra las medianas y la dispersión.",
+  "targetLow": "Límite inferior (mg/dL)",
+  "targetHigh": "Límite superior (mg/dL)",
+  "targetRangeInvalid": "Introduce dos límites positivos. El límite superior debe ser mayor que el inferior.",
+  "line": "Línea",
+  "dots": "Puntos",
+  "candles": "Velas",
+  "preferencesSection": "Preferencias",
+  "dataAndIntegrationsSection": "Datos e integraciones",
+  "appSection": "Aplicación",
+  "archivedSensorsCount": "{count} {count, plural, one{sensor anterior} other{sensores anteriores}}",
+  "@archivedSensorsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiAndModels": "IA y modelos",
+  "noActiveSensor": "Sin sensor activo",
+  "previousDataStaysOnThisPhone": "Tus datos anteriores se conservan en este teléfono.",
+  "inactiveSensorExpired": "Tu último sensor caducó. Tus lecturas anteriores siguen aquí. Conecta un sensor nuevo para volver a ver la glucosa en vivo.",
+  "inactiveSensorReplaced": "Se reemplazó tu sensor anterior. Sus lecturas siguen aquí. Conecta el nuevo sensor para volver a ver la glucosa en vivo.",
+  "inactiveSensorDisconnected": "No hay ningún sensor activo. Tus lecturas anteriores siguen aquí. Conecta un sensor para volver a ver la glucosa en vivo.",
+  "inactiveSensorWelcome": "Sigue tu glucosa a tu manera. Conecta el sensor para ver las lecturas en vivo y las tendencias.",
+  "bluetoothOffTitle": "Bluetooth desactivado",
+  "bluetoothPermissionTitle": "Se necesita acceso a Bluetooth",
+  "bluetoothUnavailableTitle": "Bluetooth no disponible",
+  "scanSensorsFailedTitle": "No se pudieron buscar sensores",
+  "scanSensorHelp": "Comprueba Bluetooth, mantén el sensor cerca y vuelve a intentarlo.",
+  "scanSensorHelpShort": "Comprueba Bluetooth y vuelve a buscar.",
+  "yourGlucoseHistory": "Tu historial de glucosa",
+  "firstReading": "Primera lectura",
+  "latestReading": "Última lectura",
+  "storedSessions": "Sesiones guardadas",
+  "historySessionSeparation": "Cada sensor tiene su propio gráfico en el archivo de sensores. Las lecturas de distintas sesiones nunca se unen en una misma línea.",
+  "demoDataWarning": "DATOS DE DEMOSTRACIÓN — NO SON VALORES REALES DE GLUCOSA",
+  "lastAt": "última a las {time}",
+  "@lastAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToStart": "OpenGlucose no pudo iniciarse. Vuelve a intentarlo.",
+  "sensorHistoryRecovery": "OpenGlucose se detuvo para proteger el historial guardado del sensor. No desinstales la aplicación ni borres sus datos. Vuelve a intentarlo. Si este mensaje vuelve a aparecer, contacta con el equipo de soporte sin compartir tus lecturas.",
+  "counter": "Contador {count}",
+  "@counter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "demoTransport": "Transporte de demostración",
+  "unknownSensorResponse": "Se desconoce la respuesta del sensor. No vuelvas a conectarlo ni elimines el enlace en Android. Contacta con el equipo de soporte para que revise el caso y te ayude con la recuperación.",
+  "reviewInterruptedSensorMove": "Revisar transferencia interrumpida del sensor",
+  "interruptedSensorMoveReview": "Antes de continuar, abre los ajustes de Bluetooth de Android. Comprueba que el sensor no aparezca como vinculado. Si aparece, selecciona primero Olvidar. Esta acción solo borra la marca de seguridad de la aplicación. No se comunica con el sensor ni modifica los enlaces Bluetooth.",
+  "interruptedSelectedSensorMoveReview": "Abre los ajustes de Bluetooth de Android. Comprueba que el sensor no aparezca como vinculado. Si aparece, selecciona primero Olvidar. Al continuar, se borra la marca de seguridad de la aplicación y se archiva esta selección. No se establece contacto con el sensor ni se modifican los enlaces Bluetooth.",
+  "checkedBluetooth": "Ya comprobé Bluetooth",
+  "interruptedSensorMoveCouldNotClear": "No se pudo borrar la transferencia interrumpida del sensor.",
+  "sensorNoLongerActive": "Este sensor ya no está activo",
+  "inactiveSensorSettingsDescription": "Vuelve a Ajustes para consultar el archivo de sensores o conectar otro sensor.",
+  "backToSettings": "Volver a Ajustes",
+  "sensorArchiveEmpty": "Los sensores anteriores aparecerán aquí cuando caduquen o se reemplacen.",
+  "previousSensor": "Sensor anterior",
+  "archiveSessionSummary": "{reason} · {readings}{date}",
+  "@archiveSessionSummary": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "readings": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "archiveHistoryOnly": "{reason} · solo historial, sin conexión",
+  "@archiveHistoryOnly": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "readings": "Lecturas",
+  "started": "Inicio",
+  "ended": "Fin",
+  "recapThisSensor": "Ver resumen del sensor",
+  "exportData": "Exportar datos",
+  "exportArchivedSensorData": "Exportar datos del sensor archivado",
+  "storedGlucoseReadings": "{count} {count, plural, one{lectura de glucosa guardada} other{lecturas de glucosa guardadas}}",
+  "@storedGlucoseReadings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hiddenWarmupDisclosure": "La exportación completa incluye {count} {count, plural, one{lectura} other{lecturas}} del calentamiento. Estos datos no se muestran en los gráficos, los resúmenes ni en Salud de Apple.",
+  "@hiddenWarmupDisclosure": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dateRangeUnavailable": "Intervalo de fechas no disponible",
+  "fileFormat": "Formato del archivo",
+  "includedInFile": "Contenido del archivo",
+  "exportIncludesGlucose": "• Valores de glucosa en mg/dL y mmol/L",
+  "exportIncludesTiming": "• Horas de las lecturas, origen y minuto del sensor",
+  "exportIncludesQuality": "• Campos de calidad sin procesar y estado provisional",
+  "exportIncludesArchive": "• Motivo del archivo y horas de inicio y fin de la sesión",
+  "exportExcludesIdentity": "No se incluyen los números de serie de los sensores ni los identificadores de dispositivos o de almacenamiento.",
+  "shareFormat": "Compartir {format}",
+  "@shareFormat": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "csvExportDescription": "Ideal para importar los datos en la mayoría de las aplicaciones de hojas de cálculo y análisis.",
+  "txtExportDescription": "Un archivo de texto sin formato con datos separados por tabulaciones, fácil de revisar en cualquier dispositivo.",
+  "xlsxExportDescription": "Un libro de Excel con las mediciones de glucosa guardadas como números.",
+  "archivedSensorExportPreparing": "Preparando la exportación…",
+  "archivedSensorExportSharing": "Compartiendo la exportación…",
+  "archivedSensorExportFinishing": "Finalizando la exportación…",
+  "archivedSensorExportFailed": "No se pudieron exportar los datos del sensor archivado.",
+  "archiveReasonExpired": "Caducado",
+  "archiveReasonReplaced": "Reemplazado",
+  "archiveReasonDisconnected": "Desconectado",
+  "storedInMacAppContainer": "Datos guardados en el contenedor de la aplicación en este Mac",
+  "storedOnDevice": "Datos guardados en este dispositivo",
+  "localDataMacDescription": "La identidad del sensor y el historial de glucosa se guardan de forma local. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Consulta la política de copias de seguridad de este Mac.",
+  "localDataDeviceDescription": "La identidad del sensor y el historial de glucosa se guardan de forma local y se excluyen de las copias de seguridad del dispositivo.",
+  "noOpenGlucoseCloud": "OpenGlucose no usa una nube propia",
+  "noOpenGlucoseCloudDescription": "Los datos solo salen de la aplicación cuando activas expresamente una integración.",
+  "appVersion": "Versión {version}",
+  "@appVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutAppDescription": "Una aplicación de bienestar de código abierto que da prioridad al almacenamiento local para consultar tus datos de glucosa. OpenGlucose no es un dispositivo médico ni ofrece diagnósticos o consejos de tratamiento.",
+  "referenceRange": "Intervalo de referencia",
+  "referenceLow": "Límite inferior",
+  "referenceHigh": "Límite superior",
+  "referenceReset": "Usar valores predeterminados",
+  "displaySaveError": "No se pudieron guardar los ajustes de visualización. Vuelve a intentarlo.",
+  "sampleDisplayNote": "Los cambios de unidades, intervalo y estilo del gráfico solo se aplican a este ejemplo.",
+  "displaySettings": "Ajustes de visualización",
+  "targetLowMgdl": "Límite inferior (mg/dL)",
+  "targetHighMgdl": "Límite superior (mg/dL)",
+  "reviewSelectedInterruptedMove": "Revisar transferencia interrumpida",
+  "removeAllSensorPhoneBonds": "¿Eliminar todos los enlaces del sensor con teléfonos?",
+  "moveSensorToAnotherPhoneQuestion": "¿Transferir el sensor a otro teléfono?",
+  "removeAllSensorPhoneBondsDescription": "Este sensor solo permite eliminar a la vez todos los enlaces con teléfonos guardados en el transmisor. Se desconectará de este teléfono y de todos los demás. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.",
+  "moveSensorToAnotherPhoneDescription": "Se eliminará el enlace de este teléfono tanto del sensor como de Android y se cerrará la conexión. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.",
+  "moveSensor": "Transferir sensor",
+  "sensorReadyToPairAnotherPhone": "El sensor está listo para enlazarse con otro teléfono.",
+  "sensorCannotMoveSafely": "No se puede transferir el sensor de forma segura.",
+  "sensorTransferStopped": "La transferencia del sensor se detuvo. No vuelvas a intentarlo automáticamente.",
+  "developer": "Desarrollo",
+  "mockScenario": "Escenario simulado",
+  "simulatedSensorState": "Estado simulado del sensor",
+  "engineeringControls": "Controles de ingeniería",
+  "engineeringControlsDescription": "Correcciones avanzadas para el diagnóstico y la resolución de problemas con los datos del sensor.",
+  "calibrationScale": "Escala de calibración",
+  "calibrationOffset": "Desplazamiento de calibración",
+  "cropFirstSamples": "Omitir las primeras N muestras",
+  "engineeringValuesInvalid": "Introduce valores de corrección de ingeniería válidos.",
+  "engineeringSettingsSaved": "Ajustes de ingeniería guardados.",
+  "saveEngineeringSettings": "Guardar ajustes de ingeniería",
+  "clearActiveSensorCache": "Borrar la caché del sensor activo",
+  "clearActiveSensorCacheDescription": "Solo se borra la caché local del sensor activo. El archivo de sensores se conserva y las lecturas disponibles se pueden volver a descargar del sensor.",
+  "metadata": "Metadatos",
+  "diagnostics": "Diagnóstico",
+  "noDiagnosticsLoaded": "Aún no se han cargado datos de diagnóstico.",
+  "calibrations": "Calibraciones",
+  "noCalibrationEntries": "No se han cargado registros de calibración.",
+  "logs": "Registros",
+  "noLogs": "Aún no hay registros.",
+  "clearActiveSensorCacheQuestion": "¿Borrar la caché del sensor activo?",
+  "clearActiveSensorCacheReview": "Solo se eliminará el historial del sensor activo guardado en la caché local. Los sensores archivados se conservarán y las lecturas disponibles se podrán volver a descargar.",
+  "clearCache": "Borrar caché",
+  "activeSensorCacheCleared": "Se borró la caché del sensor activo.",
+  "noActiveSensorCacheCleared": "No se borró la caché de ningún sensor activo.",
+  "timeframeHoursShort": "{hours} h",
+  "@timeframeHoursShort": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "timeframeDaysShort": "{days} d",
+  "@timeframeDaysShort": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "timeframeAll": "Todo",
+  "chartMinute": "Minuto {minute}",
+  "@chartMinute": {
+    "placeholders": {
+      "minute": {
+        "type": "int"
+      }
+    }
+  },
+  "chartAxisMinute": "m{minute}",
+  "@chartAxisMinute": {
+    "placeholders": {
+      "minute": {
+        "type": "int"
+      }
+    }
+  },
+  "patternsDescription": "Observaciones para la experimentación personal. No son indicadores médicos.",
+  "timeInRange": "Tiempo en el intervalo",
+  "trendsReadingsInRange": "Lecturas en el intervalo",
+  "belowAbove": "Por debajo / por encima",
+  "belowAboveRange": "Por debajo / por encima del intervalo",
+  "average": "Media",
+  "variabilityCv": "Variabilidad (CV)",
+  "estimatedGmi": "GMI estimado",
+  "spikes": "Picos",
+  "unavailable": "No disponible",
+  "timeInRangeExplanation": "Proporción de lecturas entre {low} y {high}.",
+  "@timeInRangeExplanation": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "belowAboveExplanation": "Frecuencia con la que las lecturas estuvieron por debajo del límite inferior o por encima del superior.",
+  "averageExplanation": "Media de todas las lecturas de este periodo.",
+  "variabilityExplanation": "Dispersión de las lecturas en torno a la media (DE {standardDeviation}). Un valor menor indica mayor estabilidad.",
+  "@variabilityExplanation": {
+    "placeholders": {
+      "standardDeviation": {
+        "type": "String"
+      }
+    }
+  },
+  "estimatedGmiExplanation": "Indicador aproximado basado en la glucosa media de 14 días. No es un resultado de laboratorio.",
+  "spikesExplanation": "Veces que las lecturas subieron por encima de {high}.",
+  "@spikesExplanation": {
+    "placeholders": {
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "patternsInsufficientCoverage": "Aún no hay suficientes lecturas en este periodo de {timeframe}. Hay {readingCount, plural, =0{cero lecturas} one{{readingCount} lectura} other{{readingCount} lecturas}} en {activeDays, plural, =0{0 días} one{{activeDays} día} other{{activeDays} días}}. Los patrones aparecen cuando hay al menos {minimumReadings} lecturas en {minimumActiveDays, plural, one{{minimumActiveDays} día} other{{minimumActiveDays} días}}.",
+  "@patternsInsufficientCoverage": {
+    "placeholders": {
+      "timeframe": {
+        "type": "String"
+      },
+      "readingCount": {
+        "type": "int"
+      },
+      "activeDays": {
+        "type": "int"
+      },
+      "minimumReadings": {
+        "type": "int"
+      },
+      "minimumActiveDays": {
+        "type": "int"
+      }
+    }
+  },
+  "samplePreviewTitle": "Descubre cómo funciona OpenGlucose",
+  "samplePreviewDescription": "Esta vista previa privada se genera en memoria. No permite conexiones, exportaciones ni notificaciones. Sus datos no se mezclan con tu historial de glucosa real.",
+  "glucoseHistory": "Historial de glucosa",
+  "sampleBadge": "EJEMPLO",
+  "sampleWeeklyRecap": "Resumen semanal de ejemplo",
+  "sensorLifecycle": "Ciclo de vida del sensor",
+  "sensorLifecycleUnknownBody": "No se conoce la hora de inicio del sensor o su duración prevista.",
+  "active": "Activo",
+  "expiringSoon": "Caduca pronto",
+  "expired": "Caducado",
+  "lifeUsed": "usado",
+  "warmupTimeLeft": "{minutes} min restantes",
+  "@warmupTimeLeft": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "sensorAge": "Tiempo de uso del sensor",
+  "timeRemaining": "Tiempo restante",
+  "totalLife": "Vida útil total",
+  "sensorTotalLife": "{days} {days, plural, one{día} other{días}}",
+  "@sensorTotalLife": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lastSync": "Última sincronización",
+  "notYet": "Aún no",
+  "justNow": "Ahora mismo",
+  "minutesAgo": "Hace {count} min",
+  "@minutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "Hace {count} {count, plural, one{hora} other{horas}}",
+  "@hoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgo": "Hace {count} {count, plural, one{día} other{días}}",
+  "@daysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sensorWarmupLifecycleBanner": "Mantén el dispositivo cerca del sensor durante el calentamiento.",
+  "sensorExpiringSoonBanner": "Este sensor caduca en {remaining}. Ten un repuesto preparado para no perder lecturas.",
+  "@sensorExpiringSoonBanner": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "sensorExpiredDetails": "La sesión del sensor ha finalizado. Tus lecturas anteriores se guardan en el historial.",
+  "lastReadingPreservedBelow": "La última lectura se conserva a continuación.",
+  "lastReadingAndHistoryPreserved": "Última lectura a las {time}. Se conserva tu historial.",
+  "@lastReadingAndHistoryPreserved": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "nextSteps": "Próximos pasos",
+  "replaceExpiredSensorStep": "Retira y desecha el sensor caducado.",
+  "applyReplacementSensorStep": "Sigue las instrucciones del sensor de repuesto.",
+  "startNewSensorSessionStep": "Pulsa abajo para iniciar una nueva sesión del sensor.",
+  "replaceSensor": "Reemplazar sensor",
+  "weeklyRecapDescription": "Patrones y observaciones de los últimos 7 días para la experimentación personal. No constituyen asesoramiento médico.",
+  "weeklyOverviewTitle": "La semana de un vistazo",
+  "weeklyOverviewSubtitle": "{activeDays} de 7 días con lecturas · {readingCount, plural, one{{readingCount} lectura} other{{readingCount} lecturas}}.",
+  "@weeklyOverviewSubtitle": {
+    "placeholders": {
+      "activeDays": {
+        "type": "int"
+      },
+      "readingCount": {
+        "type": "int"
+      }
+    }
+  },
+  "belowAboveRangeExplanation": "Proporción de lecturas por debajo del límite inferior y por encima del superior.",
+  "weeklyAverageExplanation": "Media de todas las lecturas de esta semana.",
+  "lowestHighest": "Mínimo / máximo",
+  "observedRangeExplanation": "Intervalo observado en estos siete días.",
+  "variabilityExplanationNoSd": "Dispersión de las lecturas en torno a la media. Un valor menor indica mayor estabilidad.",
+  "dataCoverage": "Cobertura de datos",
+  "dataCoverageDescription": "Cantidad de información en la que se basa este resumen.",
+  "timestampedReadingsExplanation": "Lecturas con fecha y hora de estos siete días.",
+  "daysRepresented": "Días con datos",
+  "daysRepresentedExplanation": "Días naturales con al menos una lectura.",
+  "observedSpan": "Periodo observado",
+  "observedSpanExplanation": "Tiempo entre la primera y la última lectura incluidas.",
+  "durationDays": "{value} días",
+  "@durationDays": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHours": "{value} {value, plural, one{hora} other{horas}}",
+  "@durationHours": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "daysOfSeven": "{activeDays} de 7",
+  "@daysOfSeven": {
+    "placeholders": {
+      "activeDays": {
+        "type": "int"
+      }
+    }
+  },
+  "versusLastWeek": "Comparación con la semana pasada",
+  "weekOverWeekChange": "Cambio de una semana a otra.",
+  "previousWeekComparisonDescription": "La semana anterior tiene {readingCount, plural, =0{cero lecturas} one{{readingCount} lectura} other{{readingCount} lecturas}} en {activeDays, plural, =0{0 días} one{{activeDays} día} other{{activeDays} días}}. Solo se muestran comparaciones cuando hay suficientes datos de ambas semanas.",
+  "@previousWeekComparisonDescription": {
+    "placeholders": {
+      "readingCount": {
+        "type": "int"
+      },
+      "activeDays": {
+        "type": "int"
+      }
+    }
+  },
+  "versusLastWeekDescription": "Comparación de esta semana con los siete días anteriores.",
+  "noPriorWeek": "sin semana anterior",
+  "aboutTheSame": "casi igual",
+  "percentagePoints": "{value} puntos",
+  "@percentagePoints": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "daysByTimeInRange": "Días por tiempo en el intervalo",
+  "daysByTimeInRangeDescription": "Ordenados por el tiempo que la glucosa estuvo dentro del intervalo.",
+  "mostInRange": "Más tiempo en el intervalo",
+  "leastInRange": "Menos tiempo en el intervalo",
+  "weekdayRangeSummary": "{day} · {percent} % en el intervalo · media {average}",
+  "@weekdayRangeSummary": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      },
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "topSpikes": "Picos principales",
+  "topSpikesDescription": "Las mayores subidas de esta semana.",
+  "noSpikesThisWeek": "Esta semana ninguna lectura superó {high}.",
+  "@noSpikesThisWeek": {
+    "placeholders": {
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "spikeRiseExplanation": "Subió {amount} desde {baseline}.",
+  "@spikeRiseExplanation": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "baseline": {
+        "type": "String"
+      }
+    }
+  },
+  "weeklyDailyAveragesTitle": "Medias diarias de esta semana",
+  "weeklyDailyAveragesDescription": "Lectura media de cada uno de estos siete días.",
+  "notEnoughReadingsYet": "Aún no hay suficientes lecturas",
+  "weeklyInsufficientCoverage": "En este periodo de siete días hay {readingCount, plural, =0{cero lecturas} one{{readingCount} lectura} other{{readingCount} lecturas}} en {activeDays, plural, =0{0 días} one{{activeDays} día} other{{activeDays} días}}. Los patrones aparecen cuando hay al menos {minimumReadings} lecturas en {minimumActiveDays, plural, one{{minimumActiveDays} día} other{{minimumActiveDays} días}}. Así se evita presentar un historial limitado como una tendencia fiable.",
+  "@weeklyInsufficientCoverage": {
+    "placeholders": {
+      "readingCount": {
+        "type": "int"
+      },
+      "activeDays": {
+        "type": "int"
+      },
+      "minimumReadings": {
+        "type": "int"
+      },
+      "minimumActiveDays": {
+        "type": "int"
+      }
+    }
+  },
+  "weeklyRecapDisclaimer": "Estas observaciones de bienestar sirven para la experimentación personal. OpenGlucose no es un dispositivo médico y este resumen no constituye un diagnóstico ni asesoramiento médico. Consulta a un profesional cualificado para tomar decisiones sobre tu salud.",
+  "aiInsights": "Análisis con IA",
+  "onDeviceModel": "Modelo en el dispositivo",
+  "onDeviceModelDescription": "Previsto · procesamiento local y privado con un modelo descargado",
+  "comingSoon": "Próximamente",
+  "onDeviceModelStatus": "Estado del modelo en el dispositivo: {status}",
+  "@onDeviceModelStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "aiWellnessPrivacyNotice": "Solo para el bienestar y la experimentación personal. No ofrece asesoramiento médico, diagnósticos ni indicaciones de dosis. La IA permanece desactivada hasta que la configures expresamente. En el futuro, un modelo en el dispositivo procesará los datos de forma local. La opción avanzada en la nube que aparece a continuación solo envía estadísticas agregadas, nunca lecturas sin procesar ni el texto de las notas.",
+  "customCloudProvider": "Proveedor de nube personalizado",
+  "advancedSendsAggregatesOffDevice": "Avanzado · envía datos agregados fuera del dispositivo",
+  "enableCloudAi": "Activar la IA en la nube",
+  "cloudAiDisabledByDefault": "Desactivada por defecto. Requiere tu propia clave de API.",
+  "apiBaseUrl": "URL base de la API",
+  "aiModel": "Modelo",
+  "authScheme": "Método de autenticación",
+  "authSchemeBearer": "Bearer (compatible con OpenAI)",
+  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "apiKeyStoredSecurely": "Clave de API (guardada de forma segura)",
+  "aiSessionKey": "Clave de API para esta sesión",
+  "aiSessionKeyHint": "Esta versión no puede guardar claves en el llavero. Introduce una clave cada vez que inicies la aplicación.",
+  "aiSessionKeyActive": "Clave en memoria. Deja el campo vacío para conservarla para este proveedor.",
+  "aiSessionWarning": "El llavero no está disponible. OpenGlucose mantendrá la clave en memoria hasta que la elimines o salgas de la aplicación. Al cerrar la ventana, la aplicación sigue en ejecución.",
+  "aiSessionConfirm": "¿Usar esta clave para esta sesión?",
+  "aiSessionAccept": "Usar en esta sesión",
+  "aiSessionLocal": "No se envían datos al guardar el proveedor.",
+  "aiSessionSaved": "Proveedor guardado. La clave estará disponible hasta que salgas de la aplicación.",
+  "aiSessionPrivacy": "La IA en la nube es opcional. Solo se envía un resumen si confirmas una prueba. Las lecturas individuales y el texto de las notas se quedan en este Mac. Usa el análisis solo con fines de bienestar.",
+  "aiSendTitle": "¿Enviar un resumen de 24 horas?",
+  "aiSendDetails": "Este proveedor recibirá tu clave de API para autenticarte, estadísticas de glucosa, recuentos de eventos y el total de carbohidratos registrados. Se aplica su política de conservación de datos. OpenGlucose guarda el resultado en este dispositivo.",
+  "aiSummaryTitle": "Resumen de glucosa de 24 horas",
+  "aiSummaryAverage": "Glucosa media",
+  "aiSummaryRange": "Del mínimo al máximo",
+  "aiSummarySpread": "Desviación estándar",
+  "aiSummaryDisclaimer": "El proveedor eligió estas estadísticas. OpenGlucose calculó los valores en este dispositivo. Solo para fines de bienestar.",
+  "aiSendAction": "Enviar resumen",
+  "aiProviderChanged": "Introduce una nueva clave para el nuevo proveedor o método de autenticación.",
+  "aiInvalidProvider": "Introduce un modelo y una URL HTTPS sin credenciales, parámetros de consulta ni fragmentos. Escribe la clave únicamente en el campo de clave de API.",
+  "aiSaveFailed": "No se pudieron guardar los ajustes del proveedor. Vuelve a intentarlo.",
+  "aiStorageFailed": "El almacenamiento seguro no está disponible. Desbloquea el dispositivo y vuelve a intentarlo.",
+  "aiMissingCoverage": "Para la prueba se necesitan al menos 24 lecturas que abarquen 12 horas del último día. No se envió nada.",
+  "aiNeedsKey": "Introduce una clave de API para activar la IA en la nube durante esta sesión.",
+  "apiKeySavedMask": "•••••••• (guardada)",
+  "pasteApiKey": "Pega tu clave",
+  "apiKeySavedHint": "Ya hay una clave guardada. Deja el campo vacío para conservarla.",
+  "apiKeyPlainTextHint": "Nunca se guarda como texto sin cifrar.",
+  "saveProvider": "Guardar proveedor",
+  "removeKey": "Eliminar clave",
+  "testWithAggregates": "Probar con datos agregados",
+  "providerSettingsSaved": "Guardado.",
+  "apiKeyRemoved": "Clave de API eliminada.",
+  "savingProviderSettings": "Guardando los ajustes del proveedor…",
+  "enableCloudAiBeforeTesting": "Activa la IA en la nube antes de hacer la prueba.",
+  "addApiKeyBeforeTesting": "Añade una clave de API antes de hacer la prueba.",
+  "generatingAiInsight": "Generando…",
+  "aiDisabledOrNoKey": "La IA está desactivada o no se ha configurado una clave.",
+  "generatedAndSaved": "Se generó y guardó «{title}».",
+  "@generatedAndSaved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotGenerateAiInsight": "No se pudo generar el análisis con IA.",
+  "integrations": "Integraciones",
+  "integrationsIntro": "Elige qué quieres ver en el gráfico y qué quieres compartir con Salud de Apple.",
+  "healthChartTitle": "Mostrar en el gráfico",
+  "healthConnect": "Health Connect",
+  "healthConnectSubtitle": "Sueño, alimentación, entrenamientos y más",
+  "healthConnectIntro": "Elige qué registros de Health Connect quieres ver en el gráfico. Solo se solicita permiso de lectura.",
+  "healthConnectPermissions": "Desactiva una categoría para quitarla del gráfico. Android puede agrupar permisos relacionados. Gestiona el acceso en Health Connect.",
+  "healthConnectOpen": "Abrir Health Connect",
+  "healthConnectUnavailable": "Health Connect no está disponible. Comprueba si hay alguna actualización o instala la aplicación en un dispositivo compatible.",
+  "healthConnectDenied": "Permite el acceso en Health Connect y vuelve a intentarlo.",
+  "healthConnectReadOnly": "Solo lectura. Gestiona este registro en Health Connect.",
+  "healthConnectSleepDetail": "Las fases del sueño se muestran juntas. Si una sesión no tiene datos de fases, se muestra la duración registrada.",
+  "healthChartDemo": "Los datos de salud no están disponibles con valores de glucosa simulados.",
+  "healthChartRecords": "Ver registros",
+  "healthChartFood": "Alimentos y calorías",
+  "healthChartFoodDetail": "Nombres de los alimentos, si están disponibles, calorías, carbohidratos, proteínas, grasas, azúcar y fibra.",
+  "healthChartWater": "Agua",
+  "healthChartCaffeine": "Cafeína",
+  "healthChartActiveEnergy": "Calorías activas",
+  "healthChartBasalEnergy": "Calorías en reposo",
+  "healthChartBasalEstimate": "Health Connect puede estimar las calorías en reposo a partir de tu tasa metabólica basal.",
+  "healthChartSteps": "Pasos",
+  "healthChartDistance": "Distancia",
+  "healthChartWalkingRunning": "Distancia al caminar y correr",
+  "healthChartExerciseTime": "Minutos de ejercicio",
+  "healthChartFlights": "Pisos subidos",
+  "healthChartHeartRate": "Frecuencia cardíaca",
+  "healthChartRestingHeartRate": "Frecuencia cardíaca en reposo",
+  "healthChartHrv": "Variabilidad de la frecuencia cardíaca",
+  "healthChartRespiratoryRate": "Frecuencia respiratoria",
+  "healthChartOxygen": "Oxígeno en sangre",
+  "healthChartWeight": "Peso",
+  "healthChartBodyFat": "Grasa corporal",
+  "healthChartMindful": "Atención plena",
+  "healthChartCalories": "Calorías consumidas",
+  "healthChartCarbs": "Carbohidratos",
+  "healthChartProtein": "Proteínas",
+  "healthChartFat": "Grasas",
+  "healthChartSugar": "Azúcar",
+  "healthChartFiber": "Fibra",
+  "healthChartDrinks": "Agua y cafeína",
+  "healthChartActivity": "Movimiento y energía",
+  "healthChartBody": "Cuerpo y atención plena",
+  "healthChartHourlyTotal": "Total de este periodo.",
+  "healthChartHourlyAverage": "Media de este periodo.",
+  "healthChartBreathsUnit": "resp/min",
+  "healthChartStepUnit": "pasos",
+  "healthChartFlightUnit": "pisos",
+  "healthChartMinuteUnit": "min",
+  "healthChartBeatUnit": "lpm",
+  "healthGlucoseExport": "Exportación de glucosa",
+  "healthChartIntro": "Los datos de las últimas 24 horas se actualizan al abrir la aplicación y cada 5 minutos mientras está activa. Estos datos no se incluyen en Registro.",
+  "healthChartSleep": "Sueño",
+  "healthChartWorkout": "Entrenamientos",
+  "healthChartRefreshing": "Actualizando…",
+  "healthChartAuthorizing": "Esperando permiso…",
+  "healthChartAuthorizationTimeout": "Se agotó el tiempo de espera para solicitar permiso. Revisa los permisos de salud y vuelve a intentarlo.",
+  "healthChartRefresh": "Actualizar gráfico",
+  "healthChartEmpty": "No hay datos accesibles de las últimas 24 horas. Revisa los ajustes para compartir datos.",
+  "healthChartUnavailable": "Salud de Apple no está disponible en este dispositivo.",
+  "healthChartFailed": "No se pudieron actualizar los datos. Desbloquea el teléfono y vuelve a intentarlo.",
+  "healthChartSaveFailed": "No se pudo guardar esta opción. Revisa los permisos del sistema antes de volver a abrir la aplicación.",
+  "healthChartEventsHidden": "En Ajustes → Diseño, activa Mostrar eventos en el gráfico para ver estos periodos.",
+  "healthChartReadOnly": "Solo lectura. Gestiona este registro en Salud de Apple.",
+  "healthChartSleepDetail": "Las fases de sueño contiguas o superpuestas se muestran como un solo periodo. Se excluyen los registros de vigilia y de tiempo en cama.",
+  "healthChartWorkoutDetail": "Los entrenamientos con horarios idénticos aparecen una sola vez. Los demás se muestran por separado.",
+  "healthChartPermissions": "Al desactivar una categoría, se elimina del gráfico. Gestiona el acceso de lectura en la aplicación Salud.",
+  "chartMissingReading": "No hay lecturas en este momento",
+  "appleHealthExportDescription": "Activa la exportación y pulsa Sincronizar ahora para enviar a Salud de Apple los valores de glucosa confirmados del sensor con su fecha y hora. No se aplican los ajustes de visualización. Si vuelves a intentarlo después de una interrupción, podrían crearse duplicados.",
+  "appleHealthOnlyOnIos": "Salud de Apple solo está disponible en iOS.",
+  "appleHealthDisabledWithSimulatedData": "La exportación a Salud de Apple se desactiva cuando se usan datos simulados o de un sensor de prueba.",
+  "exportToAppleHealth": "Exportar a Salud de Apple",
+  "neverSynced": "Nunca se ha sincronizado",
+  "lastSyncedAt": "Última sincronización: {time}",
+  "@lastSyncedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNow": "Sincronizar ahora",
+  "appleHealthExportUnavailableInThisMode": "La exportación a Salud de Apple no está disponible en este modo.",
+  "appleHealthAccessNotGranted": "No se concedió acceso a Salud de Apple.",
+  "turnOnAppleHealthBeforeSyncing": "Activa la exportación a Salud de Apple antes de sincronizar.",
+  "appleHealthSyncedReadings": "Sincronización completa: {count} {count, plural, one{lectura} other{lecturas}}.",
+  "@appleHealthSyncedReadings": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appleHealthSyncPartial": "Se sincronizó un total de {count} {count, plural, one{lectura} other{lecturas}} y se detuvo la exportación.",
+  "@appleHealthSyncPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appleHealthSyncPartialWithReason": "Se sincronizó un total de {count} {count, plural, one{lectura} other{lecturas}} y se detuvo la exportación. Motivo: {reason}",
+  "@appleHealthSyncPartialWithReason": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "appleHealthAlreadyUpToDate": "Ya está al día.",
+  "appleHealthExportFailed": "Error al exportar.",
+  "appleHealthSampleRejected": "HealthKit rechazó una muestra de glucosa.",
+  "appleHealthCouldNotSaveSample": "Salud de Apple no pudo guardar una muestra de glucosa.",
+  "appleHealthExportCouldNotComplete": "No se pudo completar la exportación a Salud de Apple.",
+  "appleHealthWritesDisabled": "En este modo no se pueden guardar datos en Salud de Apple.",
+  "macosWelcomeTitle": "OpenGlucose para Mac",
+  "macosWelcomeBody": "Explora las tendencias de glucosa con lecturas de ejemplo. El panel de ejemplo funciona sin sensor. La compatibilidad depende del Mac y del firmware del sensor.",
+  "macosWelcomeContinue": "Continuar a OpenGlucose",
+  "macosMenuBarAdjusted": "Ajustado",
+  "macosWelcomeSaveFailed": "No se pudo guardar tu selección. Vuelve a intentarlo.",
+  "macosPreviewLimitations": "Limitaciones de macOS",
+  "macosTransportPreview": "Bluetooth en el Mac",
+  "macosTransportPreviewDescription": "Solo se ha probado un Mac con un sensor. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni transferir sensores. En Android, usa Transferir sensor si está disponible.",
+  "messageWarmupTitle": "En calentamiento",
+  "messageWarmupBody": "Las lecturas aparecerán cuando el sensor termine de calentarse.",
+  "messageTapReadingTitle": "Consejo",
+  "messageTapReadingBody": "Pulsa un punto del gráfico para ver la lectura y la hora exactas.",
+  "scenarioWarmup": "Calentamiento",
+  "scenarioActiveNormal": "Activo — normal",
+  "scenarioActiveHigh": "Activo — glucosa alta (alerta)",
+  "scenarioActiveLow": "Activo — glucosa baja (alerta)",
+  "scenarioRapidRise": "Subida rápida",
+  "scenarioRapidFall": "Bajada rápida",
+  "scenarioExpiringSoon": "Caduca pronto",
+  "scenarioExpired": "Caducado",
+  "scenarioSignalLoss": "Pérdida de señal",
+  "scenarioDisconnected": "Desconectado",
+  "scenarioMultiSensorHistory": "Historial de varios sensores",
+  "scenarioError": "Error",
+  "scenarioWarmupDescription": "En el periodo de calentamiento de aproximadamente una hora. Aún no hay lecturas.",
+  "scenarioActiveNormalDescription": "Glucosa dentro del intervalo, con pequeñas oscilaciones.",
+  "scenarioActiveHighDescription": "Glucosa alta sostenida. Activa una alerta de glucosa alta.",
+  "scenarioActiveLowDescription": "Glucosa baja sostenida. Activa una alerta de glucosa baja.",
+  "scenarioRapidRiseDescription": "La glucosa sube rápidamente (tendencia ascendente).",
+  "scenarioRapidFallDescription": "La glucosa baja rápidamente (tendencia descendente).",
+  "scenarioExpiringSoonDescription": "Al sensor de 15 días le quedan unas horas de uso.",
+  "scenarioExpiredDescription": "Sensor caducado. Se muestra el fin de la sesión.",
+  "scenarioSignalLossDescription": "Conectado, pero sin señal. Las lecturas están desactualizadas.",
+  "scenarioDisconnectedDescription": "Desconectado, con los últimos datos disponibles.",
+  "scenarioMultiSensorHistoryDescription": "Sensor actual con el historial conservado del sensor anterior.",
+  "scenarioErrorDescription": "Error grave sin datos utilizables.",
+  "glanceNow": "Ahora",
+  "glanceTrends": "Tendencias",
+  "glanceLog": "Registro",
+  "glanceInRange": "En el intervalo",
+  "glanceHigh": "Por encima del intervalo",
+  "glanceLow": "Por debajo del intervalo",
+  "glanceDelayed": "Lectura retrasada",
+  "glanceUnknownTime": "Hora no disponible",
+  "glanceFuture": "Revisa la hora de la lectura",
+  "glanceHistory": "Historial",
+  "glanceDesign": "Diseño",
+  "glanceDesignCaption": "Apariencia, texto y gráfico",
+  "glanceMode": "Apariencia",
+  "glanceLight": "Claro",
+  "glanceDark": "Oscuro",
+  "glanceSystem": "Sistema",
+  "glanceText": "Tamaño del texto",
+  "glanceStandard": "Estándar",
+  "glanceLarge": "Grande",
+  "glanceLarger": "Más grande",
+  "glanceDefaultWindow": "Periodo predeterminado",
+  "glanceRangeBand": "Sombrear el intervalo de referencia",
+  "glanceRangeColors": "Colores del estado de la glucosa",
+  "glanceEventColors": "Colores de los eventos",
+  "glanceEvents": "Mostrar eventos en el gráfico",
+  "glanceSaveError": "No se pudieron guardar los cambios de diseño.",
+  "glanceAdjusted": "Ajustado",
+  "glanceDemo": "Demo",
+  "glanceReturn": "Volver a lo más reciente",
+  "glanceSteady": "Estable",
+  "glanceRising": "En ascenso",
+  "glanceFalling": "En descenso",
+  "glanceSample": "Datos de ejemplo",
+  "glanceReset": "Restablecer diseño",
+  "glanceSyncing": "Sincronizando",
+  "chartNoReadings": "No hay lecturas en este periodo",
+  "chartMorePeriods": "Más periodos",
+  "chartProvisional": "Provisional",
+  "chartEventGroup": "{count} eventos",
+  "@chartEventGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalAddEvent": "Añadir evento",
+  "mealName": "Nombre de la comida",
+  "mealCarbs": "Carbohidratos",
+  "mealCalories": "Calorías",
+  "mealFieldsOptional": "Todos los campos son opcionales.",
+  "mealInvalidAmount": "Introduce un número mayor o igual a 0.",
+  "mealAddFavorite": "Añadir a comidas favoritas",
+  "mealRemoveFavorite": "Quitar de comidas favoritas",
+  "mealFavorite": "Comida favorita",
+  "journalMeal": "Comida",
+  "mealGlucoseTitle": "Glucosa antes y después de esta comida",
+  "mealGlucoseBaseline": "30 min antes · media",
+  "mealGlucosePeak": "2 horas después · máximo",
+  "mealGlucoseChange": "Cambio respecto a la media",
+  "mealGlucoseWaiting": "Vuelve a consultar los datos dos horas después de esta comida.",
+  "mealGlucoseInsufficient": "No hay suficientes lecturas confirmadas en torno a esta comida o faltan datos en parte del periodo.",
+  "mealGlucoseCaveat": "La coincidencia en el tiempo por sí sola no demuestra la causa de un cambio.",
+  "mealGlucoseAtPeak": "Hora del pico",
+  "mealGlucoseOverlap": "Se registró otra comida en este periodo.",
+  "journalExercise": "Ejercicio",
+  "journalSleep": "Sueño",
+  "journalCoffee": "Café",
+  "journalMood": "Estado de ánimo",
+  "journalNote": "Nota",
+  "journalEvent": "Evento",
+  "journalEvents": "Eventos",
+  "chartWindowEvents": "Ver eventos de este periodo",
+  "journalDelete": "Eliminar",
+  "journalDeleteQuestion": "¿Eliminar este evento?",
+  "journalLoadError": "No se pudo abrir tu registro.",
+  "journalSaveError": "No se pudo guardar el evento. Vuelve a intentarlo.",
+  "journalDeleteError": "No se pudo eliminar el evento. Vuelve a intentarlo.",
+  "journalEmpty": "Aún no hay eventos",
+  "journalStart": "Inicio",
+  "journalEnd": "Fin",
+  "journalTime": "Hora",
+  "journalInvalidRange": "El fin debe ser posterior al inicio.",
+  "journalFuture": "Elige una hora que ya haya pasado.",
+  "copyPreviousMeal": "Copiar una comida anterior",
+  "previousMeals": "Comidas anteriores",
+  "mealFavorites": "Favoritos",
+  "recentMeals": "Comidas recientes",
+  "searchMeals": "Buscar comidas",
+  "noMatchingMeals": "No hay comidas que coincidan",
+  "noMealsToCopy": "No hay comidas para copiar",
+  "journalToday": "Hoy",
+  "journalFilter": "Filtrar por tipo de evento",
+  "journalAllEvents": "Todos los eventos",
+  "journalSample": "Solo un ejemplo · Los cambios son temporales",
+  "journalMoodPrompt": "¿Cómo te sientes?",
+  "journalNotePrompt": "Escribe una nota",
+  "journalInvalidTime": "Esa hora local no existe. Elige otra.",
+  "trendsProfile": "Perfil diario",
+  "trendsDetails": "Detalles",
+  "trendsDailyDescription": "Medianas por intervalos de media hora según la hora local. El sombreado muestra el 50 % y el 90 % centrales de los valores diarios. Los huecos indican que faltan datos.",
+  "trendsDayDescription": "Mediana de glucosa por cada media hora de las últimas 24 horas. Los huecos indican que faltan datos.",
+  "trendsDayCandlesDescription": "Cada intervalo de media hora muestra la mediana de las lecturas. Las cajas muestran el 50 % central de las lecturas y los bigotes, el 90 % central. Los huecos indican que faltan datos.",
+  "trendsDailyCandlesDescription": "Cada intervalo de media hora muestra la mediana de las medianas diarias. Las cajas muestran el 50 % central de las medianas diarias y los bigotes, el 90 % central. Los huecos indican que faltan datos.",
+  "trendsAdjusted": "Ajuste de visualización aplicado",
+  "trendsRangeSummary": "{below} % por debajo · {inside} % en el intervalo · {above} % por encima",
+  "@trendsRangeSummary": {
+    "placeholders": {
+      "below": {
+        "type": "int"
+      },
+      "inside": {
+        "type": "int"
+      },
+      "above": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsEmpty": "Se necesita más historial para este periodo.",
+  "betaLabel": "Beta",
+  "betaPossibleSensor": "Posible sensor de {family}",
+  "@betaPossibleSensor": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaServicesOnly": "Solo prueba de Bluetooth. Sin lecturas de glucosa ni historial.",
+  "betaDiscoveryOnly": "Solo detección. La app no puede conectarse a este sensor.",
+  "betaCheckConnection": "Comprobar conexión",
+  "betaCheckTitle": "¿Comprobar la conexión con {family}?",
+  "@betaCheckTitle": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      }
+    }
+  },
+  "betaCheckWarning": "Esta función beta puede tener errores e interrumpir la conexión de otro receptor. Comprueba solo tu propio sensor.",
+  "betaCheckScope": "OpenGlucose se conecta brevemente, comprueba los servicios Bluetooth y se desconecta. No lee valores de glucosa ni el historial. No uses esta comprobación para tomar decisiones médicas.",
+  "betaChecking": "Comprobando conexión…",
+  "betaCheckMatched": "Se encontraron los servicios Bluetooth previstos. Esto no confirma el modelo ni permite leer valores de glucosa.",
+  "betaCheckMismatch": "Los servicios Bluetooth no coinciden. Puede que el dispositivo sea de otro modelo.",
+  "betaCheckFailed": "No se pudo completar la comprobación. Revisa Bluetooth y mantén el sensor cerca.",
+  "betaCheckUnavailable": "Ya no se puede comprobar este dispositivo. Vuelve a buscar.",
+  "trendsCoverageHint": "Las tendencias se muestran al alcanzar todos los mínimos.",
+  "trendsCoverageSpan": "De la primera a la última lectura",
+  "trendsCoverageValue": "Valor actual: {current}. Mínimo: {minimum}.",
+  "@trendsCoverageValue": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "minimum": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsCoverageMinutes": "{minutes} {minutes, plural, one{minuto} other{minutos}}",
+  "@trendsCoverageMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "betaMultipleNearby": "Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda."
+}

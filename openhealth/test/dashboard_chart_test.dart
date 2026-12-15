@@ -24,7 +24,7 @@ void main() {
     expect(find.text('1d'), findsOneWidget);
     expect(find.text('3d'), findsOneWidget);
     expect(find.text('7d'), findsOneWidget);
-    expect(find.text('ALL'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
   });
 
   testWidgets('uses Chinese timeframe labels on a Chinese device', (

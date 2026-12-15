@@ -1,4 +1,5 @@
 import Foundation
+import HealthKit
 @testable import Runner
 import XCTest
 
@@ -1025,12 +1026,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "isWarmup": true,
       "valueText": "57",
       "unitText": "分钟",
-      "lastReadingText": "14:55",
+      "lastReadingText": "--",
       "lifeText": "15 days left",
       "detailText": "Warming up",
-      "trendSymbol": "up",
-      "deltaText": "+12",
-      "isStale": true,
+      "trendSymbol": "",
+      "deltaText": "",
+      "isStale": false,
     ])
 
     XCTAssertEqual(redacted["sensorName"] as? String, "OpenGlucose")
@@ -1048,31 +1049,34 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
   }
 
   func testWarmupRequiresTheSemanticFlagAndValidatedMinutes() throws {
-    for payload in [
-      [
-        "stageCode": "progress",
-        "stageLabel": "预热中",
-        "valueText": "123",
-        "unitText": "分钟",
-        "isWarmup": false,
-      ],
-      [
-        "stageCode": "progress",
-        "stageLabel": "Warmup",
-        "valueText": "181",
-        "isWarmup": true,
-      ],
-      [
-        "stageCode": "progress",
-        "stageLabel": "WARMUP",
-        "valueText": "glucose: 123",
-        "isWarmup": true,
-      ],
-    ] {
+    let countdown: [String: Any] = [
+      "stageCode": "progress", "stageLabel": "Warmup", "isWarmup": true,
+      "unitText": "min", "valueText": "42", "lastReadingText": "--",
+    ]
+    for minutes in ["1", "180"] {
+      var payload = countdown
+      payload["valueText"] = minutes
       let redacted = LiveActivityLockScreenRedaction.redact(payload)
-
-      XCTAssertEqual(redacted["valueText"] as? String, "--")
-      XCTAssertEqual(redacted["unitText"] as? String, "")
+      XCTAssertEqual(redacted["valueText"] as? String, minutes)
+      // The controller redacts the display payload again before persistence.
+      XCTAssertEqual(LiveActivityLockScreenRedaction.redact(redacted)["valueText"] as? String, minutes)
+    }
+    let conflicts: [(String, Any?)] = [
+      ("stageCode", "live"), ("stageCode", nil), ("isWarmup", false), ("isWarmup", nil),
+      ("unitText", "mg/dL"), ("unitText", "mmol/L"), ("unitText", "unknown"), ("unitText", nil),
+      ("recordedAtIso8601", "2026-01-01T00:00:00Z"), ("recordedAtIso8601", "invalid"),
+      ("lastReadingText", "14:55"), ("lastReadingText", nil),
+      ("valueText", "0"), ("valueText", "181"), ("valueText", "5.5"),
+      ("valueText", "glucose: 123"), ("valueText", "+42"), ("valueText", 42),
+    ]
+    for (field, replacement) in conflicts {
+      var payload = countdown
+      payload[field] = replacement
+      let redacted = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(redacted["valueText"] as? String, "--", field)
+      XCTAssertEqual(redacted["unitText"] as? String, "", field)
+      XCTAssertEqual(redacted["isWarmup"] as? Bool, false, field)
+      XCTAssertNil(redacted["recordedAtIso8601"], field)
     }
   }
 
@@ -1095,7 +1099,8 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       "languageCode": "zh",
       "isWarmup": true,
       "valueText": "42",
-      "unitText": "anything",
+      "unitText": "分钟",
+      "lastReadingText": "--",
     ])
     XCTAssertEqual(warmup["stageLabel"] as? String, "传感器预热中")
     XCTAssertEqual(warmup["detailText"] as? String, "传感器预热中")
@@ -1105,8 +1110,12 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
   func testLiveActivityTextUsesOnlySupportedPayloadLanguages() throws {
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "zh"), .simplifiedChinese)
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "ZH"), .simplifiedChinese)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: " ES "), .spanish)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "de"), .german)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "fr"), .french)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: nil), .english)
+    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "it"), .english)
     XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "zh-Hant"), .english)
-    XCTAssertEqual(LiveActivityLanguage(payloadLanguageCode: "fr"), .english)
     XCTAssertEqual(
       LiveActivityText.updated("14:55", for: .simplifiedChinese),
       "更新于 14:55"
@@ -1115,6 +1124,119 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
       LiveActivityText.warmupRemaining(42, for: .simplifiedChinese),
       "传感器预热中，还剩 42 分钟"
     )
+  }
+
+  func testLocalizedLiveActivityPreservesRedactionAndWarmup() {
+    let cases: [(language: LiveActivityLanguage, prompt: String, warmup: String)] = [
+      (.spanish, "Abre la aplicación para ver tu glucosa", "Sensor en calentamiento"),
+      (.german, "Öffne die App, um deine Glukosewerte zu sehen", "Sensor in der Aufwärmphase"),
+      (.french, "Ouvrez l’app pour voir votre taux de glucose", "Préchauffage du capteur en cours"),
+    ]
+    for (language, prompt, warmup) in cases {
+      var payload: [String: Any] = [
+        "languageCode": language.rawValue,
+        "stageCode": "progress",
+        "stageLabel": warmup,
+        "isWarmup": false,
+        "valueText": "42",
+        "unitText": "mg/dL",
+        "lastReadingText": "14:55",
+      ]
+      let hidden = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(hidden["languageCode"] as? String, language.rawValue)
+      XCTAssertEqual(hidden["stageLabel"] as? String, LiveActivityText.connecting(for: language))
+      XCTAssertEqual(hidden["detailText"] as? String, prompt)
+      XCTAssertEqual(hidden["valueText"] as? String, "--")
+      XCTAssertEqual(hidden["lastReadingText"] as? String, "--")
+      XCTAssertEqual(hidden["unitText"] as? String, "")
+
+      payload["isWarmup"] = true
+      XCTAssertEqual(LiveActivityLockScreenRedaction.redact(payload)["valueText"] as? String, "--")
+      payload["unitText"] = LiveActivityText.minuteUnit(for: language)
+      payload["lastReadingText"] = "--"
+      let countdown = LiveActivityLockScreenRedaction.redact(payload)
+      XCTAssertEqual(countdown["stageLabel"] as? String, warmup)
+      XCTAssertEqual(countdown["detailText"] as? String, warmup)
+      XCTAssertEqual(countdown["valueText"] as? String, "42")
+      XCTAssertEqual(countdown["unitText"] as? String, "min")
+    }
+  }
+
+  func testRedactedPromptUsesNativeCopyOnlyForHiddenCurrentValues() throws {
+    guard #available(iOS 16.1, *) else {
+      throw XCTSkip("Live Activities require iOS 16.1 or later.")
+    }
+    let controller = GlucoseLiveActivityController.shared
+    for language: LiveActivityLanguage in [.english, .simplifiedChinese, .spanish, .german, .french] {
+      let payload: [String: Any] = [
+        "stageCode": "live", "languageCode": language.rawValue, "valueText": "99",
+        "unitText": "mg/dL", "lastReadingText": "14:55", "isStale": false,
+        "recordedAtIso8601": "2026-01-01T00:00:00Z",
+      ]
+      let hidden = LiveActivityLockScreenRedaction.redact(payload)
+      var state = controller.contentState(from: hidden)
+      state.detailText = "Private legacy details"
+      state.stageLabel = "Private legacy label"
+      XCTAssertEqual(
+        state.redactedPrompt(isActivityStale: false),
+        LiveActivityText.openAppToViewGlucose(for: language)
+      )
+      XCTAssertNil(state.redactedPrompt(isActivityStale: true))
+      state.isStale = true
+      XCTAssertNil(state.redactedPrompt(isActivityStale: false))
+      state.isStale = false
+      state.isWarmup = true
+      XCTAssertNil(state.redactedPrompt(isActivityStale: false))
+      XCTAssertNil(controller.contentState(from: payload).redactedPrompt(isActivityStale: false))
+    }
+  }
+
+  func testLocalizedWatchAccessibilityAndFallbackText() {
+    let cases: [(LiveActivityLanguage, String, String, String, String, String)] = [
+      (.spanish, "miligramos por decilitro", "milimoles por litro",
+       "queda 1 minuto", "quedan 2 minutos", "Actualizado a las 14:55"),
+      (.german, "Milligramm pro Deziliter", "Millimol pro Liter",
+       "noch 1 Minute", "noch 2 Minuten", "Aktualisiert um 14:55"),
+      (.french, "milligrammes par décilitre", "millimoles par litre",
+       "encore 1 minute", "encore 2 minutes", "Mise à jour à 14:55"),
+    ]
+    for (language, mgdl, mmol, singular, plural, updated) in cases {
+      XCTAssertTrue(LiveActivityText.glucoseValue("100", unit: "mg/dL", for: language)
+        .hasSuffix("100 \(mgdl)"))
+      XCTAssertTrue(LiveActivityText.glucoseValue("5.6", unit: "mmol/L", for: language)
+        .hasSuffix("5,6 \(mmol)"))
+      XCTAssertTrue(LiveActivityText.warmupRemaining(1, for: language).hasSuffix(singular))
+      XCTAssertTrue(LiveActivityText.warmupRemaining(2, for: language).hasSuffix(plural))
+      XCTAssertNotEqual(
+        LiveActivityText.staleGlucoseUnavailable(for: language),
+        LiveActivityText.staleGlucoseUnavailable(for: .english)
+      )
+      XCTAssertEqual(
+        LiveActivityText.fallbackDetail(
+          stageCode: "live", isWarmup: false, lastReadingText: "14:55", for: language
+        ),
+        updated
+      )
+    }
+  }
+
+  func testPermissionDescriptionsAreBundledForEveryAppLanguage() throws {
+    let keys = [
+      "NSBluetoothAlwaysUsageDescription", "NSBluetoothPeripheralUsageDescription",
+      "NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription",
+    ]
+    for language in ["en", "zh-Hans", "es", "de", "fr"] {
+      let directory = try XCTUnwrap(Bundle.main.resourceURL)
+        .appendingPathComponent("\(language).lproj")
+      let data = try Data(contentsOf: directory.appendingPathComponent("InfoPlist.strings"))
+      let strings = try XCTUnwrap(
+        PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
+      )
+      for key in keys {
+        let message = try XCTUnwrap(strings[key], "\(language): \(key)")
+        XCTAssertTrue(message.contains("OpenGlucose"), "\(language): \(key)")
+      }
+    }
   }
 
   func testLegacyLiveActivityStateDecodesWithSafeLanguageAndWarmupDefaults() throws {
@@ -1143,5 +1265,400 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
 
     XCTAssertEqual(state.languageCode, "en")
     XCTAssertFalse(state.isWarmup)
+  }
+}
+
+/// All samples are synthetic and in memory. No health store is opened.
+final class AppleHealthChartTests: XCTestCase {
+  private let now = Date(timeIntervalSince1970: 1_700_000_000)
+  private let nowMs: Int64 = 1_700_000_000_000
+
+  private func query(
+    _ kind: AppleHealthChartQuery.Kind,
+    start: Any,
+    end: Any
+  ) -> AppleHealthChartQuery? {
+    AppleHealthChartQuery(
+      kind: kind,
+      arguments: ["kind": kind.rawValue, "startMs": start, "endMs": end],
+      now: now
+    )
+  }
+
+  func testRejectsUnexpectedTypesAndUnboundedWindows() {
+    let maximum: Int64 = 24 * 60 * 60 * 1000
+    XCTAssertNotNil(query(.sleep, start: nowMs - maximum, end: nowMs))
+    XCTAssertNil(query(.sleep, start: nowMs - maximum - 1, end: nowMs))
+    XCTAssertNil(query(.workout, start: nowMs, end: nowMs))
+    XCTAssertNil(query(.sleep, start: nowMs, end: nowMs + 1))
+    XCTAssertNil(query(.sleep, start: Int64.min, end: Int64.max))
+    XCTAssertNil(query(.workout, start: true, end: 2000))
+    XCTAssertNil(query(.workout, start: 1.0, end: 2000))
+    XCTAssertNil(query(.sleep, start: "1", end: 2000))
+    XCTAssertNil(AppleHealthChartQuery.Kind(rawValue: "glucose"))
+    XCTAssertNil(AppleHealthChartQuery.Kind(rawValue: "bloodPressure"))
+    XCTAssertNil(
+      AppleHealthChartQuery(
+        kind: .sleep,
+        arguments: ["kind": "workout", "startMs": 1, "endMs": 2],
+        now: now
+      )
+    )
+  }
+
+  func testSleepStagesKeepOnlyAsleepTimesAndNoMetadata() throws {
+    let type = try XCTUnwrap(HKObjectType.categoryType(forIdentifier: .sleepAnalysis))
+    let request = try XCTUnwrap(query(.sleep, start: nowMs - 3_600_000, end: nowMs))
+    var stages: [HKCategoryValueSleepAnalysis] = [.inBed, .awake]
+    if #available(iOS 16.0, *) {
+      stages += [.asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM]
+    } else {
+      stages.append(.asleep)
+    }
+    let samples = stages.map { stage in
+      HKCategorySample(
+        type: type,
+        value: stage.rawValue,
+        start: now.addingTimeInterval(-7200),
+        end: now.addingTimeInterval(-1800),
+        metadata: [HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let result = try request.intervals(from: samples)
+    XCTAssertEqual(result.count, stages.count - 2)
+    for row in result {
+      XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+      XCTAssertEqual(row["kind"] as? String, "sleep")
+      XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+      XCTAssertEqual(row["endMs"] as? Int64, nowMs - 1_800_000)
+    }
+  }
+
+  func testWorkoutsRequireOverlapAndKeepOriginalEndpoints() throws {
+    let request = try XCTUnwrap(
+      query(.workout, start: nowMs - 3_600_000, end: nowMs - 900_000)
+    )
+    func workout(_ start: TimeInterval, _ end: TimeInterval) -> HKWorkout {
+      HKWorkout(
+        activityType: .walking,
+        start: now.addingTimeInterval(start),
+        end: now.addingTimeInterval(end)
+      )
+    }
+    let valid = workout(-7200, -900)
+    let result = try request.intervals(from: [
+      workout(-7200, -3600), valid, workout(-900, -60), workout(-1800, 60),
+      workout(-1800, -600),
+    ])
+    XCTAssertEqual(result.count, 1)
+    let row = try XCTUnwrap(result.first)
+    XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+    XCTAssertEqual(row["kind"] as? String, "workout")
+    XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+    XCTAssertEqual(row["endMs"] as? Int64, nowMs - 900_000)
+    XCTAssertThrowsError(
+      try request.intervals(from: Array(repeating: valid, count: AppleHealthChartQuery.limit + 1))
+    )
+    let sleep = try XCTUnwrap(query(.sleep, start: nowMs - 3_600_000, end: nowMs))
+    XCTAssertThrowsError(try sleep.intervals(from: [valid]))
+  }
+
+  func testEachOptInSelectsOnlyItsTypesAndCompatibleUnits() throws {
+    typealias Kind = AppleHealthChartQuery.Kind
+    let bpm = HKUnit.count().unitDivided(by: .minute())
+    let mappings: [Kind: (HKQuantityTypeIdentifier, HKUnit)] = [
+      .water: (.dietaryWater, .literUnit(with: .milli)),
+      .caffeine: (.dietaryCaffeine, .gramUnit(with: .milli)),
+      .activeEnergy: (.activeEnergyBurned, .kilocalorie()),
+      .basalEnergy: (.basalEnergyBurned, .kilocalorie()),
+      .steps: (.stepCount, .count()),
+      .distance: (.distanceWalkingRunning, .meterUnit(with: .kilo)),
+      .exerciseTime: (.appleExerciseTime, .minute()),
+      .flights: (.flightsClimbed, .count()),
+      .heartRate: (.heartRate, bpm),
+      .restingHeartRate: (.restingHeartRate, bpm),
+      .heartRateVariability: (.heartRateVariabilitySDNN, .secondUnit(with: .milli)),
+      .respiratoryRate: (.respiratoryRate, bpm),
+      .oxygenSaturation: (.oxygenSaturation, .percent()),
+      .weight: (.bodyMass, .gramUnit(with: .kilo)),
+      .bodyFat: (.bodyFatPercentage, .percent()),
+    ]
+    XCTAssertEqual(Kind.allCases.count, mappings.count + 4)
+    let cumulative: Set<Kind> = [
+      .activeEnergy, .basalEnergy, .steps, .distance, .exerciseTime, .flights,
+    ]
+    for (kind, (identifier, unit)) in mappings {
+      let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier))
+      XCTAssertEqual(kind.sampleTypes, [type])
+      XCTAssertEqual(kind.metrics.first?.name, kind.rawValue)
+      XCTAssertEqual(kind.metrics.first?.unit, unit)
+      XCTAssertTrue(type.is(compatibleWith: unit))
+      if cumulative.contains(kind) {
+        XCTAssertEqual(kind.statisticsOptions, .cumulativeSum)
+        XCTAssertEqual(type.aggregationStyle, .cumulative)
+      } else if kind == .heartRate || kind == .respiratoryRate {
+        XCTAssertEqual(kind.statisticsOptions, .discreteAverage)
+        XCTAssertNotEqual(type.aggregationStyle, .cumulative)
+      } else {
+        XCTAssertNil(kind.statisticsOptions)
+      }
+    }
+    for kind in [Kind.sleep, .workout, .mindful] {
+      XCTAssertEqual(kind.sampleTypes?.count, 1)
+      XCTAssertTrue(kind.metrics.isEmpty)
+      XCTAssertNil(kind.statisticsOptions)
+    }
+  }
+
+  func testNutritionIncludesOnlyApprovedMetricsAndSanitizedFoodNames() throws {
+    let request = try XCTUnwrap(query(.nutrition, start: nowMs - 3_600_000, end: nowMs))
+    let nutrients: [(HKQuantityTypeIdentifier, String)] = [
+      (.dietaryEnergyConsumed, "calories"), (.dietaryCarbohydrates, "carbs"),
+      (.dietaryProtein, "protein"), (.dietaryFatTotal, "fat"),
+      (.dietarySugar, "sugar"), (.dietaryFiber, "fiber"),
+    ]
+    XCTAssertEqual(request.kind.sampleTypes?.count, nutrients.count)
+    let samples = try nutrients.map { identifier, _ in
+      HKQuantitySample(
+        type: try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier)),
+        quantity: HKQuantity(
+          unit: identifier == .dietaryEnergyConsumed ? .kilocalorie() : .gram(), doubleValue: 12.5
+        ),
+        start: now, end: now,
+        metadata: [HKMetadataKeyFoodType: " \nApple\t\u{202E}  pie ", HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let rows = try request.intervals(from: samples)
+    XCTAssertEqual(rows.compactMap { $0["metric"] as? String }, nutrients.map { $0.1 })
+    for row in rows {
+      XCTAssertEqual(Set(row.keys), ["kind", "metric", "value", "food", "startMs", "endMs"])
+      XCTAssertEqual(row["food"] as? String, "Apple pie")
+      XCTAssertEqual(row["value"] as? Double, 12.5)
+      XCTAssertEqual(row["kind"] as? String, "nutrition")
+    }
+    XCTAssertNil(AppleHealthChartQuery.foodName("\u{2066}\n\u{200F}\u{0000}\u{2029} "))
+    let label = String(repeating: "a", count: 79)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + "🍏"), label)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + " b"), label)
+    XCTAssertEqual(AppleHealthChartQuery.foodName(label + "b!"), label + "b")
+  }
+
+  func testQuantityPointsIntervalsAndFoodPrivacy() throws {
+    let request = try XCTUnwrap(query(.water, start: nowMs - 3_600_000, end: nowMs))
+    let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .dietaryWater))
+    func water(_ start: TimeInterval, _ end: TimeInterval) -> HKQuantitySample {
+      HKQuantitySample(
+        type: type, quantity: HKQuantity(unit: .liter(), doubleValue: 0.25),
+        start: now.addingTimeInterval(start), end: now.addingTimeInterval(end),
+        metadata: [HKMetadataKeyFoodType: "Test", HKMetadataKeyWasUserEntered: true]
+      )
+    }
+    let rows = try request.intervals(from: [
+      water(-3600, -3600), water(-7200, -600), water(0, 0), water(-1, 1),
+    ])
+    XCTAssertEqual(rows.count, 2)
+    XCTAssertEqual(rows.first?["startMs"] as? Int64, nowMs - 7_200_000)
+    XCTAssertEqual(rows.first?["endMs"] as? Int64, nowMs - 600_000)
+    XCTAssertEqual(rows.last?["startMs"] as? Int64, nowMs)
+    XCTAssertEqual(rows.last?["endMs"] as? Int64, nowMs)
+    for row in rows {
+      XCTAssertEqual(Set(row.keys), ["kind", "metric", "value", "startMs", "endMs"])
+      XCTAssertEqual(try XCTUnwrap(row["value"] as? Double), 250, accuracy: 1e-8)
+      XCTAssertEqual(row["metric"] as? String, "water")
+    }
+    let other = try XCTUnwrap(query(.caffeine, start: nowMs - 3_600_000, end: nowMs))
+    XCTAssertThrowsError(try other.intervals(from: [water(0, 0)]))
+  }
+
+  func testPercentagesAndUnitsAreCheckedBeforeConversion() throws {
+    for kind in [AppleHealthChartQuery.Kind.bodyFat, .oxygenSaturation] {
+      let metric = try XCTUnwrap(kind.metrics.first)
+      XCTAssertEqual(try metric.value(HKQuantity(unit: .percent(), doubleValue: 0.75)), 75)
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .percent(), doubleValue: 1.01)))
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .percent(), doubleValue: -0.1)))
+      XCTAssertThrowsError(try metric.value(HKQuantity(unit: .meter(), doubleValue: 3)))
+    }
+  }
+
+  func testHourlyStatisticsClipToClockAndSkipMissingData() throws {
+    let request = try XCTUnwrap(query(.distance, start: nowMs - 3_600_000, end: nowMs))
+    let anchor = request.hourAnchor
+    XCTAssertEqual(Calendar.current.component(.minute, from: anchor), 0)
+    XCTAssertEqual(Calendar.current.component(.second, from: anchor), 0)
+    XCTAssertLessThanOrEqual(anchor, now.addingTimeInterval(-3600))
+    XCTAssertGreaterThan(anchor, now.addingTimeInterval(-7200))
+    let distance = HKQuantity(unit: .meter(), doubleValue: 750)
+    func row(_ start: TimeInterval, _ end: TimeInterval) throws -> [String: Any]? {
+      try request.hourlyRow(
+        quantity: distance, start: now.addingTimeInterval(start), end: now.addingTimeInterval(end)
+      )
+    }
+    let first = try XCTUnwrap(row(-5400, -1800))
+    XCTAssertEqual(first["startMs"] as? Int64, nowMs - 3_600_000)
+    XCTAssertEqual(first["endMs"] as? Int64, nowMs - 1_800_000)
+    XCTAssertEqual(first["kind"] as? String, "distance")
+    XCTAssertEqual(first["metric"] as? String, "distance")
+    XCTAssertEqual(first["value"] as? Double, 0.75)
+    let last = try XCTUnwrap(row(-1800, 1800))
+    XCTAssertEqual(last["endMs"] as? Int64, nowMs)
+    XCTAssertNil(try row(-7200, -3600))
+    XCTAssertNil(try row(1, 3601))
+    XCTAssertNil(try request.hourlyRow(quantity: nil, start: anchor, end: now))
+    XCTAssertThrowsError(try request.intervals(from: []))
+    let pulse = try XCTUnwrap(query(.heartRate, start: nowMs - 3_600_000, end: nowMs))
+    let average = try pulse.hourlyRow(
+      quantity: HKQuantity(unit: HKUnit.count().unitDivided(by: .second()), doubleValue: 1),
+      start: now.addingTimeInterval(-3600), end: now
+    )
+    XCTAssertEqual(try XCTUnwrap(average?["value"] as? Double), 60, accuracy: 1e-8)
+  }
+
+  func testMindfulnessUsesOnlyCompletedTimes() throws {
+    let request = try XCTUnwrap(query(.mindful, start: nowMs - 3_600_000, end: nowMs))
+    let type = try XCTUnwrap(HKObjectType.categoryType(forIdentifier: .mindfulSession))
+    let samples = [-3600, -1, 1].map { seconds in
+      HKCategorySample(
+        type: type, value: HKCategoryValue.notApplicable.rawValue,
+        start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(Double(seconds))
+      )
+    }
+    let rows = try request.intervals(from: samples)
+    XCTAssertEqual(rows.count, 1)
+    let row = try XCTUnwrap(rows.first)
+    XCTAssertEqual(Set(row.keys), ["kind", "startMs", "endMs"])
+    XCTAssertEqual(row["kind"] as? String, "mindful")
+    XCTAssertEqual(row["startMs"] as? Int64, nowMs - 7_200_000)
+  }
+
+  func testAuthorizationCompletesOnceIndependentlyOfChartSuspension() {
+    let reads = AppleHealthChartReads(active: true)
+    for success in [true, false] {
+      var outcomes: [AppleHealthChartAuthorization.Outcome] = []
+      let sheet = AppleHealthChartAuthorization { outcomes.append($0) }
+      reads.setActive(false)
+      sheet.complete(success)
+      sheet.timeout()
+      reads.setActive(true)
+      sheet.complete(!success)
+      XCTAssertEqual(outcomes, [.completed(success)])
+    }
+  }
+
+  func testAuthorizationTimeoutReleasesReplyAndIgnoresLateHealthKitCallback() {
+    var outcomes: [AppleHealthChartAuthorization.Outcome] = []
+    weak var retainedByReply: NSMutableArray?
+    let first: AppleHealthChartAuthorization
+    do {
+      let marker = NSMutableArray()
+      retainedByReply = marker
+      first = AppleHealthChartAuthorization { outcome in
+        marker.add("replied")
+        outcomes.append(outcome)
+      }
+    }
+    XCTAssertNotNil(retainedByReply)
+    first.timeout()
+    XCTAssertNil(retainedByReply)
+    let retry = AppleHealthChartAuthorization { outcomes.append($0) }
+    first.complete(true)
+    first.timeout()
+    XCTAssertEqual(outcomes, [.timedOut])
+    retry.complete(true)
+    XCTAssertEqual(outcomes, [.timedOut, .completed(true)])
+  }
+
+  private func sampleQuery(_ identifier: HKQuantityTypeIdentifier) throws -> HKSampleQuery {
+    let type = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: identifier))
+    return HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: nil) {
+      _, _, _ in
+    }
+  }
+
+  func testCancellationStopsOnlyCurrentNutritionQueryAndRejectsLateCallbacks() throws {
+    let reads = AppleHealthChartReads(active: true)
+    var stopped: [HKQuery] = []
+    var replies: [String] = []
+    let nutrition = try XCTUnwrap(
+      reads.begin(.nutrition, stop: { stopped.append($0) }) { response in
+        replies.append(response as? String ?? "cancelled")
+      }
+    )
+    let water = try XCTUnwrap(
+      reads.begin(.water, stop: { stopped.append($0) }) { response in
+        replies.append(response as? String ?? "cancelled")
+      }
+    )
+    let waterQuery = try sampleQuery(.dietaryWater)
+    let first = try sampleQuery(.dietaryEnergyConsumed)
+    let second = try sampleQuery(.dietaryCarbohydrates)
+    let third = try sampleQuery(.dietaryProtein)
+    XCTAssertTrue(reads.attach(waterQuery, to: water))
+    XCTAssertTrue(reads.attach(first, to: nutrition))
+    XCTAssertTrue(reads.accept(first, for: nutrition))
+    XCTAssertTrue(reads.attach(second, to: nutrition))
+    XCTAssertFalse(reads.accept(first, for: nutrition))
+    reads.cancel(.nutrition)
+    reads.cancel(.nutrition)
+    XCTAssertEqual(stopped, [second])
+    XCTAssertFalse(reads.accept(second, for: nutrition))
+    XCTAssertFalse(reads.attach(third, to: nutrition))
+    reads.finish(nutrition, response: "late")
+    XCTAssertTrue(reads.accept(waterQuery, for: water))
+    reads.finish(water, response: "water")
+    reads.finish(water, response: "duplicate")
+    XCTAssertEqual(replies, ["cancelled", "water"])
+  }
+
+  func testSuspendingAllReadsAlsoDiscardsPendingConversionUntilResume() throws {
+    let reads = AppleHealthChartReads(active: true)
+    var stopped: [HKQuery] = []
+    var replies = 0
+    func begin(_ kind: AppleHealthChartQuery.Kind) -> AppleHealthChartReads.Read? {
+      reads.begin(kind, stop: { stopped.append($0) }) { _ in replies += 1 }
+    }
+    let nutrition = try XCTUnwrap(begin(.nutrition))
+    let steps = try XCTUnwrap(begin(.steps))
+    let water = try XCTUnwrap(begin(.water))
+    let calories = try sampleQuery(.dietaryEnergyConsumed)
+    let stepCount = HKStatisticsCollectionQuery(
+      quantityType: try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .stepCount)),
+      quantitySamplePredicate: nil, options: .cumulativeSum, anchorDate: now,
+      intervalComponents: DateComponents(hour: 1)
+    )
+    let waterQuery = try sampleQuery(.dietaryWater)
+    XCTAssertTrue(reads.attach(calories, to: nutrition))
+    XCTAssertTrue(reads.attach(stepCount, to: steps))
+    XCTAssertTrue(reads.attach(waterQuery, to: water))
+    XCTAssertTrue(reads.accept(waterQuery, for: water))
+    reads.setActive(false)
+    reads.setActive(false)
+    XCTAssertEqual(stopped.count, 2)
+    XCTAssertTrue(stopped.contains { $0 === calories })
+    XCTAssertTrue(stopped.contains { $0 === stepCount })
+    XCTAssertEqual(replies, 3)
+    XCTAssertNil(begin(.nutrition))
+    XCTAssertEqual(replies, 4)
+    reads.setActive(true)
+    let fresh = try XCTUnwrap(begin(.nutrition))
+    XCTAssertFalse(reads.accept(calories, for: nutrition))
+    XCTAssertFalse(reads.attach(calories, to: nutrition))
+    reads.finish(water, response: "late conversion")
+    reads.finish(nutrition, response: "late nutrition")
+    XCTAssertEqual(replies, 4)
+    XCTAssertTrue(reads.attach(calories, to: fresh))
+    XCTAssertTrue(reads.accept(calories, for: fresh))
+    reads.finish(fresh, response: "fresh")
+    XCTAssertEqual(replies, 5)
+  }
+
+  func testReadDecisionRemainsIndistinguishableFromEmptyResults() {
+    for code in [HKError.Code.errorNoData, .errorAuthorizationDenied,
+      .errorAuthorizationNotDetermined, .errorRequiredAuthorizationDenied]
+    {
+      let error = NSError(domain: HKErrorDomain, code: code.rawValue)
+      XCTAssertNil(AppleHealthChartChannel.readError(error))
+    }
+    let locked = NSError(domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue)
+    XCTAssertNotNil(AppleHealthChartChannel.readError(locked))
   }
 }

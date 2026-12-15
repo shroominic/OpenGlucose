@@ -54,14 +54,69 @@ void main() {
       );
       expect(
         AppLanguageController.resolveDeviceLocales(const <Locale>[
-          Locale('fr', 'FR'),
+          Locale('it', 'IT'),
           Locale('zh', 'CN'),
         ]),
         AppLanguage.simplifiedChinese,
       );
     });
 
-    test('defaults to English for a non-Chinese device locale', () async {
+    for (final (locale, preference) in const [
+      (Locale('es', 'MX'), AppLanguagePreference.spanish),
+      (Locale('de', 'AT'), AppLanguagePreference.german),
+      (Locale('fr', 'CA'), AppLanguagePreference.french),
+    ]) {
+      test('$locale respects device order, saved choices and reset', () async {
+        final prefs = await _preferences({'openHealth.appLanguage': 'unknown'});
+        final controller = AppLanguageController(
+          preferences: prefs,
+          initialDeviceLocales: [
+            const Locale('it'),
+            locale,
+            const Locale('zh'),
+          ],
+        );
+        addTearDown(controller.dispose);
+        expect(controller.preference, AppLanguagePreference.system);
+        expect(controller.resolvedLanguage, preference.language);
+        expect(
+          controller.resolvedLanguage.nativePayloadCode,
+          locale.languageCode,
+        );
+        expect(AppLanguage.fromLocale(locale), preference.language);
+
+        await controller.setPreference(preference);
+        expect(prefs.getString('openHealth.appLanguage'), locale.languageCode);
+        final restored = AppLanguageController(
+          preferences: prefs,
+          initialDeviceLocales: const [Locale('en')],
+        );
+        addTearDown(restored.dispose);
+        restored.didChangeLocales(const [Locale('zh', 'HK')]);
+        expect(restored.resolvedLanguage, preference.language);
+        await restored.setPreference(AppLanguagePreference.system);
+        expect(restored.resolvedLanguage, AppLanguage.simplifiedChinese);
+        expect(prefs.getString('openHealth.appLanguage'), 'system');
+        restored.didChangeLocales([locale]);
+        expect(restored.resolvedLanguage, preference.language);
+      });
+    }
+
+    test('empty and unsupported device languages fall back to English', () {
+      expect(
+        AppLanguageController.resolveDeviceLocales(const []),
+        AppLanguage.english,
+      );
+      expect(
+        AppLanguageController.resolveDeviceLocales(const [
+          Locale('it'),
+          Locale('sv'),
+        ]),
+        AppLanguage.english,
+      );
+    });
+
+    test('resolves regional English to English', () async {
       final controller = AppLanguageController(
         preferences: await _preferences(),
         initialDeviceLocales: const <Locale>[Locale('en', 'GB')],

@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_channel_name">Glucosa en directo</string>
+    <string name="live_channel_description">Muestra las actualizaciones de glucosa en directo mientras la sesión de MCG está activa.</string>
+    <string name="live_open_app">Abre la aplicación para ver tu glucosa</string>
+    <string name="live_sensor_warming_up">Sensor en calentamiento</string>
+    <string name="live_minutes">%1$d min</string>
+    <string name="live_stale">Sin actualizar</string>
+    <string name="live_updated">Actualizado a las %1$s</string>
+    <string name="live_error">Error</string>
+    <string name="live_connecting">Conectando</string>
+    <string name="live_waiting_for_glucose">Esperando que se actualice la glucosa</string>
+    <string name="live_waiting_for_sensor">Esperando al sensor</string>
+</resources>

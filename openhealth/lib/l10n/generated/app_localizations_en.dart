@@ -57,6 +57,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanning => 'Scanning…';
 
   @override
+  String get signalWeak => 'Weak Bluetooth signal';
+
+  @override
+  String get signalFair => 'Fair Bluetooth signal';
+
+  @override
+  String get signalGood => 'Good Bluetooth signal';
+
+  @override
+  String get signalStrong => 'Strong Bluetooth signal';
+
+  @override
+  String get signalUnknown => 'Bluetooth signal unavailable';
+
+  @override
+  String get scanReadyHint => 'Keep your sensor nearby and turn on Bluetooth.';
+
+  @override
+  String get scanMatchHint =>
+      'Check the last four characters against the label on your sensor or its packaging.';
+
+  @override
+  String get scanOtherDevices => 'Other devices';
+
+  @override
   String get nearbySensors => 'Nearby sensors';
 
   @override
@@ -66,7 +91,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noSensorsFound =>
-      'No sensors found yet. Hold your phone near your sensor and try again.';
+      'No sensors found yet. Move closer to your sensor and try again.';
 
   @override
   String get exploreSampleData => 'Explore sample data';
@@ -85,6 +110,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectSensor => 'Connect a sensor';
+
+  @override
+  String get sensorCompatibility => 'Sensor compatibility';
+
+  @override
+  String get sensorGuideSearch => 'Search by brand or model';
+
+  @override
+  String get sensorGuideEmpty =>
+      'No match in this guide. Try the brand name on the box.';
+
+  @override
+  String get sensorGuideLive => 'Readings and history';
+
+  @override
+  String get sensorGuideLiveDetails =>
+      'Connect one sensor at a time. Past sessions stay in the sensor archive.';
+
+  @override
+  String get sensorGuideCheck => 'Bluetooth check only';
+
+  @override
+  String get sensorGuideCheckDetails =>
+      'With your permission, the app checks Bluetooth services and disconnects. No glucose readings or history.';
+
+  @override
+  String get sensorGuideDiscovery => 'Discovery only';
+
+  @override
+  String get sensorGuideDiscoveryDetails =>
+      'A scan can suggest the sensor family. It cannot identify the generation, connect or read glucose.';
+
+  @override
+  String get sensorGuidePlatforms => 'Device requirements';
+
+  @override
+  String get sensorGuideRequirements =>
+      'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.';
+
+  @override
+  String get sensorGuideVariants =>
+      'Support varies by model, region and firmware. Finding a sensor in a scan does not confirm compatibility.';
+
+  @override
+  String get sensorGuideSample =>
+      'This demo uses sample data and cannot connect to a physical sensor.';
 
   @override
   String get sensorArchive => 'Sensor archive';
@@ -115,7 +186,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageSystemDescription =>
-      'Uses Simplified Chinese on Chinese devices and English on other devices.';
+      'Uses the first supported device language. Defaults to English.';
+
+  @override
+  String get languageSpanish => 'Spanish';
+
+  @override
+  String get languageGerman => 'German';
+
+  @override
+  String get languageFrench => 'French';
 
   @override
   String get languageEnglish => 'English';
@@ -145,10 +225,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sensorArchiveSubtitle => 'Previous sensor sessions and exports';
 
   @override
-  String get displaySubtitle => 'Units, target range, and chart style';
+  String get displaySubtitle => 'Units, reference range and chart style';
 
   @override
-  String get appleHealthSubtitle => 'Glucose export and health data controls';
+  String get appleHealthSubtitle => 'Sleep, food, workouts and glucose export';
 
   @override
   String get privacySubtitle => 'Local storage and retention';
@@ -183,6 +263,85 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get connectionDiagnostics => 'Connection diagnostics';
+
+  @override
+  String get diagnosticScan => 'Sensor search';
+
+  @override
+  String get diagnosticConnect => 'Bluetooth connection';
+
+  @override
+  String get diagnosticPair => 'Pairing';
+
+  @override
+  String get diagnosticServices => 'Bluetooth service check';
+
+  @override
+  String get diagnosticUpdates => 'Live update setup';
+
+  @override
+  String get diagnosticVerify => 'Sensor identification';
+
+  @override
+  String get diagnosticSetup => 'Sensor setup';
+
+  @override
+  String get diagnosticHistory => 'History sync';
+
+  @override
+  String get diagnosticPairIncomplete => 'Pairing incomplete';
+
+  @override
+  String get diagnosticTimeout => 'Timed out';
+
+  @override
+  String get diagnosticInUse => 'Sensor may be in use';
+
+  @override
+  String get diagnosticIncomplete => 'Couldn’t finish this step';
+
+  @override
+  String get diagnosticWorking => 'In progress';
+
+  @override
+  String get diagnosticAllow =>
+      'Allow OpenGlucose to use Bluetooth in system settings. On Android, check Nearby devices or Location permissions too.';
+
+  @override
+  String get diagnosticEnable =>
+      'Check that Bluetooth is on in system settings. Keep the sensor nearby and try again.';
+
+  @override
+  String get diagnosticPairHelp =>
+      'Keep the sensor nearby. Check whether another device is connected. Accept a pairing request only for your own sensor.';
+
+  @override
+  String get diagnosticWait =>
+      'Keep OpenGlucose open and stay near the sensor until this step finishes.';
+
+  @override
+  String get diagnosticRetry =>
+      'Bring the sensor closer and check for another connected device. If the problem continues, copy the summary for support. Do not reset an active sensor.';
+
+  @override
+  String get diagnosticPreview => 'Support summary';
+
+  @override
+  String get diagnosticPrivacy =>
+      'Only the text above goes to your clipboard. It excludes readings and device IDs. Nothing is sent automatically.';
+
+  @override
+  String get diagnosticCopy => 'Copy summary';
+
+  @override
+  String get diagnosticCopied => 'Summary copied';
+
+  @override
+  String get diagnosticCopyFailed =>
+      'Couldn’t copy the summary. Check clipboard access and try again.';
+
+  @override
   String get supportCodeCopied => 'Support code copied';
 
   @override
@@ -204,6 +363,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sensorDetails => 'Sensor details';
 
   @override
+  String get sensorAmbiguous =>
+      'We can’t identify this sensor uniquely. Move away from other sensors and scan again.';
+
+  @override
+  String get sensorScanExpired => 'These results are out of date. Scan again.';
+
+  @override
   String get serial => 'Serial';
 
   @override
@@ -211,6 +377,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firmware => 'Firmware';
+
+  @override
+  String get sensorSoftware => 'Software';
+
+  @override
+  String get sensorHardware => 'Hardware';
+
+  @override
+  String get sensorRegion => 'Sensor region';
 
   @override
   String get sensorStart => 'Sensor start';
@@ -255,7 +430,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'History stays on this device. Optional Apple Health or AI features share data only when you enable them.';
+      'History stays on this device. Optional integrations and AI features share data only with your permission.';
 
   @override
   String get openSourceTitle => 'Open source & hackable';
@@ -273,46 +448,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get howItWorksBody =>
-      'Apply your Aidex X sensor, pair it over Bluetooth, and let it warm up. After that, readings stream straight to your phone.';
+      'Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.';
 
   @override
   String get applySensorTitle => 'Apply the sensor';
 
   @override
   String get applySensorBody =>
-      'A small all-in-one sensor you wear for up to 15 days.';
+      'Follow the instructions that came with your sensor.';
 
   @override
-  String get warmupTitle => 'About 1 hour warm-up';
+  String get warmupTitle => 'Sensor warmup';
 
   @override
   String get warmupBody =>
-      'The sensor calibrates itself before the first reading.';
+      'Some sensors need time to warm up before the first reading.';
 
   @override
-  String get readingEveryMinuteTitle => 'A reading every minute';
+  String get readingEveryMinuteTitle => 'Live readings';
 
   @override
   String get readingEveryMinuteBody =>
-      'Live values and trends, refreshed continuously.';
+      'Your sensor determines how often readings arrive.';
 
   @override
-  String get targetRangeTitle => 'Set your target range';
+  String get targetRangeTitle => 'Set your reference range';
 
   @override
   String get targetRangeBody =>
-      'Choose the range you want to stay within. You can change this any time in settings.';
+      'The chart and Trends use this range. You can change it any time in Settings.';
 
   @override
   String get targetRangeHint =>
-      'Most people start with 70–180 mg/dL (about 3.9–10 mmol/L).';
+      'The default display range is 70–120 mg/dL (3.9–6.7 mmol/L).';
 
   @override
   String get readyTitle => 'You\'re all set';
 
   @override
   String get readyBody =>
-      'Have your Aidex X sensor on and nearby. We’ll scan for it over Bluetooth and connect — then your live dashboard takes over.';
+      'Keep your sensor nearby. Choose Connect next to a supported sensor in the Bluetooth results.';
 
   @override
   String get turnOnBluetoothTitle => 'Turn on Bluetooth';
@@ -325,8 +500,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchItComeAliveTitle => 'Watch it come alive';
 
   @override
-  String get watchItComeAliveBody =>
-      'Trends and readings appear as soon as warm-up finishes.';
+  String get watchItComeAliveBody => 'The chart updates as readings arrive.';
 
   @override
   String get connectMySensor => 'Connect my sensor';
@@ -363,7 +537,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get minutesShort => 'min';
 
   @override
-  String get waitingForFirstReading => 'waiting for first reading';
+  String get waitingForFirstReading => 'Waiting for the first reading';
 
   @override
   String get warmingUp => 'Warming up';
@@ -458,6 +632,147 @@ class AppLocalizationsEn extends AppLocalizations {
   String get glucoseUnavailable => 'Glucose unavailable';
 
   @override
+  String get warmupWaitingUnit => 'waiting for first reading';
+
+  @override
+  String get scanFailed =>
+      'Sensor scan could not be completed. Check Bluetooth and try again.';
+
+  @override
+  String get sensorConnectionFailed =>
+      'The sensor could not be connected. Check Bluetooth, keep the phone close, and try again.';
+
+  @override
+  String get sensorRefreshFailed =>
+      'Could not refresh sensor data. Keep the phone close and try again.';
+
+  @override
+  String get sensorSyncFailed =>
+      'Could not update sensor data. Keep the phone close and try again.';
+
+  @override
+  String get sensorHistoryRefreshFailed =>
+      'Could not update sensor history. Keep the phone close and try again.';
+
+  @override
+  String get sensorDetailsFailed => 'Could not load sensor details. Try again.';
+
+  @override
+  String get sensorMoveCheckFailed =>
+      'The sensor move could not be checked safely. Review Bluetooth settings before trying again.';
+
+  @override
+  String get sensorMoveStopped =>
+      'The sensor move stopped. Do not retry until you review Bluetooth settings.';
+
+  @override
+  String get sessionCleanupFailed =>
+      'The sensor disconnected, but the app could not finish local cleanup. Review Settings before trying again.';
+
+  @override
+  String get localHistoryFailed =>
+      'Could not update local sensor history. Try again.';
+
+  @override
+  String get clearSelectionFailed =>
+      'The selected sensor could not be cleared safely. Try again.';
+
+  @override
+  String get clearSensorMoveFailed =>
+      'Could not clear the sensor move state. Review Settings and try again.';
+
+  @override
+  String get lockPrivacyFailed =>
+      'Could not update lock-screen privacy. Sensitive values remain hidden.';
+
+  @override
+  String get lockDisplayFailed =>
+      'Could not update the lock-screen display. Sensitive values remain hidden.';
+
+  @override
+  String get saveSelectionFailed =>
+      'Could not save this sensor on the phone. Keep the app open and try again.';
+
+  @override
+  String get saveSensorHistoryFailed =>
+      'Could not save the latest sensor data on this phone. It will be retried.';
+
+  @override
+  String get clearLockStateFailed =>
+      'Could not clear the private lock-screen state. Try again from Settings.';
+
+  @override
+  String get appActionFailed =>
+      'The app could not complete this action. Try again.';
+
+  @override
+  String get moveAndroidOnly => 'Moving a sensor is available only on Android.';
+
+  @override
+  String get moveConnectFirst =>
+      'Connect this phone to the sensor before moving it.';
+
+  @override
+  String get moveUnauthenticated =>
+      'The sensor connection is not authenticated.';
+
+  @override
+  String get moveNoLocalBond =>
+      'This phone does not own the active sensor bond.';
+
+  @override
+  String get moveBondUnconfirmed =>
+      'Android could not confirm the sensor bond.';
+
+  @override
+  String get moveUnsupported =>
+      'This sensor does not advertise a safe phone-transfer procedure.';
+
+  @override
+  String get moveCodeRequired =>
+      'This sensor requires an authorization code that the app does not have.';
+
+  @override
+  String get moveFeatureChanged =>
+      'The sensor transfer capability changed. Reopen Settings and try again.';
+
+  @override
+  String get moveSaveFailed =>
+      'The app could not save the transfer state safely. Do not retry.';
+
+  @override
+  String get moveUnknownResponse =>
+      'The sensor response is unknown. Do not retry. Check Bluetooth settings.';
+
+  @override
+  String get moveRejected => 'The sensor did not accept the transfer request.';
+
+  @override
+  String get moveDisconnectUnconfirmed =>
+      'The sensor accepted the request, but disconnection was not confirmed. Do not retry.';
+
+  @override
+  String get moveOldBondRemains =>
+      'The sensor accepted the request, but Android still has the old bond. Forget the sensor in Android Bluetooth settings. Do not retry.';
+
+  @override
+  String get interruptedMoveUnknown =>
+      'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.';
+
+  @override
+  String get interruptedMoveAccepted =>
+      'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.';
+
+  @override
+  String get interruptedMoveReview =>
+      'The sensor move needs review. Do not retry until you check Android Bluetooth settings.';
+
+  @override
+  String timeframeMinutesShort(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
   String get bluetoothPermissionRequired =>
       'OpenGlucose needs Bluetooth access. In your phone settings, allow Bluetooth and any nearby-device permissions requested by the app. Some phones also require Location to be allowed and turned on for scanning. Then try again.';
 
@@ -504,13 +819,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chartStyle => 'Chart style';
 
   @override
+  String get chartLineHint =>
+      'Lines connect readings in Now and the archive, and medians in Trends.';
+
+  @override
+  String get chartDotsHint =>
+      'Dots show readings in Now and the archive, and medians in Trends. Choose a shorter time range to see more detail.';
+
+  @override
+  String get chartCandlesHint =>
+      'In Now and the archive, hollow candles show a rise and solid ones a fall. Wicks show the low and high. Trends shows medians and spread.';
+
+  @override
   String get targetLow => 'Target low (mg/dL)';
 
   @override
   String get targetHigh => 'Target high (mg/dL)';
 
   @override
-  String get targetRangeInvalid => 'Enter an increasing target glucose range.';
+  String get targetRangeInvalid =>
+      'Enter two positive limits. The upper limit must be higher than the lower limit.';
 
   @override
   String get line => 'Line';
@@ -612,6 +940,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failedToStart => 'OpenGlucose could not start. Please try again.';
+
+  @override
+  String get sensorHistoryRecovery =>
+      'OpenGlucose stopped to protect your saved sensor history. Keep the app installed and do not clear its data. Try again. If this message returns, contact support without sharing your readings.';
 
   @override
   String counter(int count) {
@@ -780,14 +1112,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storedInMacAppContainer => 'Stored in this Mac app container';
 
   @override
-  String get storedOnIphone => 'Stored on this iPhone';
+  String get storedOnDevice => 'Stored on this device';
 
   @override
   String get localDataMacDescription =>
       'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.';
 
   @override
-  String get localDataIphoneDescription =>
+  String get localDataDeviceDescription =>
       'Sensor identity and glucose history remain local and are excluded from device backups.';
 
   @override
@@ -805,6 +1137,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutAppDescription =>
       'A local-first, open-source wellness app for viewing your own glucose data. OpenGlucose is not a medical device and does not provide diagnosis or treatment advice.';
+
+  @override
+  String get referenceRange => 'Reference range';
+
+  @override
+  String get referenceLow => 'Lower limit';
+
+  @override
+  String get referenceHigh => 'Upper limit';
+
+  @override
+  String get referenceReset => 'Use default';
+
+  @override
+  String get displaySaveError => 'Could not save display settings. Try again.';
+
+  @override
+  String get sampleDisplayNote =>
+      'Changes to units, range and chart style apply only to this sample.';
 
   @override
   String get displaySettings => 'Display settings';
@@ -938,7 +1289,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get timeframeAll => 'ALL';
+  String get timeframeAll => 'All';
 
   @override
   String chartMinute(int minute) {
@@ -956,6 +1307,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get timeInRange => 'Time in range';
+
+  @override
+  String get trendsReadingsInRange => 'Readings in range';
 
   @override
   String get belowAbove => 'Below / above';
@@ -1056,7 +1410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorLifecycleUnknownBody =>
-      'Life remaining is unavailable while the sensor session is being verified.';
+      'The sensor start time or expected wear time is unavailable.';
 
   @override
   String get active => 'Active';
@@ -1086,7 +1440,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sensorTotalLife(int days) {
-    return '$days days';
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    return '$days $_temp0';
   }
 
   @override
@@ -1127,7 +1487,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorWarmupLifecycleBanner =>
-      'Warming up — readings stabilize after the first hour. Keep the sensor on and your phone nearby.';
+      'Keep your device close to the sensor during warmup.';
 
   @override
   String sensorExpiringSoonBanner(String remaining) {
@@ -1136,7 +1496,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorExpiredDetails =>
-      'This sensor reached the end of its 15-day life. The readings below are frozen at the last known values — they are kept for your records but are no longer live.';
+      'This sensor session has ended. Your previous readings are saved in history.';
 
   @override
   String get lastReadingPreservedBelow => 'Last reading is preserved below.';
@@ -1155,7 +1515,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get applyReplacementSensorStep =>
-      'Apply a new Aidex X sensor and wait for about 1 hour of warmup.';
+      'Follow the instructions for your replacement sensor.';
 
   @override
   String get startNewSensorSessionStep =>
@@ -1418,6 +1778,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String get apiKeyStoredSecurely => 'API key (stored securely)';
 
   @override
+  String get aiSessionKey => 'API key for this session';
+
+  @override
+  String get aiSessionKeyHint =>
+      'This build can’t save keys in Keychain. Enter a key each time you launch the app.';
+
+  @override
+  String get aiSessionKeyActive =>
+      'Key in memory. Leave blank to keep it for this provider.';
+
+  @override
+  String get aiSessionWarning =>
+      'Keychain is unavailable. OpenGlucose keeps the key in memory until you remove it or quit the app. Closing the window keeps the app running.';
+
+  @override
+  String get aiSessionConfirm => 'Use this key for this session?';
+
+  @override
+  String get aiSessionAccept => 'Use for this session';
+
+  @override
+  String get aiSessionLocal => 'Saving the provider sends nothing.';
+
+  @override
+  String get aiSessionSaved =>
+      'Provider saved. The key is available until you quit.';
+
+  @override
+  String get aiSessionPrivacy =>
+      'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.';
+
+  @override
+  String get aiSendTitle => 'Send a 24-hour summary?';
+
+  @override
+  String get aiSendDetails =>
+      'This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.';
+
+  @override
+  String get aiSummaryTitle => '24-hour glucose summary';
+
+  @override
+  String get aiSummaryAverage => 'Average glucose';
+
+  @override
+  String get aiSummaryRange => 'Lowest to highest';
+
+  @override
+  String get aiSummarySpread => 'Standard deviation';
+
+  @override
+  String get aiSummaryDisclaimer =>
+      'The provider selected these statistics. OpenGlucose calculated the values on this device. For wellness only.';
+
+  @override
+  String get aiSendAction => 'Send summary';
+
+  @override
+  String get aiProviderChanged =>
+      'Enter a new key for the changed provider or authentication method.';
+
+  @override
+  String get aiInvalidProvider =>
+      'Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.';
+
+  @override
+  String get aiSaveFailed => 'Couldn’t save the provider settings. Try again.';
+
+  @override
+  String get aiStorageFailed =>
+      'Secure storage is unavailable. Try again after unlocking your device.';
+
+  @override
+  String get aiMissingCoverage =>
+      'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.';
+
+  @override
+  String get aiNeedsKey =>
+      'Enter an API key to enable cloud AI for this session.';
+
+  @override
   String get apiKeySavedMask => '•••••••• (saved)';
 
   @override
@@ -1472,7 +1913,225 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get integrationsIntro =>
-      'Send your glucose readings to other apps you control. Nothing leaves your device unless you turn it on.';
+      'Choose what to show on your chart and what to share with Apple Health.';
+
+  @override
+  String get healthChartTitle => 'Show on chart';
+
+  @override
+  String get healthConnect => 'Health Connect';
+
+  @override
+  String get healthConnectSubtitle => 'Sleep, food, workouts and more';
+
+  @override
+  String get healthConnectIntro =>
+      'Choose which Health Connect records to show on your chart. Only read access is requested.';
+
+  @override
+  String get healthConnectPermissions =>
+      'Turn a category off to remove it from the chart. Android may group related permissions. Manage access in Health Connect.';
+
+  @override
+  String get healthConnectOpen => 'Open Health Connect';
+
+  @override
+  String get healthConnectUnavailable =>
+      'Health Connect is unavailable. Check for an update or install it on a supported device.';
+
+  @override
+  String get healthConnectDenied =>
+      'Allow access in Health Connect, then try again.';
+
+  @override
+  String get healthConnectReadOnly =>
+      'Read only. Manage this record in Health Connect.';
+
+  @override
+  String get healthConnectSleepDetail =>
+      'Asleep stages appear together. A session with no stage data shows its recorded duration.';
+
+  @override
+  String get healthChartDemo =>
+      'Health data is unavailable with simulated glucose.';
+
+  @override
+  String get healthChartRecords => 'View records';
+
+  @override
+  String get healthChartFood => 'Food & calories';
+
+  @override
+  String get healthChartFoodDetail =>
+      'Food names when available, calories, carbs, protein, fat, sugar and fiber.';
+
+  @override
+  String get healthChartWater => 'Water';
+
+  @override
+  String get healthChartCaffeine => 'Caffeine';
+
+  @override
+  String get healthChartActiveEnergy => 'Active calories';
+
+  @override
+  String get healthChartBasalEnergy => 'Resting calories';
+
+  @override
+  String get healthChartBasalEstimate =>
+      'Health Connect may estimate resting calories from your basal metabolic rate.';
+
+  @override
+  String get healthChartSteps => 'Steps';
+
+  @override
+  String get healthChartDistance => 'Distance';
+
+  @override
+  String get healthChartWalkingRunning => 'Walking & running distance';
+
+  @override
+  String get healthChartExerciseTime => 'Exercise minutes';
+
+  @override
+  String get healthChartFlights => 'Flights climbed';
+
+  @override
+  String get healthChartHeartRate => 'Heart rate';
+
+  @override
+  String get healthChartRestingHeartRate => 'Resting heart rate';
+
+  @override
+  String get healthChartHrv => 'Heart rate variability';
+
+  @override
+  String get healthChartRespiratoryRate => 'Breathing rate';
+
+  @override
+  String get healthChartOxygen => 'Blood oxygen';
+
+  @override
+  String get healthChartWeight => 'Weight';
+
+  @override
+  String get healthChartBodyFat => 'Body fat';
+
+  @override
+  String get healthChartMindful => 'Mindfulness';
+
+  @override
+  String get healthChartCalories => 'Calories eaten';
+
+  @override
+  String get healthChartCarbs => 'Carbohydrates';
+
+  @override
+  String get healthChartProtein => 'Protein';
+
+  @override
+  String get healthChartFat => 'Fat';
+
+  @override
+  String get healthChartSugar => 'Sugar';
+
+  @override
+  String get healthChartFiber => 'Fiber';
+
+  @override
+  String get healthChartDrinks => 'Water & caffeine';
+
+  @override
+  String get healthChartActivity => 'Movement & energy';
+
+  @override
+  String get healthChartBody => 'Body & mindfulness';
+
+  @override
+  String get healthChartHourlyTotal => 'Total for this time period.';
+
+  @override
+  String get healthChartHourlyAverage => 'Average for this time period.';
+
+  @override
+  String get healthChartBreathsUnit => 'breaths/min';
+
+  @override
+  String get healthChartStepUnit => 'steps';
+
+  @override
+  String get healthChartFlightUnit => 'flights';
+
+  @override
+  String get healthChartMinuteUnit => 'min';
+
+  @override
+  String get healthChartBeatUnit => 'bpm';
+
+  @override
+  String get healthGlucoseExport => 'Glucose export';
+
+  @override
+  String get healthChartIntro =>
+      'The last 24 hours refresh when you open the app and every 5 minutes while active. These records stay out of Log.';
+
+  @override
+  String get healthChartSleep => 'Sleep';
+
+  @override
+  String get healthChartWorkout => 'Workouts';
+
+  @override
+  String get healthChartRefreshing => 'Refreshing…';
+
+  @override
+  String get healthChartAuthorizing => 'Waiting for permission…';
+
+  @override
+  String get healthChartAuthorizationTimeout =>
+      'The permission request timed out. Check your health permissions and try again.';
+
+  @override
+  String get healthChartRefresh => 'Refresh chart';
+
+  @override
+  String get healthChartEmpty =>
+      'No accessible data in the last 24 hours. Check your sharing settings.';
+
+  @override
+  String get healthChartUnavailable =>
+      'Apple Health is unavailable on this device.';
+
+  @override
+  String get healthChartFailed =>
+      'Could not refresh. Unlock your phone and try again.';
+
+  @override
+  String get healthChartSaveFailed =>
+      'Could not save this choice. Check system permissions before reopening the app.';
+
+  @override
+  String get healthChartEventsHidden =>
+      'In Settings → Design, turn on Show events on chart to see these periods.';
+
+  @override
+  String get healthChartReadOnly =>
+      'Read only. Manage this record in Apple Health.';
+
+  @override
+  String get healthChartSleepDetail =>
+      'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.';
+
+  @override
+  String get healthChartWorkoutDetail =>
+      'Matching workout times appear once. Other workouts are shown separately.';
+
+  @override
+  String get healthChartPermissions =>
+      'Turning a category off removes it from the chart. Manage read access in the Health app.';
+
+  @override
+  String get chartMissingReading => 'No reading at this time';
 
   @override
   String get appleHealthExportDescription =>
@@ -1591,21 +2250,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'AiDEX reconnect and live readings have been tested on one Mac. Other setups are unverified. This app cannot remove a system Bluetooth bond or run Move sensor. To transfer a sensor from Android, use the Move sensor action on that phone.';
-
-  @override
-  String get aiUnavailableInMacosPreview => 'AI unavailable on Mac';
-
-  @override
-  String get macosPreviewAiUnavailableDescription =>
-      'This ad-hoc-signed app lacks the macOS Keychain capability required to store an API key. Cloud AI remains disabled. Do not paste a key into this app.';
+      'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.';
 
   @override
   String get messageWarmupTitle => 'Warming up';
 
   @override
   String get messageWarmupBody =>
-      'Your sensor is settling in. Readings begin after about an hour — no action needed.';
+      'Readings will appear after the sensor finishes warming up.';
 
   @override
   String get messageTapReadingTitle => 'Tip';
@@ -1696,4 +2348,393 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scenarioErrorDescription => 'Hard error with no usable data.';
+
+  @override
+  String get glanceNow => 'Now';
+
+  @override
+  String get glanceTrends => 'Trends';
+
+  @override
+  String get glanceLog => 'Log';
+
+  @override
+  String get glanceInRange => 'In range';
+
+  @override
+  String get glanceHigh => 'Above range';
+
+  @override
+  String get glanceLow => 'Below range';
+
+  @override
+  String get glanceDelayed => 'Reading delayed';
+
+  @override
+  String get glanceUnknownTime => 'Time unavailable';
+
+  @override
+  String get glanceFuture => 'Check reading time';
+
+  @override
+  String get glanceHistory => 'History';
+
+  @override
+  String get glanceDesign => 'Design';
+
+  @override
+  String get glanceDesignCaption => 'Appearance, text and chart';
+
+  @override
+  String get glanceMode => 'Appearance';
+
+  @override
+  String get glanceLight => 'Light';
+
+  @override
+  String get glanceDark => 'Dark';
+
+  @override
+  String get glanceSystem => 'System';
+
+  @override
+  String get glanceText => 'Text size';
+
+  @override
+  String get glanceStandard => 'Standard';
+
+  @override
+  String get glanceLarge => 'Large';
+
+  @override
+  String get glanceLarger => 'Larger';
+
+  @override
+  String get glanceDefaultWindow => 'Default time range';
+
+  @override
+  String get glanceRangeBand => 'Shade reference range';
+
+  @override
+  String get glanceRangeColors => 'Glucose status colors';
+
+  @override
+  String get glanceEventColors => 'Event colors';
+
+  @override
+  String get glanceEvents => 'Show events on chart';
+
+  @override
+  String get glanceSaveError => 'Could not save design changes.';
+
+  @override
+  String get glanceAdjusted => 'Adjusted';
+
+  @override
+  String get glanceDemo => 'Demo';
+
+  @override
+  String get glanceReturn => 'Back to latest';
+
+  @override
+  String get glanceSteady => 'Steady';
+
+  @override
+  String get glanceRising => 'Rising';
+
+  @override
+  String get glanceFalling => 'Falling';
+
+  @override
+  String get glanceSample => 'Sample data';
+
+  @override
+  String get glanceReset => 'Reset design';
+
+  @override
+  String get glanceSyncing => 'Syncing';
+
+  @override
+  String get chartNoReadings => 'No readings in this period';
+
+  @override
+  String get chartMorePeriods => 'More time ranges';
+
+  @override
+  String get chartProvisional => 'Provisional';
+
+  @override
+  String chartEventGroup(int count) {
+    return '$count events';
+  }
+
+  @override
+  String get journalAddEvent => 'Add event';
+
+  @override
+  String get mealName => 'Meal name';
+
+  @override
+  String get mealCarbs => 'Carbs';
+
+  @override
+  String get mealCalories => 'Calories';
+
+  @override
+  String get mealFieldsOptional => 'All fields are optional.';
+
+  @override
+  String get mealInvalidAmount => 'Enter a number of 0 or more.';
+
+  @override
+  String get mealAddFavorite => 'Add to favorite meals';
+
+  @override
+  String get mealRemoveFavorite => 'Remove from favorite meals';
+
+  @override
+  String get mealFavorite => 'Favorite meal';
+
+  @override
+  String get journalMeal => 'Meal';
+
+  @override
+  String get mealGlucoseTitle => 'Glucose around this meal';
+
+  @override
+  String get mealGlucoseBaseline => '30 min before · average';
+
+  @override
+  String get mealGlucosePeak => '2 hours after · highest';
+
+  @override
+  String get mealGlucoseChange => 'Change from average';
+
+  @override
+  String get mealGlucoseWaiting => 'Check again two hours after this meal.';
+
+  @override
+  String get mealGlucoseInsufficient =>
+      'There aren’t enough confirmed readings around this meal, or there is a gap in the data.';
+
+  @override
+  String get mealGlucoseCaveat =>
+      'Timing alone cannot show what caused a change.';
+
+  @override
+  String get mealGlucoseAtPeak => 'Peak time';
+
+  @override
+  String get mealGlucoseOverlap => 'Another meal was logged in this window.';
+
+  @override
+  String get journalExercise => 'Exercise';
+
+  @override
+  String get journalSleep => 'Sleep';
+
+  @override
+  String get journalCoffee => 'Coffee';
+
+  @override
+  String get journalMood => 'Mood';
+
+  @override
+  String get journalNote => 'Note';
+
+  @override
+  String get journalEvent => 'Event';
+
+  @override
+  String get journalEvents => 'Events';
+
+  @override
+  String get chartWindowEvents => 'View events in this period';
+
+  @override
+  String get journalDelete => 'Delete';
+
+  @override
+  String get journalDeleteQuestion => 'Delete this event?';
+
+  @override
+  String get journalLoadError => 'Unable to open your log.';
+
+  @override
+  String get journalSaveError => 'Could not save the event. Try again.';
+
+  @override
+  String get journalDeleteError => 'Could not delete the event. Try again.';
+
+  @override
+  String get journalEmpty => 'No events yet';
+
+  @override
+  String get journalStart => 'Start';
+
+  @override
+  String get journalEnd => 'End';
+
+  @override
+  String get journalTime => 'Time';
+
+  @override
+  String get journalInvalidRange => 'End must be after start.';
+
+  @override
+  String get journalFuture => 'Choose a time that has already passed.';
+
+  @override
+  String get copyPreviousMeal => 'Copy previous meal';
+
+  @override
+  String get previousMeals => 'Previous meals';
+
+  @override
+  String get mealFavorites => 'Favorites';
+
+  @override
+  String get recentMeals => 'Recent meals';
+
+  @override
+  String get searchMeals => 'Search meals';
+
+  @override
+  String get noMatchingMeals => 'No matching meals';
+
+  @override
+  String get noMealsToCopy => 'No meals to copy';
+
+  @override
+  String get journalToday => 'Today';
+
+  @override
+  String get journalFilter => 'Filter by event type';
+
+  @override
+  String get journalAllEvents => 'All events';
+
+  @override
+  String get journalSample => 'Sample only · Changes are temporary';
+
+  @override
+  String get journalMoodPrompt => 'How do you feel?';
+
+  @override
+  String get journalNotePrompt => 'Write a note';
+
+  @override
+  String get journalInvalidTime =>
+      'That local time does not exist. Choose another time.';
+
+  @override
+  String get trendsProfile => 'Daily profile';
+
+  @override
+  String get trendsDetails => 'Details';
+
+  @override
+  String get trendsDailyDescription =>
+      'Half-hour medians by local time. Shading shows the middle 50% and 90% of daily values. Gaps mark missing data.';
+
+  @override
+  String get trendsDayDescription =>
+      'Median glucose for each half hour in the last 24 hours. Gaps mark missing data.';
+
+  @override
+  String get trendsDayCandlesDescription =>
+      'Each half hour shows the median reading. Boxes show the middle 50% of readings and whiskers show the middle 90%. Gaps mark missing data.';
+
+  @override
+  String get trendsDailyCandlesDescription =>
+      'Each half hour shows the median of the daily medians. Boxes show the middle 50% of daily medians and whiskers show the middle 90%. Gaps mark missing data.';
+
+  @override
+  String get trendsAdjusted => 'Display adjustment applied';
+
+  @override
+  String trendsRangeSummary(int below, int inside, int above) {
+    return '$below% below · $inside% in range · $above% above';
+  }
+
+  @override
+  String get trendsEmpty => 'More history is needed for this window.';
+
+  @override
+  String get betaLabel => 'Beta';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return 'Possible $family sensor';
+  }
+
+  @override
+  String get betaServicesOnly =>
+      'Bluetooth check only. No glucose readings or history.';
+
+  @override
+  String get betaDiscoveryOnly =>
+      'Discovery only. This app can’t connect to this sensor.';
+
+  @override
+  String get betaCheckConnection => 'Check connection';
+
+  @override
+  String betaCheckTitle(String family) {
+    return 'Check the connection to $family?';
+  }
+
+  @override
+  String get betaCheckWarning =>
+      'This beta feature may have bugs and could interrupt another receiver’s connection. Only check your own sensor.';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose briefly connects, checks Bluetooth services, then disconnects. It does not read glucose or history. Do not use this check for medical decisions.';
+
+  @override
+  String get betaChecking => 'Checking connection…';
+
+  @override
+  String get betaCheckMatched =>
+      'Expected Bluetooth services found. This does not confirm the model or enable glucose readings.';
+
+  @override
+  String get betaCheckMismatch =>
+      'The Bluetooth services did not match. This device may be a different model.';
+
+  @override
+  String get betaCheckFailed =>
+      'The check could not finish. Check Bluetooth and keep the sensor nearby.';
+
+  @override
+  String get betaCheckUnavailable =>
+      'This device is no longer available for a check. Scan again.';
+
+  @override
+  String get trendsCoverageHint =>
+      'Trends appear when all requirements are met.';
+
+  @override
+  String get trendsCoverageSpan => 'First to last reading';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return 'Recorded $current. Minimum $minimum.';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'minutes',
+      one: 'minute',
+    );
+    return '$minutes $_temp0';
+  }
+
+  @override
+  String get betaMultipleNearby =>
+      'Several devices match. Move away from other sensors and scan again.';
 }

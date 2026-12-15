@@ -1,13 +1,19 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import 'app_localizations_extension.dart';
+import 'dashboard_chart_events.dart';
+import 'dashboard_chart_marks.dart';
+import 'dashboard_chart_scale.dart';
+import 'dashboard_chart_series.dart';
+import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'glance_theme.dart';
 
 class CgmDashboardChart extends StatefulWidget {
   const CgmDashboardChart({
@@ -15,882 +21,744 @@ class CgmDashboardChart extends StatefulWidget {
     required this.readings,
     required this.preferences,
     required this.historySync,
+    this.events = const [],
+    this.onEventTap,
+    this.onReadingSelected,
+    this.selectedReading,
+    this.selectedGap,
+    this.onGapSelected,
+    this.initialHours = 3,
+    this.onHoursChanged,
+    this.showRangeBand = true,
+    this.showRangeColors = true,
+    this.showEvents = true,
+    this.eventColors = true,
+    this.compact = false,
+    this.muted = false,
+    this.now,
   });
 
   final List<CgmReading> readings;
   final DisplayPreferences preferences;
   final CgmHistorySyncState historySync;
+  final List<HealthEvent> events;
+  final ValueChanged<List<HealthEvent>>? onEventTap;
+
+  /// With a callback, selection is owned by the dashboard's numeric readout.
+  /// Without one the standalone chart displays a tooltip during the gesture.
+  final ValueChanged<CgmReading?>? onReadingSelected;
+  final CgmReading? selectedReading;
+  final DateTime? selectedGap;
+  final ValueChanged<DateTime>? onGapSelected;
+  final int initialHours;
+
+  /// Zero represents the full history of this session.
+  final ValueChanged<int>? onHoursChanged;
+  final bool showRangeBand;
+  final bool showRangeColors;
+  final bool showEvents;
+  final bool eventColors;
+  final bool compact;
+  final bool muted;
+
+  /// Leave null for an archive. A live chart ends at [now], leaving any
+  /// unobserved time after the final reading blank.
+  final DateTime? now;
 
   @override
   State<CgmDashboardChart> createState() => _CgmDashboardChartState();
 }
 
 class _CgmDashboardChartState extends State<CgmDashboardChart> {
-  static const List<_ChartTimeframe> _timeframeOptions = <_ChartTimeframe>[
-    _ChartTimeframe(minutes: 180),
-    _ChartTimeframe(minutes: 720),
-    _ChartTimeframe(minutes: 1440),
-    _ChartTimeframe(minutes: 4320),
-    _ChartTimeframe(minutes: 10080),
-    _ChartTimeframe(minutes: 0),
-  ];
+  late int _minutes = widget.initialHours * 60;
+  CgmReading? _tooltip;
+  final _chartFocus = FocusNode();
 
-  int _selectedTimeframeMinutes = 720;
-  int? _selectedPointId;
+  @override
+  void dispose() {
+    _chartFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(CgmDashboardChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialHours != oldWidget.initialHours) {
+      _minutes = widget.initialHours * 60;
+      _tooltip = null;
+    }
+    if (widget.preferences.chartStyle != oldWidget.preferences.chartStyle) {
+      _tooltip = null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final series = ChartSeries(
+      readings: widget.readings,
+      preferences: widget.preferences,
+      minutes: _minutes,
+      now: widget.now,
+    );
+    return Column(
+      children: [
+        Expanded(
+          // The dashboard readout owns sync progress. Keep empty periods
+          // and the time selector available while older history loads.
+          child:
+              !widget.compact &&
+                  series.samples.isEmpty &&
+                  widget.historySync.inProgress
+              ? const Center(child: CircularProgressIndicator.adaptive())
+              : _plot(series),
+        ),
+        const SizedBox(height: 14),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: _controls(series),
+        ),
+      ],
+    );
+  }
+
+  Widget _controls(ChartSeries series) {
+    final l10n = context.l10n;
+    const day = Duration.minutesPerDay;
+    final periods = {
+      for (final hour in DesignPreferences.windows)
+        hour * 60: hour == 24 && !widget.compact
+            ? l10n.timeframeDaysShort(1)
+            : l10n.timeframeHoursShort(hour),
+      for (final days in [3, 7])
+        if (series.historyMinutes >= days * day || _minutes == days * day)
+          days * day: l10n.timeframeDaysShort(days),
+      if (!widget.compact || series.historyMinutes > day || _minutes == 0)
+        0: l10n.timeframeAll,
+    };
+    if (!widget.compact) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: GlanceSegments<int>(
+          values: periods,
+          selected: _minutes,
+          onChanged: _setWindow,
+        ),
+      );
+    }
+    return GlanceSegments<int>(
+      values: periods,
+      selected: _minutes,
+      onChanged: _setWindow,
+      overflowLabel: l10n.chartMorePeriods,
+      describe: (minutes) => switch (minutes) {
+        0 => l10n.timeframeAll,
+        > day => l10n.durationDays('${minutes ~/ day}'),
+        _ => l10n.durationHours(minutes ~/ 60),
+      },
+    );
+  }
+
+  void _setWindow(int minutes) {
+    setState(() {
+      _minutes = minutes;
+      _tooltip = null;
+    });
+    widget.onHoursChanged?.call(minutes ~/ Duration.minutesPerHour);
+    if (widget.selectedReading != null || widget.selectedGap != null) {
+      widget.onReadingSelected?.call(null);
+    }
+  }
+
+  CgmReading? get _selection =>
+      widget.onReadingSelected == null ? _tooltip : widget.selectedReading;
+
+  void _choose(CgmReading? reading) {
+    if (_selection == reading && widget.selectedGap == null) return;
+    final onSelect = widget.onReadingSelected;
+    if (onSelect == null) {
+      setState(() => _tooltip = reading);
+    } else {
+      onSelect(reading);
+    }
+    if (reading != null) unawaited(HapticFeedback.selectionClick());
+  }
+
+  Widget _plot(ChartSeries series) {
     final theme = Theme.of(context);
-    final localeName = _dateLocaleName(context);
-    final samples = _buildSamples(widget.readings);
-    final timeframes = _visibleTimeframes(samples);
-    final effectiveTimeframe = _effectiveTimeframeMinutes(timeframes);
-    final loading = samples.isEmpty && widget.historySync.inProgress;
+    final scheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).languageCode;
+    final preferences = widget.preferences;
+    final unit = preferences.unit;
+    final points = series.samples;
+    final last = points.lastOrNull?.reading.recordedAt;
+    final muted =
+        widget.muted ||
+        (widget.now != null &&
+            (last == null ||
+                widget.now!.difference(last) > const Duration(minutes: 10)));
+    final showEvents =
+        widget.showEvents &&
+        series.usesClock &&
+        widget.onEventTap != null &&
+        widget.events.any((e) => ChartEventLayout.inWindow(e, series));
+    final selected = _selection;
+    var index = selected == null
+        ? -1
+        : points.indexWhere((p) => p.reading == selected);
+    if (index < 0 && selected != null) {
+      // Prefer the exact sample when several share a timestamp. Fall back
+      // to its position only when the history has been reloaded.
+      index = points.indexWhere(
+        (p) =>
+            p.reading.recordedAt == selected.recordedAt &&
+            p.reading.sensorMinute == selected.sensorMinute,
+      );
+    }
+    final textStyle = theme.textTheme.labelMedium!.copyWith(
+      color: scheme.onSurfaceVariant,
+      fontWeight: FontWeight.w400,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
+    final date = DateFormat.MMMd(locale).add_Hm();
+    String description(ChartSample sample) {
+      final timestamp = sample.reading.recordedAt;
+      return [
+        '${context.localizeDecimal(preferences.formatDisplayValue(sample.value))} ${unit.label}',
+        if (sample.reading.isDisplayProvisional) l10n.chartProvisional,
+        if (timestamp != null)
+          date.format(timestamp.toLocal())
+        else
+          l10n.chartMinute(sample.reading.sensorMinute!),
+      ].join(' · ');
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final plotted = _buildPlottedPoints(
-          samples,
-          timeframeMinutes: effectiveTimeframe,
-          maxWidth: constraints.maxWidth,
+        final size = constraints.biggest;
+        final timeLabelHeight = scaler.scale(textStyle.fontSize!) * 1.5;
+        final right = math.max(33, scaler.scale(29) + 6);
+        final eventHeight = showEvents ? DashboardChartEvents.height : 0.0;
+        final available = size.height - timeLabelHeight - eventHeight - 4;
+        // Both limits remain legible when the event strip and large text
+        // have to share a short window. Fit the labels before they overlap.
+        final labelHeight = math.min(
+          timeLabelHeight,
+          math.max<double>(1, (available - 3) / 2),
         );
-        final hasTimeframeControls = timeframes.length > 1;
-        final overlayInsetTop = hasTimeframeControls ? 42.0 : 0.0;
+        final plot = Rect.fromLTWH(
+          5,
+          labelHeight / 2,
+          math.max(1, size.width - right - 5),
+          math.max(1, available - (showEvents ? labelHeight / 2 : labelHeight)),
+        );
+        final layout = showEvents
+            ? ChartEventLayout(
+                series: series,
+                plot: plot,
+                width: size.width,
+                events: widget.events,
+              )
+            : null;
+        final scale = DashboardChartScale(
+          plot: plot,
+          samples: points,
+          preferences: preferences,
+          labelHeight: labelHeight,
+        );
+        final marks = ChartMarks(series, scale, preferences.chartStyle);
+        ChartSample sample(int mark) => points[marks.sampleFor(mark)];
+        final selectedMark = index < 0 ? -1 : marks.markFor(index) ?? -1;
+        final selectedPoint = selectedMark < 0 ? null : sample(selectedMark);
+        if (index >= 0 &&
+            selectedPoint?.reading != selected &&
+            (selectedMark < 0 || marks.sampleFor(selectedMark) != index)) {
+          // Resizing can regroup candles or hide a previously visible dot.
+          // Keep the external readout aligned without a new haptic gesture.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _selection != selected) return;
+            if (widget.onReadingSelected == null) {
+              _tooltip = selectedPoint?.reading;
+            } else {
+              widget.onReadingSelected!(selectedPoint?.reading);
+            }
+          });
+        }
+        final paints = _ChartPainter(
+          bands:
+              layout?.bands(context, plot, colors: widget.eventColors) ??
+              const [],
+          marks: marks,
+          scheme: scheme,
+          selectedMark: selectedMark,
+          muted: muted,
+          showRangeBand: widget.showRangeBand,
+          lowColor: widget.showRangeColors
+              ? GlanceColors.low(context)
+              : scheme.onSurface,
+          highColor: widget.showRangeColors
+              ? GlanceColors.high(context)
+              : scheme.onSurface,
+        );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Stack(
-                children: <Widget>[
-                  Positioned.fill(
-                    child: loading
-                        ? const _LoadingChart()
-                        : _InteractiveHistoryChart(
-                            points: plotted,
-                            preferences: widget.preferences,
-                            timeframeMinutes: effectiveTimeframe,
-                            chartStyle: widget.preferences.chartStyle,
-                            localeName: localeName,
-                            minuteLabel: context.l10n.chartAxisMinute,
-                            selectedPointId: _selectedPointId,
-                            overlayInsetTop: overlayInsetTop,
-                            onSelectPoint: _handleSelection,
-                            onClearSelection: _clearSelection,
+        void inspect(Offset position) {
+          _chartFocus.requestFocus();
+          final fraction = ((position.dx - plot.left) / plot.width).clamp(
+            0.0,
+            1.0,
+          );
+          final nearest = marks.nearest(fraction);
+          if (nearest == null &&
+              series.usesClock &&
+              widget.onGapSelected != null) {
+            final at = series.positionAt(fraction);
+            widget.onGapSelected!(
+              DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
+            );
+            return;
+          }
+          _choose(nearest == null ? null : points[nearest].reading);
+        }
+
+        final painting = CustomPaint(
+          painter: paints,
+          child: const SizedBox.expand(),
+        );
+        final current = selectedMark >= 0 ? selectedMark : marks.length - 1;
+        final gap = widget.selectedGap;
+        final nextMark = gap == null
+            ? current + 1
+            : marks.firstAfter(gap.microsecondsSinceEpoch);
+        final previousMark = gap == null ? current - 1 : nextMark - 1;
+        final next = nextMark < marks.length ? sample(nextMark) : null;
+        final previous = previousMark >= 0 ? sample(previousMark) : null;
+        final slider = Semantics(
+          label: l10n.glucoseHistory,
+          hint:
+              '${l10n.referenceRange} ${context.localizeDecimal(preferences.targetLabel)} ${unit.label}',
+          slider: next != null || previous != null,
+          value: widget.selectedGap != null
+              ? l10n.chartMissingReading
+              : current < 0
+              ? null
+              : description(sample(current)),
+          increasedValue: next == null ? null : description(next),
+          decreasedValue: previous == null ? null : description(previous),
+          onIncrease: next == null ? null : () => _choose(next.reading),
+          onDecrease: previous == null ? null : () => _choose(previous.reading),
+          child: widget.onReadingSelected == null
+              ? Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: (e) => inspect(e.localPosition),
+                  onPointerMove: (e) => inspect(e.localPosition),
+                  onPointerUp: (_) => _choose(null),
+                  onPointerCancel: (_) => _choose(null),
+                  child: painting,
+                )
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => inspect(d.localPosition),
+                  onHorizontalDragStart: (d) => inspect(d.localPosition),
+                  onHorizontalDragUpdate: (d) => inspect(d.localPosition),
+                  child: painting,
+                ),
+        );
+
+        return Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: plot.bottom + 6,
+              child: points.isEmpty
+                  ? CustomPaint(
+                      painter: paints,
+                      child: Center(
+                        child: Text(
+                          l10n.chartNoReadings,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                    )
+                  : Focus(
+                      focusNode: _chartFocus,
+                      onKeyEvent: (_, event) {
+                        if (event is KeyUpEvent) return KeyEventResult.ignored;
+                        final key = event.logicalKey;
+                        if (key == LogicalKeyboardKey.arrowLeft) {
+                          if (previous != null) _choose(previous.reading);
+                        } else if (key == LogicalKeyboardKey.arrowRight) {
+                          if (next != null) _choose(next.reading);
+                        } else if (key == LogicalKeyboardKey.escape &&
+                            (selected != null || widget.selectedGap != null)) {
+                          _choose(null);
+                        } else {
+                          return KeyEventResult.ignored;
+                        }
+                        return KeyEventResult.handled;
+                      },
+                      child: slider,
+                    ),
+            ),
+            if (points.isNotEmpty)
+              for (final tick in scale.ticks)
+                Positioned(
+                  right: 0,
+                  width: right - 7,
+                  top: tick.labelY - labelHeight / 2,
+                  height: labelHeight,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          context.localizeDecimal(
+                            preferences.formatReferenceValue(tick.value),
                           ),
-                  ),
-                  if (hasTimeframeControls)
-                    Positioned(
-                      top: 10,
-                      left: 10,
-                      right: 10,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: timeframes
-                              .map((timeframe) {
-                                final selected =
-                                    timeframe.minutes == effectiveTimeframe;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(8),
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedTimeframeMinutes =
-                                            timeframe.minutes;
-                                        _selectedPointId = null;
-                                      });
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 160,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? const Color(0xFF113437)
-                                            : Colors.white.withValues(
-                                                alpha: 0.78,
-                                              ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        _timeframeLabel(context, timeframe),
-                                        style: theme.textTheme.labelLarge
-                                            ?.copyWith(
-                                              color: selected
-                                                  ? Colors.white
-                                                  : const Color(0xFF5C6E69),
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              })
-                              .toList(growable: false),
+                          style: textStyle,
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
+            if (layout != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: plot.bottom,
+                height: eventHeight,
+                child: DashboardChartEvents(
+                  plot: plot,
+                  layout: layout,
+                  colors: widget.eventColors,
+                  onTap: widget.onEventTap!,
+                ),
               ),
-            ),
+            if (series.start != series.end && (points.isNotEmpty || showEvents))
+              Positioned(
+                left: 0,
+                width: plot.right + 4,
+                bottom: 0,
+                child: _axis(series, textStyle, plot.width, locale),
+              ),
+            if (widget.onReadingSelected == null && selectedPoint != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: scheme.inverseSurface,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          description(selectedPoint),
+                          style: textStyle.copyWith(
+                            color: scheme.onInverseSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       },
     );
   }
 
-  Future<void> _handleSelection(_PlottedPoint? point) async {
-    final nextId = point?.id;
-    if (_selectedPointId == nextId) {
-      return;
-    }
-    setState(() {
-      _selectedPointId = nextId;
-    });
-    if (nextId != null) {
-      await HapticFeedback.selectionClick();
-    }
-  }
-
-  void _clearSelection() {
-    if (_selectedPointId == null) {
-      return;
-    }
-    setState(() {
-      _selectedPointId = null;
-    });
-  }
-
-  List<_ReadingSample> _buildSamples(List<CgmReading> readings) {
-    final samples = <_ReadingSample>[];
-    var fallbackMinute = 0;
-    for (final reading in readings) {
-      final minute = reading.sensorMinute ?? fallbackMinute;
-      fallbackMinute = minute + 1;
-      samples.add(
-        _ReadingSample(
-          reading: reading,
-          minute: minute,
-          recordedAt: reading.recordedAt,
-          value: reading.displayValue(widget.preferences),
-        ),
-      );
-    }
-    return samples;
-  }
-
-  List<_ChartTimeframe> _visibleTimeframes(List<_ReadingSample> samples) {
-    if (samples.length < 2) {
-      return const <_ChartTimeframe>[];
-    }
-    final span = samples.last.minute - samples.first.minute;
-    if (span < 180) {
-      return const <_ChartTimeframe>[];
-    }
-    return _timeframeOptions
-        .where(
-          (timeframe) => timeframe.minutes == 0 || timeframe.minutes <= span,
-        )
-        .toList(growable: false);
-  }
-
-  int _effectiveTimeframeMinutes(List<_ChartTimeframe> timeframes) {
-    if (timeframes.isEmpty) {
-      return 0;
-    }
-    if (timeframes.any(
-      (timeframe) => timeframe.minutes == _selectedTimeframeMinutes,
-    )) {
-      return _selectedTimeframeMinutes;
-    }
-    if (timeframes.last.minutes == 0 && timeframes.length > 1) {
-      return timeframes[timeframes.length - 2].minutes;
-    }
-    return timeframes.last.minutes;
-  }
-
-  List<_PlottedPoint> _buildPlottedPoints(
-    List<_ReadingSample> samples, {
-    required int timeframeMinutes,
-    required double maxWidth,
-  }) {
-    if (samples.isEmpty) {
-      return const <_PlottedPoint>[];
-    }
-    final latestMinute = samples.last.minute;
-    final visibleSamples = timeframeMinutes == 0
-        ? samples
-        : samples
-              .where(
-                (sample) => sample.minute >= latestMinute - timeframeMinutes,
-              )
-              .toList(growable: false);
-    if (visibleSamples.isEmpty) {
-      return const <_PlottedPoint>[];
-    }
-    final targetPoints = _targetPointCount(
-      timeframeMinutes: timeframeMinutes,
-      width: maxWidth,
-    );
-    if (visibleSamples.length <= targetPoints) {
-      return visibleSamples
-          .map(
-            (sample) => _PlottedPoint(
-              id: sample.minute,
-              minute: sample.minute,
-              recordedAt: sample.recordedAt,
-              value: sample.value,
-              low: sample.value,
-              high: sample.value,
-              sampleCount: 1,
-            ),
-          )
-          .toList(growable: false);
-    }
-
-    final bucketSize = (visibleSamples.length / targetPoints).ceil();
-    final points = <_PlottedPoint>[];
-    for (var start = 0; start < visibleSamples.length; start += bucketSize) {
-      final end = math.min(start + bucketSize, visibleSamples.length);
-      final bucket = visibleSamples.sublist(start, end);
-      final anchor = bucket[bucket.length ~/ 2];
-      final values = bucket
-          .map((sample) => sample.value)
-          .toList(growable: false);
-      final total = values.fold<double>(0, (sum, value) => sum + value);
-      points.add(
-        _PlottedPoint(
-          id: anchor.minute,
-          minute: anchor.minute,
-          recordedAt: anchor.recordedAt,
-          value: total / values.length,
-          low: values.reduce(math.min),
-          high: values.reduce(math.max),
-          sampleCount: bucket.length,
-        ),
-      );
-    }
-    return points;
-  }
-
-  int _targetPointCount({
-    required int timeframeMinutes,
-    required double width,
-  }) {
-    final widthDriven = math.max(48, (width / 3.2).round());
-    return switch (timeframeMinutes) {
-      0 => math.min(widthDriven, 96),
-      <= 180 => math.min(widthDriven, 180),
-      <= 720 => math.min(widthDriven, 160),
-      <= 1440 => math.min(widthDriven, 140),
-      _ => math.min(widthDriven, 96),
-    };
-  }
-
-  String _timeframeLabel(BuildContext context, _ChartTimeframe timeframe) {
+  Widget _axis(
+    ChartSeries series,
+    TextStyle style,
+    double width,
+    String locale,
+  ) {
     final l10n = context.l10n;
-    return switch (timeframe.minutes) {
-      0 => l10n.timeframeAll,
-      < 1440 => l10n.timeframeHoursShort(timeframe.minutes ~/ 60),
-      _ => l10n.timeframeDaysShort(timeframe.minutes ~/ 1440),
-    };
-  }
-}
-
-class _InteractiveHistoryChart extends StatelessWidget {
-  const _InteractiveHistoryChart({
-    required this.points,
-    required this.preferences,
-    required this.timeframeMinutes,
-    required this.chartStyle,
-    required this.localeName,
-    required this.minuteLabel,
-    required this.selectedPointId,
-    required this.overlayInsetTop,
-    required this.onSelectPoint,
-    required this.onClearSelection,
-  });
-
-  final List<_PlottedPoint> points;
-  final DisplayPreferences preferences;
-  final int timeframeMinutes;
-  final ChartStyle chartStyle;
-  final String localeName;
-  final String Function(int minute) minuteLabel;
-  final int? selectedPointId;
-  final double overlayInsetTop;
-  final ValueChanged<_PlottedPoint?> onSelectPoint;
-  final VoidCallback onClearSelection;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final size = Size(constraints.maxWidth, constraints.maxHeight);
-        final plotRect = _plotRect(size, overlayInsetTop: overlayInsetTop);
-        final selectedPoint = _selectedPoint();
-        final selectedOffset = selectedPoint == null
-            ? null
-            : Offset(
-                _xForMinute(
-                  selectedPoint.minute,
-                  plotRect,
-                  points.firstOrNull?.minute ?? 0,
-                  points.lastOrNull?.minute ?? 0,
-                ),
-                _yForValue(
-                  selectedPoint.value,
-                  plotRect,
-                  _chartMin(),
-                  _chartMax(),
-                ),
-              );
-
-        return Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (event) =>
-              onSelectPoint(_nearestPoint(event.localPosition, size)),
-          onPointerMove: (event) =>
-              onSelectPoint(_nearestPoint(event.localPosition, size)),
-          onPointerUp: (_) => onClearSelection(),
-          onPointerCancel: (_) => onClearSelection(),
-          child: Stack(
-            children: <Widget>[
-              CustomPaint(
-                painter: _DashboardChartPainter(
-                  points: points,
-                  preferences: preferences,
-                  theme: Theme.of(context),
-                  timeframeMinutes: timeframeMinutes,
-                  selectedPointId: selectedPointId,
-                  chartStyle: chartStyle,
-                  overlayInsetTop: overlayInsetTop,
-                  localeName: localeName,
-                  minuteLabel: minuteLabel,
-                ),
-                child: const SizedBox.expand(),
-              ),
-              if (selectedPoint != null && selectedOffset != null)
-                Positioned(
-                  top: overlayInsetTop + 6,
-                  left: math.max(
-                    8,
-                    math.min(size.width - 164, selectedOffset.dx - 72),
-                  ),
-                  child: _SelectionTooltip(
-                    point: selectedPoint,
-                    preferences: preferences,
-                    timeframeMinutes: timeframeMinutes,
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  _PlottedPoint? _selectedPoint() {
-    for (final point in points) {
-      if (point.id == selectedPointId) {
-        return point;
+    final multiDay = series.end - series.start > Duration.microsecondsPerDay;
+    final format = multiDay ? DateFormat.MMMd(locale) : DateFormat.Hm(locale);
+    final maxWidth = MediaQuery.textScalerOf(context).scale(multiDay ? 76 : 60);
+    final count = (width / maxWidth).floor().clamp(2, 4);
+    String label(int i) {
+      if (i == count - 1 && widget.now != null && series.usesClock) {
+        return l10n.glanceNow;
       }
-    }
-    return null;
-  }
-
-  double _chartMin() {
-    if (points.isEmpty) {
-      return preferences.unit == GlucoseUnit.mgdl ? 60 : (60 / 18);
-    }
-    final bandLow = preferences.unit.convertFromMgdl(preferences.targetLowMgdl);
-    final minValue = points.map((point) => point.low).reduce(math.min);
-    final padding = preferences.unit == GlucoseUnit.mgdl ? 10.0 : 0.8;
-    return math.min(minValue, bandLow) - padding;
-  }
-
-  double _chartMax() {
-    if (points.isEmpty) {
-      return preferences.unit == GlucoseUnit.mgdl ? 140 : (140 / 18);
-    }
-    final bandHigh = preferences.unit.convertFromMgdl(
-      preferences.targetHighMgdl,
-    );
-    final maxValue = points.map((point) => point.high).reduce(math.max);
-    final padding = preferences.unit == GlucoseUnit.mgdl ? 10.0 : 0.8;
-    return math.max(maxValue, bandHigh) + padding;
-  }
-
-  _PlottedPoint? _nearestPoint(Offset location, Size size) {
-    if (points.isEmpty) {
-      return null;
-    }
-    if (location.dy < 0 || location.dy > size.height) {
-      return null;
-    }
-    final plotRect = _plotRect(size, overlayInsetTop: overlayInsetTop);
-    final clampedX = location.dx
-        .clamp(plotRect.left, plotRect.right)
-        .toDouble();
-    final minMinute = points.first.minute;
-    final maxMinute = points.last.minute;
-    _PlottedPoint? nearest;
-    var bestDistance = double.infinity;
-    for (final point in points) {
-      final x = _xForMinute(point.minute, plotRect, minMinute, maxMinute);
-      final distance = (x - clampedX).abs();
-      if (distance < bestDistance) {
-        nearest = point;
-        bestDistance = distance;
+      final pos =
+          series.start +
+          ((series.end - series.start) * i / (count - 1)).round();
+      if (!series.usesClock) {
+        return l10n.chartAxisMinute(pos ~/ Duration.microsecondsPerMinute);
       }
+      return format.format(DateTime.fromMicrosecondsSinceEpoch(pos));
     }
-    return nearest;
-  }
-}
 
-class _SelectionTooltip extends StatelessWidget {
-  const _SelectionTooltip({
-    required this.point,
-    required this.preferences,
-    required this.timeframeMinutes,
-  });
-
-  final _PlottedPoint point;
-  final DisplayPreferences preferences;
-  final int timeframeMinutes;
-
-  @override
-  Widget build(BuildContext context) {
-    final valueText =
-        '${point.value.toStringAsFixed(preferences.unit == GlucoseUnit.mgdl ? 0 : 1)} ${preferences.unit.label}';
-    final timeText = switch ((
-      point.recordedAt,
-      timeframeMinutes > 1440 || timeframeMinutes == 0,
-    )) {
-      (final DateTime recordedAt?, true) => DateFormat.MMMd(
-        _dateLocaleName(context),
-      ).add_Hm().format(recordedAt.toLocal()),
-      (final DateTime recordedAt?, false) => DateFormat.Hm(
-        _dateLocaleName(context),
-      ).format(recordedAt.toLocal()),
-      _ => context.l10n.chartMinute(point.minute),
-    };
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 156),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: const Color(0xFF121A1A).withValues(alpha: 0.96),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                valueText,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                timeText,
-                style: const TextStyle(color: Color(0xFFD4E4DE), fontSize: 12),
-              ),
-            ],
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (var i = 0; i < count; i++)
+          Flexible(
+            child: Text(
+              label(i),
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }
 
-class _LoadingChart extends StatelessWidget {
-  const _LoadingChart();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFF4FBF8), Color(0xFFE8F2EF)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE0E7E2)),
-      ),
-      child: const Center(
-        child: SizedBox.square(
-          dimension: 28,
-          child: CircularProgressIndicator(strokeWidth: 2.4),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashboardChartPainter extends CustomPainter {
-  _DashboardChartPainter({
-    required this.points,
-    required this.preferences,
-    required this.theme,
-    required this.timeframeMinutes,
-    required this.selectedPointId,
-    required this.chartStyle,
-    required this.overlayInsetTop,
-    required this.localeName,
-    required this.minuteLabel,
+class _ChartPainter extends CustomPainter {
+  const _ChartPainter({
+    required this.bands,
+    required this.marks,
+    required this.scheme,
+    required this.selectedMark,
+    required this.muted,
+    required this.showRangeBand,
+    required this.lowColor,
+    required this.highColor,
   });
 
-  final List<_PlottedPoint> points;
-  final DisplayPreferences preferences;
-  final ThemeData theme;
-  final int timeframeMinutes;
-  final int? selectedPointId;
-  final ChartStyle chartStyle;
-  final double overlayInsetTop;
-  final String localeName;
-  final String Function(int minute) minuteLabel;
+  DashboardChartScale get scale => marks.scale;
+  final List<ChartEventBand> bands;
+  final ChartMarks marks;
+  ChartSeries get series => marks.series;
+  final ColorScheme scheme;
+  final int selectedMark;
+  ChartStyle get style => marks.style;
+  final bool muted;
+  final bool showRangeBand;
+  final Color lowColor;
+  final Color highColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final backgroundPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[Color(0xFFF4FBF8), Color(0xFFE8F2EF)],
-      ).createShader(Offset.zero & size);
-    final outline = Paint()
-      ..color = const Color(0xFFE0E7E2)
-      ..style = PaintingStyle.stroke;
-    final chartRect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(20),
-    );
-    canvas.drawRRect(chartRect, backgroundPaint);
-    canvas.drawRRect(chartRect, outline);
-
-    if (points.isEmpty) {
-      return;
-    }
-
-    final plotRect = _plotRect(size, overlayInsetTop: overlayInsetTop);
-    final minMinute = points.first.minute;
-    final maxMinute = points.last.minute;
-    final bandLow = preferences.unit.convertFromMgdl(preferences.targetLowMgdl);
-    final bandHigh = preferences.unit.convertFromMgdl(
-      preferences.targetHighMgdl,
-    );
-    final minValue = points.map((point) => point.low).reduce(math.min);
-    final maxValue = points.map((point) => point.high).reduce(math.max);
-    final padding = preferences.unit == GlucoseUnit.mgdl ? 10.0 : 0.8;
-    final chartMin = math.min(minValue, bandLow) - padding;
-    final chartMax = math.max(maxValue, bandHigh) + padding;
-
-    final bandTop = _yForValue(bandHigh, plotRect, chartMin, chartMax);
-    final bandBottom = _yForValue(bandLow, plotRect, chartMin, chartMax);
-    final bandPaint = Paint()..color = const Color(0x1725A66C);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(plotRect.left, bandTop, plotRect.right, bandBottom),
-        const Radius.circular(16),
-      ),
-      bandPaint,
-    );
-
-    final gridPaint = Paint()
-      ..color = const Color(0xFFD8E3DE)
-      ..strokeWidth = 1;
-    final labelStyle =
-        theme.textTheme.labelSmall?.copyWith(color: const Color(0xFF63746F)) ??
-        const TextStyle(color: Color(0xFF63746F));
-
-    for (var step = 0; step < 4; step++) {
-      final value = chartMin + ((chartMax - chartMin) * (step / 3));
-      final y = _yForValue(value, plotRect, chartMin, chartMax);
-      canvas.drawLine(
-        Offset(plotRect.left, y),
-        Offset(plotRect.right, y),
-        gridPaint,
-      );
-      _paintText(
-        canvas,
-        Offset(4, y - 8),
-        preferences.unit == GlucoseUnit.mgdl
-            ? value.toStringAsFixed(0)
-            : value.toStringAsFixed(1),
-        labelStyle,
+    final samples = series.samples;
+    final plot = scale.plot;
+    for (final band in bands) {
+      canvas.drawRect(
+        band.rect,
+        Paint()..color = band.color.withValues(alpha: .075),
       );
     }
+    if (samples.isEmpty) return;
+    final low = scale.low;
+    final high = scale.high;
+    final y = scale.y;
+    final top = y(high);
+    final bottom = y(low);
+    paintChartReferenceRange(
+      canvas,
+      Rect.fromLTRB(plot.left, top, plot.right, bottom),
+      scheme: scheme,
+      showBand: showRangeBand,
+    );
+    final points = marks.points;
+    Color color(int i) => muted || samples[i].reading.isDisplayProvisional
+        ? scheme.onSurfaceVariant
+        : samples[i].value > high
+        ? highColor
+        : samples[i].value < low
+        ? lowColor
+        : scheme.onSurface;
+    bool joined(int i) =>
+        i > 0 &&
+        samples[i].position - samples[i - 1].position <= series.maxStep;
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    if (style == ChartStyle.line) {
+      final path = Path();
+      Path? provisional;
+      Path? previousPath;
 
-    final chartPoints = points
-        .map(
-          (point) => Offset(
-            _xForMinute(point.minute, plotRect, minMinute, maxMinute),
-            _yForValue(point.value, plotRect, chartMin, chartMax),
-          ),
-        )
-        .toList(growable: false);
-    final effectiveStyle = chartStyle == ChartStyle.dots && points.length > 120
-        ? ChartStyle.line
-        : chartStyle;
+      // A monotone cubic passes through every observation without adding
+      // peaks or dips. Don't use a neighbour across a gap or quality change.
+      double slope(int i) {
+        final delta = points[i] - points[i - 1];
+        return delta.dx > 0 ? delta.dy / delta.dx : 0;
+      }
 
-    if (effectiveStyle != ChartStyle.candles) {
-      final linePath = Path();
-      for (var index = 0; index < chartPoints.length; index++) {
-        final point = chartPoints[index];
-        if (index == 0) {
-          linePath.moveTo(point.dx, point.dy);
-        } else {
-          linePath.lineTo(point.dx, point.dy);
+      double tangent(int i, double current) {
+        if (i == 0 ||
+            i == points.length - 1 ||
+            !joined(i) ||
+            !joined(i + 1) ||
+            samples[i - 1].reading.isDisplayProvisional ||
+            samples[i + 1].reading.isDisplayProvisional) {
+          return current;
         }
+        final a = slope(i);
+        final b = slope(i + 1);
+        return a * b <= 0 ? 0 : 2 * a * b / (a + b);
       }
-      final fillPath = Path.from(linePath)
-        ..lineTo(plotRect.right, plotRect.bottom)
-        ..lineTo(plotRect.left, plotRect.bottom)
-        ..close();
-      final fillPaint = Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[Color(0x443BAE97), Color(0x00FFFFFF)],
-        ).createShader(plotRect);
-      canvas.drawPath(fillPath, fillPaint);
 
-      final linePaint = Paint()
-        ..color = const Color(0xFF177E73)
-        ..strokeWidth = effectiveStyle == ChartStyle.dots ? 2.0 : 3.0
+      for (var i = 0; i < points.length; i++) {
+        final p = points[i];
+        if (!joined(i)) {
+          previousPath = null;
+          if (i == points.length - 1 || !joined(i + 1)) {
+            canvas.drawCircle(p, 2.2, paint..color = color(i));
+          }
+          continue;
+        }
+        // A historical page can consist entirely of provisional samples.
+        // Mute those spans without drawing a halo around every observation.
+        final segment =
+            samples[i].reading.isDisplayProvisional ||
+                samples[i - 1].reading.isDisplayProvisional
+            ? (provisional ??= Path())
+            : path;
+        if (segment != previousPath) {
+          segment.moveTo(points[i - 1].dx, points[i - 1].dy);
+        }
+        final start = points[i - 1];
+        final dx = p.dx - start.dx;
+        // Preserve the exact linear crossing of each range limit. At dense
+        // zoom levels retain all original vertices instead of adding curves.
+        bool crosses(double y) => (start.dy - y) * (p.dy - y) < 0;
+        if (segment == provisional ||
+            dx < 3 ||
+            crosses(top) ||
+            crosses(bottom)) {
+          segment.lineTo(p.dx, p.dy);
+        } else {
+          final m = slope(i);
+          final third = dx / 3;
+          segment.cubicTo(
+            start.dx + third,
+            start.dy + third * tangent(i - 1, m),
+            p.dx - third,
+            p.dy - third * tangent(i, m),
+            p.dx,
+            p.dy,
+          );
+        }
+        previousPath = segment;
+      }
+      paint
+        ..color = muted ? scheme.onSurfaceVariant : scheme.onSurface
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..isAntiAlias = true;
-      canvas.drawPath(linePath, linePaint);
-    }
-
-    final pointPaint = Paint()..isAntiAlias = true;
-    for (var index = 0; index < points.length; index++) {
-      final point = points[index];
-      final offset = chartPoints[index];
-      pointPaint.color = point.value < bandLow
-          ? const Color(0xFFF48C6A)
-          : point.value > bandHigh
-          ? const Color(0xFFE9A23B)
-          : const Color(0xFF177E73);
-
-      if (point.sampleCount > 1) {
-        final lowY = _yForValue(point.low, plotRect, chartMin, chartMax);
-        final highY = _yForValue(point.high, plotRect, chartMin, chartMax);
-        canvas.drawLine(
-          Offset(offset.dx, lowY),
-          Offset(offset.dx, highY),
-          Paint()
-            ..color = pointPaint.color.withValues(alpha: 0.24)
-            ..strokeWidth = 2
-            ..strokeCap = StrokeCap.round,
-        );
+        ..strokeWidth = 3
+        ..strokeJoin = StrokeJoin.round;
+      canvas.drawPath(path, paint);
+      // Clip the same path at the actual threshold crossings. Coloring an
+      // entire segment by its endpoint would misstate part of the interval.
+      void accent(Rect clip, Color color) {
+        if (muted || color == scheme.onSurface) return;
+        canvas.save();
+        canvas.clipRect(clip);
+        canvas.drawPath(path, paint..color = color);
+        canvas.restore();
       }
 
-      if (effectiveStyle == ChartStyle.candles) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: offset,
-              width: 6,
-              height: math.max(10, plotRect.bottom - offset.dy),
-            ),
-            const Radius.circular(4),
-          ),
-          pointPaint..color = pointPaint.color.withValues(alpha: 0.5),
-        );
-      } else if (points.length <= 120) {
-        canvas.drawCircle(
-          offset,
-          effectiveStyle == ChartStyle.dots ? 3.4 : 2.6,
-          pointPaint,
-        );
+      if (scale.above) {
+        accent(Rect.fromLTRB(0, 0, size.width, top), highColor);
       }
-    }
-
-    if (selectedPointId != null) {
-      final selectedIndex = points.indexWhere(
-        (point) => point.id == selectedPointId,
-      );
-      if (selectedIndex >= 0) {
-        final selected = chartPoints[selectedIndex];
-        final selectedPoint = points[selectedIndex];
-        canvas.drawLine(
-          Offset(selected.dx, plotRect.top),
-          Offset(selected.dx, plotRect.bottom),
-          Paint()
-            ..color = const Color(0xFF516864).withValues(alpha: 0.5)
-            ..strokeWidth = 1
-            ..strokeCap = StrokeCap.round,
-        );
-        canvas.drawCircle(selected, 7, Paint()..color = Colors.white);
-        canvas.drawCircle(
-          selected,
-          4.2,
-          Paint()
-            ..color = selectedPoint.value < bandLow
-                ? const Color(0xFFF48C6A)
-                : selectedPoint.value > bandHigh
-                ? const Color(0xFFE9A23B)
-                : const Color(0xFF177E73),
-        );
+      if (scale.below) {
+        accent(Rect.fromLTRB(0, bottom, size.width, size.height), lowColor);
       }
+      if (provisional != null) {
+        canvas.drawPath(provisional, paint..color = scheme.onSurfaceVariant);
+      }
+      paint.style = PaintingStyle.fill;
+    } else if (style == ChartStyle.dots) {
+      for (final i in marks.dots!) {
+        canvas.drawCircle(points[i], chartDotRadius, paint..color = color(i));
+      }
+    } else {
+      _paintCandles(canvas, points);
     }
-
-    final labelCount = math.min(4, math.max(2, points.length));
-    for (var index = 0; index < labelCount; index++) {
-      final fraction = labelCount == 1 ? 0.0 : index / (labelCount - 1);
-      final sourceIndex = ((points.length - 1) * fraction).round();
-      final point = points[sourceIndex];
-      final x = _xForMinute(point.minute, plotRect, minMinute, maxMinute);
-      final label = _axisLabel(
+    final endpoint = marks.anchor(marks.length - 1);
+    canvas.drawCircle(
+      endpoint,
+      chartEndpointHaloRadius,
+      paint..color = scheme.surface,
+    );
+    canvas.drawCircle(
+      endpoint,
+      4.5,
+      paint..color = color(points.length - 1),
+    );
+    if (samples.last.reading.isDisplayProvisional || muted) {
+      canvas.drawCircle(endpoint, 2.4, paint..color = scheme.surface);
+    }
+    if (selectedMark >= 0) {
+      final point = marks.anchor(selectedMark);
+      paint
+        ..color = scheme.onSurfaceVariant
+        ..strokeWidth = 1;
+      for (var dy = plot.top; dy < plot.bottom; dy += 6) {
+        canvas.drawLine(Offset(point.dx, dy), Offset(point.dx, dy + 2), paint);
+      }
+      canvas.drawCircle(
         point,
-        timeframeMinutes,
-        localeName: localeName,
-        minuteLabel: minuteLabel,
+        6,
+        paint..color = color(marks.sampleFor(selectedMark)),
       );
-      final textPainter = TextPainter(
-        text: TextSpan(text: label, style: labelStyle),
-        textDirection: ui.TextDirection.ltr,
-      )..layout();
-      textPainter.paint(
+      canvas.drawCircle(point, 3.8, paint..color = scheme.surface);
+    }
+  }
+
+  void _paintCandles(Canvas canvas, List<Offset> points) {
+    final plot = scale.plot;
+    final top = scale.y(scale.high);
+    final bottom = scale.y(scale.low);
+    for (final (mark, group) in marks.candles!.indexed) {
+      final first = points[group.first];
+      final last = points[group.last];
+      final high = points[group.high].dy;
+      final low = points[group.low].dy;
+      final width = ((last.dx - first.dx) * .8).clamp(4.0, 14.0);
+      void draw(Color ink) => paintCandle(
         canvas,
-        Offset(x - (textPainter.width / 2), plotRect.bottom + 8),
+        x: marks.anchor(mark).dx,
+        width: width,
+        openY: first.dy,
+        closeY: last.dy,
+        highY: high,
+        lowY: low,
+        color: ink,
       );
+
+      if (muted || series.samples[group.first].reading.isDisplayProvisional) {
+        draw(scheme.onSurfaceVariant);
+        continue;
+      }
+      // A wick can cross both limits even when the body is in range.
+      draw(scheme.onSurface);
+      void accent(double from, double to, Color color) {
+        if (color == scheme.onSurface) return;
+        canvas.save();
+        canvas.clipRect(Rect.fromLTRB(plot.left - 8, from, plot.right + 8, to));
+        draw(color);
+        canvas.restore();
+      }
+
+      if (high < top) accent(0, top, highColor);
+      if (low > bottom) accent(bottom, plot.bottom + 6, lowColor);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DashboardChartPainter oldDelegate) {
-    return oldDelegate.points != points ||
-        oldDelegate.preferences != preferences ||
-        oldDelegate.selectedPointId != selectedPointId ||
-        oldDelegate.timeframeMinutes != timeframeMinutes ||
-        oldDelegate.chartStyle != chartStyle ||
-        oldDelegate.overlayInsetTop != overlayInsetTop ||
-        oldDelegate.localeName != localeName;
-  }
-}
-
-String _axisLabel(
-  _PlottedPoint point,
-  int timeframeMinutes, {
-  required String localeName,
-  required String Function(int minute) minuteLabel,
-}) {
-  if (point.recordedAt == null) {
-    return minuteLabel(point.minute);
-  }
-  final recordedAt = point.recordedAt!.toLocal();
-  if (timeframeMinutes == 0 || timeframeMinutes > 1440) {
-    return DateFormat.MMMd(localeName).format(recordedAt);
-  }
-  return DateFormat.Hm(localeName).format(recordedAt);
-}
-
-String _dateLocaleName(BuildContext context) {
-  return Localizations.localeOf(context).languageCode.toLowerCase() == 'zh'
-      ? 'zh'
-      : 'en';
-}
-
-Rect _plotRect(Size size, {double overlayInsetTop = 0}) {
-  const left = 42.0;
-  const right = 14.0;
-  const top = 14.0;
-  const bottom = 30.0;
-  return Rect.fromLTWH(
-    left,
-    top + overlayInsetTop,
-    math.max(0, size.width - left - right),
-    math.max(0, size.height - top - bottom - overlayInsetTop),
-  );
-}
-
-double _xForMinute(int minute, Rect plotRect, int minMinute, int maxMinute) {
-  if (maxMinute <= minMinute) {
-    return plotRect.center.dx;
-  }
-  final fraction = (minute - minMinute) / (maxMinute - minMinute);
-  return plotRect.left + (plotRect.width * fraction);
-}
-
-double _yForValue(
-  double value,
-  Rect plotRect,
-  double minValue,
-  double maxValue,
-) {
-  final range = maxValue - minValue;
-  if (range <= 0) {
-    return plotRect.center.dy;
-  }
-  final fraction = (value - minValue) / range;
-  return plotRect.bottom - (plotRect.height * fraction);
-}
-
-void _paintText(Canvas canvas, Offset offset, String text, TextStyle style) {
-  final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: ui.TextDirection.ltr,
-  )..layout();
-  painter.paint(canvas, offset);
-}
-
-class _ChartTimeframe {
-  const _ChartTimeframe({required this.minutes});
-
-  final int minutes;
-}
-
-class _ReadingSample {
-  const _ReadingSample({
-    required this.reading,
-    required this.minute,
-    required this.recordedAt,
-    required this.value,
-  });
-
-  final CgmReading reading;
-  final int minute;
-  final DateTime? recordedAt;
-  final double value;
-}
-
-class _PlottedPoint {
-  const _PlottedPoint({
-    required this.id,
-    required this.minute,
-    required this.recordedAt,
-    required this.value,
-    required this.low,
-    required this.high,
-    required this.sampleCount,
-  });
-
-  final int id;
-  final int minute;
-  final DateTime? recordedAt;
-  final double value;
-  final double low;
-  final double high;
-  final int sampleCount;
-}
-
-extension<T> on List<T> {
-  T? get firstOrNull => isEmpty ? null : first;
+  bool shouldRepaint(_ChartPainter oldDelegate) =>
+      oldDelegate.series != series ||
+      oldDelegate.bands != bands ||
+      oldDelegate.scale != scale ||
+      oldDelegate.selectedMark != selectedMark ||
+      oldDelegate.scheme != scheme ||
+      oldDelegate.muted != muted ||
+      oldDelegate.style != style ||
+      oldDelegate.showRangeBand != showRangeBand ||
+      oldDelegate.highColor != highColor ||
+      oldDelegate.lowColor != lowColor;
 }

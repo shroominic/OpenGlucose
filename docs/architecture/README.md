@@ -9,6 +9,7 @@ sensor vendor and isolates native Bluetooth code from protocol logic.
 ```text
 openhealth (Flutter app, demo driver, platform lifecycle and presentation)
     ├── cgm_core
+    ├── cgm_discovery ── cgm_cbio (classification only)
     ├── cgm_aidex ───────────────┐
     │       ├── cgm_core         │
     │       └── cgm_ble          │
@@ -46,6 +47,18 @@ explicit unsafe administration. It depends only on the domain and BLE
 contracts. New sensor vendors should be separate drivers rather than conditionals
 inside this package.
 
+### `packages/cgm_cbio`
+
+The [offline GS1 package](../../packages/cgm_cbio/README.md) uses only
+`cgm_core` and `cgm_ble`. Its synthetic tests cover candidate matching and
+frame parsing. It has no transport.
+
+### `packages/cgm_discovery`
+
+Identifies potential sensor families from advertisements and inspects
+supplied service tables. It imports the FF30 classifier from `cgm_cbio`.
+It cannot open a connection, authenticate, parse readings or start a session.
+
 ### `packages/cgm_ble_flutter`
 
 Translates the `cgm_ble` contracts to `flutter_blue_plus`. It owns adapter and
@@ -56,15 +69,18 @@ physical-device verification on every affected platform.
 
 Composes drivers, stores presentation preferences/history, owns runtime
 permissions, communicates connection and freshness state, and renders the UI.
-On IO platforms it constructs the AiDEX driver and Flutter transport. On web
-and in widget tests it uses a deterministic demo driver.
+On native platforms it registers AiDEX/LinX with a shared BLE transport.
+The same scan supplies [optional beta checks](sensor-drivers.md#beta-discovery).
+The web demo and sample dashboard use a
+deterministic driver with no access to the real registry.
 
 ## Runtime flow
 
-1. The app asks a `CgmDriver` to scan.
-2. The driver maps advertisements into sensor-neutral `DiscoveredSensor`
-   values with explicit capabilities.
-3. The app connects and observes `CgmSessionSnapshot` values.
+1. The app asks the registry for one scan covering registered BLE services.
+2. Exactly one driver must recognize a result. Discovery returns a
+   `DiscoveredSensor` with a driver ID, device ID and stable storage key.
+3. The registry selects the driver by ID. The app checks the current session
+   identity and capabilities before accepting readings or issuing commands.
 4. The protocol driver uses `BleTransport` for I/O and translates bytes into
    normalized readings and status.
 5. The app displays current and historical data together with connection,
@@ -96,6 +112,9 @@ recover persisted state without duplication or time shifts.
   not silently appear successful or advance durable progress past failed data.
 
 ## Extending the workspace
+
+See the [registration example and verification matrix](sensor-drivers.md)
+and [ADR 0006](adr/0006-sensor-registry.md).
 
 For a new sensor driver:
 

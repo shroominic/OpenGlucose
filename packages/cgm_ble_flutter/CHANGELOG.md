@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Preserve the exact advertised name during unfiltered scans. Ignore cached
+  platform names and keep updates that add name or service data evidence.
+  Service-filtered scans retain their existing name fallback.
 - End discovery at the requested deadline, even when the native scanner
   stalls during startup or omits its stop event. Bound cancellation, isolate
   replacement scans and release the macOS lookup on a stalled start or stop.

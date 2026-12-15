@@ -59,6 +59,8 @@ class FlutterBluePlusTransport implements BleTransport {
   }) {
     _cancelDiscovery?.call();
     final controller = StreamController<BleScanResult>();
+    // Classify results against the same filter snapshot sent to the radio.
+    final services = List<String>.unmodifiable(withServices ?? const []);
     final seen = <String, String>{};
     final isMac = !kIsWeb && Platform.isMacOS;
     final owner = Object();
@@ -113,13 +115,19 @@ class FlutterBluePlusTransport implements BleTransport {
       final manufacturer = result.manufacturerData
           .map((entry) => '${entry.companyId}:${entry.bytes.join(",")}')
           .join('|');
-      final services = result.serviceUuids.join('|');
-      return '${result.rssi}|$manufacturer|$services';
+      final signature =
+          '${result.rssi}|$manufacturer|${result.serviceUuids.join('|')}';
+      if (services.isNotEmpty) return signature;
+      // A scan response can supply identity evidence missing in the first packet.
+      return '$signature|${result.serviceData.keys.join(',')}|${result.deviceName}';
     }
 
     void emitScanResult(fbp.ScanResult value) {
       if (closed) return;
-      final mapped = _mapScanResult(value);
+      final mapped = _mapScanResult(
+        value,
+        serviceFiltered: services.isNotEmpty,
+      );
       if (isMac) _macosLookup.observedAdvertisement(mapped.deviceId);
       if (!allowDuplicates) {
         final signature = signatureOf(mapped);
@@ -168,9 +176,7 @@ class FlutterBluePlusTransport implements BleTransport {
         // a duplicate stop after ownership has passed to the next scan.
         startRequested = true;
         await fbp.FlutterBluePlus.startScan(
-          withServices: (withServices ?? const <String>[])
-              .map(fbp.Guid.new)
-              .toList(growable: false),
+          withServices: services.map(fbp.Guid.new).toList(growable: false),
           continuousUpdates: true,
           oneByOne: true,
           androidUsesFineLocation: androidUsesFineLocation,
@@ -313,11 +319,18 @@ class FlutterBluePlusTransport implements BleTransport {
     await _setOptionsFuture;
   }
 
-  BleScanResult _mapScanResult(fbp.ScanResult result) {
+  BleScanResult _mapScanResult(
+    fbp.ScanResult result, {
+    required bool serviceFiltered,
+  }) {
     final advertisement = result.advertisementData;
-    final name = advertisement.advName.trim().isNotEmpty
-        ? advertisement.advName.trim()
-        : result.device.platformName.trim();
+    // Broad scans can identify candidate families by an exact local name.
+    // Neither a cached OS name nor a trimmed near-match is fresh evidence.
+    var name = advertisement.advName;
+    if (serviceFiltered) {
+      name = name.trim();
+      if (name.isEmpty) name = result.device.platformName.trim();
+    }
     return BleScanResult(
       deviceId: result.device.remoteId.str,
       deviceName: name,

@@ -2,13 +2,15 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'app_language_controller.dart';
 import 'app_localizations_extension.dart';
+import 'glance_theme.dart';
 import 'session_presentation.dart';
 
 /// Self-contained sensor lifecycle details card for Current sensor settings.
 ///
 /// Renders, from the session timing alone (no extra wiring):
-///  - sensor age + % of the 15-day life used + time remaining (progress arc),
+///  - sensor age, life used, and time remaining when known (progress arc),
 ///  - the warmup countdown while the sensor is warming up,
 ///  - a heads-up banner when the sensor is expiring soon,
 ///  - a full offboarding state (replace prompt) when the sensor has expired,
@@ -62,7 +64,10 @@ class SensorLifecycleCard extends StatelessWidget {
             padding: EdgeInsets.all(16),
             child: Row(
               children: <Widget>[
-                const Icon(Icons.schedule_rounded, color: Color(0xFF0B6E69)),
+                Icon(
+                  Icons.schedule_rounded,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -72,7 +77,7 @@ class SensorLifecycleCard extends StatelessWidget {
                         l10n.sensorLifecycle,
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -130,30 +135,32 @@ class _ActiveLifecycle extends StatelessWidget {
     final warmup = lifecycle.warmup;
     final isWarming = lifecycle.isWarmingUp && warmup != null;
 
-    final accent = lifecycle.isExpiringSoon
-        ? const Color(0xFFF2A65A)
-        : isWarming
-        ? const Color(0xFFF2A65A)
-        : const Color(0xFF0B6E69);
+    final accent = lifecycle.isExpiringSoon || isWarming
+        ? GlanceColors.high(context)
+        : theme.colorScheme.onSurface;
 
-    final remainingText = compactDurationText(
-      lifecycle.remaining,
-      language: language,
-    );
+    final total = lifecycle.totalLife;
+    final remaining = lifecycle.remaining;
+    final remainingText = remaining == null
+        ? l10n.lifeRemainingUnavailable
+        : compactDurationText(remaining, language: language);
     final ageText = compactDurationText(lifecycle.age, language: language);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: <Widget>[
             Text(
               l10n.sensorLifecycle,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            const Spacer(),
             _LifecyclePill(
               label: isWarming
                   ? l10n.warmingUp
@@ -169,7 +176,9 @@ class _ActiveLifecycle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             _LifeRing(
-              fraction: lifecycle.lifeUsedFraction,
+              fraction: isWarming
+                  ? warmup.elapsedMinutes / warmup.totalMinutes
+                  : lifecycle.lifeUsedFraction,
               accent: accent,
               centerTop: isWarming
                   ? '${warmup.remainingMinutes}'
@@ -186,7 +195,8 @@ class _ActiveLifecycle extends StatelessWidget {
                       label: l10n.warmup,
                       value: l10n.warmupTimeLeft(warmup.remainingMinutes),
                     ),
-                    _LifeStatRow(label: l10n.sensorAge, value: ageText),
+                    if (lifecycle.sessionStart != null)
+                      _LifeStatRow(label: l10n.sensorAge, value: ageText),
                   ] else ...<Widget>[
                     _LifeStatRow(
                       label: l10n.timeRemaining,
@@ -195,10 +205,13 @@ class _ActiveLifecycle extends StatelessWidget {
                     ),
                     _LifeStatRow(label: l10n.sensorAge, value: ageText),
                   ],
-                  _LifeStatRow(
-                    label: l10n.totalLife,
-                    value: l10n.sensorTotalLife(lifecycle.totalLife.inDays),
-                  ),
+                  if (total != null)
+                    _LifeStatRow(
+                      label: l10n.totalLife,
+                      value: total == Duration(days: total.inDays)
+                          ? l10n.sensorTotalLife(total.inDays)
+                          : compactDurationText(total, language: language),
+                    ),
                   _LifeStatRow(
                     label: l10n.lastSync,
                     value: _lastSyncValue(context, lastSyncAt, now: now),
@@ -211,14 +224,14 @@ class _ActiveLifecycle extends StatelessWidget {
         if (isWarming) ...<Widget>[
           const SizedBox(height: 14),
           _InfoBanner(
-            color: const Color(0xFFF2A65A),
+            color: accent,
             icon: Icons.hourglass_top_rounded,
             text: l10n.sensorWarmupLifecycleBanner,
           ),
         ] else if (lifecycle.isExpiringSoon) ...<Widget>[
           const SizedBox(height: 14),
           _InfoBanner(
-            color: const Color(0xFFF2A65A),
+            color: accent,
             icon: Icons.notifications_active_rounded,
             text: l10n.sensorExpiringSoonBanner(remainingText),
           ),
@@ -245,20 +258,20 @@ class _ExpiredOffboarding extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    const expiredColor = Color(0xFFC25A3B);
+    final expiredColor = GlanceColors.low(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Row(
           children: <Widget>[
-            const Icon(Icons.event_busy_rounded, color: expiredColor, size: 22),
+            Icon(Icons.event_busy_rounded, color: expiredColor, size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 l10n.sensorExpired,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                   color: expiredColor,
                 ),
               ),
@@ -270,7 +283,7 @@ class _ExpiredOffboarding extends StatelessWidget {
         Text(
           l10n.sensorExpiredDetails,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: const Color(0xFF5B6E6A),
+            color: theme.colorScheme.onSurfaceVariant,
             height: 1.4,
           ),
         ),
@@ -288,7 +301,7 @@ class _ExpiredOffboarding extends StatelessWidget {
         Text(
           l10n.nextSteps,
           style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 8),
@@ -302,7 +315,10 @@ class _ExpiredOffboarding extends StatelessWidget {
             child: FilledButton.icon(
               key: const ValueKey<String>('replaceSensorButton'),
               onPressed: onReplaceSensor,
-              style: FilledButton.styleFrom(backgroundColor: expiredColor),
+              style: FilledButton.styleFrom(
+                backgroundColor: expiredColor,
+                foregroundColor: theme.colorScheme.surface,
+              ),
               icon: const Icon(Icons.add_circle_outline_rounded),
               label: Text(l10n.replaceSensor),
             ),
@@ -331,16 +347,16 @@ class _OffboardingStep extends StatelessWidget {
             width: 22,
             height: 22,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFEDE2DA),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
               shape: BoxShape.circle,
             ),
             child: Text(
               '$index',
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
                 fontSize: 12,
-                color: Color(0xFFC25A3B),
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -384,30 +400,38 @@ class _LifeRing extends StatelessWidget {
             child: CircularProgressIndicator(
               value: fraction.clamp(0.0, 1.0),
               strokeWidth: 8,
-              backgroundColor: const Color(0xFFE6EFEA),
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
               valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                centerTop,
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
-                  color: accent,
-                ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    centerTop,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 20,
+                      color: accent,
+                    ),
+                  ),
+                  Text(
+                    centerBottom,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                centerBottom,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF5B6E6A),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -435,14 +459,20 @@ class _LifeStatRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Color(0xFF5B6E6A)),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: emphasize ? const Color(0xFFC25A3B) : null,
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: emphasize ? GlanceColors.high(context) : null,
+              ),
             ),
           ),
         ],
@@ -461,16 +491,16 @@ class _LifecyclePill extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w600,
             fontSize: 12,
           ),
         ),
@@ -507,7 +537,7 @@ class _InfoBanner extends StatelessWidget {
             child: Text(
               text,
               style: TextStyle(
-                color: const Color(0xFF3A4744),
+                color: Theme.of(context).colorScheme.onSurface,
                 height: 1.35,
                 fontWeight: FontWeight.w600,
               ),
@@ -528,7 +558,7 @@ String sensorStartLabel(
   if (sessionStart == null) {
     return '--';
   }
-  final localeName = locale.languageCode.toLowerCase() == 'zh' ? 'zh' : 'en';
+  final localeName = AppLanguage.fromLocale(locale).locale.languageCode;
   return DateFormat.MMMd(localeName).add_Hm().format(sessionStart.toLocal());
 }
 

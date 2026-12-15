@@ -31,6 +31,23 @@ void main() {
       expect(modernRules, contains('<device-transfer>'));
     });
 
+    test('Android BLE scanning declares paired foreground location access', () {
+      final manifest = _read('android/app/src/main/AndroidManifest.xml');
+      for (final accuracy in ['FINE', 'COARSE']) {
+        expect(
+          manifest,
+          contains(
+            '<uses-permission android:name="android.permission.ACCESS_'
+            '${accuracy}_LOCATION" />',
+          ),
+        );
+      }
+      expect(
+        manifest,
+        isNot(contains('android.permission.ACCESS_BACKGROUND_LOCATION')),
+      );
+    });
+
     test('Android release permits explicit HTTPS integrations', () {
       final manifest = _read('android/app/src/main/AndroidManifest.xml');
       expect(
@@ -63,7 +80,14 @@ void main() {
       );
       expect(android, contains('validatedWarmupMinutes(payload)'));
       expect(android, contains('.setPublicVersion(publicVersion)'));
-      expect(android, contains('Open the app to view your glucose'));
+      expect(
+        android,
+        contains('.setContentText(strings.getString(R.string.live_open_app))'),
+      );
+      expect(
+        _read('android/app/src/main/res/values/live_update.xml'),
+        contains('Open the app to view your glucose'),
+      );
       expect(android, contains('.commit()'));
       expect(android, isNot(contains('.apply()')));
 
@@ -105,10 +129,15 @@ void main() {
       expect(android, contains('validatedWarmupMinutes(payload)'));
       expect(
         android,
-        contains('.setContentText(LiveUpdateText.sensorWarmingUp(language))'),
+        contains(
+          '.setContentText(strings.getString(R.string.live_sensor_warming_up))',
+        ),
       );
-      expect(android, contains('remainingMinutes >= 1'));
-      expect(android, contains('remainingMinutes <= 180'));
+      final policy = _read(
+        'android/app/src/main/java/com/aidex/aidex_flutter/LiveReadingPolicy.java',
+      );
+      expect(policy, contains('remainingMinutes >= 1'));
+      expect(policy, contains('remainingMinutes <= 180'));
       final androidBridge = _read('lib/src/android_live_update_bridge.dart');
       expect(androidBridge, contains("'setSensitiveContentEnabled'"));
       final androidActivity = _read(
@@ -196,10 +225,18 @@ void main() {
         expect(bootstrap, contains('createHealthStateStore(preferences)'));
         expect(store, contains('restricted-health-state.json'));
         expect(store, contains('RestrictedHealthState'));
+        // Check the initialization sequence. A helper that reads existing
+        // archive files may be declared earlier in the source.
+        final initialize = store.indexOf('Future<void> _initialize() async {');
+        expect(initialize, greaterThanOrEqualTo(0));
+        final exclusion = store.indexOf(
+          'await _excludeFromBackup(directory.path)',
+          initialize,
+        );
+        expect(exclusion, greaterThan(initialize));
         expect(
-          store.indexOf('await _excludeFromBackup(directory.path)') <
-              store.indexOf('final file = File('),
-          isTrue,
+          store.indexOf('final file = File(', initialize),
+          greaterThan(exclusion),
           reason:
               'The directory must be excluded before a sensitive file exists.',
         );

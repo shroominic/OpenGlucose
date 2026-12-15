@@ -520,12 +520,13 @@ enum LiveActivityLockScreenRedaction {
   }
 
   private static func validatedWarmupMinutes(in payload: [String: Any]) -> Int? {
-    guard payload["isWarmup"] as? Bool == true,
-          let valueText = payload["valueText"] as? String,
-          let remainingMinutes = Int(valueText),
-          (1...180).contains(remainingMinutes) else {
-      return nil
-    }
-    return remainingMinutes
+    LiveActivityWarmup.minutes(
+      stageCode: payload["stageCode"] as? String,
+      isWarmup: payload["isWarmup"] as? Bool == true,
+      value: payload["valueText"] as? String,
+      unit: payload["unitText"] as? String,
+      lastReading: payload["lastReadingText"] as? String,
+      hasTimestamp: payload["recordedAtIso8601"] != nil
+    )
   }
 }

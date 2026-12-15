@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cgm_core/cgm_core.dart';
 
@@ -17,16 +18,27 @@ class HttpAiTransport {
 
   final Duration _timeout;
 
-  /// The injectable transport function passed to [HttpChatAiProvider].
-  AiTransport get call => _send;
+  Future<String> call(
+    AiRequest request,
+    AiProviderConfig config, {
+    bool Function()? isAuthorized,
+  }) async {
+    void checkAuthorization() {
+      if (isAuthorized != null && !isAuthorized()) {
+        throw const AiGenerationException('AI settings changed.');
+      }
+    }
 
-  Future<String> _send(AiRequest request, AiProviderConfig config) async {
-    final uri = _resolveEndpoint(config.baseUrl);
+    checkAuthorization();
+    final uri = resolveEndpoint(config.baseUrl);
     final body = HttpChatAiProvider.buildRequestBody(request, config);
 
     final client = HttpClient()..connectionTimeout = _timeout;
     try {
       final httpRequest = await client.postUrl(uri).timeout(_timeout);
+      // Connection setup can outlive the originating settings page. Check
+      // again before attaching either the credential or the summary.
+      checkAuthorization();
       // A redirect could forward the API key and health summary to a different
       // origin. Provider endpoints are therefore required to answer directly.
       httpRequest.followRedirects = false;
@@ -47,21 +59,30 @@ class HttpAiTransport {
       httpRequest.add(utf8.encode(jsonEncode(body)));
 
       final response = await httpRequest.close().timeout(_timeout);
-      final responseBody = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(_timeout);
-
+      checkAuthorization();
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw AiGenerationException(_providerErrorMessage(response.statusCode));
       }
-      return HttpChatAiProvider.parseResponseBody(responseBody);
+      final responseBody = await _readResponse(response).timeout(_timeout);
+      checkAuthorization();
+      // An untrusted provider may echo request headers. Never pass an
+      // echoed credential to the local insight database or to error text.
+      final String completion;
+      try {
+        completion = HttpChatAiProvider.parseResponseBody(responseBody);
+      } on AiGenerationException {
+        throw const AiGenerationException('Invalid provider response.');
+      }
+      if (config.apiKey.isNotEmpty && completion.contains(config.apiKey)) {
+        throw const AiGenerationException('Invalid provider response.');
+      }
+      return completion;
     } on AiGenerationException {
       rethrow;
-    } on TimeoutException catch (error) {
-      throw AiGenerationException('AI request timed out.', cause: error);
-    } catch (error) {
-      throw AiGenerationException('AI request failed.', cause: error);
+    } on TimeoutException {
+      throw const AiGenerationException('AI request timed out.');
+    } catch (_) {
+      throw const AiGenerationException('AI request failed.');
     } finally {
       client.close(force: true);
     }
@@ -70,15 +91,29 @@ class HttpAiTransport {
   static String _providerErrorMessage(int statusCode) =>
       'Provider returned HTTP $statusCode.';
 
-  static Uri _resolveEndpoint(String baseUrl) {
+  // Count the bytes supplied by HttpClient after decompression. Length
+  // headers alone cannot bound chunked or compressed responses.
+  static Future<String> _readResponse(Stream<List<int>> response) async {
+    final bytes = BytesBuilder();
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > 64 * 1024) {
+        throw const AiGenerationException('Invalid provider response.');
+      }
+      bytes.add(chunk);
+    }
+    return utf8.decode(bytes.takeBytes());
+  }
+
+  /// Use the same destination for validation, confirmation and transport.
+  static Uri resolveEndpoint(String baseUrl) {
     final uri = Uri.tryParse(baseUrl.trim());
     if (uri == null ||
         !uri.isAbsolute ||
         uri.scheme.toLowerCase() != 'https' ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
-        uri.query.isNotEmpty ||
-        uri.fragment.isNotEmpty) {
+        uri.hasQuery ||
+        uri.hasFragment) {
       throw const AiGenerationException(
         'AI base URL must be an absolute HTTPS URL without credentials, '
         'query parameters, or a fragment.',

@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../app_localizations_extension.dart';
 import '../display_preferences.dart';
+import '../glance_theme.dart';
+import '../trends/coverage_progress.dart';
 
 /// Weekly recap / trends screen.
 ///
@@ -17,33 +19,33 @@ class WeeklyRecapScreen extends StatelessWidget {
     required this.preferences,
     this.now,
     this.isSampleData = false,
+    this.showRangeColors = true,
+    this.isAdjusted = false,
   });
 
   final List<CgmReading> readings;
   final DisplayPreferences preferences;
   final bool isSampleData;
+  final bool showRangeColors;
+  final bool isAdjusted;
 
   /// Injectable clock for deterministic tests; defaults to [DateTime.now].
   final DateTime? now;
 
-  static const Color _muted = Color(0xFF5B6E6A);
-  static const Color _accent = Color(0xFF24443F);
-  static const Color _up = Color(0xFF1C7C54);
-  static const Color _down = Color(0xFFB23A48);
-
-  String _formatGlucose(double mgdl, {bool withUnit = true}) {
+  String _formatGlucose(
+    BuildContext context,
+    double mgdl, {
+    bool withUnit = true,
+  }) {
     final value = preferences.unit.convertFromMgdl(mgdl);
-    final digits = preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    final text = value.toStringAsFixed(digits);
+    final text = context.localizeDecimal(preferences.formatDisplayValue(value));
     return withUnit ? '$text ${preferences.unit.label}' : text;
   }
 
   /// Signed glucose delta in the user's unit, e.g. "+12 mg/dL" / "-0.7 mmol/L".
-  String _formatGlucoseDelta(double mgdl) {
-    final value = preferences.unit.convertFromMgdl(mgdl);
-    final digits = preferences.unit == GlucoseUnit.mgdl ? 0 : 1;
-    final sign = value > 0 ? '+' : '';
-    return '$sign${value.toStringAsFixed(digits)} ${preferences.unit.label}';
+  String _formatGlucoseDelta(BuildContext context, double mgdl) {
+    final sign = mgdl > 0 ? '+' : '';
+    return '$sign${_formatGlucose(context, mgdl)}';
   }
 
   @override
@@ -57,7 +59,7 @@ class WeeklyRecapScreen extends StatelessWidget {
     );
     final coverage = recap.thisWeekCoverage;
     final previousCoverage = recap.lastWeekCoverage;
-    final dateFormat = DateFormat.MMMd(_dateLocaleName(context));
+    final dateFormat = DateFormat.MMMd(context.l10n.localeName);
     final dateRange =
         '${dateFormat.format(recap.weekStart)} – '
         '${dateFormat.format(recap.days.last.date)}';
@@ -74,21 +76,30 @@ class WeeklyRecapScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               children: <Widget>[
+                if (isAdjusted) Text(l10n.trendsAdjusted),
                 Text(
                   dateRange,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: _accent,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   l10n.weeklyRecapDescription,
-                  style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 if (!coverage.isSufficient)
-                  _EmptyState(theme: theme, coverage: coverage)
+                  _SectionCard(
+                    title: l10n.dataCoverage,
+                    subtitle: coverage.readingCount < coverage.minimumReadings
+                        ? l10n.notEnoughReadingsYet
+                        : l10n.trendsEmpty,
+                    child: TrendCoverageProgress(coverage: coverage),
+                  )
                 else ...<Widget>[
                   _CoverageCard(coverage: coverage),
                   const SizedBox(height: 14),
@@ -97,7 +108,6 @@ class WeeklyRecapScreen extends StatelessWidget {
                   _TrendCard(
                     recap: recap,
                     screen: this,
-                    theme: theme,
                     previousCoverage: previousCoverage,
                   ),
                   const SizedBox(height: 14),
@@ -119,10 +129,17 @@ class WeeklyRecapScreen extends StatelessWidget {
 
   // --- shared rendering helpers used by the cards below --------------------
 
-  Color _deltaColor(double delta, {required bool higherIsBetter}) {
-    if (delta == 0) return _muted;
+  Color _deltaColor(
+    BuildContext context,
+    double delta, {
+    required bool? higherIsBetter,
+  }) {
+    // A lower average alone does not indicate a better outcome.
+    if (higherIsBetter == null || delta == 0 || !showRangeColors) {
+      return Theme.of(context).colorScheme.onSurfaceVariant;
+    }
     final good = higherIsBetter ? delta > 0 : delta < 0;
-    return good ? _up : _down;
+    return good ? GlanceColors.good(context) : GlanceColors.low(context);
   }
 }
 
@@ -133,7 +150,7 @@ class _SampleDataBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       key: ValueKey<String>('sampleWeeklyRecapBanner'),
-      color: Color(0xFFFFD166),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -148,8 +165,8 @@ class _SampleDataBanner extends StatelessWidget {
                   context.l10n.sampleDataNotSensor,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF4A2B00),
-                    fontWeight: FontWeight.w900,
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
                     letterSpacing: 0.35,
                   ),
                 ),
@@ -185,14 +202,14 @@ class _SectionCard extends StatelessWidget {
             Text(
               title,
               style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               subtitle,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: WeeklyRecapScreen._muted,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 14),
@@ -229,8 +246,8 @@ class _OverviewCard extends StatelessWidget {
             label: l10n.timeInRange,
             value: '${stats.timeInRangePercent.round()}%',
             explanation: l10n.timeInRangeExplanation(
-              screen._formatGlucose(stats.bounds.lowMgdl),
-              screen._formatGlucose(stats.bounds.highMgdl),
+              screen._formatGlucose(context, stats.bounds.lowMgdl),
+              screen._formatGlucose(context, stats.bounds.highMgdl),
             ),
           ),
           _StatRow(
@@ -242,14 +259,14 @@ class _OverviewCard extends StatelessWidget {
           ),
           _StatRow(
             label: l10n.average,
-            value: screen._formatGlucose(stats.averageMgdl!),
+            value: screen._formatGlucose(context, stats.averageMgdl!),
             explanation: l10n.weeklyAverageExplanation,
           ),
           _StatRow(
             label: l10n.lowestHighest,
             value:
-                '${screen._formatGlucose(stats.minMgdl!, withUnit: false)} / '
-                '${screen._formatGlucose(stats.maxMgdl!)}',
+                '${screen._formatGlucose(context, stats.minMgdl!, withUnit: false)} / '
+                '${screen._formatGlucose(context, stats.maxMgdl!)}',
             explanation: l10n.observedRangeExplanation,
           ),
           _StatRow(
@@ -262,7 +279,7 @@ class _OverviewCard extends StatelessWidget {
             label: l10n.spikes,
             value: '${stats.spikeCount}',
             explanation: l10n.spikesExplanation(
-              screen._formatGlucose(stats.bounds.highMgdl),
+              screen._formatGlucose(context, stats.bounds.highMgdl),
             ),
             isLast: true,
           ),
@@ -282,7 +299,9 @@ class _CoverageCard extends StatelessWidget {
     final l10n = context.l10n;
     final hours = coverage.observedSpan.inHours;
     final spanText = hours >= 24
-        ? l10n.durationDays((hours / 24).toStringAsFixed(1))
+        ? l10n.durationDays(
+            context.localizeDecimal((hours / 24).toStringAsFixed(1)),
+          )
         : l10n.durationHours(hours);
     return _SectionCard(
       title: l10n.dataCoverage,
@@ -315,13 +334,11 @@ class _TrendCard extends StatelessWidget {
   const _TrendCard({
     required this.recap,
     required this.screen,
-    required this.theme,
     required this.previousCoverage,
   });
 
   final WeeklyRecap recap;
   final WeeklyRecapScreen screen;
-  final ThemeData theme;
   final AnalyticsCoverage previousCoverage;
 
   @override
@@ -330,16 +347,11 @@ class _TrendCard extends StatelessWidget {
     if (!previousCoverage.isSufficient) {
       return _SectionCard(
         title: l10n.versusLastWeek,
-        subtitle: l10n.weekOverWeekChange,
-        child: Text(
-          l10n.previousWeekComparisonDescription(
-            previousCoverage.readingCount,
-            previousCoverage.activeDays,
-          ),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: WeeklyRecapScreen._muted,
-          ),
+        subtitle: l10n.previousWeekComparisonDescription(
+          previousCoverage.readingCount,
+          previousCoverage.activeDays,
         ),
+        child: TrendCoverageProgress(coverage: previousCoverage),
       );
     }
     return _SectionCard(
@@ -359,9 +371,9 @@ class _TrendCard extends StatelessWidget {
           _DeltaRow(
             label: l10n.average,
             delta: recap.averageDelta,
-            format: screen._formatGlucose,
-            formatDelta: screen._formatGlucoseDelta,
-            higherIsBetter: false,
+            format: (v) => screen._formatGlucose(context, v),
+            formatDelta: (v) => screen._formatGlucoseDelta(context, v),
+            higherIsBetter: null,
             screen: screen,
           ),
           _DeltaRow(
@@ -393,11 +405,11 @@ class _BestWorstCard extends StatelessWidget {
   final ThemeData theme;
 
   String _dayLine(BuildContext context, DailyRecap day) {
-    final name = DateFormat.EEEE(_dateLocaleName(context)).format(day.date);
+    final name = DateFormat.EEEE(context.l10n.localeName).format(day.date);
     return context.l10n.weekdayRangeSummary(
       name,
       day.stats.timeInRangePercent.round(),
-      screen._formatGlucose(day.stats.averageMgdl!),
+      screen._formatGlucose(context, day.stats.averageMgdl!),
     );
   }
 
@@ -447,9 +459,11 @@ class _SpikesCard extends StatelessWidget {
         title: l10n.topSpikes,
         subtitle: l10n.topSpikesDescription,
         child: Text(
-          l10n.noSpikesThisWeek(screen._formatGlucose(recap.bounds.highMgdl)),
+          l10n.noSpikesThisWeek(
+            screen._formatGlucose(context, recap.bounds.highMgdl),
+          ),
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: WeeklyRecapScreen._muted,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       );
@@ -462,12 +476,18 @@ class _SpikesCard extends StatelessWidget {
           for (var i = 0; i < recap.topSpikes.length; i++)
             _StatRow(
               label: DateFormat.MMMEd(
-                _dateLocaleName(context),
+                context.l10n.localeName,
               ).add_Hm().format(recap.topSpikes[i].at.toLocal()),
-              value: screen._formatGlucose(recap.topSpikes[i].peakMgdl),
+              value: screen._formatGlucose(
+                context,
+                recap.topSpikes[i].peakMgdl,
+              ),
               explanation: l10n.spikeRiseExplanation(
-                screen._formatGlucose(recap.topSpikes[i].amplitudeMgdl),
-                screen._formatGlucose(recap.topSpikes[i].riseFromMgdl),
+                screen._formatGlucose(
+                  context,
+                  recap.topSpikes[i].amplitudeMgdl,
+                ),
+                screen._formatGlucose(context, recap.topSpikes[i].riseFromMgdl),
               ),
               isLast: i == recap.topSpikes.length - 1,
             ),
@@ -509,13 +529,14 @@ class _DayPatternCard extends StatelessWidget {
               // 2024-01-01 was a Monday. [dayOfWeekAverages] is always
               // Monday through Sunday, independently of the recap window.
               label: DateFormat.E(
-                _dateLocaleName(context),
+                context.l10n.localeName,
               ).format(DateTime(2024, 1, entries[i].weekday)),
               averageMgdl: entries[i].averageMgdl,
               maxMgdl: maxAvg,
               valueText: entries[i].averageMgdl == null
                   ? '—'
                   : screen._formatGlucose(
+                      context,
                       entries[i].averageMgdl!,
                       withUnit: false,
                     ),
@@ -542,6 +563,7 @@ class _DayBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final labelSize = MediaQuery.textScalerOf(context).scale(14).clamp(14, 32);
     final fraction = (averageMgdl == null || maxMgdl <= 0)
         ? 0.0
         : (averageMgdl! / maxMgdl).clamp(0.0, 1.0);
@@ -550,12 +572,12 @@ class _DayBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 36,
+            width: labelSize * 2.8,
             child: Text(
               label,
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: WeeklyRecapScreen._accent,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -565,24 +587,24 @@ class _DayBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: fraction,
                 minHeight: 12,
-                backgroundColor: const Color(0xFFE7EDEB),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  Color(0xFF3E7C70),
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  theme.colorScheme.onSurface,
                 ),
               ),
             ),
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: 44,
+            width: labelSize * 3.4,
             child: Text(
               valueText,
               textAlign: TextAlign.right,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: averageMgdl == null
-                    ? WeeklyRecapScreen._muted
-                    : WeeklyRecapScreen._accent,
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -613,32 +635,33 @@ class _StatRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: <Widget>[
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              children: <Widget>[
+                Text(
                   label,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              Text(
-                value,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: WeeklyRecapScreen._accent,
+                Text(
+                  value,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             explanation,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: WeeklyRecapScreen._muted,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -662,7 +685,7 @@ class _DeltaRow extends StatelessWidget {
   final WeekDelta delta;
   final String Function(double) format;
   final String Function(double) formatDelta;
-  final bool higherIsBetter;
+  final bool? higherIsBetter;
   final WeeklyRecapScreen screen;
   final bool isLast;
 
@@ -673,90 +696,45 @@ class _DeltaRow extends StatelessWidget {
     final current = delta.current;
     final change = delta.delta;
     final color = change == null
-        ? WeeklyRecapScreen._muted
-        : screen._deltaColor(change, higherIsBetter: higherIsBetter);
+        ? theme.colorScheme.onSurfaceVariant
+        : screen._deltaColor(context, change, higherIsBetter: higherIsBetter);
     final changeText = change == null
         ? l10n.noPriorWeek
         : (delta.isFlat() ? l10n.aboutTheSame : formatDelta(change));
 
     return Padding(
       padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: <Widget>[
-          Expanded(
-            child: Text(
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          children: <Widget>[
+            Text(
               label,
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Text(
-                current == null ? '—' : format(current),
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: WeeklyRecapScreen._accent,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Text(
+                  current == null ? '—' : format(current),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                changeText,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
+                const SizedBox(height: 2),
+                Text(
+                  changeText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.theme, required this.coverage});
-
-  final ThemeData theme;
-  final AnalyticsCoverage coverage;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Icon(
-              Icons.insights_rounded,
-              size: 36,
-              color: WeeklyRecapScreen._accent,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n.notEnoughReadingsYet,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.weeklyInsufficientCoverage(
-                coverage.readingCount,
-                coverage.activeDays,
-                coverage.minimumReadings,
-                coverage.minimumActiveDays,
-              ),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: WeeklyRecapScreen._muted,
-              ),
+              ],
             ),
           ],
         ),
@@ -775,23 +753,23 @@ class _DisclaimerCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F4),
+        color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(
+          Icon(
             Icons.info_outline_rounded,
             size: 18,
-            color: WeeklyRecapScreen._muted,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               context.l10n.weeklyRecapDisclaimer,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: WeeklyRecapScreen._muted,
+                color: theme.colorScheme.onSurfaceVariant,
                 height: 1.4,
               ),
             ),
@@ -800,10 +778,4 @@ class _DisclaimerCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _dateLocaleName(BuildContext context) {
-  return Localizations.localeOf(context).languageCode.toLowerCase() == 'zh'
-      ? 'zh'
-      : 'en';
 }

@@ -82,19 +82,98 @@ abstract final class AidexSubscribeAttempt {
   static const Set<String> values = <String>{initial, recovery};
 }
 
+/// Pure discovery mapping for AiDEX/LinX advertisements.
+///
+/// The application composition layer can reuse this mapper while it owns one
+/// physical scan shared by multiple vendor drivers. Keeping discovery here
+/// prevents AiDEX matching rules from leaking into the app.
+final class AidexDiscovery {
+  const AidexDiscovery();
+
+  static const String driverId = 'aidex';
+  static const List<String> scanServiceUuids = <String>[AidexUuids.cgmService];
+
+  /// A cached platform name alone cannot qualify a writable connection on
+  /// an unfiltered scan. Require the service or a full manufacturer frame.
+  static final _transmitterName = RegExp(
+    r'^(?:AiDEX|AIDEX|LinX)-[A-Za-z0-9]{10}$',
+  );
+
+  DiscoveredSensor? mapWithoutServices(BleScanResult result) {
+    if (result.serviceData.keys.any(_isCgmService)) {
+      return mapScanResult(result);
+    }
+    if (result.serviceUuids.isNotEmpty ||
+        result.serviceData.isNotEmpty ||
+        !_transmitterName.hasMatch(result.deviceName.trim()) ||
+        !result.manufacturerData.any(
+          (entry) => entry.companyId == 0x0059 && entry.bytes.length >= 13,
+        )) {
+      return null;
+    }
+    return mapScanResult(result);
+  }
+
+  static bool _isCgmService(String uuid) {
+    final id = uuid.trim().toUpperCase();
+    return id == AidexUuids.cgmService ||
+        id == '0000181F' ||
+        id == '0000181F-0000-1000-8000-00805F9B34FB';
+  }
+
+  DiscoveredSensor? mapScanResult(BleScanResult result) {
+    final name = result.deviceName.trim();
+    final serviceMatch =
+        result.serviceUuids.any(_isCgmService) ||
+        result.serviceData.keys.any(_isCgmService);
+    final manufacturer = result.manufacturerData
+        .cast<BleManufacturerData?>()
+        .firstWhere((entry) => entry?.companyId == 0x0059, orElse: () => null);
+    final nameMatch =
+        name.contains('AiDEX') ||
+        name.contains('LinX') ||
+        name.contains('AIDEX');
+    if (!nameMatch && !(serviceMatch && manufacturer != null)) {
+      return null;
+    }
+
+    final advertisement = manufacturer == null
+        ? null
+        : parseAidexManufacturerData(
+            Uint8List.fromList(<int>[0x59, 0x00, ...manufacturer.bytes]),
+          );
+    final serial = extractAidexSerial(name);
+    return DiscoveredSensor(
+      driverId: driverId,
+      deviceId: result.deviceId,
+      displayName: name.isEmpty ? result.deviceId : name,
+      storageKey: serial.isEmpty ? result.deviceId : 'serial:$serial',
+      rssi: result.rssi,
+      capabilities: AidexSensorDriver.capabilities,
+      advertisement: advertisement,
+      notes: nameMatch
+          ? 'Matched by AiDEX/LinX device name.'
+          : 'Matched by CGM service and manufacturer prefix 0x0059.',
+      metadata: <String, String>{if (serial.isNotEmpty) 'serial': serial},
+    );
+  }
+}
+
 class AidexSensorDriver implements CgmDriver {
   AidexSensorDriver(
     this._transport, {
     DateTime Function()? clock,
     AidexTimingProfile timingProfile = AidexTimingProfile.production,
+    this.discovery = const AidexDiscovery(),
   }) : _clock = clock ?? DateTime.now,
        _timingProfile = timingProfile;
 
   final BleTransport _transport;
   final DateTime Function() _clock;
   final AidexTimingProfile _timingProfile;
+  final AidexDiscovery discovery;
 
-  static const CgmCapabilities _capabilities = CgmCapabilities(
+  static const CgmCapabilities capabilities = CgmCapabilities(
     supportsDirectBle: true,
     supportsVendorPairing: true,
     supportsAdvertisementGlucose: true,
@@ -108,7 +187,7 @@ class AidexSensorDriver implements CgmDriver {
   );
 
   @override
-  String get driverId => 'aidex';
+  String get driverId => AidexDiscovery.driverId;
 
   @override
   Stream<DiscoveredSensor> scan({
@@ -119,9 +198,9 @@ class AidexSensorDriver implements CgmDriver {
     await for (final result in _transport.scan(
       timeout: timeout,
       allowDuplicates: allowDuplicates,
-      withServices: const <String>[AidexUuids.cgmService],
+      withServices: AidexDiscovery.scanServiceUuids,
     )) {
-      final candidate = _mapScanResult(result);
+      final candidate = discovery.mapScanResult(result);
       if (candidate == null) {
         continue;
       }
@@ -147,43 +226,6 @@ class AidexSensorDriver implements CgmDriver {
     );
     unawaited(session.initialize());
     return session;
-  }
-
-  DiscoveredSensor? _mapScanResult(BleScanResult result) {
-    final name = result.deviceName.trim();
-    final serviceMatch = result.serviceUuids
-        .map((uuid) => uuid.toUpperCase())
-        .contains(AidexUuids.cgmService);
-    final manufacturer = result.manufacturerData
-        .cast<BleManufacturerData?>()
-        .firstWhere((entry) => entry?.companyId == 0x0059, orElse: () => null);
-    final nameMatch =
-        name.contains('AiDEX') ||
-        name.contains('LinX') ||
-        name.contains('AIDEX');
-    if (!nameMatch && !(serviceMatch && manufacturer != null)) {
-      return null;
-    }
-
-    final advertisement = manufacturer == null
-        ? null
-        : parseAidexManufacturerData(
-            Uint8List.fromList(<int>[0x59, 0x00, ...manufacturer.bytes]),
-          );
-    final serial = extractAidexSerial(name);
-    return DiscoveredSensor(
-      driverId: driverId,
-      deviceId: result.deviceId,
-      displayName: name.isEmpty ? result.deviceId : name,
-      storageKey: serial.isEmpty ? result.deviceId : 'serial:$serial',
-      rssi: result.rssi,
-      capabilities: _capabilities,
-      advertisement: advertisement,
-      notes: nameMatch
-          ? 'Matched by AiDEX/LinX device name.'
-          : 'Matched by CGM service and manufacturer prefix 0x0059.',
-      metadata: <String, String>{if (serial.isNotEmpty) 'serial': serial},
-    );
   }
 }
 
@@ -219,7 +261,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
          sensor: sensor,
          capabilities: sensor.capabilities,
          lastAdvertisement: sensor.advertisement,
-         sessionInfo: const CgmSessionInfo(warmupMinutes: _aidexWarmupMinutes),
+         sessionInfo: const CgmSessionInfo(
+           warmupMinutes: _aidexWarmupMinutes,
+           expectedLifetimeMinutes: 15 * Duration.minutesPerDay,
+           sampleIntervalMinutes: 1,
+         ),
          metadata: <String, String>{
            'deviceId': sensor.deviceId,
            aidexSetupPhaseMetadataKey: AidexSetupPhase.connect,
@@ -1584,6 +1630,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           model: model,
           serial: serial,
           firmware: firmware,
+          // The legacy firmware value comes from Software Revision (2A28).
+          // Do not infer a distinct firmware revision, hardware, or region.
+          sensorVariant: CgmSensorVariant(
+            protocolFamily: 'aidex',
+            source: CgmSensorVariantSource.deviceInformation,
+            model: model.isEmpty ? null : model,
+            softwareRevision: firmware.isEmpty ? null : firmware,
+          ),
         ),
         metadata: <String, String>{
           ..._snapshot.metadata,

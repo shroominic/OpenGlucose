@@ -4,9 +4,8 @@ import 'package:cgm_core/cgm_core.dart';
 
 /// Non-secret AI configuration persisted in SharedPreferences.
 ///
-/// The API key is deliberately NOT part of this model — it lives only in
-/// secure storage. This object is safe to serialize to
-/// plain preferences because it contains no secret.
+/// The API key lives separately in the platform secure store or in memory
+/// for a single application session.
 class AiSettings {
   const AiSettings({
     this.enabled = false,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../glance_theme.dart';
 import 'app_message.dart';
 import 'message_controller.dart';
 
@@ -85,7 +86,14 @@ class _MessageCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final palette = _paletteFor(message.kind);
+    final colors = theme.colorScheme;
+    final alert = message.kind == AppMessageKind.alert;
+    final icon = switch (message.kind) {
+      AppMessageKind.tip => Icons.lightbulb_outline_rounded,
+      AppMessageKind.info => Icons.info_outline_rounded,
+      AppMessageKind.alert => Icons.warning_amber_rounded,
+    };
+    final accent = alert ? GlanceColors.high(context) : colors.onSurface;
     final text =
         messageTextResolver?.call(context, message) ??
         (title: message.title, body: message.body);
@@ -93,9 +101,9 @@ class _MessageCard extends StatelessWidget {
     return DecoratedBox(
       key: ValueKey<String>('messageCard-${message.id}'),
       decoration: BoxDecoration(
-        color: palette.background,
+        color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
+        border: Border.all(color: alert ? accent : colors.outlineVariant),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -104,7 +112,7 @@ class _MessageCard extends StatelessWidget {
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.only(top: 1, right: 12),
-              child: Icon(palette.icon, size: 20, color: palette.accent),
+              child: Icon(icon, size: 20, color: accent),
             ),
             Expanded(
               child: Column(
@@ -113,15 +121,15 @@ class _MessageCard extends StatelessWidget {
                   Text(
                     text.title,
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: palette.foreground,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     text.body,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.foreground,
+                      color: colors.onSurfaceVariant,
                       height: 1.3,
                     ),
                   ),
@@ -132,9 +140,8 @@ class _MessageCard extends StatelessWidget {
               IconButton(
                 key: ValueKey<String>('messageDismiss-${message.id}'),
                 onPressed: onDismiss,
-                visualDensity: VisualDensity.compact,
                 iconSize: 18,
-                color: palette.accent,
+                color: accent,
                 tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                 icon: const Icon(Icons.close_rounded),
               )
@@ -145,46 +152,4 @@ class _MessageCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _MessagePalette {
-  const _MessagePalette({
-    required this.background,
-    required this.border,
-    required this.foreground,
-    required this.accent,
-    required this.icon,
-  });
-
-  final Color background;
-  final Color border;
-  final Color foreground;
-  final Color accent;
-  final IconData icon;
-}
-
-_MessagePalette _paletteFor(AppMessageKind kind) {
-  return switch (kind) {
-    AppMessageKind.tip => const _MessagePalette(
-      background: Color(0xFFEFF5F2),
-      border: Color(0xFFD8E3DE),
-      foreground: Color(0xFF24443F),
-      accent: Color(0xFF0B6E69),
-      icon: Icons.lightbulb_outline_rounded,
-    ),
-    AppMessageKind.info => const _MessagePalette(
-      background: Color(0xFFEAF1FB),
-      border: Color(0xFFC9DBF3),
-      foreground: Color(0xFF1F3A57),
-      accent: Color(0xFF2C5F94),
-      icon: Icons.info_outline_rounded,
-    ),
-    AppMessageKind.alert => const _MessagePalette(
-      background: Color(0xFFFCEDE9),
-      border: Color(0xFFF4C9BD),
-      foreground: Color(0xFF7A2E1E),
-      accent: Color(0xFFC2502F),
-      icon: Icons.warning_amber_rounded,
-    ),
-  };
 }

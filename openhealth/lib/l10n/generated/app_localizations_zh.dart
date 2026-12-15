@@ -57,6 +57,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanning => '正在扫描…';
 
   @override
+  String get signalWeak => '蓝牙信号弱';
+
+  @override
+  String get signalFair => '蓝牙信号一般';
+
+  @override
+  String get signalGood => '蓝牙信号良好';
+
+  @override
+  String get signalStrong => '蓝牙信号强';
+
+  @override
+  String get signalUnknown => '蓝牙信号不可用';
+
+  @override
+  String get scanReadyHint => '请将传感器放在附近并打开蓝牙。';
+
+  @override
+  String get scanMatchHint => '请核对传感器或包装标签上序列号的最后四位。';
+
+  @override
+  String get scanOtherDevices => '其他设备';
+
+  @override
   String get nearbySensors => '附近的传感器';
 
   @override
@@ -65,7 +89,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noSensorsFound => '尚未找到传感器。请将手机靠近传感器，然后重试。';
+  String get noSensorsFound => '尚未找到传感器。请靠近传感器后重试。';
 
   @override
   String get exploreSampleData => '查看示例数据';
@@ -84,6 +108,47 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectSensor => '连接传感器';
+
+  @override
+  String get sensorCompatibility => '传感器兼容性';
+
+  @override
+  String get sensorGuideSearch => '按品牌或型号搜索';
+
+  @override
+  String get sensorGuideEmpty => '本指南中未找到匹配项。请尝试搜索包装盒上的品牌名称。';
+
+  @override
+  String get sensorGuideLive => '读数和历史记录';
+
+  @override
+  String get sensorGuideLiveDetails => '一次只能连接一个传感器。以往的使用记录会保留在传感器归档中。';
+
+  @override
+  String get sensorGuideCheck => '仅检查蓝牙服务';
+
+  @override
+  String get sensorGuideCheckDetails => '经你同意后，应用会检查蓝牙服务，然后断开连接。不会读取血糖值或历史记录。';
+
+  @override
+  String get sensorGuideDiscovery => '仅可发现';
+
+  @override
+  String get sensorGuideDiscoveryDetails =>
+      '扫描可提示可能的传感器系列，但无法识别具体代数、连接传感器或读取血糖值。';
+
+  @override
+  String get sensorGuidePlatforms => '设备要求';
+
+  @override
+  String get sensorGuideRequirements =>
+      'Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或运行 macOS 11 及以上版本的 Apple 芯片 Mac。Mac 不支持转移传感器。';
+
+  @override
+  String get sensorGuideVariants => '支持情况因型号、地区和固件而异。扫描发现传感器并不代表兼容。';
+
+  @override
+  String get sensorGuideSample => '此演示使用示例数据，无法连接实体传感器。';
 
   @override
   String get sensorArchive => '传感器归档';
@@ -113,7 +178,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSystem => '跟随设备语言';
 
   @override
-  String get languageSystemDescription => '中文设备使用简体中文，其他设备使用英语。';
+  String get languageSystemDescription => '使用设备语言列表中第一种受支持的语言。默认使用英语。';
+
+  @override
+  String get languageSpanish => '西班牙语';
+
+  @override
+  String get languageGerman => '德语';
+
+  @override
+  String get languageFrench => '法语';
 
   @override
   String get languageEnglish => '英语';
@@ -142,10 +216,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorArchiveSubtitle => '以往传感器会话和导出';
 
   @override
-  String get displaySubtitle => '单位、目标范围和图表样式';
+  String get displaySubtitle => '单位、参考范围和图表样式';
 
   @override
-  String get appleHealthSubtitle => '葡萄糖导出和健康数据控制';
+  String get appleHealthSubtitle => '睡眠、饮食、体能训练与葡萄糖导出';
 
   @override
   String get privacySubtitle => '本地存储和保留';
@@ -180,6 +254,80 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get connectionDiagnostics => '连接诊断';
+
+  @override
+  String get diagnosticScan => '搜索传感器';
+
+  @override
+  String get diagnosticConnect => '蓝牙连接';
+
+  @override
+  String get diagnosticPair => '配对';
+
+  @override
+  String get diagnosticServices => '检查蓝牙服务';
+
+  @override
+  String get diagnosticUpdates => '设置实时更新';
+
+  @override
+  String get diagnosticVerify => '识别传感器';
+
+  @override
+  String get diagnosticSetup => '设置传感器';
+
+  @override
+  String get diagnosticHistory => '同步历史记录';
+
+  @override
+  String get diagnosticPairIncomplete => '配对未完成';
+
+  @override
+  String get diagnosticTimeout => '操作超时';
+
+  @override
+  String get diagnosticInUse => '传感器可能正在使用中';
+
+  @override
+  String get diagnosticIncomplete => '无法完成这一步';
+
+  @override
+  String get diagnosticWorking => '正在进行';
+
+  @override
+  String get diagnosticAllow =>
+      '在系统设置中允许 OpenGlucose 使用蓝牙。使用安卓设备时，还请检查附近设备或位置信息权限。';
+
+  @override
+  String get diagnosticEnable => '在系统设置中确认蓝牙已开启。让传感器靠近设备后重试。';
+
+  @override
+  String get diagnosticPairHelp => '让传感器靠近设备，检查是否有其他设备已连接。只接受自己传感器的配对请求。';
+
+  @override
+  String get diagnosticWait => '保持 OpenGlucose 打开，让传感器靠近设备，直到此步骤完成。';
+
+  @override
+  String get diagnosticRetry =>
+      '让传感器靠近设备，检查是否有其他设备已连接。如果问题仍然存在，请复制摘要以便联系技术支持。请勿重置正在使用的传感器。';
+
+  @override
+  String get diagnosticPreview => '技术支持摘要';
+
+  @override
+  String get diagnosticPrivacy => '仅将上方摘要复制到剪贴板，不含读数或设备标识。不会自动发送任何内容。';
+
+  @override
+  String get diagnosticCopy => '复制摘要';
+
+  @override
+  String get diagnosticCopied => '已复制摘要';
+
+  @override
+  String get diagnosticCopyFailed => '无法复制摘要。请检查剪贴板权限后重试。';
+
+  @override
   String get supportCodeCopied => '已复制支持代码';
 
   @override
@@ -201,6 +349,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorDetails => '传感器详情';
 
   @override
+  String get sensorAmbiguous => '无法唯一识别此传感器。请远离其他传感器后重新扫描。';
+
+  @override
+  String get sensorScanExpired => '扫描结果已过期，请重新扫描。';
+
+  @override
   String get serial => '序列号';
 
   @override
@@ -208,6 +362,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get firmware => '固件';
+
+  @override
+  String get sensorSoftware => '软件';
+
+  @override
+  String get sensorHardware => '硬件';
+
+  @override
+  String get sensorRegion => '传感器地区';
 
   @override
   String get sensorStart => '传感器开始时间';
@@ -243,8 +406,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storedLocallyTitle => '默认存储在本机';
 
   @override
-  String get storedLocallyBody =>
-      '历史记录保留在此设备上。只有在你启用时，可选的 Apple 健康或 AI 功能才会共享数据。';
+  String get storedLocallyBody => '历史记录保留在此设备上。可选的集成和 AI 功能只有在你允许时才会共享数据。';
 
   @override
   String get openSourceTitle => '开源且可扩展';
@@ -260,40 +422,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get howItWorksTitle => '工作方式';
 
   @override
-  String get howItWorksBody => '佩戴 Aidex X 传感器，通过蓝牙配对并等待预热完成。之后，读数会直接传输到你的手机。';
+  String get howItWorksBody => '通过蓝牙连接受支持的传感器。OpenGlucose 会在收到读数时显示。';
 
   @override
   String get applySensorTitle => '佩戴传感器';
 
   @override
-  String get applySensorBody => '一款一体式小型传感器，最长可佩戴 15 天。';
+  String get applySensorBody => '请按照传感器随附的说明进行操作。';
 
   @override
-  String get warmupTitle => '约 1 小时预热';
+  String get warmupTitle => '传感器预热';
 
   @override
-  String get warmupBody => '传感器会在首次读数前自行校准。';
+  String get warmupBody => '部分传感器在首次读数前需要预热。';
 
   @override
-  String get readingEveryMinuteTitle => '每分钟一条读数';
+  String get readingEveryMinuteTitle => '实时读数';
 
   @override
-  String get readingEveryMinuteBody => '持续更新实时读数和趋势。';
+  String get readingEveryMinuteBody => '读数的更新频率取决于传感器。';
 
   @override
-  String get targetRangeTitle => '设置目标范围';
+  String get targetRangeTitle => '设置参考范围';
 
   @override
-  String get targetRangeBody => '选择你希望保持的范围。你随时可以在设置中更改。';
+  String get targetRangeBody => '图表和趋势使用此范围。你随时可以在设置中更改。';
 
   @override
-  String get targetRangeHint => '大多数人从 70–180 mg/dL（约 3.9–10 mmol/L）开始。';
+  String get targetRangeHint => '默认显示范围为 70–120 mg/dL（3.9–6.7 mmol/L）。';
 
   @override
   String get readyTitle => '已准备就绪';
 
   @override
-  String get readyBody => '请打开 Aidex X 传感器并放在附近。我们会通过蓝牙扫描并连接，然后将显示实时仪表板。';
+  String get readyBody => '请将传感器放在附近，在蓝牙扫描结果中选择受支持的传感器旁的“连接”。';
 
   @override
   String get turnOnBluetoothTitle => '打开蓝牙';
@@ -305,7 +467,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watchItComeAliveTitle => '查看实时数据';
 
   @override
-  String get watchItComeAliveBody => '预热结束后，趋势和读数会立即显示。';
+  String get watchItComeAliveBody => '图表会在收到新读数时更新。';
 
   @override
   String get connectMySensor => '连接我的传感器';
@@ -413,6 +575,119 @@ class AppLocalizationsZh extends AppLocalizations {
   String get glucoseUnavailable => '暂无葡萄糖读数';
 
   @override
+  String get warmupWaitingUnit => '正在等待首次读数';
+
+  @override
+  String get scanFailed => '无法完成传感器扫描。请检查蓝牙后重试。';
+
+  @override
+  String get sensorConnectionFailed => '无法连接传感器。请检查蓝牙，将手机靠近传感器后重试。';
+
+  @override
+  String get sensorRefreshFailed => '无法刷新传感器数据。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorSyncFailed => '无法更新传感器数据。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorHistoryRefreshFailed => '无法更新传感器历史记录。请将手机靠近传感器后重试。';
+
+  @override
+  String get sensorDetailsFailed => '无法加载传感器详情。请重试。';
+
+  @override
+  String get sensorMoveCheckFailed => '无法安全检查传感器迁移。请先检查蓝牙设置，再重试。';
+
+  @override
+  String get sensorMoveStopped => '传感器迁移已停止。请先检查蓝牙设置，暂勿重试。';
+
+  @override
+  String get sessionCleanupFailed => '传感器已断开连接，但应用未能完成本地清理。请检查设置后再试。';
+
+  @override
+  String get localHistoryFailed => '无法更新本地传感器历史记录。请重试。';
+
+  @override
+  String get clearSelectionFailed => '无法安全清除所选传感器。请重试。';
+
+  @override
+  String get clearSensorMoveFailed => '无法清除传感器迁移状态。请检查设置后重试。';
+
+  @override
+  String get lockPrivacyFailed => '无法更新锁定屏幕隐私设置。敏感数值仍会保持隐藏。';
+
+  @override
+  String get lockDisplayFailed => '无法更新锁定屏幕显示。敏感数值仍会保持隐藏。';
+
+  @override
+  String get saveSelectionFailed => '无法将此传感器保存在手机上。请保持应用打开后重试。';
+
+  @override
+  String get saveSensorHistoryFailed => '无法将最新传感器数据保存在手机上。应用将稍后重试。';
+
+  @override
+  String get clearLockStateFailed => '无法清除锁定屏幕上的私密状态。请在设置中重试。';
+
+  @override
+  String get appActionFailed => '应用无法完成此操作。请重试。';
+
+  @override
+  String get moveAndroidOnly => '只有 Android 设备可以将传感器移至另一部手机。';
+
+  @override
+  String get moveConnectFirst => '请先将这部手机连接到传感器，再迁移传感器。';
+
+  @override
+  String get moveUnauthenticated => '传感器连接尚未完成身份验证。';
+
+  @override
+  String get moveNoLocalBond => '这部手机不持有传感器的有效蓝牙绑定。';
+
+  @override
+  String get moveBondUnconfirmed => 'Android 无法确认传感器的蓝牙绑定。';
+
+  @override
+  String get moveUnsupported => '该传感器未提供安全的手机迁移流程。';
+
+  @override
+  String get moveCodeRequired => '该传感器需要应用当前没有的授权码。';
+
+  @override
+  String get moveFeatureChanged => '传感器迁移功能已改变。请重新打开设置后再试。';
+
+  @override
+  String get moveSaveFailed => '应用无法安全保存迁移状态。请勿重试。';
+
+  @override
+  String get moveUnknownResponse => '传感器的响应未知。请勿重试。请检查蓝牙设置。';
+
+  @override
+  String get moveRejected => '传感器未接受迁移请求。';
+
+  @override
+  String get moveDisconnectUnconfirmed => '传感器已接受请求，但未确认已断开连接。请勿重试。';
+
+  @override
+  String get moveOldBondRemains =>
+      '传感器已接受请求，但 Android 仍保留旧的绑定。请在 Android 蓝牙设置中忽略此传感器。请勿重试。';
+
+  @override
+  String get interruptedMoveUnknown =>
+      '传感器对迁移的响应未知。请勿重新连接、忽略 Android 绑定、断开连接或重试。请联系支持人员进行审核后的恢复。';
+
+  @override
+  String get interruptedMoveAccepted =>
+      '传感器已接受迁移，但应用清理被中断。请勿重试。请检查 Android 蓝牙设置；如仍列出旧绑定，请将其忽略。然后在设置中检查迁移。';
+
+  @override
+  String get interruptedMoveReview => '传感器迁移需要检查。请先检查 Android 蓝牙设置，暂勿重试。';
+
+  @override
+  String timeframeMinutesShort(int minutes) {
+    return '$minutes分钟';
+  }
+
+  @override
   String get bluetoothPermissionRequired =>
       'OpenGlucose 需要蓝牙访问权限。请在手机设置中允许蓝牙及应用请求的附近设备权限。部分手机还需要允许并开启定位服务才能扫描。然后重试。';
 
@@ -454,13 +729,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chartStyle => '图表样式';
 
   @override
+  String get chartLineHint => '折线在当前和归档图表中连接读数，在趋势图中连接中位数。';
+
+  @override
+  String get chartDotsHint => '圆点在当前和归档图表中表示读数，在趋势图中表示中位数。选择较短的时段可查看更多细节。';
+
+  @override
+  String get chartCandlesHint =>
+      '在当前和归档图表中，空心表示上升，实心表示下降，上下影线表示最高值和最低值。趋势图显示中位数和分布范围。';
+
+  @override
   String get targetLow => '目标下限 (mg/dL)';
 
   @override
   String get targetHigh => '目标上限 (mg/dL)';
 
   @override
-  String get targetRangeInvalid => '请输入递增的目标葡萄糖范围。';
+  String get targetRangeInvalid => '请输入两个正数，上限必须高于下限。';
 
   @override
   String get line => '折线';
@@ -553,6 +838,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get failedToStart => 'OpenGlucose 无法启动。请稍后重试。';
+
+  @override
+  String get sensorHistoryRecovery =>
+      '为保护已保存的传感器历史记录，OpenGlucose 已停止启动。请勿卸载应用或清除数据。请重试。如果仍显示此消息，请联系支持团队，无需分享读数。';
 
   @override
   String counter(int count) {
@@ -699,14 +988,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storedInMacAppContainer => '存储在此 Mac 的应用容器中';
 
   @override
-  String get storedOnIphone => '存储在此 iPhone 上';
+  String get storedOnDevice => '存储在此设备上';
 
   @override
   String get localDataMacDescription =>
       '传感器身份和葡萄糖历史记录仅保留在本机。此预览版尚未验证备份排除设置；请检查此 Mac 的备份策略。';
 
   @override
-  String get localDataIphoneDescription => '传感器身份和葡萄糖历史记录仅保留在本机，且不会包含在设备备份中。';
+  String get localDataDeviceDescription => '传感器身份和葡萄糖历史记录仅保留在本机，且不会包含在设备备份中。';
 
   @override
   String get noOpenGlucoseCloud => '没有 OpenGlucose 云端服务';
@@ -722,6 +1011,24 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get aboutAppDescription =>
       '一款开源、本地优先的健康管理应用，用于查看你自己的葡萄糖数据。OpenGlucose 不是医疗器械，也不提供诊断或治疗建议。';
+
+  @override
+  String get referenceRange => '参考范围';
+
+  @override
+  String get referenceLow => '下限';
+
+  @override
+  String get referenceHigh => '上限';
+
+  @override
+  String get referenceReset => '使用默认值';
+
+  @override
+  String get displaySaveError => '无法保存显示设置。请重试。';
+
+  @override
+  String get sampleDisplayNote => '对单位、范围和图表样式的更改仅适用于本次示例。';
 
   @override
   String get displaySettings => '显示设置';
@@ -868,6 +1175,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timeInRange => '范围内时间';
 
   @override
+  String get trendsReadingsInRange => '范围内读数占比';
+
+  @override
   String get belowAbove => '低于 / 高于';
 
   @override
@@ -943,7 +1253,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorLifecycle => '传感器使用周期';
 
   @override
-  String get sensorLifecycleUnknownBody => '正在验证传感器会话，暂时无法获取剩余使用时间。';
+  String get sensorLifecycleUnknownBody => '无法获取传感器的开始时间或预计使用期限。';
 
   @override
   String get active => '运行中';
@@ -1001,8 +1311,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sensorWarmupLifecycleBanner =>
-      '传感器正在预热——首次读数会在第一小时后趋于稳定。请保持传感器佩戴，并让手机靠近传感器。';
+  String get sensorWarmupLifecycleBanner => '预热期间，请将设备放在传感器附近。';
 
   @override
   String sensorExpiringSoonBanner(String remaining) {
@@ -1010,8 +1319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sensorExpiredDetails =>
-      '此传感器已达到 15 天使用期限。以下读数会保留为最后已知值，供你查阅，但不再是实时数据。';
+  String get sensorExpiredDetails => '此传感器会话已结束。之前的读数已保存在历史记录中。';
 
   @override
   String get lastReadingPreservedBelow => '最后一条读数会保留在下方。';
@@ -1028,7 +1336,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get replaceExpiredSensorStep => '取下并妥善处置已到期的传感器。';
 
   @override
-  String get applyReplacementSensorStep => '佩戴新的 Aidex X 传感器，并等待约 1 小时预热。';
+  String get applyReplacementSensorStep => '请按照新传感器随附的说明进行操作。';
 
   @override
   String get startNewSensorSessionStep => '轻点下方按钮以开始新的传感器会话。';
@@ -1231,6 +1539,80 @@ class AppLocalizationsZh extends AppLocalizations {
   String get apiKeyStoredSecurely => 'API 密钥（安全存储）';
 
   @override
+  String get aiSessionKey => '本次会话的 API 密钥';
+
+  @override
+  String get aiSessionKeyHint => '此 Mac 无法将密钥存入钥匙串。每次启动应用时都需重新输入。';
+
+  @override
+  String get aiSessionKeyActive => '密钥已存入内存。留空即可继续为此服务使用该密钥。';
+
+  @override
+  String get aiSessionWarning =>
+      '钥匙串不可用。OpenGlucose 仅将密钥保存在内存中，直到你移除密钥或退出应用。关闭窗口后应用仍会运行。';
+
+  @override
+  String get aiSessionConfirm => '在本次会话中使用此密钥？';
+
+  @override
+  String get aiSessionAccept => '仅本次使用';
+
+  @override
+  String get aiSessionLocal => '保存服务设置不会发送任何数据。';
+
+  @override
+  String get aiSessionSaved => '服务设置已保存。密钥仅在退出应用前有效。';
+
+  @override
+  String get aiSessionPrivacy =>
+      '云端 AI 为可选功能。只有确认测试后才会发送汇总数据。单条读数和备注内容会留在这台 Mac 上。洞察仅供健康管理参考。';
+
+  @override
+  String get aiSendTitle => '发送过去 24 小时的汇总数据？';
+
+  @override
+  String get aiSendDetails =>
+      '此服务将收到用于身份验证的 API 密钥、葡萄糖统计数据、事件次数和记录的碳水化合物总量。数据保留遵循该服务的政策。OpenGlucose 会将结果保存在此设备上。';
+
+  @override
+  String get aiSummaryTitle => '24 小时葡萄糖摘要';
+
+  @override
+  String get aiSummaryAverage => '平均葡萄糖值';
+
+  @override
+  String get aiSummaryRange => '最低值至最高值';
+
+  @override
+  String get aiSummarySpread => '标准差';
+
+  @override
+  String get aiSummaryDisclaimer =>
+      '服务提供方选择了这些统计项目，数值由 OpenGlucose 在本设备上计算。仅供健康参考。';
+
+  @override
+  String get aiSendAction => '发送汇总';
+
+  @override
+  String get aiProviderChanged => '服务地址或认证方式已更改，请重新输入密钥。';
+
+  @override
+  String get aiInvalidProvider =>
+      '请输入模型和 HTTPS 地址。地址不能包含凭据、查询参数或片段。密钥只能填在 API 密钥栏中。';
+
+  @override
+  String get aiSaveFailed => '无法保存服务设置，请重试。';
+
+  @override
+  String get aiStorageFailed => '安全存储不可用。请在设备解锁后重试。';
+
+  @override
+  String get aiMissingCoverage => '测试需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。';
+
+  @override
+  String get aiNeedsKey => '请输入 API 密钥，以在本次会话中启用云端 AI。';
+
+  @override
   String get apiKeySavedMask => '••••••••（已保存）';
 
   @override
@@ -1284,7 +1666,207 @@ class AppLocalizationsZh extends AppLocalizations {
   String get integrations => '集成';
 
   @override
-  String get integrationsIntro => '将你的葡萄糖读数发送到你控制的其他应用。除非你主动开启，否则数据不会离开此设备。';
+  String get integrationsIntro => '选择要在图表上显示的内容以及要与 Apple 健康共享的数据。';
+
+  @override
+  String get healthChartTitle => '在图表上显示';
+
+  @override
+  String get healthConnect => '健康数据共享';
+
+  @override
+  String get healthConnectSubtitle => '睡眠、饮食、体能训练等';
+
+  @override
+  String get healthConnectIntro => '选择要在图表中显示的健康数据共享记录。仅请求读取权限。';
+
+  @override
+  String get healthConnectPermissions =>
+      '关闭某个类别会将其从图表中移除。Android 可能会合并相关权限。请在健康数据共享中管理访问权限。';
+
+  @override
+  String get healthConnectOpen => '打开健康数据共享';
+
+  @override
+  String get healthConnectUnavailable => '健康数据共享不可用。请在支持的设备上检查更新或安装该应用。';
+
+  @override
+  String get healthConnectDenied => '请在健康数据共享中允许访问，然后重试。';
+
+  @override
+  String get healthConnectReadOnly => '只读。请在健康数据共享中管理此记录。';
+
+  @override
+  String get healthConnectSleepDetail => '相邻的睡眠阶段会合并显示。没有睡眠阶段数据时显示记录的整个睡眠时段。';
+
+  @override
+  String get healthChartDemo => '使用模拟葡萄糖数据时，健康数据不可用。';
+
+  @override
+  String get healthChartRecords => '查看记录';
+
+  @override
+  String get healthChartFood => '饮食与热量';
+
+  @override
+  String get healthChartFoodDetail => '显示已记录的食物名称、热量、碳水化合物、蛋白质、脂肪、糖和膳食纤维。';
+
+  @override
+  String get healthChartWater => '饮水量';
+
+  @override
+  String get healthChartCaffeine => '咖啡因';
+
+  @override
+  String get healthChartActiveEnergy => '活动消耗热量';
+
+  @override
+  String get healthChartBasalEnergy => '静息消耗热量';
+
+  @override
+  String get healthChartBasalEstimate => '健康数据共享可能会根据基础代谢率估算静息消耗热量。';
+
+  @override
+  String get healthChartSteps => '步数';
+
+  @override
+  String get healthChartDistance => '距离';
+
+  @override
+  String get healthChartWalkingRunning => '步行和跑步距离';
+
+  @override
+  String get healthChartExerciseTime => '锻炼时长';
+
+  @override
+  String get healthChartFlights => '已爬楼层';
+
+  @override
+  String get healthChartHeartRate => '心率';
+
+  @override
+  String get healthChartRestingHeartRate => '静息心率';
+
+  @override
+  String get healthChartHrv => '心率变异性';
+
+  @override
+  String get healthChartRespiratoryRate => '呼吸频率';
+
+  @override
+  String get healthChartOxygen => '血氧饱和度';
+
+  @override
+  String get healthChartWeight => '体重';
+
+  @override
+  String get healthChartBodyFat => '体脂率';
+
+  @override
+  String get healthChartMindful => '正念';
+
+  @override
+  String get healthChartCalories => '摄入热量';
+
+  @override
+  String get healthChartCarbs => '碳水化合物';
+
+  @override
+  String get healthChartProtein => '蛋白质';
+
+  @override
+  String get healthChartFat => '脂肪';
+
+  @override
+  String get healthChartSugar => '糖';
+
+  @override
+  String get healthChartFiber => '膳食纤维';
+
+  @override
+  String get healthChartDrinks => '饮水和咖啡因';
+
+  @override
+  String get healthChartActivity => '运动与能量';
+
+  @override
+  String get healthChartBody => '身体指标与正念';
+
+  @override
+  String get healthChartHourlyTotal => '此时段的合计值。';
+
+  @override
+  String get healthChartHourlyAverage => '此时段的平均值。';
+
+  @override
+  String get healthChartBreathsUnit => '次/分钟';
+
+  @override
+  String get healthChartStepUnit => '步';
+
+  @override
+  String get healthChartFlightUnit => '层';
+
+  @override
+  String get healthChartMinuteUnit => '分钟';
+
+  @override
+  String get healthChartBeatUnit => '次/分钟';
+
+  @override
+  String get healthGlucoseExport => '导出葡萄糖读数';
+
+  @override
+  String get healthChartIntro =>
+      '打开应用时自动刷新过去 24 小时的数据，在前台运行时每 5 分钟刷新一次。这些数据不会存入日志。';
+
+  @override
+  String get healthChartSleep => '睡眠';
+
+  @override
+  String get healthChartWorkout => '体能训练';
+
+  @override
+  String get healthChartRefreshing => '正在刷新…';
+
+  @override
+  String get healthChartAuthorizing => '正在等待授权…';
+
+  @override
+  String get healthChartAuthorizationTimeout => '授权请求超时。请检查健康数据访问权限后重试。';
+
+  @override
+  String get healthChartRefresh => '刷新图表';
+
+  @override
+  String get healthChartEmpty => '过去 24 小时内没有可访问的数据。请检查共享设置。';
+
+  @override
+  String get healthChartUnavailable => '此设备无法使用 Apple 健康。';
+
+  @override
+  String get healthChartFailed => '无法刷新。请解锁手机后重试。';
+
+  @override
+  String get healthChartSaveFailed => '无法保存此选项。请在重新打开应用前检查系统权限。';
+
+  @override
+  String get healthChartEventsHidden => '如要显示这些时段，请在“设置 → 设计”中打开“在图表中显示事件”。';
+
+  @override
+  String get healthChartReadOnly => '只读。请在 Apple 健康中管理此记录。';
+
+  @override
+  String get healthChartSleepDetail => '相邻或重叠的睡眠阶段合并显示为一个时段。不包括清醒和卧床记录。';
+
+  @override
+  String get healthChartWorkoutDetail => '起止时间相同的训练仅显示一次。其他训练分别显示。';
+
+  @override
+  String get healthChartPermissions => '关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。';
+
+  @override
+  String get chartMissingReading => '此时无读数';
 
   @override
   String get appleHealthExportDescription =>
@@ -1377,20 +1959,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      '已在一台 Mac 上测试 AiDEX 重新连接和实时读数。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能运行“迁移传感器”。如需从 Android 手机迁移传感器，请在该手机上使用“迁移传感器”操作。';
-
-  @override
-  String get aiUnavailableInMacosPreview => 'Mac 上无法使用 AI';
-
-  @override
-  String get macosPreviewAiUnavailableDescription =>
-      '此临时签名的应用不具备存储 API 密钥所需的 macOS 钥匙串能力。云端 AI 仍保持关闭。请勿将密钥粘贴到此应用中。';
+      '仅在一台 Mac 上使用一个传感器进行了测试。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能迁移传感器。如 Android 手机提供“迁移传感器”功能，请在该手机上操作。';
 
   @override
   String get messageWarmupTitle => '预热中';
 
   @override
-  String get messageWarmupBody => '传感器正在稳定。大约一小时后开始显示读数，无需操作。';
+  String get messageWarmupBody => '传感器预热完成后将显示读数。';
 
   @override
   String get messageTapReadingTitle => '提示';
@@ -1469,4 +2044,374 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scenarioErrorDescription => '严重错误，没有可用数据。';
+
+  @override
+  String get glanceNow => '当前';
+
+  @override
+  String get glanceTrends => '趋势';
+
+  @override
+  String get glanceLog => '日志';
+
+  @override
+  String get glanceInRange => '范围内';
+
+  @override
+  String get glanceHigh => '高于范围';
+
+  @override
+  String get glanceLow => '低于范围';
+
+  @override
+  String get glanceDelayed => '读数延迟';
+
+  @override
+  String get glanceUnknownTime => '时间未知';
+
+  @override
+  String get glanceFuture => '请检查读数时间';
+
+  @override
+  String get glanceHistory => '历史';
+
+  @override
+  String get glanceDesign => '外观设计';
+
+  @override
+  String get glanceDesignCaption => '外观、文字和图表';
+
+  @override
+  String get glanceMode => '外观';
+
+  @override
+  String get glanceLight => '浅色';
+
+  @override
+  String get glanceDark => '深色';
+
+  @override
+  String get glanceSystem => '跟随系统';
+
+  @override
+  String get glanceText => '文字大小';
+
+  @override
+  String get glanceStandard => '标准';
+
+  @override
+  String get glanceLarge => '大';
+
+  @override
+  String get glanceLarger => '更大';
+
+  @override
+  String get glanceDefaultWindow => '默认时间范围';
+
+  @override
+  String get glanceRangeBand => '突出显示参考范围';
+
+  @override
+  String get glanceRangeColors => '葡萄糖状态颜色';
+
+  @override
+  String get glanceEventColors => '事件颜色';
+
+  @override
+  String get glanceEvents => '在图表中显示事件';
+
+  @override
+  String get glanceSaveError => '无法保存外观设置。';
+
+  @override
+  String get glanceAdjusted => '已调整';
+
+  @override
+  String get glanceDemo => '演示';
+
+  @override
+  String get glanceReturn => '返回最新读数';
+
+  @override
+  String get glanceSteady => '平稳';
+
+  @override
+  String get glanceRising => '上升';
+
+  @override
+  String get glanceFalling => '下降';
+
+  @override
+  String get glanceSample => '示例数据';
+
+  @override
+  String get glanceReset => '重置外观设置';
+
+  @override
+  String get glanceSyncing => '同步中';
+
+  @override
+  String get chartNoReadings => '此时段暂无读数';
+
+  @override
+  String get chartMorePeriods => '更多时间范围';
+
+  @override
+  String get chartProvisional => '暂定读数';
+
+  @override
+  String chartEventGroup(int count) {
+    return '$count 个事件';
+  }
+
+  @override
+  String get journalAddEvent => '添加事件';
+
+  @override
+  String get mealName => '餐食名称';
+
+  @override
+  String get mealCarbs => '碳水化合物';
+
+  @override
+  String get mealCalories => '热量';
+
+  @override
+  String get mealFieldsOptional => '所有字段均可留空。';
+
+  @override
+  String get mealInvalidAmount => '请输入不小于 0 的数字。';
+
+  @override
+  String get mealAddFavorite => '添加到常用餐食';
+
+  @override
+  String get mealRemoveFavorite => '从常用餐食中移除';
+
+  @override
+  String get mealFavorite => '常用餐食';
+
+  @override
+  String get journalMeal => '用餐';
+
+  @override
+  String get mealGlucoseTitle => '本餐前后的葡萄糖';
+
+  @override
+  String get mealGlucoseBaseline => '餐前 30 分钟均值';
+
+  @override
+  String get mealGlucosePeak => '餐后 2 小时内最高值';
+
+  @override
+  String get mealGlucoseChange => '与餐前均值之差';
+
+  @override
+  String get mealGlucoseWaiting => '请在餐后两小时再查看。';
+
+  @override
+  String get mealGlucoseInsufficient => '本餐前后已确认的读数不足，或数据有缺失。';
+
+  @override
+  String get mealGlucoseCaveat => '仅凭时间先后无法判断变化的原因。';
+
+  @override
+  String get mealGlucoseAtPeak => '最高值时间';
+
+  @override
+  String get mealGlucoseOverlap => '这段时间还记录了其他餐次。';
+
+  @override
+  String get journalExercise => '运动';
+
+  @override
+  String get journalSleep => '睡眠';
+
+  @override
+  String get journalCoffee => '咖啡';
+
+  @override
+  String get journalMood => '心情';
+
+  @override
+  String get journalNote => '备注';
+
+  @override
+  String get journalEvent => '事件';
+
+  @override
+  String get journalEvents => '事件';
+
+  @override
+  String get chartWindowEvents => '查看此时间段内的事件';
+
+  @override
+  String get journalDelete => '删除';
+
+  @override
+  String get journalDeleteQuestion => '删除此事件？';
+
+  @override
+  String get journalLoadError => '无法打开日志。';
+
+  @override
+  String get journalSaveError => '无法保存事件，请重试。';
+
+  @override
+  String get journalDeleteError => '无法删除事件，请重试。';
+
+  @override
+  String get journalEmpty => '暂无事件';
+
+  @override
+  String get journalStart => '开始';
+
+  @override
+  String get journalEnd => '结束';
+
+  @override
+  String get journalTime => '时间';
+
+  @override
+  String get journalInvalidRange => '结束时间必须晚于开始时间。';
+
+  @override
+  String get journalFuture => '请选择已过去的时间。';
+
+  @override
+  String get copyPreviousMeal => '复制之前的餐食';
+
+  @override
+  String get previousMeals => '之前的餐食';
+
+  @override
+  String get mealFavorites => '收藏';
+
+  @override
+  String get recentMeals => '最近的餐食';
+
+  @override
+  String get searchMeals => '搜索餐食';
+
+  @override
+  String get noMatchingMeals => '没有匹配的餐食';
+
+  @override
+  String get noMealsToCopy => '暂无可复制的餐食';
+
+  @override
+  String get journalToday => '今天';
+
+  @override
+  String get journalFilter => '按事件类型筛选';
+
+  @override
+  String get journalAllEvents => '全部事件';
+
+  @override
+  String get journalSample => '仅供演示 · 更改不会保存';
+
+  @override
+  String get journalMoodPrompt => '此刻心情如何？';
+
+  @override
+  String get journalNotePrompt => '写备注';
+
+  @override
+  String get journalInvalidTime => '本地时间无效，请选择其他时间。';
+
+  @override
+  String get trendsProfile => '每日概况';
+
+  @override
+  String get trendsDetails => '详情';
+
+  @override
+  String get trendsDailyDescription =>
+      '按当地时间每半小时统计中位数。阴影表示每日数据中居中的 50% 和 90%，空白表示缺少数据。';
+
+  @override
+  String get trendsDayDescription => '过去 24 小时内每半小时的葡萄糖中位数。空白表示缺少数据。';
+
+  @override
+  String get trendsDayCandlesDescription =>
+      '每半小时显示读数的中位数。箱体表示中间 50% 的读数，上下须线表示中间 90% 的读数。空白表示缺少数据。';
+
+  @override
+  String get trendsDailyCandlesDescription =>
+      '每半小时显示各日中位数的中位数。箱体表示中间 50% 的每日中位数，上下须线表示中间 90% 的每日中位数。空白表示缺少数据。';
+
+  @override
+  String get trendsAdjusted => '已应用显示校正';
+
+  @override
+  String trendsRangeSummary(int below, int inside, int above) {
+    return '低于范围 $below% · 范围内 $inside% · 高于范围 $above%';
+  }
+
+  @override
+  String get trendsEmpty => '此时间段内的历史数据还不够。';
+
+  @override
+  String get betaLabel => '测试版';
+
+  @override
+  String betaPossibleSensor(String family) {
+    return '可能是 $family 传感器';
+  }
+
+  @override
+  String get betaServicesOnly => '仅检查蓝牙连接，无法读取血糖值或历史记录。';
+
+  @override
+  String get betaDiscoveryOnly => '仅支持发现，应用无法连接此传感器。';
+
+  @override
+  String get betaCheckConnection => '检查连接';
+
+  @override
+  String betaCheckTitle(String family) {
+    return '检查与 $family 的连接？';
+  }
+
+  @override
+  String get betaCheckWarning => '此功能尚在测试中，可能存在错误，也可能中断其他接收器的连接。请仅检查自己的传感器。';
+
+  @override
+  String get betaCheckScope =>
+      'OpenGlucose 会短暂连接设备，检查蓝牙服务后断开。不会读取葡萄糖读数或历史记录。请勿将检查结果用于医疗决策。';
+
+  @override
+  String get betaChecking => '正在检查连接…';
+
+  @override
+  String get betaCheckMatched => '已找到预期的蓝牙服务。这并不能确认设备型号，也不表示可以读取葡萄糖读数。';
+
+  @override
+  String get betaCheckMismatch => '蓝牙服务不匹配。此设备可能是其他型号。';
+
+  @override
+  String get betaCheckFailed => '未能完成检查。请检查蓝牙并将传感器放在附近。';
+
+  @override
+  String get betaCheckUnavailable => '此设备已无法检查。请重新扫描。';
+
+  @override
+  String get trendsCoverageHint => '满足所有最低要求后即可查看趋势。';
+
+  @override
+  String get trendsCoverageSpan => '首条至末条读数的时间跨度';
+
+  @override
+  String trendsCoverageValue(String current, String minimum) {
+    return '已记录 $current，最低要求为 $minimum。';
+  }
+
+  @override
+  String trendsCoverageMinutes(int minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String get betaMultipleNearby => '发现多个匹配的设备。请远离其他传感器，然后重新扫描。';
 }

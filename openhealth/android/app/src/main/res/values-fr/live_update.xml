@@ -1,0 +1,13 @@
+<resources>
+    <string name="live_channel_name">Glucose en direct</string>
+    <string name="live_channel_description">Affiche les mesures de glucose en direct pendant la session de mesure en continu.</string>
+    <string name="live_open_app">Ouvrez l’app pour voir votre taux de glucose</string>
+    <string name="live_sensor_warming_up">Préchauffage du capteur en cours</string>
+    <string name="live_minutes">%1$d min</string>
+    <string name="live_stale">Données anciennes</string>
+    <string name="live_updated">Mise à jour à %1$s</string>
+    <string name="live_error">Erreur</string>
+    <string name="live_connecting">Connexion</string>
+    <string name="live_waiting_for_glucose">En attente d’une nouvelle mesure de glucose</string>
+    <string name="live_waiting_for_sensor">En attente du capteur</string>
+</resources>

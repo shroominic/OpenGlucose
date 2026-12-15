@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Sensor lifecycle'), findsOneWidget);
     expect(
       find.text(
-        'Life remaining is unavailable while the sensor session is being verified.',
+        'The sensor start time or expected wear time is unavailable.',
       ),
       findsOneWidget,
     );
@@ -84,6 +84,39 @@ void main() {
     expect(find.text('Warming up'), findsWidgets);
     expect(find.text('min'), findsOneWidget);
     expect(find.textContaining('min left'), findsOneWidget);
+  });
+
+  testWidgets('warmup needs no known wear time or activation timestamp', (
+    tester,
+  ) async {
+    const sensor = DiscoveredSensor(
+      driverId: 'unlisted',
+      deviceId: 'fixture',
+      displayName: 'Test sensor',
+      storageKey: 'fixture',
+      rssi: -50,
+      capabilities: CgmCapabilities(),
+    );
+    final session = catalog
+        .buildSnapshot(MockScenario.warmup)
+        .copyWith(
+          sensor: sensor,
+          sessionInfo: const CgmSessionInfo(
+            warmupMinutes: 30,
+            elapsedMinutes: 12,
+          ),
+        );
+    await tester.pumpWidget(
+      _localizedApp(
+        home: Scaffold(
+          body: SensorLifecycleCard(snapshot: session, clock: () => now),
+        ),
+      ),
+    );
+    expect(find.text('18 min left'), findsOneWidget);
+    expect(find.text('Total life'), findsNothing);
+    expect(find.text('15 days'), findsNothing);
+    expect(find.text('Sensor age'), findsNothing);
   });
 
   testWidgets('uses Chinese lifecycle copy on a Chinese device', (
@@ -122,7 +155,7 @@ void main() {
     expect(find.text('Sensor expired'), findsOneWidget);
     expect(find.text('Expired'), findsOneWidget);
     expect(
-      find.textContaining('frozen at the last known values'),
+      find.textContaining('Your previous readings are saved in history'),
       findsOneWidget,
     );
     expect(find.textContaining('Last reading 2 hours ago'), findsOneWidget);

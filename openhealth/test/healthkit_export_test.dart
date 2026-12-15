@@ -570,6 +570,28 @@ void main() {
     });
 
     test(
+      'upgrading from 0.1.8 preserves precise retries without replay',
+      () async {
+        // Seed the prior build's storage format independently of today's writer.
+        // All three synthetic samples fall within the same millisecond.
+        const progress =
+            '{"watermarkUs":1735689600000300,"deferredUs":[1735689600000100]}';
+        await preferences.setBool('openHealth.healthExport.enabled', true);
+        store.values['openHealth.healthExport.watermarkMs'] = '1735689600000';
+        store.values['openHealth.healthExport.progress.v1'] = progress;
+        final controller = restore();
+        expect(controller.enabled, isTrue);
+        expect(controller.pendingCount([first, second, third]), 1);
+        expect(store.values[_progressKey], progress);
+        expect(health.writtenValues, isEmpty);
+        final result = await controller.syncNow([first, second, third]);
+        expect(result.status, HealthExportStatus.ok);
+        expect(health.writtenValues, [102]);
+        expect(restore().pendingCount([first, second, third]), 0);
+      },
+    );
+
+    test(
       'older confirmations survive restart, incomplete history and partial writes',
       () async {
         final initial = restore();
