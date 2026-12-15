@@ -44,6 +44,12 @@ void main() {
       }
       final generated = lookupAppLocalizations(language.locale);
       expect(generated.localeName, code);
+      expect(catalog, isNot(contains('moveGuideManufacturer')));
+      expect(generated.unpairAppleCleanup, catalog['unpairAppleCleanup']);
+      expect(
+        generated.moveSensorToAnotherPhone,
+        catalog['moveSensorToAnotherPhone'],
+      );
       expect(generated.stageConnecting, catalog['stageConnecting']);
       expect(
         generated.interruptedMoveUnknown,

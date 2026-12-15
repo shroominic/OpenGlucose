@@ -63,7 +63,10 @@ void main() {
       find.textContaining('cannot remove a system Bluetooth bond'),
       findsOneWidget,
     );
-    expect(find.textContaining('Move sensor on Android'), findsOneWidget);
+    expect(
+      find.textContaining('“Unpair sensor” is experimental'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('renders macOS safety limits in Simplified Chinese', (

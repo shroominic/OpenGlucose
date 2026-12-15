@@ -45,17 +45,20 @@ verification still needs to cover the following cases.
 - discovery with a named Mac model, macOS version, sensor model, and firmware;
 - first pairing and the system authorization prompt;
 - encrypted vendor handshake, live notifications, and history sync;
+- confirmed unpairing, Bluetooth cleanup and history sync on a second device;
 - disconnect, app restart, reconnect, stale-data, and out-of-range recovery;
 - sleep, wake, display lock, and long-running session behavior; and
 - local-state recovery and deletion on a real Mac user account.
 
-The Darwin plugin does not expose bond state, explicit bond creation, or bond
-removal. OpenGlucose shows **Move sensor** guidance on macOS. In **Settings →
-Current sensor**, **Disconnect** stops live updates and automatic reconnection.
-Your pairing and saved history stay on this Mac. **How to move your sensor**
-explains when to use the manufacturer's transfer process. Forgetting a device
-in macOS cannot confirm release on the sensor. Do not reset an active sensor.
-For a supported Android source, see [Move a sensor](supported-sensors.md#move-a-sensor).
+In **Settings → Current sensor**, **Disconnect** stops live updates and
+automatic reconnection. Your pairing and saved history stay on this Mac.
+[**Unpair sensor**](images/sensor-unpair-actions.png) is experimental.
+It sends one confirmed request to a
+supported sensor and disconnects. The Darwin plugin does not expose bond state
+or removal for the Mac itself. After the sensor accepts and disconnects, open
+**System Settings → Bluetooth**. Forget the sensor only if it is still paired.
+The new device can sync readings still on the sensor. See
+[Move a sensor](supported-sensors.md#move-a-sensor) for setup and recovery.
 
 ## Data and platform limits
 

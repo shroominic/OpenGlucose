@@ -324,6 +324,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   final Map<int, CgmReading> _rawHistoryByMinute = <int, CgmReading>{};
   final Map<String, BleCharacteristicRef> _characteristics =
       <String, BleCharacteristicRef>{};
+  bool _hasUniqueSerial = false;
   final Map<String, StreamSubscription<List<int>>> _notificationSubscriptions =
       <String, StreamSubscription<List<int>>>{};
   final Map<String, String> _rawHex = <String, String>{};
@@ -1334,6 +1335,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     // A post-bond discovery must fully replace pre-bond references. Android
     // may return different characteristic handles after encryption starts.
     final refreshedCharacteristics = <String, BleCharacteristicRef>{};
+    var serialCount = 0;
+    var bondServiceCount = 0;
+    var ambiguousBondService = false;
     const identityFields = {
       AidexUuids.manufacturerName,
       AidexUuids.modelNumber,
@@ -1343,14 +1347,26 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       AidexUuids.softwareRevision,
     };
     for (final service in services) {
+      final serviceId = _standardUuid(service.uuid);
+      if (serviceId == AidexUuids.bondManagementService) bondServiceCount++;
       for (final characteristic in service.characteristics) {
-        final shortId = _deviceInfoUuid(characteristic.characteristicUuid);
+        final shortId = _standardUuid(characteristic.characteristicUuid);
+        if (shortId == AidexUuids.bondManagementFeature ||
+            shortId == AidexUuids.bondManagementControlPoint) {
+          if (serviceId != AidexUuids.bondManagementService ||
+              _standardUuid(characteristic.serviceUuid) != serviceId ||
+              refreshedCharacteristics.containsKey(shortId)) {
+            ambiguousBondService = true;
+          }
+          refreshedCharacteristics[shortId] = characteristic;
+          continue;
+        }
         if (identityFields.contains(shortId)) {
-          if (_deviceInfoUuid(service.uuid) != AidexUuids.deviceInfoService ||
-              _deviceInfoUuid(characteristic.serviceUuid) !=
-                  AidexUuids.deviceInfoService) {
+          if (serviceId != AidexUuids.deviceInfoService ||
+              _standardUuid(characteristic.serviceUuid) != serviceId) {
             continue;
           }
+          if (shortId == AidexUuids.serialNumber) serialCount++;
           if (refreshedCharacteristics.containsKey(shortId) &&
               _firmwareRouter != null) {
             throw _incompatibleRevision();
@@ -1365,6 +1381,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         );
       }
     }
+    // An absent or ambiguous optional service must not block ordinary sync.
+    // Never choose a destructive command target by discovery order.
+    if (bondServiceCount != 1 || ambiguousBondService) {
+      refreshedCharacteristics
+        ..remove(AidexUuids.bondManagementFeature)
+        ..remove(AidexUuids.bondManagementControlPoint);
+    }
+    _hasUniqueSerial = serialCount == 1;
     for (final uuid in <String>[
       AidexUuids.f001,
       AidexUuids.f002,
@@ -1780,37 +1804,52 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     return extractAidexSerial(sensor.displayName).isEmpty;
   }
 
-  Future<
-    ({
-      BleConnection connection,
-      BleCharacteristicRef controlPoint,
-      CgmBondTransferPlan plan,
-    })
-  >
-  _inspectBondTransferContext() async {
-    final connection = _connection;
-    if (connection == null ||
-        _snapshot.stage != CgmSyncStage.ready ||
-        _disconnecting ||
-        _connectionState != BleConnectionState.connected) {
+  void _requireBondTransferLink(BleConnection connection) {
+    if (!_linkIsActive ||
+        !identical(connection, _connection) ||
+        _snapshot.stage != CgmSyncStage.ready) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.sessionNotReady,
         outcome: CgmBondTransferOutcome.notStarted,
       );
     }
-    if (!connection.supportsBondLifecycle) {
-      throw const CgmBondTransferException(
-        CgmBondTransferFailureKind.unsupportedPlatform,
-        outcome: CgmBondTransferOutcome.notStarted,
-      );
-    }
-    if (_sessionKey == null || _sessionIv == null) {
+    if (_sessionKey == null ||
+        _sessionIv == null ||
+        sensor.deviceId.isEmpty ||
+        connection.deviceId.toUpperCase() != sensor.deviceId.toUpperCase()) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.linkNotAuthenticated,
         outcome: CgmBondTransferOutcome.notStarted,
       );
     }
+  }
 
+  Future<void> _verifySensorBondReleaseIdentity() async {
+    // On a host without OS bond inspection, require a fresh, unambiguous
+    // Device Information serial matching the selected and authenticated peer.
+    // A successful connection or a cached Bluetooth name alone is insufficient.
+    const failure = CgmBondTransferException(
+      CgmBondTransferFailureKind.linkNotAuthenticated,
+      outcome: CgmBondTransferOutcome.notStarted,
+    );
+    final serial = extractAidexSerial(sensor.displayName);
+    if (!_hasUniqueSerial ||
+        !AidexDiscovery._transmitterName.hasMatch(sensor.displayName.trim()) ||
+        sensor.metadata['serial'] != serial ||
+        sensor.storageKey != 'serial:$serial' ||
+        _snapshot.sessionInfo.serial.toUpperCase() != serial) {
+      throw failure;
+    }
+    final String observed;
+    try {
+      observed = await _readIdentityText(AidexUuids.serialNumber);
+    } catch (_, stackTrace) {
+      Error.throwWithStackTrace(failure, stackTrace);
+    }
+    if (observed.toUpperCase() != serial) throw failure;
+  }
+
+  Future<void> _verifyLocalBond(BleConnection connection) async {
     BleBondState bondState;
     try {
       bondState = await connection.currentBondState();
@@ -1829,11 +1868,36 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         outcome: CgmBondTransferOutcome.notStarted,
       );
     }
+  }
 
+  Future<
+    ({
+      BleConnection connection,
+      BleCharacteristicRef controlPoint,
+      CgmBondTransferPlan plan,
+    })
+  >
+  _inspectBondTransferContext() async {
+    final connection = _connection;
+    if (connection == null) {
+      throw const CgmBondTransferException(
+        CgmBondTransferFailureKind.sessionNotReady,
+        outcome: CgmBondTransferOutcome.notStarted,
+      );
+    }
+    _requireBondTransferLink(connection);
+    final manual = !connection.supportsBondLifecycle;
+    if (manual &&
+        (connection is! BleSensorBondRelease ||
+            !connection.supportsSensorBondRelease)) {
+      throw const CgmBondTransferException(
+        CgmBondTransferFailureKind.unsupportedPlatform,
+        outcome: CgmBondTransferOutcome.notStarted,
+      );
+    }
     final controlPoint =
-        _characteristics[_normalizeUuid(AidexUuids.bondManagementControlPoint)];
-    final featureRef =
-        _characteristics[_normalizeUuid(AidexUuids.bondManagementFeature)];
+        _characteristics[AidexUuids.bondManagementControlPoint];
+    final featureRef = _characteristics[AidexUuids.bondManagementFeature];
     if (controlPoint == null ||
         featureRef == null ||
         !controlPoint.properties.write ||
@@ -1844,6 +1908,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
     }
 
+    if (manual) {
+      await _verifySensorBondReleaseIdentity();
+    } else {
+      await _verifyLocalBond(connection);
+    }
+    _requireBondTransferLink(connection);
     List<int> feature;
     try {
       feature = await _read(featureRef);
@@ -1856,7 +1926,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         stackTrace,
       );
     }
-    final plan = parseAidexBondTransferFeature(feature);
+    _requireBondTransferLink(connection);
+    final scope = parseAidexBondTransferFeature(feature).scope;
+    final plan = CgmBondTransferPlan(scope, requiresManualCleanup: manual);
     return (connection: connection, controlPoint: controlPoint, plan: plan);
   }
 
@@ -1866,7 +1938,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       CgmLogLevel.info,
       context.plan.removesAllLeBonds
           ? 'Sensor transfer supports all-LE bond deletion'
-          : 'Sensor transfer supports requesting-phone LE bond deletion',
+          : 'Sensor transfer supports requesting-device LE bond deletion',
     );
     return context.plan;
   }
@@ -1876,6 +1948,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required Future<void> Function() onSensorAccepted,
   }) async {
     final context = await _inspectBondTransferContext();
+    _requireBondTransferLink(context.connection);
     if (context.plan != expectedPlan) {
       throw const CgmBondTransferException(
         CgmBondTransferFailureKind.featureChanged,
@@ -1956,10 +2029,35 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _connection = null;
     _connectionState = BleConnectionState.disconnected;
 
+    if (!expectedPlan.requiresManualCleanup) {
+      await _removeAndVerifyLocalBond(context.connection);
+    }
+    _sessionKey = null;
+    _sessionIv = null;
+    _rawVendorSeed = null;
+    _sensorPairedBeforeBond = false;
+    _setSnapshot(
+      _snapshot.copyWith(
+        stage: CgmSyncStage.disconnected,
+        statusText: expectedPlan.requiresManualCleanup
+            ? 'Sensor disconnected. Check Bluetooth settings.'
+            : 'Ready to pair with another device',
+        clearLastError: true,
+        metadata: <String, String>{
+          ..._snapshot.metadata,
+          cgmBondTransferStateMetadataKey: expectedPlan.requiresManualCleanup
+              ? 'sensor-accepted'
+              : 'complete',
+        }..remove(cgmBondTransferDiagnosticMetadataKey),
+      ),
+    );
+  }
+
+  Future<void> _removeAndVerifyLocalBond(BleConnection connection) async {
     try {
       // The CGM profile permits local deletion only after the sensor accepted
       // its procedure and the requested transport is no longer active.
-      await context.connection.removeBond();
+      await connection.removeBond();
     } catch (error, stackTrace) {
       final failure = const CgmBondTransferException(
         CgmBondTransferFailureKind.localBondRemovalFailed,
@@ -1971,7 +2069,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
 
     BleBondState localBondState;
     try {
-      localBondState = await context.connection.currentBondState();
+      localBondState = await connection.currentBondState();
     } catch (error, stackTrace) {
       final failure = const CgmBondTransferException(
         CgmBondTransferFailureKind.localBondRemovalUnconfirmed,
@@ -1988,22 +2086,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setBondTransferFailure(failure);
       throw failure;
     }
-
-    _sessionKey = null;
-    _sessionIv = null;
-    _rawVendorSeed = null;
-    _sensorPairedBeforeBond = false;
-    _setSnapshot(
-      _snapshot.copyWith(
-        stage: CgmSyncStage.disconnected,
-        statusText: 'Ready to pair with another phone',
-        clearLastError: true,
-        metadata: <String, String>{
-          ..._snapshot.metadata,
-          cgmBondTransferStateMetadataKey: 'complete',
-        }..remove(cgmBondTransferDiagnosticMetadataKey),
-      ),
-    );
   }
 
   Future<void> _cancelBondTransferListeners() async {
@@ -3361,7 +3443,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
 
   String _normalizeUuid(String uuid) => uuid.toUpperCase();
 
-  String _deviceInfoUuid(String uuid) {
+  String _standardUuid(String uuid) {
     final normalized = uuid.toUpperCase();
     if (normalized.startsWith('0000') &&
         (normalized.length == 8 ||

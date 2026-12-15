@@ -19,8 +19,15 @@ Widget buildSensorConnectionActions(
 ) {
   final l = context.l10n;
   final busy = controller.bondTransferInFlight;
-  final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  final canMove = android && (controller.canMoveSensorToAnotherPhone || busy);
+  final supportedHost =
+      defaultTargetPlatform == TargetPlatform.android || _appleHost;
+  final canMove =
+      supportedHost && (controller.canMoveSensorToAnotherPhone || busy);
+  final unavailable = !supportedHost
+      ? l.moveDeviceUnsupported
+      : snapshot.stage == CgmSyncStage.ready
+      ? l.moveUnsupported
+      : l.moveConnectFirst;
   final sample = controller.isMockDriver;
   return Card(
     clipBehavior: Clip.antiAlias,
@@ -41,33 +48,28 @@ Widget buildSensorConnectionActions(
             buttonKey: canMove
                 ? 'moveSensorToAnotherPhoneButton'
                 : 'sensorMoveGuideButton',
-            icon: Icons.devices_rounded,
-            title: canMove ? l.moveSensorToAnotherPhone : l.sensorMoveGuide,
+            icon: Icons.link_off_rounded,
+            title: l.moveSensorToAnotherPhone,
             description: busy
                 ? l.sensorMoveBusy
                 : canMove
                 ? l.moveSensorSummary
-                : l.moveGuideSummary,
+                : unavailable,
             onPressed: busy
                 ? null
                 : canMove
                 ? () => unawaited(_confirmMove(context, controller))
-                : () => unawaited(
-                    _showSteps(
-                      context,
-                      reason: !android
-                          ? l.moveDeviceUnsupported
-                          : snapshot.stage == CgmSyncStage.ready
-                          ? l.moveUnsupported
-                          : l.moveConnectFirst,
-                    ),
-                  ),
+                : () => unawaited(_showSteps(context, reason: unavailable)),
           ),
         ],
       ],
     ),
   );
 }
+
+bool get _appleHost =>
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.iOS;
 
 class _ConnectionAction extends StatelessWidget {
   const _ConnectionAction({
@@ -201,6 +203,8 @@ Future<void> _confirmMove(
 ) async {
   final generation = controller.sensorSessionGeneration;
   final l = context.l10n;
+  final sensor = controller.snapshot?.sensor;
+  if (sensor == null) return;
   CgmBondTransferPlan plan;
   try {
     plan = await controller.inspectSensorTransfer();
@@ -233,6 +237,14 @@ Future<void> _confirmMove(
   if (!context.mounted ||
       ModalRoute.of(context)?.isCurrent != true ||
       !_sessionUnchanged(context, controller, generation)) {
+    controller.cancelSensorTransferInspection(generation);
+    return;
+  }
+  // Never show an automatic local cleanup promise on CoreBluetooth, even if
+  // a newly added driver accidentally returns a plan for another platform.
+  if (plan.requiresManualCleanup != _appleHost) {
+    controller.cancelSensorTransferInspection(generation);
+    await _showSteps(context, reason: l.moveDeviceUnsupported);
     return;
   }
   final all = plan.removesAllLeBonds;
@@ -251,6 +263,8 @@ Future<void> _confirmMove(
           Text(
             all
                 ? l.removeAllSensorPhoneBondsDescription
+                : plan.requiresManualCleanup
+                ? l.unpairAppleDescription
                 : l.moveSensorToAnotherPhoneDescription,
           ),
           const SizedBox(height: 12),
@@ -272,7 +286,9 @@ Future<void> _confirmMove(
   );
   if (confirmed != true ||
       !context.mounted ||
+      ModalRoute.of(context)?.isCurrent != true ||
       !_sessionUnchanged(context, controller, generation)) {
+    controller.cancelSensorTransferInspection(generation);
     return;
   }
   try {
@@ -288,7 +304,24 @@ Future<void> _confirmMove(
     return;
   }
   if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-  await _showSteps(context, reason: null);
+  final checked = await _showSteps(
+    context,
+    reason: null,
+    manualCleanup: plan.requiresManualCleanup,
+  );
+  if (plan.requiresManualCleanup && checked == true) {
+    try {
+      await controller.acknowledgeInterruptedSensorTransfer(sensor);
+    } catch (_) {
+      // Keep the recovery pane and marker. Never send a second command.
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l.interruptedSensorMoveCouldNotClear)),
+        );
+      }
+      return;
+    }
+  }
   if (context.mounted &&
       controller.snapshot == null &&
       ModalRoute.of(context)?.isCurrent == true) {
@@ -296,18 +329,20 @@ Future<void> _confirmMove(
   }
 }
 
-/// Only a verified release may skip the instructions for the source device.
-Future<void> _showSteps(BuildContext context, {required String? reason}) {
+/// Only offer destination setup after the sensor accepted and disconnected.
+Future<bool?> _showSteps(
+  BuildContext context, {
+  required String? reason,
+  bool manualCleanup = false,
+}) {
   final l = context.l10n;
   final released = reason == null;
   final steps = [
-    if (!released && defaultTargetPlatform != TargetPlatform.android)
-      l.moveGuideSource,
-    if (!released) l.moveGuideManufacturer,
-    if (released) l.moveDestination else l.moveAfterRelease,
-    l.moveMatchSensor,
+    if (released && manualCleanup) l.unpairAppleCleanup,
+    if (released) l.moveDestination,
+    if (released) l.moveMatchSensor,
   ];
-  return showDialog<void>(
+  return showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       constraints: _dialogSize,
@@ -316,7 +351,11 @@ Future<void> _showSteps(BuildContext context, {required String? reason}) {
       ),
       scrollable: true,
       title: Text(
-        released ? l.sensorReadyToPairAnotherPhone : l.sensorMoveGuide,
+        !released
+            ? l.sensorMoveGuide
+            : manualCleanup
+            ? l.unpairAccepted
+            : l.sensorReadyToPairAnotherPhone,
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -341,19 +380,30 @@ Future<void> _showSteps(BuildContext context, {required String? reason}) {
                 ],
               ),
             ),
-          const SizedBox(height: 16),
-          Text(
-            l.moveHistoryLocal,
-            style: Theme.of(dialog).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(dialog).colorScheme.onSurfaceVariant,
+          if (released) ...[
+            const SizedBox(height: 16),
+            Text(
+              l.moveHistoryLocal,
+              style: Theme.of(dialog).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(dialog).colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
         ],
       ),
       actions: [
+        if (manualCleanup)
+          TextButton(
+            key: const ValueKey('deferUnpairCleanup'),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(l.unpairCleanupLater),
+          ),
         FilledButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: Text(released ? l.done : l.close),
+          key: manualCleanup ? const ValueKey('confirmUnpairCleanup') : null,
+          onPressed: () => Navigator.pop(dialog, true),
+          child: Text(
+            manualCleanup ? l.checkedBluetooth : (released ? l.done : l.close),
+          ),
         ),
       ],
     ),

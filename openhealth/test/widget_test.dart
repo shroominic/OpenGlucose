@@ -405,7 +405,7 @@ void main() {
 
   for (final platform in [TargetPlatform.macOS, TargetPlatform.iOS]) {
     testWidgets(
-      '$platform shows a move guide without inspecting or releasing',
+      '$platform unpairs once, then asks about local Bluetooth cleanup',
       (tester) async {
         final (controller, driver) = await _pumpSensorSettings(
           tester,
@@ -414,46 +414,91 @@ void main() {
               ? const Size(1024, 760)
               : const Size(390, 800),
         );
+        final unpair = find.byKey(
+          const ValueKey('moveSensorToAnotherPhoneButton'),
+        );
+        expect(find.text('Unpair sensor'), findsOneWidget);
+        await tester.ensureVisible(unpair);
+        await tester.tap(unpair);
+        await tester.pumpAndSettle();
+        expect(find.text('Unpair sensor?'), findsOneWidget);
+        expect(find.textContaining('stored on the sensor'), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('moveSensorToAnotherPhoneButton')),
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('Android'),
+          ),
           findsNothing,
         );
-        await tester.tap(find.byKey(const ValueKey('sensorMoveGuideButton')));
+        expect(find.textContaining('manufacturer'), findsNothing);
+        expect(find.textContaining('Forget'), findsNothing);
+        expect(driver.session.inspectCalls, 1);
+        await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('sensorMoveGuideDialog')),
-          findsOneWidget,
+        await expectLater(
+          controller.moveSensorToAnotherPhone(driver.session.plan),
+          throwsA(isA<CgmBondTransferException>()),
         );
+        expect(driver.session.executeCalls, 0);
+        expect(driver.session.disconnectCalls, 0);
+        expect(controller.snapshot, isNotNull);
+        await tester.tap(unpair);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('confirmMoveSensorButton')));
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pumpAndSettle();
+        expect(driver.session.inspectCalls, 2);
+        expect(driver.session.executeCalls, 1);
+        expect(driver.session.disconnectCalls, 1);
+        expect(controller.snapshot, isNull);
+        expect(controller.sensorHasInterruptedTransfer(driver.sensor), isTrue);
         expect(
-          find.textContaining('Disconnect leaves the sensor paired'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('manufacturer’s instructions'),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('Once the sensor is released'),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('confirmMoveSensorButton')),
+          find.text('Could not finish unpairing in OpenGlucose.'),
           findsNothing,
         );
         expect(
           find.byKey(const ValueKey('sensorReleasedDialog')),
-          findsNothing,
+          findsOneWidget,
         );
-        await tester.tap(find.text('Close'));
+        expect(find.textContaining('Bluetooth'), findsWidgets);
+        expect(find.textContaining('Find my sensor'), findsOneWidget);
+        expect(find.textContaining('stored on the sensor'), findsOneWidget);
+        final later = platform == TargetPlatform.iOS;
+        await tester.tap(
+          find.byKey(
+            ValueKey(later ? 'deferUnpairCleanup' : 'confirmUnpairCleanup'),
+          ),
+        );
         await tester.pumpAndSettle();
-        expect(driver.session.inspectCalls, 0);
-        expect(driver.session.executeCalls, 0);
-        expect(driver.session.disconnectCalls, 0);
-        expect(controller.snapshot, isNotNull);
+        expect(controller.sensorHasInterruptedTransfer(driver.sensor), later);
+        expect(driver.session.executeCalls, 1);
+        expect(driver.connectCalls, 1);
+        expect(find.text('No active sensor'), findsOneWidget);
         await _closeSensorSettings(tester, controller);
       },
     );
   }
+
+  testWidgets('Mac never treats a local bond as automatically verified', (
+    tester,
+  ) async {
+    final (controller, driver) = await _pumpSensorSettings(
+      tester,
+      platform: TargetPlatform.macOS,
+      plan: const CgmBondTransferPlan(CgmBondTransferScope.requestingDeviceLe),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('moveSensorToAnotherPhoneButton')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('sensorMoveGuideDialog')), findsOneWidget);
+    expect(find.byKey(const ValueKey('confirmMoveSensorButton')), findsNothing);
+    expect(find.textContaining('Find my sensor'), findsNothing);
+    expect(driver.session.inspectCalls, 1);
+    expect(driver.session.executeCalls, 0);
+    expect(driver.session.disconnectCalls, 0);
+    await _closeSensorSettings(tester, controller);
+  });
 
   testWidgets(
     'Disconnect explains local history and pairing before a local teardown',
@@ -552,7 +597,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('sensorMoveGuideDialog')), findsOneWidget);
-    expect(find.textContaining('manufacturer’s instructions'), findsOneWidget);
+    expect(find.textContaining('manufacturer'), findsNothing);
+    expect(find.textContaining('Find my sensor'), findsNothing);
     expect(
       find.textContaining('check Settings → Current sensor'),
       findsNothing,
@@ -616,7 +662,7 @@ void main() {
     expect(find.byKey(const ValueKey('sensorMoveGuideButton')), findsNothing);
     expect(find.byKey(const ValueKey('sensorReleasedDialog')), findsNothing);
     expect(find.byKey(const ValueKey('disconnectSensorButton')), findsNothing);
-    expect(find.text('Move needs support'), findsOneWidget);
+    expect(find.text('Unpairing needs support'), findsOneWidget);
     await _closeSensorSettings(tester, controller);
   });
 
@@ -669,7 +715,7 @@ void main() {
     expect(find.text('Remove all sensor pairings?'), findsOneWidget);
     expect(find.textContaining('all other paired devices'), findsOneWidget);
     expect(find.text('Remove all pairings'), findsOneWidget);
-    expect(find.textContaining('won’t be copied'), findsOneWidget);
+    expect(find.textContaining('stored on the sensor'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('confirmMoveSensorButton')),
@@ -771,8 +817,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('not listed as paired'), findsOneWidget);
-      expect(find.textContaining('choose Forget'), findsOneWidget);
+      expect(
+        find.textContaining('wait until the sensor is disconnected'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('no longer paired'), findsOneWidget);
       await tester.tap(
         find.byKey(
           const ValueKey<String>('confirmSelectedInterruptedMoveRecovery'),
@@ -837,7 +886,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('not listed as paired'), findsOneWidget);
+      expect(find.textContaining('no longer paired'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey<String>('confirmInterruptedMoveRecovery')),
       );
@@ -897,7 +946,7 @@ void main() {
       find.byKey(const ValueKey<String>('reviewSelectedInterruptedMoveButton')),
     );
     expect(blockedAction.onPressed, isNull);
-    expect(find.text('Move needs support'), findsOneWidget);
+    expect(find.text('Unpairing needs support'), findsOneWidget);
     expect(find.textContaining('Do not reconnect'), findsOneWidget);
     expect(
       find.byKey(
@@ -918,6 +967,7 @@ Future<(CgmAppController, _TransferWidgetDriver)> _pumpSensorSettings(
   WidgetTester tester, {
   TargetPlatform platform = TargetPlatform.android,
   Size size = const Size(800, 940),
+  CgmBondTransferPlan? plan,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -928,7 +978,14 @@ Future<(CgmAppController, _TransferWidgetDriver)> _pumpSensorSettings(
   });
   final preferences = await SharedPreferences.getInstance();
   final driver = _TransferWidgetDriver(
-    plan: const CgmBondTransferPlan(CgmBondTransferScope.requestingDeviceLe),
+    plan:
+        plan ??
+        CgmBondTransferPlan(
+          CgmBondTransferScope.requestingDeviceLe,
+          requiresManualCleanup:
+              platform == TargetPlatform.macOS ||
+              platform == TargetPlatform.iOS,
+        ),
   );
   final controller = CgmAppController(preferences: preferences, driver: driver);
   await controller.initialize();

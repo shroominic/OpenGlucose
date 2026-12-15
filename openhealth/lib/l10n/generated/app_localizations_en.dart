@@ -56,18 +56,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'OpenGlucose will stop receiving readings and won’t reconnect automatically. Your Bluetooth pairing and saved readings stay on this device.';
 
   @override
-  String get sensorMoveGuide => 'How to move your sensor';
+  String get sensorMoveGuide => 'Switching devices';
 
   @override
   String get sensorMoveBusy => 'Checking the sensor. Keep it nearby.';
 
   @override
   String get moveSensorSummary =>
-      'Release the pairing so you can connect on another device.';
-
-  @override
-  String get moveGuideSummary =>
-      'See how to switch devices while keeping your saved readings.';
+      'Unpair and disconnect so you can set up the sensor on another device.';
 
   @override
   String get moveDeviceUnsupported =>
@@ -79,26 +75,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveHistoryLocal =>
-      'Saved readings stay on this device. They won’t be copied to the new one.';
+      'Saved readings stay on this device. Your new device syncs the readings still stored on the sensor.';
 
   @override
   String get removeAllSensorPairings => 'Remove all pairings';
 
   @override
-  String get moveGuideSource =>
-      'If the paired device runs Android, check Settings → Current sensor there for the option to move the sensor.';
+  String get unpairAppleCleanup =>
+      'If the sensor is still listed as paired in this device’s Bluetooth settings, choose “Forget This Device”.';
 
   @override
-  String get moveGuideManufacturer =>
-      'If that option is unavailable, follow the manufacturer’s instructions for switching devices. Keep the current pairing until you know how to release it.';
+  String get unpairAppleDescription =>
+      'The sensor will remove only this device’s pairing and disconnect. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.';
+
+  @override
+  String get unpairAccepted => 'Sensor disconnected';
+
+  @override
+  String get unpairCleanupLater => 'Later';
 
   @override
   String get moveDestination =>
       'On the new device, open OpenGlucose and select “Find my sensor”.';
-
-  @override
-  String get moveAfterRelease =>
-      'Once the sensor is released, open OpenGlucose on the new device and select “Find my sensor”.';
 
   @override
   String get moveMatchSensor =>
@@ -211,7 +209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.';
+      'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+.';
 
   @override
   String get sensorGuideVariants =>
@@ -415,13 +413,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chooseAnotherSensor => 'Choose another sensor';
 
   @override
-  String get reviewMove => 'Review move';
+  String get reviewMove => 'Review unpairing';
 
   @override
-  String get moveNeedsSupport => 'Move needs support';
+  String get moveNeedsSupport => 'Unpairing needs support';
 
   @override
-  String get moveSensorToAnotherPhone => 'Move sensor to another device';
+  String get moveSensorToAnotherPhone => 'Unpair sensor';
 
   @override
   String get sensorDetails => 'Sensor details';
@@ -723,11 +721,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorMoveCheckFailed =>
-      'The sensor move could not be checked safely. Review Bluetooth settings before trying again.';
+      'Could not check if the sensor can be unpaired. Check Bluetooth settings before trying again.';
 
   @override
   String get sensorMoveStopped =>
-      'The sensor move stopped. Do not retry until you review Bluetooth settings.';
+      'Unpairing stopped. Do not retry. Check the sensor status in Settings.';
 
   @override
   String get sessionCleanupFailed =>
@@ -743,7 +741,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearSensorMoveFailed =>
-      'Could not clear the sensor move state. Review Settings and try again.';
+      'Could not clear the unpairing status. Check Settings before you continue.';
 
   @override
   String get lockPrivacyFailed =>
@@ -770,11 +768,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The app could not complete this action. Try again.';
 
   @override
-  String get moveAndroidOnly => 'Moving a sensor is available only on Android.';
+  String get moveAndroidOnly =>
+      'OpenGlucose can’t unpair a sensor on this device.';
 
   @override
-  String get moveConnectFirst =>
-      'Connect this device to the sensor before moving it.';
+  String get moveConnectFirst => 'Connect to the sensor before unpairing it.';
 
   @override
   String get moveUnauthenticated =>
@@ -782,7 +780,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveNoLocalBond =>
-      'This phone does not own the active sensor bond.';
+      'This device does not have the active sensor pairing.';
 
   @override
   String get moveBondUnconfirmed =>
@@ -790,7 +788,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveUnsupported =>
-      'This sensor does not offer a supported way to release the pairing.';
+      'This sensor does not offer a supported way to unpair in OpenGlucose.';
 
   @override
   String get moveCodeRequired =>
@@ -798,14 +796,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveFeatureChanged =>
-      'The sensor transfer capability changed. Reopen Settings and try again.';
+      'The sensor’s unpairing options changed. Reopen Settings and check them again.';
 
   @override
   String get moveSaveFailed =>
-      'The app could not save the transfer state safely. Do not retry.';
+      'The app could not save the unpairing status. Do not retry.';
 
   @override
-  String get moveRejected => 'The sensor did not accept the transfer request.';
+  String get moveRejected => 'The sensor did not accept the unpairing request.';
 
   @override
   String get moveDisconnectUnconfirmed =>
@@ -817,15 +815,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get interruptedMoveUnknown =>
-      'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.';
+      'The sensor’s response is unknown. Do not reconnect, forget the sensor, disconnect or retry. Contact support for help.';
 
   @override
   String get interruptedMoveAccepted =>
-      'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.';
+      'The sensor accepted the unpairing request. Do not retry. Check Bluetooth settings and finish unpairing in OpenGlucose.';
 
   @override
   String get interruptedMoveReview =>
-      'The sensor move needs review. Do not retry until you check Android Bluetooth settings.';
+      'Check the unpairing status in Bluetooth settings. Do not retry.';
 
   @override
   String timeframeMinutesShort(int minutes) {
@@ -1014,22 +1012,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get demoTransport => 'Demo transport';
 
   @override
-  String get reviewInterruptedSensorMove => 'Review interrupted sensor move';
+  String get reviewInterruptedSensorMove => 'Finish unpairing';
 
   @override
   String get interruptedSensorMoveReview =>
-      'Open Android Bluetooth settings before you continue. Confirm that the sensor is not listed as paired. If it is listed, choose Forget first. This action only clears the app safety marker. It does not contact the sensor or change a Bluetooth bond.';
+      'In Bluetooth settings, wait until the sensor is disconnected. If it’s still paired, forget it there. Continue only when it’s no longer paired. OpenGlucose will clear the warning without contacting the sensor.';
 
   @override
   String get interruptedSelectedSensorMoveReview =>
-      'Open Android Bluetooth settings. Confirm that the sensor is not listed as paired. If it is listed, choose Forget first. Continuing clears the app safety marker and archives this selection. It does not contact the sensor or change a Bluetooth bond.';
+      'In Bluetooth settings, wait until the sensor is disconnected. If it’s still paired, forget it there. Continue only when it’s no longer paired. OpenGlucose will archive this session and clear the warning without contacting the sensor.';
 
   @override
   String get checkedBluetooth => 'I checked Bluetooth';
 
   @override
   String get interruptedSensorMoveCouldNotClear =>
-      'The interrupted sensor move could not be cleared.';
+      'Could not finish unpairing in OpenGlucose.';
 
   @override
   String get sensorNoLongerActive => 'This sensor is no longer active';
@@ -1223,36 +1221,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get targetHighMgdl => 'Target high (mg/dL)';
 
   @override
-  String get reviewSelectedInterruptedMove => 'Review interrupted move';
+  String get reviewSelectedInterruptedMove => 'Review unpairing';
 
   @override
   String get removeAllSensorPhoneBonds => 'Remove all sensor pairings?';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion =>
-      'Move sensor to another device?';
+  String get moveSensorToAnotherPhoneQuestion => 'Unpair sensor?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'This sensor can only remove all its Bluetooth LE pairings at once, including this device and all other paired devices. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.';
+      'This sensor can only remove all Bluetooth LE pairings at once. It will unpair from this device and all other paired devices, then disconnect. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'This removes the Bluetooth pairing from the sensor and this Android device. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.';
+      'This disconnects the sensor and removes the pairing from the sensor and this Android device. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.';
 
   @override
-  String get moveSensor => 'Move sensor';
+  String get moveSensor => 'Unpair sensor';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
       'Ready to pair on your new device';
 
   @override
-  String get sensorCannotMoveSafely => 'The sensor cannot be moved safely.';
+  String get sensorCannotMoveSafely =>
+      'OpenGlucose can’t safely unpair this sensor.';
 
   @override
-  String get sensorTransferStopped =>
-      'Sensor transfer stopped. Do not retry automatically.';
+  String get sensorTransferStopped => 'Unpairing stopped. Do not retry.';
 
   @override
   String get developer => 'Developer';
@@ -2306,7 +2303,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.';
+      'Sync was tested with one Mac and one sensor. Other setups are unverified. “Unpair sensor” is experimental. OpenGlucose cannot remove a system Bluetooth bond on your Mac.';
 
   @override
   String get messageWarmupTitle => 'Warming up';

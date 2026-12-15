@@ -2489,6 +2489,139 @@ void main() {
   );
 
   test(
+    'a driver return without sensor acceptance cannot report success',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final preferences = await SharedPreferences.getInstance();
+      final store = _ControllableHealthStateStore();
+      final driver = _BondTransferDriver(
+        plan: const CgmBondTransferPlan(
+          CgmBondTransferScope.requestingDeviceLe,
+          requiresManualCleanup: true,
+        ),
+      );
+      final controller = CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+      );
+      addTearDown(controller.dispose);
+      await controller.initialize();
+      await controller.scan();
+      final sensor = controller.sensors.single;
+      await controller.connect(sensor);
+      driver.session!.skipAcceptance = true;
+      final plan = await controller.inspectSensorTransfer();
+      await expectLater(
+        controller.moveSensorToAnotherPhone(plan),
+        throwsA(
+          isA<CgmBondTransferException>().having(
+            (error) => error.outcome,
+            'outcome',
+            CgmBondTransferOutcome.unknown,
+          ),
+        ),
+      );
+      expect(store.getString(sensor.transferKey), 'outcome-unknown');
+      expect(
+        controller.canAcknowledgeInterruptedSensorTransfer(sensor),
+        isFalse,
+      );
+      expect(controller.canMoveSensorToAnotherPhone, isFalse);
+      expect(driver.session!.executeCalls, 1);
+    },
+  );
+
+  test(
+    'manual cleanup retains the archive and blocks reconnect across restart',
+    () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final preferences = await SharedPreferences.getInstance();
+      final store = _ControllableHealthStateStore();
+      final driver = _BondTransferDriver(
+        plan: const CgmBondTransferPlan(
+          CgmBondTransferScope.requestingDeviceLe,
+          requiresManualCleanup: true,
+        ),
+      );
+      CgmAppController makeController() => CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+      );
+      final controller = makeController();
+      await controller.initialize();
+      await controller.scan();
+      final sensor = controller.sensors.single;
+      await controller.connect(sensor);
+      final count = controller.snapshot!.history.length;
+      expect(count, isPositive);
+      final plan = await controller.inspectSensorTransfer();
+      // A caller cannot silently change the inspected cleanup mode.
+      await expectLater(
+        controller.moveSensorToAnotherPhone(CgmBondTransferPlan(plan.scope)),
+        throwsA(isA<CgmBondTransferException>()),
+      );
+      expect(driver.session!.executeCalls, 0);
+      await controller.moveSensorToAnotherPhone(plan);
+      expect(driver.session!.executeCalls, 1);
+      expect(controller.snapshot, isNull);
+      expect(store.getString('openHealth.lastSensor'), isNull);
+      expect(store.getString(sensor.transferKey), 'sensor-accepted');
+      controller.dispose();
+
+      final restored = makeController();
+      await restored.initialize();
+      expect(restored.snapshot, isNull);
+      expect(
+        restored.readingsForArchivedSensor(restored.archivedSensors.single),
+        hasLength(count),
+      );
+      await restored.connect(sensor);
+      expect(driver.connectCalls, 1);
+      final peer = sensor.deviceId.toUpperCase();
+      final nameless = DiscoveredSensor(
+        driverId: sensor.driverId,
+        deviceId: peer,
+        displayName: peer,
+        storageKey: peer,
+        rssi: sensor.rssi,
+        capabilities: sensor.capabilities,
+      );
+      driver.scanOverride = nameless;
+      await restored.scan();
+      expect(
+        restored.scanSelection(restored.sensors.single),
+        ScanSelection.ambiguous,
+      );
+      expect(await restored.connectScannedSensor(nameless), isFalse);
+      await restored.connect(nameless);
+      expect(driver.connectCalls, 1);
+      expect(
+        restored.canAcknowledgeInterruptedSensorTransfer(nameless),
+        isFalse,
+      );
+      await restored.acknowledgeInterruptedSensorTransfer(nameless);
+      expect(store.getString(sensor.transferKey), 'sensor-accepted');
+      expect(restored.canAcknowledgeInterruptedSensorTransfer(sensor), isTrue);
+      await restored.acknowledgeInterruptedSensorTransfer(sensor);
+      expect(store.getString(sensor.transferKey), isNull);
+      await restored.scan();
+      expect(
+        restored.scanSelection(restored.sensors.single),
+        ScanSelection.direct,
+      );
+      expect(driver.connectCalls, 1);
+      expect(driver.session!.executeCalls, 1);
+      expect(
+        restored.readingsForArchivedSensor(restored.archivedSensors.single),
+        hasLength(count),
+      );
+      restored.dispose();
+    },
+  );
+
+  test(
     'unknown sensor transfer outcome stays selected and is privacy safe',
     () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -2717,7 +2850,7 @@ void main() {
         expect(store.getString(selection), failMarker ? isNull : isNotNull);
         expect(controller.snapshot, failMarker ? isNull : isNotNull);
         expect(
-          find.text('The interrupted sensor move could not be cleared.'),
+          find.text('Could not finish unpairing in OpenGlucose.'),
           findsOneWidget,
         );
         expect(
@@ -3034,6 +3167,16 @@ class _BondTransferDriver extends _ProductionTestDriver {
   final Completer<void>? executeRelease;
   _BondTransferSession? session;
   int connectCalls = 0;
+  DiscoveredSensor? scanOverride;
+
+  @override
+  Stream<DiscoveredSensor> scan({
+    Duration? timeout,
+    bool allowDuplicates = true,
+  }) {
+    if (scanOverride case final sensor?) return Stream.value(sensor);
+    return super.scan(timeout: timeout, allowDuplicates: allowDuplicates);
+  }
 
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
@@ -3068,6 +3211,7 @@ class _BondTransferSession implements CgmSession, CgmBondTransferSession {
   int inspectCalls = 0;
   int executeCalls = 0;
   int normalDisconnectCalls = 0;
+  bool skipAcceptance = false;
 
   @override
   Future<CgmBondTransferPlan> inspectBondTransfer() async {
@@ -3094,6 +3238,7 @@ class _BondTransferSession implements CgmSession, CgmBondTransferSession {
     if (failure != null) {
       throw failure;
     }
+    if (skipAcceptance) return;
     await onSensorAccepted();
     final acceptedFailure = executeFailureAfterAccepted;
     if (acceptedFailure != null) {

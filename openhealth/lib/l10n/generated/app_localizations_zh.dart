@@ -55,16 +55,13 @@ class AppLocalizationsZh extends AppLocalizations {
       'OpenGlucose 将停止接收读数，也不会自动重新连接。此设备会保留蓝牙配对和已保存的读数。';
 
   @override
-  String get sensorMoveGuide => '如何将传感器转移到其他设备';
+  String get sensorMoveGuide => '更换设备';
 
   @override
   String get sensorMoveBusy => '正在检查传感器，请将其放在附近。';
 
   @override
-  String get moveSensorSummary => '解除配对，以便在另一台设备上连接。';
-
-  @override
-  String get moveGuideSummary => '了解如何更换设备并保留已保存的读数。';
+  String get moveSensorSummary => '解除配对并断开连接，以便在另一台设备上设置传感器。';
 
   @override
   String get moveDeviceUnsupported =>
@@ -74,23 +71,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorSessionChanged => '连接已更改。请检查当前传感器后重试。';
 
   @override
-  String get moveHistoryLocal => '已保存的读数将保留在此设备上，不会复制到新设备。';
+  String get moveHistoryLocal => '已保存的读数会保留在此设备上。新设备会同步传感器中仍保存的读数。';
 
   @override
   String get removeAllSensorPairings => '移除所有配对';
 
   @override
-  String get moveGuideSource =>
-      '如果配对的是 Android 设备，请在该设备的“设置 → 当前传感器”中查看是否有迁移选项。';
+  String get unpairAppleCleanup => '如果此设备的蓝牙设置中仍显示传感器已配对，请选择“忽略此设备”。';
 
   @override
-  String get moveGuideManufacturer => '如果此选项不可用，请按厂商的说明更换设备。了解如何解除配对前，请保留当前配对。';
+  String get unpairAppleDescription =>
+      '传感器只会解除与此设备的配对并断开连接，当前监测会继续。请将传感器放在附近。如出现错误，请勿重试。';
+
+  @override
+  String get unpairAccepted => '传感器已断开连接';
+
+  @override
+  String get unpairCleanupLater => '稍后';
 
   @override
   String get moveDestination => '在新设备上打开 OpenGlucose，选择“查找我的传感器”。';
-
-  @override
-  String get moveAfterRelease => '解除配对后，在新设备上打开 OpenGlucose，选择“查找我的传感器”。';
 
   @override
   String get moveMatchSensor => '核对包装上的传感器信息，然后选择“连接”。';
@@ -197,7 +197,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或运行 macOS 11 及以上版本的 Apple 芯片 Mac。Mac 不支持转移传感器。';
+      'Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或运行 macOS 11 及以上版本的 Apple 芯片 Mac。';
 
   @override
   String get sensorGuideVariants => '支持情况因型号、地区和固件而异。扫描发现传感器并不代表兼容。';
@@ -392,13 +392,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chooseAnotherSensor => '选择其他传感器';
 
   @override
-  String get reviewMove => '检查迁移';
+  String get reviewMove => '检查配对解除状态';
 
   @override
-  String get moveNeedsSupport => '迁移需要支持';
+  String get moveNeedsSupport => '解除配对需要技术支持';
 
   @override
-  String get moveSensorToAnotherPhone => '将传感器迁移到另一台设备';
+  String get moveSensorToAnotherPhone => '解除传感器配对';
 
   @override
   String get sensorDetails => '传感器详情';
@@ -651,10 +651,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorDetailsFailed => '无法加载传感器详情。请重试。';
 
   @override
-  String get sensorMoveCheckFailed => '无法安全检查传感器迁移。请先检查蓝牙设置，再重试。';
+  String get sensorMoveCheckFailed => '无法确认是否可以解除传感器配对。请检查蓝牙设置后再试。';
 
   @override
-  String get sensorMoveStopped => '传感器迁移已停止。请先检查蓝牙设置，暂勿重试。';
+  String get sensorMoveStopped => '解除配对已停止。请勿重试。请在设置中检查传感器状态。';
 
   @override
   String get sessionCleanupFailed => '传感器已断开连接，但应用未能完成本地清理。请检查设置后再试。';
@@ -666,7 +666,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearSelectionFailed => '无法安全清除所选传感器。请重试。';
 
   @override
-  String get clearSensorMoveFailed => '无法清除传感器迁移状态。请检查设置后重试。';
+  String get clearSensorMoveFailed => '无法清除解除配对的状态。请检查设置后再继续。';
 
   @override
   String get lockPrivacyFailed => '无法更新锁定屏幕隐私设置。敏感数值仍会保持隐藏。';
@@ -687,34 +687,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appActionFailed => '应用无法完成此操作。请重试。';
 
   @override
-  String get moveAndroidOnly => '只有 Android 设备可以将传感器移至另一部手机。';
+  String get moveAndroidOnly => 'OpenGlucose 无法在此设备上解除传感器配对。';
 
   @override
-  String get moveConnectFirst => '请先将此设备连接到传感器，再迁移传感器。';
+  String get moveConnectFirst => '请先连接传感器，再解除配对。';
 
   @override
   String get moveUnauthenticated => '传感器连接尚未完成身份验证。';
 
   @override
-  String get moveNoLocalBond => '这部手机不持有传感器的有效蓝牙绑定。';
+  String get moveNoLocalBond => '传感器当前并未与此设备配对。';
 
   @override
   String get moveBondUnconfirmed => 'Android 无法确认传感器的蓝牙绑定。';
 
   @override
-  String get moveUnsupported => '此传感器未提供受支持的解除配对方式。';
+  String get moveUnsupported => '此传感器不支持通过 OpenGlucose 解除配对。';
 
   @override
   String get moveCodeRequired => '该传感器需要应用当前没有的授权码。';
 
   @override
-  String get moveFeatureChanged => '传感器迁移功能已改变。请重新打开设置后再试。';
+  String get moveFeatureChanged => '传感器的解除配对选项已更改。请重新打开设置并检查这些选项。';
 
   @override
-  String get moveSaveFailed => '应用无法安全保存迁移状态。请勿重试。';
+  String get moveSaveFailed => '应用无法保存解除配对的状态。请勿重试。';
 
   @override
-  String get moveRejected => '传感器未接受迁移请求。';
+  String get moveRejected => '传感器未接受解除配对请求。';
 
   @override
   String get moveDisconnectUnconfirmed => '传感器已接受请求，但未确认已断开连接。请勿重试。';
@@ -725,14 +725,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get interruptedMoveUnknown =>
-      '传感器对迁移的响应未知。请勿重新连接、忽略 Android 绑定、断开连接或重试。请联系支持人员进行审核后的恢复。';
+      '无法确认传感器是否已响应。请勿重新连接、在蓝牙设置中忽略此传感器、断开连接或重试。请联系技术支持。';
 
   @override
   String get interruptedMoveAccepted =>
-      '传感器已接受迁移，但应用清理被中断。请勿重试。请检查 Android 蓝牙设置；如仍列出旧绑定，请将其忽略。然后在设置中检查迁移。';
+      '传感器已接受解除配对请求。请勿重试。请检查蓝牙设置，然后在 OpenGlucose 中完成解除配对。';
 
   @override
-  String get interruptedMoveReview => '传感器迁移需要检查。请先检查 Android 蓝牙设置，暂勿重试。';
+  String get interruptedMoveReview => '请在蓝牙设置中检查配对状态。请勿重试。';
 
   @override
   String timeframeMinutesShort(int minutes) {
@@ -904,21 +904,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get demoTransport => '示例传输';
 
   @override
-  String get reviewInterruptedSensorMove => '检查中断的传感器迁移';
+  String get reviewInterruptedSensorMove => '完成解除配对';
 
   @override
   String get interruptedSensorMoveReview =>
-      '继续前，请打开 Android 蓝牙设置。确认传感器未列为已配对设备。若已列出，请先选择“取消配对”。此操作只会清除应用的安全标记，不会联系传感器或更改蓝牙绑定。';
+      '请在蓝牙设置中等待传感器断开连接。如果仍显示已配对，请在此处忽略该传感器。确认已解除配对后再继续。OpenGlucose 会清除提示，不会联系传感器。';
 
   @override
   String get interruptedSelectedSensorMoveReview =>
-      '请打开 Android 蓝牙设置。确认传感器未列为已配对设备。若已列出，请先选择“取消配对”。继续操作会清除应用的安全标记，并归档此选择。它不会联系传感器或更改蓝牙绑定。';
+      '请在蓝牙设置中等待传感器断开连接。如果仍显示已配对，请在此处忽略该传感器。确认已解除配对后再继续。OpenGlucose 会归档本次监测记录并清除提示，不会联系传感器。';
 
   @override
   String get checkedBluetooth => '我已检查蓝牙';
 
   @override
-  String get interruptedSensorMoveCouldNotClear => '无法清除中断的传感器迁移。';
+  String get interruptedSensorMoveCouldNotClear => '无法在 OpenGlucose 中完成解除配对。';
 
   @override
   String get sensorNoLongerActive => '此传感器不再处于活动状态';
@@ -1088,33 +1088,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get targetHighMgdl => '目标上限 (mg/dL)';
 
   @override
-  String get reviewSelectedInterruptedMove => '检查中断的迁移';
+  String get reviewSelectedInterruptedMove => '检查配对解除状态';
 
   @override
   String get removeAllSensorPhoneBonds => '移除传感器上的所有配对？';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion => '将传感器迁移到另一台设备？';
+  String get moveSensorToAnotherPhoneQuestion => '要解除传感器配对吗？';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      '此传感器只能一次移除与本设备及其他所有设备的蓝牙低功耗配对。传感器会话将继续。请将传感器放在附近，如出现错误请勿重试。';
+      '此传感器只能一次解除所有低功耗蓝牙配对。它会解除与此设备和其他所有已配对设备的配对，然后断开连接。当前监测会继续。请将传感器放在附近。如出现错误，请勿重试。';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      '此操作将移除传感器和本 Android 设备上的蓝牙配对。传感器会话将继续。请将传感器放在附近，如出现错误请勿重试。';
+      '此操作会移除传感器和此 Android 设备上的配对并断开连接，当前监测会继续。请将传感器放在附近。如出现错误，请勿重试。';
 
   @override
-  String get moveSensor => '迁移传感器';
+  String get moveSensor => '解除传感器配对';
 
   @override
   String get sensorReadyToPairAnotherPhone => '可以在新设备上配对了';
 
   @override
-  String get sensorCannotMoveSafely => '无法安全迁移该传感器。';
+  String get sensorCannotMoveSafely => 'OpenGlucose 无法安全地解除此传感器的配对。';
 
   @override
-  String get sensorTransferStopped => '传感器迁移已停止。请勿自动重试。';
+  String get sensorTransferStopped => '解除配对已停止。请勿重试。';
 
   @override
   String get developer => '开发者';
@@ -2007,7 +2007,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      '仅在一台 Mac 上使用一个传感器进行了测试。其他配置尚未验证。本应用无法移除系统蓝牙绑定，也不能迁移传感器。如 Android 手机提供“迁移传感器”功能，请在该手机上操作。';
+      '仅在一台 Mac 上使用一个传感器测试了同步功能。其他配置尚未验证。“解除传感器配对”是一项实验性功能。OpenGlucose 无法移除系统蓝牙绑定。';
 
   @override
   String get messageWarmupTitle => '预热中';

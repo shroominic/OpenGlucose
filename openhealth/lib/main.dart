@@ -1743,7 +1743,10 @@ class _SettingsOverview extends StatelessWidget {
                 canPop: !controller.bondTransferInFlight,
                 child: current != null
                     ? _buildSensorSettingsPane(context, controller, current)
-                    : controller.sensorHasInterruptedTransfer(
+                    // An Apple release keeps its marker while the Bluetooth
+                    // checklist is open. Only show recovery for a real error.
+                    : controller.transferCleanupFailed &&
+                          controller.sensorHasInterruptedTransfer(
                             snapshot.sensor,
                           ) &&
                           !controller.bondTransferInFlight

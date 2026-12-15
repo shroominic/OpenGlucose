@@ -56,18 +56,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'OpenGlucose empfängt keine Messwerte mehr und verbindet sich nicht automatisch neu. Die Bluetooth-Kopplung und gespeicherte Messwerte bleiben auf diesem Gerät erhalten.';
 
   @override
-  String get sensorMoveGuide => 'So überträgst du deinen Sensor';
+  String get sensorMoveGuide => 'Gerät wechseln';
 
   @override
   String get sensorMoveBusy => 'Sensor wird geprüft. Halte ihn in der Nähe.';
 
   @override
   String get moveSensorSummary =>
-      'Kopplung aufheben, um den Sensor mit einem anderen Gerät zu verbinden.';
-
-  @override
-  String get moveGuideSummary =>
-      'Erfahre, wie du das Gerät wechselst und deine gespeicherten Messwerte behältst.';
+      'Entkopple den Sensor und trenne die Verbindung, um ihn auf einem anderen Gerät einzurichten.';
 
   @override
   String get moveDeviceUnsupported =>
@@ -79,26 +75,28 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moveHistoryLocal =>
-      'Gespeicherte Messwerte bleiben auf diesem Gerät. Sie werden nicht auf das neue Gerät kopiert.';
+      'Gespeicherte Messwerte bleiben auf diesem Gerät. Das neue Gerät synchronisiert die Messwerte, die noch auf dem Sensor gespeichert sind.';
 
   @override
   String get removeAllSensorPairings => 'Alle Kopplungen aufheben';
 
   @override
-  String get moveGuideSource =>
-      'Ist der Sensor mit einem Android-Gerät gekoppelt, prüfe dort unter Einstellungen → Aktueller Sensor, ob du den Sensor übertragen kannst.';
+  String get unpairAppleCleanup =>
+      'Falls der Sensor in den Bluetooth-Einstellungen dieses Geräts noch als gekoppelt erscheint, wähle „Dieses Gerät ignorieren“.';
 
   @override
-  String get moveGuideManufacturer =>
-      'Fehlt diese Option, folge der Anleitung des Herstellers zum Gerätewechsel. Behalte die Kopplung bei, bis du weißt, wie du sie aufheben kannst.';
+  String get unpairAppleDescription =>
+      'Der Sensor hebt nur die Kopplung mit diesem Gerät auf und trennt die Verbindung. Die Sensorsitzung läuft weiter. Halte den Sensor in der Nähe. Versuche es bei einem Fehler nicht erneut.';
+
+  @override
+  String get unpairAccepted => 'Verbindung zum Sensor getrennt';
+
+  @override
+  String get unpairCleanupLater => 'Später';
 
   @override
   String get moveDestination =>
       'Öffne OpenGlucose auf dem neuen Gerät und wähle „Meinen Sensor suchen“.';
-
-  @override
-  String get moveAfterRelease =>
-      'Öffne nach dem Aufheben der Kopplung OpenGlucose auf dem neuen Gerät und wähle „Meinen Sensor suchen“.';
 
   @override
   String get moveMatchSensor =>
@@ -212,7 +210,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip und macOS ab 11. Eine Sensorübertragung ist auf dem Mac nicht möglich.';
+      'Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip und macOS ab 11.';
 
   @override
   String get sensorGuideVariants =>
@@ -418,14 +416,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chooseAnotherSensor => 'Anderen Sensor auswählen';
 
   @override
-  String get reviewMove => 'Wechsel prüfen';
+  String get reviewMove => 'Entkopplung prüfen';
 
   @override
-  String get moveNeedsSupport => 'Support für Wechsel erforderlich';
+  String get moveNeedsSupport => 'Hilfe beim Entkoppeln nötig';
 
   @override
-  String get moveSensorToAnotherPhone =>
-      'Sensor auf ein anderes Gerät übertragen';
+  String get moveSensorToAnotherPhone => 'Sensor entkoppeln';
 
   @override
   String get sensorDetails => 'Sensordetails';
@@ -730,11 +727,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sensorMoveCheckFailed =>
-      'Die Übertragung auf ein anderes Smartphone konnte nicht sicher geprüft werden. Prüfe die Bluetooth-Einstellungen, bevor du es erneut versuchst.';
+      'Die App konnte nicht prüfen, ob sich der Sensor entkoppeln lässt. Prüfe die Bluetooth-Einstellungen, bevor du es erneut versuchst.';
 
   @override
   String get sensorMoveStopped =>
-      'Die Übertragung des Sensors wurde gestoppt. Versuche es erst wieder, wenn du die Bluetooth-Einstellungen geprüft hast.';
+      'Entkopplung gestoppt. Versuche es nicht erneut. Prüfe den Sensorstatus in den Einstellungen.';
 
   @override
   String get sessionCleanupFailed =>
@@ -750,7 +747,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get clearSensorMoveFailed =>
-      'Der Übertragungsstatus des Sensors konnte nicht gelöscht werden. Prüfe die Einstellungen und versuche es erneut.';
+      'Der Entkopplungsstatus konnte nicht gelöscht werden. Prüfe die Einstellungen, bevor du fortfährst.';
 
   @override
   String get lockPrivacyFailed =>
@@ -778,11 +775,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moveAndroidOnly =>
-      'Ein Sensor lässt sich nur unter Android auf ein anderes Smartphone übertragen.';
+      'OpenGlucose kann auf diesem Gerät keine Sensoren entkoppeln.';
 
   @override
   String get moveConnectFirst =>
-      'Verbinde dieses Gerät vor der Übertragung mit dem Sensor.';
+      'Verbinde dich mit dem Sensor, bevor du ihn entkoppelst.';
 
   @override
   String get moveUnauthenticated =>
@@ -790,7 +787,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moveNoLocalBond =>
-      'Der Sensor ist nicht mit diesem Smartphone aktiv gekoppelt.';
+      'Der Sensor ist nicht mit diesem Gerät gekoppelt.';
 
   @override
   String get moveBondUnconfirmed =>
@@ -798,7 +795,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moveUnsupported =>
-      'Dieser Sensor bietet keine unterstützte Methode zum Aufheben der Kopplung.';
+      'OpenGlucose kann diesen Sensor nicht entkoppeln.';
 
   @override
   String get moveCodeRequired =>
@@ -806,15 +803,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get moveFeatureChanged =>
-      'Die Übertragungsfunktion des Sensors hat sich geändert. Öffne die Einstellungen erneut und versuche es noch einmal.';
+      'Die Optionen zum Entkoppeln haben sich geändert. Öffne die Einstellungen erneut und prüfe die Optionen.';
 
   @override
   String get moveSaveFailed =>
-      'Die App konnte den Übertragungsstatus nicht sicher speichern. Versuche es nicht erneut.';
+      'Die App konnte den Entkopplungsstatus nicht speichern. Versuche es nicht erneut.';
 
   @override
   String get moveRejected =>
-      'Der Sensor hat die Übertragungsanfrage abgelehnt.';
+      'Der Sensor hat die Anfrage zum Entkoppeln abgelehnt.';
 
   @override
   String get moveDisconnectUnconfirmed =>
@@ -826,15 +823,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get interruptedMoveUnknown =>
-      'Die Antwort des Sensors auf die Übertragung ist unbekannt. Stelle die Verbindung nicht wieder her, entferne die Android-Kopplung nicht, trenne die Verbindung nicht und versuche es nicht erneut. Wende dich an den Support, um die Wiederherstellung prüfen zu lassen.';
+      'Die Antwort des Sensors ist unbekannt. Stelle die Verbindung nicht erneut her, entferne die Kopplung nicht und trenne die Verbindung nicht. Versuche es nicht erneut. Wende dich an den Support.';
 
   @override
   String get interruptedMoveAccepted =>
-      'Der Sensor hat die Übertragung angenommen, aber die Bereinigung in der App wurde unterbrochen. Versuche es nicht erneut. Prüfe die Bluetooth-Einstellungen von Android und entferne die alte Kopplung, falls sie noch aufgeführt ist. Prüfe dann die Übertragung in den Einstellungen.';
+      'Der Sensor hat die Anfrage zum Entkoppeln angenommen. Versuche es nicht erneut. Prüfe die Bluetooth-Einstellungen und schließe die Entkopplung in OpenGlucose ab.';
 
   @override
   String get interruptedMoveReview =>
-      'Die Übertragung des Sensors muss geprüft werden. Versuche es erst wieder, wenn du die Bluetooth-Einstellungen von Android geprüft hast.';
+      'Prüfe den Kopplungsstatus in den Bluetooth-Einstellungen. Versuche es nicht erneut.';
 
   @override
   String timeframeMinutesShort(int minutes) {
@@ -1025,23 +1022,22 @@ class AppLocalizationsDe extends AppLocalizations {
   String get demoTransport => 'Demo-Übertragung';
 
   @override
-  String get reviewInterruptedSensorMove =>
-      'Unterbrochenen Sensorwechsel prüfen';
+  String get reviewInterruptedSensorMove => 'Entkopplung abschließen';
 
   @override
   String get interruptedSensorMoveReview =>
-      'Öffne vor dem Fortfahren die Bluetooth-Einstellungen von Android. Prüfe, ob der Sensor noch als gekoppelt aufgeführt ist. Falls ja, wähle zuerst „Entkoppeln“. Diese Aktion löscht nur den Sicherheitsvermerk in der App. Sie nimmt keinen Kontakt zum Sensor auf und ändert keine Bluetooth-Kopplung.';
+      'Warte in den Bluetooth-Einstellungen, bis die Verbindung zum Sensor getrennt ist. Falls er noch gekoppelt ist, entferne die Kopplung dort. Fahre erst fort, wenn er nicht mehr gekoppelt ist. OpenGlucose entfernt dann die Warnung, ohne den Sensor zu kontaktieren.';
 
   @override
   String get interruptedSelectedSensorMoveReview =>
-      'Öffne die Bluetooth-Einstellungen von Android. Prüfe, ob der Sensor noch als gekoppelt aufgeführt ist. Falls ja, wähle zuerst „Entkoppeln“. Wenn du fortfährst, wird der Sicherheitsvermerk in der App gelöscht und diese Auswahl archiviert. Es wird kein Kontakt zum Sensor hergestellt und keine Bluetooth-Kopplung geändert.';
+      'Warte in den Bluetooth-Einstellungen, bis die Verbindung zum Sensor getrennt ist. Falls er noch gekoppelt ist, entferne die Kopplung dort. Fahre erst fort, wenn er nicht mehr gekoppelt ist. OpenGlucose archiviert dann diese Sitzung und entfernt die Warnung, ohne den Sensor zu kontaktieren.';
 
   @override
   String get checkedBluetooth => 'Ich habe Bluetooth geprüft';
 
   @override
   String get interruptedSensorMoveCouldNotClear =>
-      'Der unterbrochene Sensorwechsel konnte nicht gelöscht werden.';
+      'Die Entkopplung konnte in OpenGlucose nicht abgeschlossen werden.';
 
   @override
   String get sensorNoLongerActive => 'Dieser Sensor ist nicht mehr aktiv';
@@ -1237,26 +1233,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get targetHighMgdl => 'Obere Grenze (mg/dL)';
 
   @override
-  String get reviewSelectedInterruptedMove => 'Unterbrochenen Wechsel prüfen';
+  String get reviewSelectedInterruptedMove => 'Entkopplung prüfen';
 
   @override
   String get removeAllSensorPhoneBonds =>
       'Alle Kopplungen des Sensors aufheben?';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion =>
-      'Sensor auf ein anderes Gerät übertragen?';
+  String get moveSensorToAnotherPhoneQuestion => 'Sensor entkoppeln?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'Dieser Sensor kann nur alle Bluetooth-LE-Kopplungen auf einmal aufheben, einschließlich der Kopplung mit diesem und allen anderen Geräten. Die Sensorsitzung läuft weiter. Halte den Sensor in der Nähe und versuche es bei einer Fehlermeldung nicht erneut.';
+      'Dieser Sensor kann nur alle Bluetooth-LE-Kopplungen auf einmal aufheben. Er entkoppelt sich von diesem und allen anderen gekoppelten Geräten und trennt dann die Verbindung. Die Sensorsitzung läuft weiter. Halte den Sensor in der Nähe. Versuche es bei einem Fehler nicht erneut.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'Die Bluetooth-Kopplung wird auf dem Sensor und diesem Android-Gerät aufgehoben. Die Sensorsitzung läuft weiter. Halte den Sensor in der Nähe und versuche es bei einer Fehlermeldung nicht erneut.';
+      'Die Kopplung wird auf dem Sensor und diesem Android-Gerät aufgehoben und die Verbindung getrennt. Die Sensorsitzung läuft weiter. Halte den Sensor in der Nähe. Versuche es bei einem Fehler nicht erneut.';
 
   @override
-  String get moveSensor => 'Sensor übertragen';
+  String get moveSensor => 'Sensor entkoppeln';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
@@ -1264,11 +1259,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sensorCannotMoveSafely =>
-      'Der Sensor kann nicht sicher übertragen werden.';
+      'OpenGlucose kann diesen Sensor nicht sicher entkoppeln.';
 
   @override
   String get sensorTransferStopped =>
-      'Sensorübertragung angehalten. Nicht automatisch erneut versuchen.';
+      'Entkopplung gestoppt. Versuche es nicht erneut.';
 
   @override
   String get developer => 'Entwicklung';
@@ -2338,7 +2333,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'Getestet mit einem Mac und einem Sensor. Andere Konfigurationen sind ungeprüft. Diese App kann weder Bluetooth-Kopplungen im System löschen noch Sensoren übertragen. Nutze unter Android „Sensor übertragen“, falls verfügbar.';
+      'Die Synchronisierung wurde mit einem Mac und einem Sensor getestet. Andere Konfigurationen sind ungeprüft. „Sensor entkoppeln“ ist eine experimentelle Funktion. OpenGlucose kann die Bluetooth-Kopplung auf dem Mac nicht selbst löschen.';
 
   @override
   String get messageWarmupTitle => 'Aufwärmphase läuft';

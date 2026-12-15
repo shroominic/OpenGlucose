@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Support explicit sensor-side unpairing on opted-in transports without
+  local bond controls. Recheck the authenticated peer, matching live serial,
+  procedure and cleanup mode before a single write with response. Require a
+  unique Bond Management Service. Keep `sensor-accepted` after disconnect
+  when the system pairing requires manual cleanup.
+
 - Read optional firmware and hardware revisions separately from software on
   each link. Select one `AidexReadingDecoder` for measurements, live polling
   and history. A configured firmware table requires a unique match before

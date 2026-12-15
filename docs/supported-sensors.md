@@ -11,7 +11,7 @@ installed app and its data. See the [upgrade guide](release-notes/v0.2.0.md#keep
 | --- | --- | --- |
 | Android 8 or later | AiDEX/LinX live readings and history over Bluetooth | The Android setup change for already paired sensors still needs [checks on affected phones](release-notes/v0.1.8.md). |
 | iPhone and iPad on iOS or iPadOS 14 or later | The same AiDEX/LinX driver | Simulator tests cannot verify pairing, reconnection or background delivery. |
-| Apple Silicon Mac with macOS 11 or later | AiDEX/LinX live readings, history and a menu-bar display | [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover every revision or this release build. Sensor transfer is unavailable on Mac. |
+| Apple Silicon Mac with macOS 11 or later | AiDEX/LinX live readings, history and a menu-bar display | [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover unpairing, every revision or this release build. |
 | Apple Watch | [Smart Stack display](apple-watch.md) from a paired iPhone on iOS 18 or later, with watchOS 11 or later | The iPhone manages the connection. Paired-device verification remains open. |
 | Web and sample mode | Simulated readings | These views cannot connect to a physical sensor. |
 
@@ -53,20 +53,26 @@ Open **Settings → Current sensor** on the device that has the connection.
 
 - [**Disconnect**](images/sensor-disconnect-ios.png) stops readings and automatic reconnection here. OpenGlucose
   keeps the Bluetooth pairing and archives the readings on this device.
-- [**Move sensor to another device**](images/sensor-move-android.png) is available on supported, connected
-  Android sessions. Review which pairings the sensor will remove. Some
-  sensors can only release **all** paired devices. Cancel to keep them.
-  Wait for OpenGlucose to confirm release. If the result is uncertain,
-  follow the recovery message. Do not repeat the move or reset the sensor.
-- [**How to move your sensor**](images/sensor-move-mac.png) explains the next steps when the app cannot
-  perform a verified release, including on Mac, iPhone and iPad. Follow the
-  manufacturer's instructions for the original receiver and sensor model.
-  Removing a pairing in Bluetooth settings alone cannot verify sensor release.
+- [**Unpair sensor**](images/sensor-move-mac.png) asks a connected, supported
+  sensor to remove the pairing and then disconnects. The sensor session
+  continues. Some sensors can only [remove **all** pairings](images/sensor-move-android.png).
+  Review the warning and cancel if you want to keep those pairings.
 
-After [release confirmation](images/sensor-move-complete.png), open
-**Find my sensor** on the destination and check the
-matching sensor before connecting. The new connection does not copy your
-old device's archive. An Apple Watch uses the paired iPhone's connection.
+Wait for the [confirmation](images/sensor-move-complete.png). Android checks
+that it removed the local pairing. On Mac, iPhone and iPad, unpairing is
+experimental. After the sensor accepts and disconnects, [check Bluetooth](images/sensor-unpair-apple.png)
+settings on the old device. If the sensor is still paired, forget it there.
+Select **I checked Bluetooth**, or select **Later** to leave the reminder
+in place if you try to reconnect on this device.
+
+On the new device, open **Find my sensor**, check the package label and
+select **Connect**. OpenGlucose syncs the readings still stored on the
+sensor. Older readings in the original device's archive stay there.
+An Apple Watch uses the paired iPhone's connection.
+
+If the result is unknown, follow the recovery message. Do not retry, reset
+the sensor or forget the pairing. Forgetting a Bluetooth entry alone cannot
+confirm the sensor removed its pairing.
 
 ## Beta discovery
 

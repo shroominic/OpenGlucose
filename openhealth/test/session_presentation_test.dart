@@ -70,7 +70,7 @@ void main() {
       (
         AppLanguage.german,
         'Erneuter Verbindungsaufbau',
-        'Stelle die Verbindung nicht wieder her',
+        'Stelle die Verbindung nicht erneut her',
         'Sensorsuche',
       ),
       (
