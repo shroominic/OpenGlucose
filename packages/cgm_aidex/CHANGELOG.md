@@ -1,3 +1,10 @@
+## Unreleased
+
+- Read optional firmware and hardware revisions separately from software on
+  each link. Select one `AidexReadingDecoder` for measurements, live polling
+  and history. A configured firmware table requires a unique match before
+  vendor authentication. Keep the existing shared codec without a table.
+
 ## 1.1.0
 
 - Recognize full Bluetooth CGM service UUIDs and service data. When a shared

@@ -14,6 +14,10 @@ import 'aidex_protocol.dart';
 /// operation was in progress; they never contain device or sensor data.
 const String aidexSetupPhaseMetadataKey = 'cgm.aidex.setup.phase';
 
+/// Closed failure code. Never include the observed device or version here.
+const String aidexUnsupportedRevisionCode =
+    'aidex.identity.unsupported-revision';
+
 /// Metadata keys for the current privacy-safe notification setup position.
 ///
 /// Values are from the closed sets below. They never contain UUIDs, device
@@ -164,6 +168,7 @@ class AidexSensorDriver implements CgmDriver {
     this._transport, {
     DateTime Function()? clock,
     AidexTimingProfile timingProfile = AidexTimingProfile.production,
+    this.firmwareRouter,
     this.discovery = const AidexDiscovery(),
   }) : _clock = clock ?? DateTime.now,
        _timingProfile = timingProfile;
@@ -172,6 +177,11 @@ class AidexSensorDriver implements CgmDriver {
   final DateTime Function() _clock;
   final AidexTimingProfile _timingProfile;
   final AidexDiscovery discovery;
+
+  /// Configure a closed table when a device family needs revision-specific
+  /// decoding. Without a table, retain the existing shared AiDEX/LinX codec.
+  /// A configured table never falls back to that codec on a failed match.
+  final CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter;
 
   static const CgmCapabilities capabilities = CgmCapabilities(
     supportsDirectBle: true,
@@ -223,6 +233,7 @@ class AidexSensorDriver implements CgmDriver {
       transport: _transport,
       clock: _clock,
       timingProfile: _timingProfile,
+      firmwareRouter: firmwareRouter,
     );
     unawaited(session.initialize());
     return session;
@@ -252,7 +263,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required BleTransport transport,
     required DateTime Function() clock,
     required AidexTimingProfile timingProfile,
+    required CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
   }) : _transport = transport,
+       _firmwareRouter = firmwareRouter,
        _clock = clock,
        _timings = timingProfile,
        _snapshot = CgmSessionSnapshot(
@@ -282,6 +295,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   final BleTransport _transport;
   final DateTime Function() _clock;
   final AidexTimingProfile _timings;
+  final CgmFirmwareRouter<AidexReadingDecoder>? _firmwareRouter;
+  AidexReadingDecoder? _decoder;
+
+  AidexReadingDecoder get _activeDecoder =>
+      _decoder ?? (throw StateError('No active sensor decoder.'));
+
   final StreamController<CgmSessionSnapshot> _snapshotController =
       StreamController<CgmSessionSnapshot>.broadcast();
   final StreamController<CgmLogEntry> _logController =
@@ -617,17 +636,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       // A newly created bond gets a fresh GATT connection and fresh handles.
       // A bond retained from an earlier run keeps the first discovery and
       // avoids unnecessary disconnect/reconnect churn.
-      final identityRequiredBeforeVendorPair =
-          _requiresGattIdentityForVendorPair();
       await _initializeVendorNotificationsWithRecovery(
-        identityRequiredBeforeVendorPair: identityRequiredBeforeVendorPair,
+        identityRequiredBeforeVendorPair:
+            _firmwareRouter != null || _requiresGattIdentityForVendorPair(),
       );
       _throwIfDisconnectingDuringSetup();
-      if (!identityRequiredBeforeVendorPair) {
-        _setSetupPhase(AidexSetupPhase.identity);
-        _emitLog(CgmLogLevel.debug, 'Prefetching identity');
-        await _prefetchIdentity();
-      }
       _setSetupPhase(AidexSetupPhase.baseline);
       _emitLog(CgmLogLevel.debug, 'Refreshing baseline');
       await _refreshBaseline();
@@ -908,18 +921,26 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       }
 
       try {
+        if (_firmwareRouter != null) {
+          // An unsupported revision must not start any vendor exchange, even
+          // a notification subscription. Re-evaluate after GATT recovery.
+          await _selectDecoderForLink();
+          _throwIfDisconnectingDuringSetup();
+        }
         await _subscribeBeforeVendorPair(attempt);
         _throwIfDisconnectingDuringSetup();
-        if (identityRequiredBeforeVendorPair &&
-            _snapshot.sessionInfo.serial.trim().isEmpty) {
-          _setSetupPhase(AidexSetupPhase.identity);
-          _emitLog(CgmLogLevel.debug, 'Prefetching identity for vendor pair');
-          await _prefetchIdentity();
+        if (identityRequiredBeforeVendorPair && _decoder == null) {
+          await _selectDecoderForLink();
+          _throwIfDisconnectingDuringSetup();
         }
         _setSetupPhase(AidexSetupPhase.vendorPair);
         _emitLog(CgmLogLevel.debug, 'Running vendor pair handshake');
         await _pairVendor();
         _throwIfDisconnectingDuringSetup();
+        if (!identityRequiredBeforeVendorPair) {
+          await _selectDecoderForLink();
+          _throwIfDisconnectingDuringSetup();
+        }
         await _subscribeAfterVendorPair(attempt);
         return;
       } on BleFailure catch (error, stackTrace) {
@@ -981,6 +1002,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _clearVendorSessionState() {
+    _decoder = null;
     _sessionKey = null;
     _sessionIv = null;
     _rawVendorSeed = null;
@@ -1117,7 +1139,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final response = await _sendVendorCommand(
       AidexVendorOpcode.getBroadcastData,
     );
-    final broadcast = parseVendorBroadcastData(response.payload);
+    final broadcast = _activeDecoder.broadcast(response.payload);
     if (broadcast.status != 0x01 || broadcast.currentQualifier == null) {
       _queueCatchUpSyncIfStale(reason: 'Vendor broadcast incomplete or failed');
       return;
@@ -1222,7 +1244,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _handleMeasurementNotification(List<int> bytes) {
-    final records = parseStandardMeasurementNotification(bytes);
+    final List<CgmReading> records;
+    try {
+      records = _activeDecoder.measurements(bytes);
+    } on Object {
+      // A stream's onError does not catch exceptions from its data callback.
+      // A malformed packet cannot become a reading or select another parser.
+      _emitLog(CgmLogLevel.warning, 'Ignored undecodable measurement');
+      return;
+    }
     final liveMinute = records
         .map((record) => record.sensorMinute)
         .whereType<int>()
@@ -1304,8 +1334,30 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     // A post-bond discovery must fully replace pre-bond references. Android
     // may return different characteristic handles after encryption starts.
     final refreshedCharacteristics = <String, BleCharacteristicRef>{};
+    const identityFields = {
+      AidexUuids.manufacturerName,
+      AidexUuids.modelNumber,
+      AidexUuids.serialNumber,
+      AidexUuids.firmwareRevision,
+      AidexUuids.hardwareRevision,
+      AidexUuids.softwareRevision,
+    };
     for (final service in services) {
       for (final characteristic in service.characteristics) {
+        final shortId = _deviceInfoUuid(characteristic.characteristicUuid);
+        if (identityFields.contains(shortId)) {
+          if (_deviceInfoUuid(service.uuid) != AidexUuids.deviceInfoService ||
+              _deviceInfoUuid(characteristic.serviceUuid) !=
+                  AidexUuids.deviceInfoService) {
+            continue;
+          }
+          if (refreshedCharacteristics.containsKey(shortId) &&
+              _firmwareRouter != null) {
+            throw _incompatibleRevision();
+          }
+          refreshedCharacteristics[shortId] = characteristic;
+          continue;
+        }
         refreshedCharacteristics[_normalizeUuid(
           characteristic.characteristicUuid,
         )] = characteristic.copyWith(
@@ -1504,7 +1556,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         statusText: 'Reading baseline characteristics',
       ),
     );
-    await _prefetchIdentity();
+    // The current GATT link has already supplied its identity. Pin the same
+    // decoder for notifications, refreshes and all pages of history.
     final manufacturer = _snapshot.sessionInfo.manufacturer;
     final model = _snapshot.sessionInfo.model;
     final serial = _snapshot.sessionInfo.serial;
@@ -1610,18 +1663,90 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
   }
 
-  Future<void> _prefetchIdentity() async {
-    final manufacturer = await _readUtf8(AidexUuids.manufacturerName);
-    final model = await _readUtf8(AidexUuids.modelNumber);
+  BleFailure _incompatibleRevision() => BleFailure(
+    kind: BleFailureKind.unexpected,
+    operation: BleOperation.read,
+    diagnosticCode: aidexUnsupportedRevisionCode,
+  );
+
+  Future<String?> _readOptionalRevision(String uuid) async {
+    final ref = _characteristics[uuid];
+    if (ref == null) return null;
+    // A present but unreadable firmware must never qualify as software-only.
+    if (!ref.properties.read) {
+      if (_firmwareRouter != null) throw _incompatibleRevision();
+      return null;
+    }
+    try {
+      return await _readIdentityText(uuid);
+    } on Object {
+      if (_firmwareRouter != null ||
+          _disconnecting ||
+          _connectionState != BleConnectionState.connected) {
+        rethrow;
+      }
+      // Optional descriptors are display-only on the existing shared codec.
+      return null;
+    }
+  }
+
+  Future<String> _readIdentityText(String uuid) async {
+    _throwIfDisconnectingDuringSetup();
+    final ref = _characteristics[uuid];
+    if (ref == null || !ref.properties.read) throw _incompatibleRevision();
+    final bytes = await _read(ref);
+    final end = bytes.indexOf(0);
+    if (bytes.length > 128 ||
+        (end >= 0 && bytes.skip(end).any((byte) => byte != 0))) {
+      throw _incompatibleRevision();
+    }
+    final String text;
+    try {
+      text = utf8.decode(end < 0 ? bytes : bytes.take(end).toList());
+    } on FormatException {
+      throw _incompatibleRevision();
+    }
+    if (text.isEmpty ||
+        text.trim() != text ||
+        RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(text)) {
+      throw _incompatibleRevision();
+    }
+    return text;
+  }
+
+  Future<void> _selectDecoderForLink() async {
+    _setSetupPhase(AidexSetupPhase.identity);
+    final router = _firmwareRouter;
+    final readName = router == null ? _readUtf8 : _readIdentityText;
+    final manufacturer = await readName(AidexUuids.manufacturerName);
+    final model = await readName(AidexUuids.modelNumber);
     final serial = await _readUtf8(AidexUuids.serialNumber);
-    final firmware = parseFirmwareRevision(
-      await _read(_characteristic(AidexUuids.softwareRevision)),
+    final software = router == null
+        ? parseFirmwareRevision(
+            await _read(_characteristic(AidexUuids.softwareRevision)),
+          )
+        : await _readOptionalRevision(AidexUuids.softwareRevision) ?? '';
+    final firmware = await _readOptionalRevision(AidexUuids.firmwareRevision);
+    final hardware = await _readOptionalRevision(AidexUuids.hardwareRevision);
+    _throwIfDisconnectingDuringSetup();
+    final variant = CgmSensorVariant(
+      protocolFamily: AidexDiscovery.driverId,
+      source: CgmSensorVariantSource.deviceInformation,
+      manufacturer: manufacturer.isEmpty ? null : manufacturer,
+      model: model.isEmpty ? null : model,
+      firmwareRevision: firmware,
+      hardwareRevision: hardware,
+      softwareRevision: software.isEmpty ? null : software,
     );
+    _decoder = router == null
+        ? const AidexReadingDecoder()
+        : router.select(variant);
+    if (_decoder == null) throw _incompatibleRevision();
 
     _rawHex[AidexUuids.manufacturerName] = hexOf(utf8.encode(manufacturer));
     _rawHex[AidexUuids.modelNumber] = hexOf(utf8.encode(model));
     _rawHex[AidexUuids.serialNumber] = hexOf(utf8.encode(serial));
-    _rawHex[AidexUuids.softwareRevision] = hexOf(utf8.encode(firmware));
+    _rawHex[AidexUuids.softwareRevision] = hexOf(utf8.encode(software));
 
     _setSnapshot(
       _snapshot.copyWith(
@@ -1629,21 +1754,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           manufacturer: manufacturer,
           model: model,
           serial: serial,
-          firmware: firmware,
-          // The legacy firmware value comes from Software Revision (2A28).
-          // Do not infer a distinct firmware revision, hardware, or region.
-          sensorVariant: CgmSensorVariant(
-            protocolFamily: 'aidex',
-            source: CgmSensorVariantSource.deviceInformation,
-            model: model.isEmpty ? null : model,
-            softwareRevision: firmware.isEmpty ? null : firmware,
-          ),
+          // Preserve the legacy 2A28 display field on old archives.
+          firmware: software,
+          sensorVariant: variant,
         ),
         metadata: <String, String>{
           ..._snapshot.metadata,
           'serial': serial,
           'model': model,
-          'firmware': firmware,
+          'firmware': software,
         },
       ),
     );
@@ -2107,7 +2226,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           );
           return;
         }
-        final page = parseVendorHistoryPagePayload(
+        final page = _activeDecoder.history(
           pageResponse.payload,
           source: CgmRecordSource.vendor,
         );
@@ -2245,7 +2364,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         AidexVendorOpcode.getRawHistories,
         payload: littleEndian16(nextIndex),
       );
-      final page = parseVendorHistoryPagePayload(
+      final page = _activeDecoder.history(
         pageResponse.payload,
         source: CgmRecordSource.raw,
       );
@@ -3241,6 +3360,17 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   String _normalizeUuid(String uuid) => uuid.toUpperCase();
+
+  String _deviceInfoUuid(String uuid) {
+    final normalized = uuid.toUpperCase();
+    if (normalized.startsWith('0000') &&
+        (normalized.length == 8 ||
+            (normalized.length == 36 &&
+                normalized.endsWith('-0000-1000-8000-00805F9B34FB')))) {
+      return normalized.substring(4, 8);
+    }
+    return normalized;
+  }
 }
 
 class _SessionSetupCancelled implements Exception {

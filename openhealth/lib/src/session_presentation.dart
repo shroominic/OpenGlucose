@@ -497,7 +497,7 @@ String userMessageForBondTransferFailure(
     CgmBondTransferFailureKind.featureChanged => l10n.moveFeatureChanged,
     CgmBondTransferFailureKind.statePersistenceFailed => l10n.moveSaveFailed,
     CgmBondTransferFailureKind.sensorResponseUnknown =>
-      l10n.moveUnknownResponse,
+      l10n.interruptedMoveUnknown,
     CgmBondTransferFailureKind.sensorRejected => l10n.moveRejected,
     CgmBondTransferFailureKind.disconnectUnconfirmed =>
       l10n.moveDisconnectUnconfirmed,
@@ -703,6 +703,9 @@ String userMessageForBleFailure(
   AppLanguage language = AppLanguage.english,
 }) {
   final l10n = lookupAppLocalizations(language.locale);
+  if (failure.diagnosticCode == aidexUnsupportedRevisionCode) {
+    return l10n.sensorRevisionUnsupported;
+  }
   return switch (failure.kind) {
     BleFailureKind.permissionRequired => l10n.bluetoothPermissionRequired,
     BleFailureKind.bluetoothOff => l10n.bluetoothOff,

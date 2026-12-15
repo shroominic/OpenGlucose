@@ -51,6 +51,18 @@ unclassified status text, device names, or identifiers.
 Protocol-specific parsing helpers are public only when exported from
 `lib/cgm_aidex.dart`; other `lib/src/` details may change.
 
+### Firmware-specific decoding
+
+The default `AidexSensorDriver` uses the existing AiDEX/LinX decoder.
+When distinct firmware needs a different implementation, pass
+`firmwareRouter: CgmFirmwareRouter<AidexReadingDecoder>(profiles)`.
+The driver reads Device Information on each GATT link before enabling
+vendor notifications with a configured table. It rejects a missing or
+ambiguous match. A single selected decoder handles measurements, broadcast
+polling and history. Keep decoders stateless. They cannot grant additional
+permissions or authorize a transfer. See the [driver guide](../../docs/architecture/sensor-drivers.md#select-a-revision-specific-implementation)
+for compatibility and rollout requirements.
+
 ## Development
 
 From the repository root, run `make check`. To exercise this package alone:

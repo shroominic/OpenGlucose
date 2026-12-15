@@ -8,6 +8,7 @@ import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/connection_diagnostics.dart';
 import 'package:openglucose/src/glance_settings.dart';
 import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/session_presentation.dart';
 
 const _fixture = CgmSessionSnapshot(
   stage: CgmSyncStage.error,
@@ -67,6 +68,32 @@ Future<void> _show(
 
 void main() {
   final l = lookupAppLocalizations(const Locale('en'));
+
+  testWidgets('unverified revisions give guidance without disclosing version', (
+    tester,
+  ) async {
+    final failure = BleFailure(
+      kind: BleFailureKind.unexpected,
+      operation: BleOperation.read,
+      diagnosticCode: aidexUnsupportedRevisionCode,
+    );
+    final details = ConnectionDiagnostics.fromSnapshot(
+      _fixture.copyWith(
+        metadata: {
+          ...failure.toMetadata(),
+          aidexSetupPhaseMetadataKey: AidexSetupPhase.identity,
+          'firmware': 'fixture-private-version',
+        },
+      ),
+    )!;
+    expect(failure.allowsAutomaticRetry, isFalse);
+    expect(userMessageForBleFailure(failure), l.sensorRevisionUnsupported);
+    expect(details.preview(l), isNot(contains('fixture-private')));
+    expect(details.preview(l), isNot(contains(aidexUnsupportedRevisionCode)));
+    await _show(tester, details);
+    expect(find.text(l.sensorRevisionUnsupported), findsOneWidget);
+    expect(find.text(l.diagnosticRetry), findsNothing);
+  });
 
   test('the preview only includes version, platform, phase and coarse status', () {
     final details = ConnectionDiagnostics.fromSnapshot(_fixture)!;

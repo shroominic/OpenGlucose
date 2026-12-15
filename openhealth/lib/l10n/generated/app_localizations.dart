@@ -176,6 +176,102 @@ abstract class AppLocalizations {
   /// **'Disconnect'**
   String get disconnect;
 
+  /// No description provided for @disconnectSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop live readings and keep the Bluetooth pairing.'**
+  String get disconnectSummary;
+
+  /// No description provided for @disconnectSensorQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect this sensor?'**
+  String get disconnectSensorQuestion;
+
+  /// No description provided for @disconnectSensorDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose will stop receiving readings and won’t reconnect automatically. Your Bluetooth pairing and saved readings stay on this device.'**
+  String get disconnectSensorDescription;
+
+  /// No description provided for @sensorMoveGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'How to move your sensor'**
+  String get sensorMoveGuide;
+
+  /// No description provided for @sensorMoveBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the sensor. Keep it nearby.'**
+  String get sensorMoveBusy;
+
+  /// No description provided for @moveSensorSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Release the pairing so you can connect on another device.'**
+  String get moveSensorSummary;
+
+  /// No description provided for @moveGuideSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'See how to switch devices while keeping your saved readings.'**
+  String get moveGuideSummary;
+
+  /// No description provided for @moveDeviceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose can’t remove the pairing on this device. Disconnect leaves the sensor paired.'**
+  String get moveDeviceUnsupported;
+
+  /// No description provided for @sensorSessionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection changed. Review the current sensor and try again.'**
+  String get sensorSessionChanged;
+
+  /// No description provided for @moveHistoryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved readings stay on this device. They won’t be copied to the new one.'**
+  String get moveHistoryLocal;
+
+  /// No description provided for @removeAllSensorPairings.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all pairings'**
+  String get removeAllSensorPairings;
+
+  /// No description provided for @moveGuideSource.
+  ///
+  /// In en, this message translates to:
+  /// **'If the paired device runs Android, check Settings → Current sensor there for the option to move the sensor.'**
+  String get moveGuideSource;
+
+  /// No description provided for @moveGuideManufacturer.
+  ///
+  /// In en, this message translates to:
+  /// **'If that option is unavailable, follow the manufacturer’s instructions for switching devices. Keep the current pairing until you know how to release it.'**
+  String get moveGuideManufacturer;
+
+  /// No description provided for @moveDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'On the new device, open OpenGlucose and select “Find my sensor”.'**
+  String get moveDestination;
+
+  /// No description provided for @moveAfterRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Once the sensor is released, open OpenGlucose on the new device and select “Find my sensor”.'**
+  String get moveAfterRelease;
+
+  /// No description provided for @moveMatchSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Match the sensor to its package label, then select “Connect”.'**
+  String get moveMatchSensor;
+
   /// No description provided for @tryAgain.
   ///
   /// In en, this message translates to:
@@ -307,6 +403,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sensor compatibility'**
   String get sensorCompatibility;
+
+  /// No description provided for @sensorRevisionUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose could not verify this sensor version. Check Sensor compatibility before connecting again.'**
+  String get sensorRevisionUnsupported;
 
   /// No description provided for @sensorGuideSearch.
   ///
@@ -755,7 +857,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveSensorToAnotherPhone.
   ///
   /// In en, this message translates to:
-  /// **'Move sensor to another phone'**
+  /// **'Move sensor to another device'**
   String get moveSensorToAnotherPhone;
 
   /// No description provided for @sensorDetails.
@@ -1307,7 +1409,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveConnectFirst.
   ///
   /// In en, this message translates to:
-  /// **'Connect this phone to the sensor before moving it.'**
+  /// **'Connect this device to the sensor before moving it.'**
   String get moveConnectFirst;
 
   /// No description provided for @moveUnauthenticated.
@@ -1331,7 +1433,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This sensor does not advertise a safe phone-transfer procedure.'**
+  /// **'This sensor does not offer a supported way to release the pairing.'**
   String get moveUnsupported;
 
   /// No description provided for @moveCodeRequired.
@@ -1351,12 +1453,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The app could not save the transfer state safely. Do not retry.'**
   String get moveSaveFailed;
-
-  /// No description provided for @moveUnknownResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'The sensor response is unknown. Do not retry. Check Bluetooth settings.'**
-  String get moveUnknownResponse;
 
   /// No description provided for @moveRejected.
   ///
@@ -1693,12 +1789,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Demo transport'**
   String get demoTransport;
-
-  /// No description provided for @unknownSensorResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'The sensor response is unknown. Do not reconnect or forget the Android bond. Contact support for a reviewed recovery.'**
-  String get unknownSensorResponse;
 
   /// No description provided for @reviewInterruptedSensorMove.
   ///
@@ -2045,25 +2135,25 @@ abstract class AppLocalizations {
   /// No description provided for @removeAllSensorPhoneBonds.
   ///
   /// In en, this message translates to:
-  /// **'Remove all sensor phone bonds?'**
+  /// **'Remove all sensor pairings?'**
   String get removeAllSensorPhoneBonds;
 
   /// No description provided for @moveSensorToAnotherPhoneQuestion.
   ///
   /// In en, this message translates to:
-  /// **'Move sensor to another phone?'**
+  /// **'Move sensor to another device?'**
   String get moveSensorToAnotherPhoneQuestion;
 
   /// No description provided for @removeAllSensorPhoneBondsDescription.
   ///
   /// In en, this message translates to:
-  /// **'This sensor only supports removing every phone bond stored by the transmitter. It will disconnect from this phone and all other phones. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.'**
+  /// **'This sensor can only remove all its Bluetooth LE pairings at once, including this device and all other paired devices. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.'**
   String get removeAllSensorPhoneBondsDescription;
 
   /// No description provided for @moveSensorToAnotherPhoneDescription.
   ///
   /// In en, this message translates to:
-  /// **'This removes this phone\'s bond from the sensor and Android, then disconnects. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.'**
+  /// **'This removes the Bluetooth pairing from the sensor and this Android device. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.'**
   String get moveSensorToAnotherPhoneDescription;
 
   /// No description provided for @moveSensor.
@@ -2075,7 +2165,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorReadyToPairAnotherPhone.
   ///
   /// In en, this message translates to:
-  /// **'Sensor is ready to pair with another phone.'**
+  /// **'Ready to pair on your new device'**
   String get sensorReadyToPairAnotherPhone;
 
   /// No description provided for @sensorCannotMoveSafely.

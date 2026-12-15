@@ -45,6 +45,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get disconnect => 'Disconnect';
 
   @override
+  String get disconnectSummary =>
+      'Stop live readings and keep the Bluetooth pairing.';
+
+  @override
+  String get disconnectSensorQuestion => 'Disconnect this sensor?';
+
+  @override
+  String get disconnectSensorDescription =>
+      'OpenGlucose will stop receiving readings and won’t reconnect automatically. Your Bluetooth pairing and saved readings stay on this device.';
+
+  @override
+  String get sensorMoveGuide => 'How to move your sensor';
+
+  @override
+  String get sensorMoveBusy => 'Checking the sensor. Keep it nearby.';
+
+  @override
+  String get moveSensorSummary =>
+      'Release the pairing so you can connect on another device.';
+
+  @override
+  String get moveGuideSummary =>
+      'See how to switch devices while keeping your saved readings.';
+
+  @override
+  String get moveDeviceUnsupported =>
+      'OpenGlucose can’t remove the pairing on this device. Disconnect leaves the sensor paired.';
+
+  @override
+  String get sensorSessionChanged =>
+      'The connection changed. Review the current sensor and try again.';
+
+  @override
+  String get moveHistoryLocal =>
+      'Saved readings stay on this device. They won’t be copied to the new one.';
+
+  @override
+  String get removeAllSensorPairings => 'Remove all pairings';
+
+  @override
+  String get moveGuideSource =>
+      'If the paired device runs Android, check Settings → Current sensor there for the option to move the sensor.';
+
+  @override
+  String get moveGuideManufacturer =>
+      'If that option is unavailable, follow the manufacturer’s instructions for switching devices. Keep the current pairing until you know how to release it.';
+
+  @override
+  String get moveDestination =>
+      'On the new device, open OpenGlucose and select “Find my sensor”.';
+
+  @override
+  String get moveAfterRelease =>
+      'Once the sensor is released, open OpenGlucose on the new device and select “Find my sensor”.';
+
+  @override
+  String get moveMatchSensor =>
+      'Match the sensor to its package label, then select “Connect”.';
+
+  @override
   String get tryAgain => 'Try again';
 
   @override
@@ -113,6 +173,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorCompatibility => 'Sensor compatibility';
+
+  @override
+  String get sensorRevisionUnsupported =>
+      'OpenGlucose could not verify this sensor version. Check Sensor compatibility before connecting again.';
 
   @override
   String get sensorGuideSearch => 'Search by brand or model';
@@ -357,7 +421,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveNeedsSupport => 'Move needs support';
 
   @override
-  String get moveSensorToAnotherPhone => 'Move sensor to another phone';
+  String get moveSensorToAnotherPhone => 'Move sensor to another device';
 
   @override
   String get sensorDetails => 'Sensor details';
@@ -710,7 +774,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveConnectFirst =>
-      'Connect this phone to the sensor before moving it.';
+      'Connect this device to the sensor before moving it.';
 
   @override
   String get moveUnauthenticated =>
@@ -726,7 +790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get moveUnsupported =>
-      'This sensor does not advertise a safe phone-transfer procedure.';
+      'This sensor does not offer a supported way to release the pairing.';
 
   @override
   String get moveCodeRequired =>
@@ -739,10 +803,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get moveSaveFailed =>
       'The app could not save the transfer state safely. Do not retry.';
-
-  @override
-  String get moveUnknownResponse =>
-      'The sensor response is unknown. Do not retry. Check Bluetooth settings.';
 
   @override
   String get moveRejected => 'The sensor did not accept the transfer request.';
@@ -952,10 +1012,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get demoTransport => 'Demo transport';
-
-  @override
-  String get unknownSensorResponse =>
-      'The sensor response is unknown. Do not reconnect or forget the Android bond. Contact support for a reviewed recovery.';
 
   @override
   String get reviewInterruptedSensorMove => 'Review interrupted sensor move';
@@ -1170,26 +1226,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewSelectedInterruptedMove => 'Review interrupted move';
 
   @override
-  String get removeAllSensorPhoneBonds => 'Remove all sensor phone bonds?';
+  String get removeAllSensorPhoneBonds => 'Remove all sensor pairings?';
 
   @override
   String get moveSensorToAnotherPhoneQuestion =>
-      'Move sensor to another phone?';
+      'Move sensor to another device?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'This sensor only supports removing every phone bond stored by the transmitter. It will disconnect from this phone and all other phones. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.';
+      'This sensor can only remove all its Bluetooth LE pairings at once, including this device and all other paired devices. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'This removes this phone\'s bond from the sensor and Android, then disconnects. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.';
+      'This removes the Bluetooth pairing from the sensor and this Android device. The sensor session continues. Keep the sensor nearby and do not retry if an error appears.';
 
   @override
   String get moveSensor => 'Move sensor';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
-      'Sensor is ready to pair with another phone.';
+      'Ready to pair on your new device';
 
   @override
   String get sensorCannotMoveSafely => 'The sensor cannot be moved safely.';

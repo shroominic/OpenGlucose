@@ -39,7 +39,7 @@ native dependency does not produce a verified `x86_64` asset. One physical
 setup demonstrated reconnect, history recovery and live updates. Other
 hardware and firmware combinations remain unverified. The Darwin BLE plugin
 does not expose bond-state or bond-removal operations on macOS, so the app
-does not offer sensor transfer there. See the
+provides transfer instructions without a local release command. See the
 [macOS limitations](macos-preview.md).
 
 Changes to a platform floor require a user-impact assessment, updated manifests
@@ -285,6 +285,14 @@ and descriptive variant data. Older rows stay readable. AiDEX falls back
 to 15 days of wear and a 60-minute warm-up. An unknown wear duration for
 another driver does not trigger expiry. The AiDEX software revision still
 populates the older `firmware` display field for compatibility.
+
+Device Information observations can include an optional manufacturer,
+hardware revision (2A27) and firmware revision (2A26). Software revision
+(2A28) remains separate. These are descriptive, restricted fields. Existing
+archives without them remain readable and never select a decoder. No storage
+key, wear session, permission or transfer marker changes. Withdrawing a
+revision-specific decoder requires a forward update to its driver's profile
+table. Leave existing readings and transfer markers intact.
 
 New drivers use `openHealth.history.v2.<identity>` and
 `openHealth.bondTransfer.v2.<identity>`. Identity is unpadded base64url

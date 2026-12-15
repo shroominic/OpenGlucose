@@ -50,9 +50,12 @@ verification still needs to cover the following cases.
 - local-state recovery and deletion on a real Mac user account.
 
 The Darwin plugin does not expose bond state, explicit bond creation, or bond
-removal. OpenGlucose therefore hides **Move sensor** on macOS. When transferring a sensor from Android, use
-**Move sensor to another phone** in the current Android OpenGlucose app. Ordinary disconnect does not transfer the bond. Do not
-reset an active sensor as a generic recovery step.
+removal. OpenGlucose shows **Move sensor** guidance on macOS. In **Settings →
+Current sensor**, **Disconnect** stops live updates and automatic reconnection.
+Your pairing and saved history stay on this Mac. **How to move your sensor**
+explains when to use the manufacturer's transfer process. Forgetting a device
+in macOS cannot confirm release on the sensor. Do not reset an active sensor.
+For a supported Android source, see [Move a sensor](supported-sensors.md#move-a-sensor).
 
 ## Data and platform limits
 

@@ -10,6 +10,14 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+- Distinguish local disconnect from moving a sensor. Explain what stays on
+  the old device, show transfer guidance on Apple devices and confirm the
+  exact release scope and next steps on supported Android sessions.
+- Read separate device firmware, hardware and software fields when available.
+  Add exact, manufacturer-specific decoder selection for drivers with
+  reviewed revision tables. Existing AiDEX/LinX sessions retain their shared
+  decoder. This change adds no new sensor compatibility claims.
+
 ## [0.2.0] - In development
 
 ### Added

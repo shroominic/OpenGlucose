@@ -1525,6 +1525,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Current sensor'));
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -450));
+      await tester.pumpAndSettle();
       expect(find.text('Sample model'), findsOneWidget);
       expect(find.text('Test market'), findsOneWidget);
       expect(find.text('Test hardware'), findsOneWidget);
@@ -1547,6 +1549,15 @@ void main() {
       expect(find.text('Disconnected'), findsOneWidget);
       expect(find.text('Connect'), findsOneWidget);
       await tester.tap(find.text('Choose another sensor'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('won’t reconnect automatically'),
+        findsOneWidget,
+      );
+      expect(controller.archivedSensors, isEmpty);
+      await tester.tap(
+        find.byKey(const ValueKey('confirmDisconnectSensorButton')),
+      );
       // A cancelled stream can finish outside the widget test's fake clock.
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
@@ -2509,7 +2520,10 @@ void main() {
       expect(driver.session!.executeCalls, 1);
       expect(driver.session!.normalDisconnectCalls, 0);
       expect(controller.snapshot, isNotNull);
-      expect(controller.lastError, contains('Do not retry'));
+      expect(
+        controller.lastError,
+        interruptedBondTransferText('outcome-unknown'),
+      );
       expect(controller.lastError, isNot(contains('device-id-private')));
       await controller.disconnect();
       controller.dispose();
@@ -2628,6 +2642,107 @@ void main() {
       restored.dispose();
     },
   );
+
+  for (final failMarker in [false, true]) {
+    testWidgets(
+      'accepted move keeps recovery open if clearing the ${failMarker ? "marker" : "selection"} fails',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        SharedPreferences.setMockInitialValues({
+          'openHealth.onboarding.completed': true,
+        });
+        final preferences = await SharedPreferences.getInstance();
+        final driver = _BondTransferDriver(
+          plan: const CgmBondTransferPlan(
+            CgmBondTransferScope.requestingDeviceLe,
+          ),
+        );
+        final sensor = driver._delegate.scenarioSensor;
+        const selection = 'openHealth.lastSensor';
+        final store = _ControllableHealthStateStore(
+          initialValues: {
+            selection: jsonEncode(sensor.toJson()),
+            sensor.transferKey: 'sensor-accepted',
+          },
+          failRemovePrefix: failMarker ? sensor.transferKey : selection,
+        );
+        final controller = CgmAppController(
+          preferences: preferences,
+          driver: driver,
+          healthStateStore: store,
+        );
+        await controller.initialize();
+        await tester.pumpWidget(
+          OpenGlucoseApp(
+            controller: controller,
+            healthExport: HealthExportController(
+              preferences: preferences,
+              writesAllowed: false,
+              healthStateStore: store,
+            )..initialize(),
+            preferences: preferences,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Current sensor'));
+        await tester.pumpAndSettle();
+        Future<void> acknowledge({bool archived = false}) async {
+          await tester.tap(
+            find.byKey(
+              ValueKey(
+                archived
+                    ? 'reviewPendingMoveCleanup'
+                    : 'reviewSelectedInterruptedMoveButton',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(
+              ValueKey(
+                archived
+                    ? 'confirmInterruptedMoveRecovery'
+                    : 'confirmSelectedInterruptedMoveRecovery',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await acknowledge();
+        expect(store.getString(sensor.transferKey), 'sensor-accepted');
+        expect(store.getString(selection), failMarker ? isNull : isNotNull);
+        expect(controller.snapshot, failMarker ? isNull : isNotNull);
+        expect(
+          find.text('The interrupted sensor move could not be cleared.'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('sensorReleasedDialog')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('moveSensorToAnotherPhoneButton')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('disconnectSensorButton')),
+          findsNothing,
+        );
+        store.failRemovePrefix = null;
+        await acknowledge(archived: failMarker);
+        expect(store.getString(selection), isNull);
+        expect(store.getString(sensor.transferKey), isNull);
+        expect(controller.snapshot, isNull);
+        expect(driver.connectCalls, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      },
+    );
+  }
 
   test('normal disconnect cannot interrupt an executing transfer', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

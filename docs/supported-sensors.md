@@ -47,6 +47,27 @@ the step and follow the guidance. Review the [support summary](images/glance-dia
 before using **Copy summary**. Nothing is sent automatically. Keep readings,
 serial numbers, screenshots of personal data and Bluetooth addresses private.
 
+## Move a sensor
+
+Open **Settings → Current sensor** on the device that has the connection.
+
+- [**Disconnect**](images/sensor-disconnect-ios.png) stops readings and automatic reconnection here. OpenGlucose
+  keeps the Bluetooth pairing and archives the readings on this device.
+- [**Move sensor to another device**](images/sensor-move-android.png) is available on supported, connected
+  Android sessions. Review which pairings the sensor will remove. Some
+  sensors can only release **all** paired devices. Cancel to keep them.
+  Wait for OpenGlucose to confirm release. If the result is uncertain,
+  follow the recovery message. Do not repeat the move or reset the sensor.
+- [**How to move your sensor**](images/sensor-move-mac.png) explains the next steps when the app cannot
+  perform a verified release, including on Mac, iPhone and iPad. Follow the
+  manufacturer's instructions for the original receiver and sensor model.
+  Removing a pairing in Bluetooth settings alone cannot verify sensor release.
+
+After [release confirmation](images/sensor-move-complete.png), open
+**Find my sensor** on the destination and check the
+matching sensor before connecting. The new connection does not copy your
+old device's archive. An Apple Watch uses the paired iPhone's connection.
+
 ## Beta discovery
 
 Select **Find my sensor** with the display on. Android can defer an

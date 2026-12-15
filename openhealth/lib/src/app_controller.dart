@@ -340,6 +340,13 @@ class CgmAppController extends ChangeNotifier {
 
   bool get bondTransferInFlight => _bondTransferInFlight;
 
+  /// A reconnect starts a new generation even for the same physical sensor.
+  /// A confirmation opened during teardown cannot authorize a later session.
+  int? get sensorSessionGeneration =>
+      _disposed || _disconnectsInProgress != 0 || _selectedSensor == null
+      ? null
+      : _disconnectGeneration;
+
   bool get canMoveSensorToAnotherPhone =>
       !_bondTransferInFlight &&
       _commandSnapshot != null &&
@@ -1336,8 +1343,10 @@ class CgmAppController extends ChangeNotifier {
       );
     }
     final transferSession = session as CgmBondTransferSession;
+    // Preflight is read-only. Its result belongs to the move dialog, not
+    // the connection state used to decide whether a reading is current.
+    _clearInspectedBondTransfer();
     _bondTransferInFlight = true;
-    _lastError = null;
     notifyListeners();
     try {
       final plan = await transferSession.inspectBondTransfer();
@@ -1353,9 +1362,6 @@ class CgmAppController extends ChangeNotifier {
       _inspectedBondTransferIdentity = (sensor.driverId, sensor.storageKey);
       _inspectedBondTransferPlan = plan;
       return plan;
-    } catch (error) {
-      _lastError = _safeError('Sensor transfer check', error);
-      rethrow;
     } finally {
       _bondTransferInFlight = false;
       notifyListeners();

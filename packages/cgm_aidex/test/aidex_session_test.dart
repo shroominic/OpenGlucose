@@ -8,6 +8,325 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('firmware-specific decoding', () {
+    CgmSensorProfile<AidexReadingDecoder> route(
+      AidexReadingDecoder decoder, {
+      String? firmware,
+      String? hardware,
+      String? software = '1.8.1',
+      String manufacturer = 'Microtech Medical',
+    }) => CgmSensorProfile(
+      protocolFamily: AidexDiscovery.driverId,
+      source: CgmSensorVariantSource.deviceInformation,
+      manufacturer: manufacturer,
+      model: 'GX-01S',
+      hardwareRevision: hardware,
+      firmwareRevision: firmware,
+      softwareRevision: software,
+      value: decoder,
+    );
+
+    test(
+      'selects on each link and uses one decoder for all reading paths',
+      () async {
+        final first = _CountingDecoder();
+        final second = _CountingDecoder();
+        final legacy = _CountingDecoder();
+        final transport = _FakeBleTransport(
+          configureLink: (link, attempt) {
+            link.addRevision(AidexUuids.hardwareRevision, 'hardware'.codeUnits);
+            link.addRevision(
+              AidexUuids.firmwareRevision,
+              (attempt == 1 ? 'F-01' : 'F-02').codeUnits,
+            );
+          },
+        );
+        final driver = _activationTestDriver(
+          transport,
+          firmwareRouter: CgmFirmwareRouter([
+            route(legacy),
+            route(second, firmware: 'F-02', hardware: 'hardware'),
+            route(first, firmware: 'F-01', hardware: 'hardware'),
+          ]),
+        );
+        for (final decoder in [first, second]) {
+          final session =
+              await driver.connect(_activationTestSensor()) as AidexSession;
+          try {
+            await session.initialize();
+            expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+            final info = session.currentSnapshot.sessionInfo;
+            expect(info.sensorVariant!.manufacturer, info.manufacturer);
+            expect(info.sensorVariant!.hardwareRevision, 'hardware');
+            expect(
+              info.sensorVariant!.firmwareRevision,
+              decoder == first ? 'F-01' : 'F-02',
+            );
+            expect(info.sensorVariant!.softwareRevision, '1.8.1');
+            expect(info.firmware, '1.8.1');
+            final link = transport.lastConnection;
+            expect(
+              link.operations,
+              containsAllInOrder([
+                'read:${AidexUuids.firmwareRevision}',
+                'write:${AidexUuids.f001}',
+                'setNotify:${AidexUuids.measurement}',
+              ]),
+            );
+            await session.syncHistory();
+            await session.refreshLiveData();
+            link.emitMeasurementMinute(66);
+            await Future<void>.delayed(Duration.zero);
+            expect(
+              decoder.paths,
+              containsAll(['notification', 'broadcast', 'vendor']),
+            );
+            expect(
+              link.operations.where(
+                (op) => op == 'read:${AidexUuids.firmwareRevision}',
+              ),
+              hasLength(1),
+            );
+            if (decoder == first) expect(second.paths, isEmpty);
+            expect(legacy.paths, isEmpty);
+          } finally {
+            await session.disconnect();
+          }
+        }
+      },
+    );
+
+    test(
+      'software-only route works on a legacy link without firmware',
+      () async {
+        final decoder = _CountingDecoder();
+        final transport = _FakeBleTransport();
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter([route(decoder)]),
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+        await session.refreshLiveData();
+        expect(decoder.paths, contains('broadcast'));
+        expect(
+          transport.operations,
+          isNot(contains('read:${AidexUuids.firmwareRevision}')),
+        );
+      },
+    );
+
+    test('firmware route needs no separate software field', () async {
+      final decoder = _CountingDecoder();
+      final transport = _FakeBleTransport(
+        configureLink: (link, _) {
+          link.removeIdentityField(AidexUuids.softwareRevision);
+          link.addRevision(AidexUuids.firmwareRevision, 'F-01'.codeUnits);
+        },
+      );
+      final session =
+          await _activationTestDriver(
+                transport,
+                firmwareRouter: CgmFirmwareRouter([
+                  route(decoder, firmware: 'F-01', software: null),
+                ]),
+              ).connect(_activationTestSensor())
+              as AidexSession;
+      addTearDown(session.disconnect);
+      await session.initialize();
+      expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      expect(
+        session.currentSnapshot.sessionInfo.sensorVariant!.softwareRevision,
+        isNull,
+      );
+      expect(session.currentSnapshot.sessionInfo.firmware, isEmpty);
+      await session.refreshLiveData();
+      expect(decoder.paths, contains('broadcast'));
+    });
+
+    test(
+      'optional identity fields cannot disable the shared legacy codec',
+      () async {
+        final transport = _FakeBleTransport(
+          configureLink: (link, _) {
+            link.addRevision(AidexUuids.firmwareRevision, [0xff, 0x01]);
+            link.addRevision(AidexUuids.hardwareRevision, []);
+            link._reads[AidexUuids.softwareRevision] = Uint8List.fromList(
+              ' 1.8.1 '.codeUnits,
+            );
+          },
+        );
+        final session =
+            await _activationTestDriver(
+                  transport,
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+        final variant = session.currentSnapshot.sessionInfo.sensorVariant!;
+        expect(variant.firmwareRevision, isNull);
+        expect(variant.hardwareRevision, isNull);
+        expect(variant.softwareRevision, '1.8.1');
+      },
+    );
+
+    for (final fault in [
+      'padded firmware',
+      'missing manufacturer',
+      'missing model',
+      'missing software',
+      'unknown firmware',
+      'unreadable firmware',
+      'wrong manufacturer',
+      'duplicate characteristic',
+      'ambiguous profile',
+      'malformed revision',
+      'wrong service',
+      'missing required revision',
+    ]) {
+      test('$fault stops before vendor writes or decoding', () async {
+        final decoder = _CountingDecoder();
+        final transport = _FakeBleTransport(
+          uninitialized: true,
+          configureLink: (link, _) {
+            switch (fault) {
+              case 'padded firmware':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  ' F-01'.codeUnits,
+                );
+              case 'missing manufacturer':
+                link.removeIdentityField(AidexUuids.manufacturerName);
+              case 'missing model':
+                link.removeIdentityField(AidexUuids.modelNumber);
+              case 'missing software':
+                link.removeIdentityField(AidexUuids.softwareRevision);
+              case 'unknown firmware':
+                link.addRevision(AidexUuids.firmwareRevision, 'F-99'.codeUnits);
+              case 'unreadable firmware':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  [],
+                  readable: false,
+                );
+              case 'duplicate characteristic':
+                link.addRevision(
+                  AidexUuids.softwareRevision,
+                  '1.8.1'.codeUnits,
+                );
+              case 'malformed revision':
+                link.addRevision(AidexUuids.firmwareRevision, [
+                  ...'F-01'.codeUnits,
+                  0,
+                  1,
+                ]);
+              case 'wrong service':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  'F-01'.codeUnits,
+                  service: 'FEED',
+                );
+            }
+          },
+        );
+        final routes = [
+          route(decoder, firmware: 'F-01'),
+          if (!{'missing required revision', 'wrong service'}.contains(fault))
+            route(
+              decoder,
+              manufacturer: fault == 'wrong manufacturer'
+                  ? 'Other'
+                  : 'Microtech Medical',
+            ),
+          if (fault == 'ambiguous profile') route(decoder),
+        ];
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter(routes),
+                ).connect(
+                  _activationTestSensor(
+                    allowSessionActivation: true,
+                    metadata: const {'firmware': 'F-01'},
+                  ),
+                )
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.error);
+        final failure = BleFailure.fromMetadata(
+          session.currentSnapshot.metadata,
+        )!;
+        expect(failure.diagnosticCode, aidexUnsupportedRevisionCode);
+        expect(failure.allowsAutomaticRetry, isFalse);
+        expect(
+          transport.operations.where((op) => op.startsWith('write:')),
+          isEmpty,
+        );
+        expect(
+          transport.operations.where((op) => op.startsWith('setNotify:')),
+          isEmpty,
+        );
+        expect(
+          transport.operations,
+          isNot(contains('setNotify:${AidexUuids.measurement}')),
+        );
+        expect(transport.operations, contains('disconnect'));
+        expect(decoder.paths, isEmpty);
+      });
+    }
+
+    test(
+      'subscription recovery cannot carry a decoder to a changed link',
+      () async {
+        final transport = _FakeBleTransport(
+          configureLink: (link, attempt) => link.addRevision(
+            AidexUuids.firmwareRevision,
+            'F-0$attempt'.codeUnits,
+          ),
+          subscribeFailures: [
+            (
+              uuid: AidexUuids.f003,
+              failure: BleFailure(
+                kind: BleFailureKind.operationTimedOut,
+                operation: BleOperation.subscribe,
+                diagnosticCode: 'test.subscribe.timeout',
+              ),
+            ),
+          ],
+        );
+        final decoder = _CountingDecoder();
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter([
+                    route(decoder, firmware: 'F-01'),
+                  ]),
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(transport.connections, hasLength(2));
+        expect(session.currentSnapshot.stage, CgmSyncStage.error);
+        expect(
+          transport.lastConnection.operations,
+          contains('read:${AidexUuids.firmwareRevision}'),
+        );
+        expect(
+          transport.lastConnection.operations.where(
+            (op) => op.startsWith('write:'),
+          ),
+          isEmpty,
+        );
+        expect(decoder.paths, isEmpty);
+      },
+    );
+  });
+
   test('shared and standalone discovery preserve AiDEX identity', () async {
     final transport = _FakeBleTransport();
     final result = await transport.scan().first;
@@ -3191,13 +3510,40 @@ void main() {
   });
 }
 
+class _CountingDecoder extends AidexReadingDecoder {
+  final paths = <String>{};
+
+  @override
+  List<CgmReading> measurements(List<int> bytes) {
+    paths.add('notification');
+    return super.measurements(bytes);
+  }
+
+  @override
+  AidexVendorBroadcastData broadcast(List<int> bytes) {
+    paths.add('broadcast');
+    return super.broadcast(bytes);
+  }
+
+  @override
+  AidexVendorHistoryPage? history(
+    List<int> bytes, {
+    required CgmRecordSource source,
+  }) {
+    paths.add(source.name);
+    return super.history(bytes, source: source);
+  }
+}
+
 AidexSensorDriver _activationTestDriver(
   _FakeBleTransport transport, {
+  CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
   DateTime Function()? clock,
   Duration vendorCommandTimeout = const Duration(seconds: 1),
 }) {
   return AidexSensorDriver(
     transport,
+    firmwareRouter: firmwareRouter,
     clock: clock ?? () => DateTime.parse('2026-04-02T04:28:10Z'),
     timingProfile: AidexTimingProfile(
       gattGap: Duration.zero,
@@ -3242,6 +3588,7 @@ DiscoveredSensor _activationTestSensor({
 
 class _FakeBleTransport implements BleTransport {
   _FakeBleTransport({
+    this.configureLink,
     bool failDiscoverServicesOnce = false,
     List<BleFailure> discoverServicesFailures = const <BleFailure>[],
     List<Object?> discoverServicesOutcomes = const <Object?>[],
@@ -3290,6 +3637,7 @@ class _FakeBleTransport implements BleTransport {
          ...subscribeFailures,
        ];
 
+  final void Function(_FakeBleConnection, int)? configureLink;
   final bool autoUpdateEnabled;
   final DateTime? initialSessionStart;
   final int? initialElapsedMinutes;
@@ -3373,6 +3721,7 @@ class _FakeBleTransport implements BleTransport {
           ? initialBondStateReadRelease
           : null,
     );
+    configureLink?.call(lastConnection, attempt);
     connections.add(lastConnection);
     if (attempt == 1) {
       final connectStarted = initialConnectStarted;
@@ -3499,10 +3848,12 @@ class _FakeBleConnection implements BleConnection {
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.manufacturerName,
+            properties: BleCharacteristicProperties(read: true),
           ),
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.modelNumber,
+            properties: BleCharacteristicProperties(read: true),
           ),
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
@@ -3511,6 +3862,7 @@ class _FakeBleConnection implements BleConnection {
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.softwareRevision,
+            properties: BleCharacteristicProperties(read: true),
           ),
         ],
       ),
@@ -3701,6 +4053,31 @@ class _FakeBleConnection implements BleConnection {
 
   @override
   Stream<BleConnectionState> get connectionStates => _connectionStates.stream;
+
+  void removeIdentityField(String uuid) {
+    final info = _services.first;
+    _services[0] = BleService(
+      uuid: info.uuid,
+      characteristics: info.characteristics
+          .where((ref) => ref.characteristicUuid != uuid)
+          .toList(),
+    );
+  }
+
+  void addRevision(
+    String uuid,
+    List<int> value, {
+    bool readable = true,
+    String service = AidexUuids.deviceInfoService,
+  }) {
+    final ref = BleCharacteristicRef(
+      serviceUuid: service,
+      characteristicUuid: uuid,
+      properties: BleCharacteristicProperties(read: readable),
+    );
+    _services.add(BleService(uuid: service, characteristics: [ref]));
+    _reads[uuid] = Uint8List.fromList(value);
+  }
 
   void emitConnectionError(Object error) {
     _connectionStates.addError(error, StackTrace.current);

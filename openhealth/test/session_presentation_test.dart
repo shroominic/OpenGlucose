@@ -151,15 +151,19 @@ void main() {
           lastError: 'driver transfer error PRIVATE-SENSOR-42',
         );
 
-        final chinese = primaryErrorTextForSnapshot(
-          snapshot,
-          language: AppLanguage.simplifiedChinese,
-        )!;
-
-        expect(chinese, contains('传感器的响应未知'));
-        expect(chinese, contains('请勿重试'));
-        expect(chinese, isNot(contains('PRIVATE-SENSOR-42')));
-        expect(chinese, isNot(contains('driver transfer error')));
+        for (final language in AppLanguage.values) {
+          final expected = interruptedBondTransferText(
+            'outcome-unknown',
+            language: language,
+          );
+          final live = primaryErrorTextForSnapshot(
+            snapshot,
+            language: language,
+          );
+          expect(live, expected, reason: language.name);
+          expect(live, isNot(contains('PRIVATE-SENSOR-42')));
+          expect(live, isNot(contains('driver transfer error')));
+        }
       },
     );
 

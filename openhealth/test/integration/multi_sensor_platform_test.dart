@@ -16,6 +16,7 @@ const _other = 'synthetic';
 const _profile = CgmSensorProfile<int>(
   protocolFamily: _other,
   source: CgmSensorVariantSource.deviceInformation,
+  manufacturer: 'Fixture vendor',
   model: 'Test',
   region: 'fixture-market',
   firmwareRevision: '2.0',
@@ -24,10 +25,24 @@ const _profile = CgmSensorProfile<int>(
 const _variant = CgmSensorVariant(
   protocolFamily: _other,
   source: CgmSensorVariantSource.deviceInformation,
+  manufacturer: 'Fixture vendor',
   model: 'Test',
   region: 'fixture-market',
   firmwareRevision: '2.0',
 );
+
+final _router = CgmFirmwareRouter<int>(const [
+  _profile,
+  CgmSensorProfile(
+    protocolFamily: _other,
+    source: CgmSensorVariantSource.deviceInformation,
+    manufacturer: 'Fixture vendor',
+    model: 'Test',
+    region: 'fixture-market',
+    firmwareRevision: '2.1',
+    value: 3,
+  ),
+]);
 
 DiscoveredSensor _sensor(
   String id, {
@@ -112,7 +127,7 @@ class _Driver extends Fake implements CgmDriver {
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
     connections.add(sensor);
-    final cadence = matchCgmSensorProfile(observed, const [_profile]);
+    final cadence = _router.select(observed);
     if (driverId == _other && cadence == null) {
       throw UnsupportedCapabilityException('Unknown fixture variant');
     }
@@ -454,15 +469,26 @@ void main() {
       expect(restored.sessionInfo.expectedLifetimeMinutes, 1440);
       expect(restored.sessionInfo.warmupMinutes, 5);
       expect(
-        matchCgmSensorProfile(restored.sessionInfo.sensorVariant, const [
-          _profile,
-        ]),
-        isNull,
+        restored.sessionInfo.sensorVariant?.manufacturer,
+        'Fixture vendor',
       );
+      expect(_router.select(restored.sessionInfo.sensorVariant), isNull);
       expect(reopened.visibleHistory.single.sensorMinute, 7);
+      // The sensor can be updated while the app is closed. Derive the new
+      // protocol configuration from the link and preserve the same wear.
+      other.observed = const CgmSensorVariant(
+        protocolFamily: _other,
+        source: CgmSensorVariantSource.deviceInformation,
+        manufacturer: 'Fixture vendor',
+        model: 'Test',
+        region: 'fixture-market',
+        firmwareRevision: '2.1',
+      );
       await reopened.retryConnection();
       await Future<void>.delayed(Duration.zero);
       expect(other.connections, hasLength(3));
+      expect(reopened.snapshot?.sessionInfo.sampleIntervalMinutes, 3);
+      expect(reopened.visibleHistory.single.sensorMinute, 7);
       await reopened.disconnect();
       final archive = reopened.archivedSensors.single;
       expect(
@@ -589,6 +615,7 @@ void main() {
       other.observed = const CgmSensorVariant(
         protocolFamily: _other,
         source: CgmSensorVariantSource.deviceInformation,
+        manufacturer: 'Fixture vendor',
         model: 'Test',
         region: 'fixture-market',
         firmwareRevision: 'unsupported',

@@ -45,6 +45,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get disconnect => '断开连接';
 
   @override
+  String get disconnectSummary => '停止接收实时读数，保留蓝牙配对。';
+
+  @override
+  String get disconnectSensorQuestion => '断开此传感器的连接？';
+
+  @override
+  String get disconnectSensorDescription =>
+      'OpenGlucose 将停止接收读数，也不会自动重新连接。此设备会保留蓝牙配对和已保存的读数。';
+
+  @override
+  String get sensorMoveGuide => '如何将传感器转移到其他设备';
+
+  @override
+  String get sensorMoveBusy => '正在检查传感器，请将其放在附近。';
+
+  @override
+  String get moveSensorSummary => '解除配对，以便在另一台设备上连接。';
+
+  @override
+  String get moveGuideSummary => '了解如何更换设备并保留已保存的读数。';
+
+  @override
+  String get moveDeviceUnsupported =>
+      'OpenGlucose 无法在此设备上解除配对。断开连接后，传感器仍会保持配对。';
+
+  @override
+  String get sensorSessionChanged => '连接已更改。请检查当前传感器后重试。';
+
+  @override
+  String get moveHistoryLocal => '已保存的读数将保留在此设备上，不会复制到新设备。';
+
+  @override
+  String get removeAllSensorPairings => '移除所有配对';
+
+  @override
+  String get moveGuideSource =>
+      '如果配对的是 Android 设备，请在该设备的“设置 → 当前传感器”中查看是否有迁移选项。';
+
+  @override
+  String get moveGuideManufacturer => '如果此选项不可用，请按厂商的说明更换设备。了解如何解除配对前，请保留当前配对。';
+
+  @override
+  String get moveDestination => '在新设备上打开 OpenGlucose，选择“查找我的传感器”。';
+
+  @override
+  String get moveAfterRelease => '解除配对后，在新设备上打开 OpenGlucose，选择“查找我的传感器”。';
+
+  @override
+  String get moveMatchSensor => '核对包装上的传感器信息，然后选择“连接”。';
+
+  @override
   String get tryAgain => '重试';
 
   @override
@@ -111,6 +162,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sensorCompatibility => '传感器兼容性';
+
+  @override
+  String get sensorRevisionUnsupported =>
+      'OpenGlucose 无法验证此传感器版本。请先查看“传感器兼容性”，再重新连接。';
 
   @override
   String get sensorGuideSearch => '按品牌或型号搜索';
@@ -343,7 +398,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moveNeedsSupport => '迁移需要支持';
 
   @override
-  String get moveSensorToAnotherPhone => '将传感器连接迁移至另一部手机';
+  String get moveSensorToAnotherPhone => '将传感器迁移到另一台设备';
 
   @override
   String get sensorDetails => '传感器详情';
@@ -635,7 +690,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moveAndroidOnly => '只有 Android 设备可以将传感器移至另一部手机。';
 
   @override
-  String get moveConnectFirst => '请先将这部手机连接到传感器，再迁移传感器。';
+  String get moveConnectFirst => '请先将此设备连接到传感器，再迁移传感器。';
 
   @override
   String get moveUnauthenticated => '传感器连接尚未完成身份验证。';
@@ -647,7 +702,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moveBondUnconfirmed => 'Android 无法确认传感器的蓝牙绑定。';
 
   @override
-  String get moveUnsupported => '该传感器未提供安全的手机迁移流程。';
+  String get moveUnsupported => '此传感器未提供受支持的解除配对方式。';
 
   @override
   String get moveCodeRequired => '该传感器需要应用当前没有的授权码。';
@@ -657,9 +712,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get moveSaveFailed => '应用无法安全保存迁移状态。请勿重试。';
-
-  @override
-  String get moveUnknownResponse => '传感器的响应未知。请勿重试。请检查蓝牙设置。';
 
   @override
   String get moveRejected => '传感器未接受迁移请求。';
@@ -852,10 +904,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get demoTransport => '示例传输';
 
   @override
-  String get unknownSensorResponse =>
-      '传感器响应状态未知。请勿重新连接或在 Android 中取消蓝牙绑定。请联系支持人员，按审核过的恢复步骤操作。';
-
-  @override
   String get reviewInterruptedSensorMove => '检查中断的传感器迁移';
 
   @override
@@ -1043,24 +1091,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewSelectedInterruptedMove => '检查中断的迁移';
 
   @override
-  String get removeAllSensorPhoneBonds => '移除传感器与所有手机的绑定？';
+  String get removeAllSensorPhoneBonds => '移除传感器上的所有配对？';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion => '将传感器迁移到另一部手机？';
+  String get moveSensorToAnotherPhoneQuestion => '将传感器迁移到另一台设备？';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      '该传感器只能移除发射器中保存的全部手机绑定。它会与此手机及其他所有手机断开连接，但不会重置传感器会话。请将传感器保持在附近；如出现错误，请勿重试。';
+      '此传感器只能一次移除与本设备及其他所有设备的蓝牙低功耗配对。传感器会话将继续。请将传感器放在附近，如出现错误请勿重试。';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      '此操作会移除传感器与此手机及 Android 的绑定，然后断开连接。不会重置传感器会话。请将传感器保持在附近；如出现错误，请勿重试。';
+      '此操作将移除传感器和本 Android 设备上的蓝牙配对。传感器会话将继续。请将传感器放在附近，如出现错误请勿重试。';
 
   @override
   String get moveSensor => '迁移传感器';
 
   @override
-  String get sensorReadyToPairAnotherPhone => '传感器已准备好与另一部手机配对。';
+  String get sensorReadyToPairAnotherPhone => '可以在新设备上配对了';
 
   @override
   String get sensorCannotMoveSafely => '无法安全迁移该传感器。';

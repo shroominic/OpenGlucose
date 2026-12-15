@@ -45,6 +45,66 @@ class AppLocalizationsEs extends AppLocalizations {
   String get disconnect => 'Desconectar';
 
   @override
+  String get disconnectSummary =>
+      'Detén las lecturas en directo y conserva el enlace Bluetooth.';
+
+  @override
+  String get disconnectSensorQuestion => '¿Desconectar este sensor?';
+
+  @override
+  String get disconnectSensorDescription =>
+      'OpenGlucose dejará de recibir lecturas y no volverá a conectarse automáticamente. El enlace Bluetooth y las lecturas guardadas se conservarán en este dispositivo.';
+
+  @override
+  String get sensorMoveGuide => 'Cómo transferir el sensor';
+
+  @override
+  String get sensorMoveBusy => 'Comprobando el sensor. Mantenlo cerca.';
+
+  @override
+  String get moveSensorSummary =>
+      'Elimina el enlace para poder conectar el sensor a otro dispositivo.';
+
+  @override
+  String get moveGuideSummary =>
+      'Aprende a cambiar de dispositivo sin perder las lecturas guardadas.';
+
+  @override
+  String get moveDeviceUnsupported =>
+      'OpenGlucose no puede eliminar el enlace en este dispositivo. El sensor seguirá enlazado si lo desconectas.';
+
+  @override
+  String get sensorSessionChanged =>
+      'La conexión ha cambiado. Revisa el sensor actual y vuelve a intentarlo.';
+
+  @override
+  String get moveHistoryLocal =>
+      'Las lecturas guardadas se quedan en este dispositivo. No se copiarán al nuevo.';
+
+  @override
+  String get removeAllSensorPairings => 'Eliminar todos los enlaces';
+
+  @override
+  String get moveGuideSource =>
+      'Si el sensor está enlazado con un dispositivo Android, busca la opción para transferirlo en Ajustes → Sensor actual de ese dispositivo.';
+
+  @override
+  String get moveGuideManufacturer =>
+      'Si no aparece esa opción, sigue las instrucciones del fabricante para cambiar de dispositivo. Mantén el enlace hasta saber cómo eliminarlo.';
+
+  @override
+  String get moveDestination =>
+      'En el nuevo dispositivo, abre OpenGlucose y selecciona «Buscar mi sensor».';
+
+  @override
+  String get moveAfterRelease =>
+      'Una vez liberado el sensor, abre OpenGlucose en el nuevo dispositivo y selecciona «Buscar mi sensor».';
+
+  @override
+  String get moveMatchSensor =>
+      'Comprueba que el sensor coincida con la etiqueta del envase y selecciona «Conectar».';
+
+  @override
   String get tryAgain => 'Reintentar';
 
   @override
@@ -114,6 +174,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorCompatibility => 'Compatibilidad de sensores';
+
+  @override
+  String get sensorRevisionUnsupported =>
+      'OpenGlucose no ha podido verificar esta versión del sensor. Consulta Compatibilidad de sensores antes de volver a conectarte.';
 
   @override
   String get sensorGuideSearch => 'Buscar por marca o modelo';
@@ -362,7 +426,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get moveNeedsSupport => 'Se necesita ayuda para la transferencia';
 
   @override
-  String get moveSensorToAnotherPhone => 'Transferir el sensor a otro teléfono';
+  String get moveSensorToAnotherPhone =>
+      'Transferir el sensor a otro dispositivo';
 
   @override
   String get sensorDetails => 'Detalles del sensor';
@@ -719,7 +784,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get moveConnectFirst =>
-      'Conecta este teléfono al sensor antes de transferirlo.';
+      'Conecta este dispositivo al sensor antes de transferirlo.';
 
   @override
   String get moveUnauthenticated =>
@@ -735,7 +800,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get moveUnsupported =>
-      'Este sensor no indica ningún método seguro para transferirlo a otro teléfono.';
+      'Este sensor no ofrece un método compatible para eliminar el enlace.';
 
   @override
   String get moveCodeRequired =>
@@ -748,10 +813,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get moveSaveFailed =>
       'La app no pudo guardar el estado de la transferencia de forma segura. No vuelvas a intentarlo.';
-
-  @override
-  String get moveUnknownResponse =>
-      'Se desconoce la respuesta del sensor. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth.';
 
   @override
   String get moveRejected =>
@@ -964,10 +1025,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get demoTransport => 'Transporte de demostración';
-
-  @override
-  String get unknownSensorResponse =>
-      'Se desconoce la respuesta del sensor. No vuelvas a conectarlo ni elimines el enlace en Android. Contacta con el equipo de soporte para que revise el caso y te ayude con la recuperación.';
 
   @override
   String get reviewInterruptedSensorMove =>
@@ -1188,26 +1245,26 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get removeAllSensorPhoneBonds =>
-      '¿Eliminar todos los enlaces del sensor con teléfonos?';
+      '¿Eliminar todos los enlaces del sensor?';
 
   @override
   String get moveSensorToAnotherPhoneQuestion =>
-      '¿Transferir el sensor a otro teléfono?';
+      '¿Transferir el sensor a otro dispositivo?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'Este sensor solo permite eliminar a la vez todos los enlaces con teléfonos guardados en el transmisor. Se desconectará de este teléfono y de todos los demás. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
+      'Este sensor solo puede eliminar todos sus enlaces Bluetooth LE a la vez, tanto el de este dispositivo como los de los demás. La sesión del sensor continuará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'Se eliminará el enlace de este teléfono tanto del sensor como de Android y se cerrará la conexión. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
+      'Se eliminará el enlace Bluetooth del sensor y de este dispositivo Android. La sesión del sensor continuará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
 
   @override
   String get moveSensor => 'Transferir sensor';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
-      'El sensor está listo para enlazarse con otro teléfono.';
+      'Listo para enlazar en el nuevo dispositivo';
 
   @override
   String get sensorCannotMoveSafely =>
