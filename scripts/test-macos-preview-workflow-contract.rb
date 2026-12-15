@@ -166,7 +166,8 @@ assert(
 )
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
 guide = File.read(File.join(root, "docs/macos-preview.md"))
-images = guide.scan(/!\[[^\]]*\]\((images\/[^)]+)\)/).flatten
+# Both inline images and links to screenshots must work off-line.
+images = guide.scan(/\[[^\]]*\]\((images\/[^)]+)\)/).flatten.uniq
 assert(
   images.sort == packager[/^guide_images='([^']+)'$/, 1].to_s.split.sort &&
     images.all? { |image| File.file?(File.join(root, "docs", image)) },

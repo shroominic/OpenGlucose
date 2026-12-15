@@ -53,12 +53,15 @@ verification still needs to cover the following cases.
 In **Settings → Current sensor**, **Disconnect** stops live updates and
 automatic reconnection. Your pairing and saved history stay on this Mac.
 [**Unpair sensor**](images/sensor-unpair-actions.png) is experimental.
-It sends one confirmed request to a
-supported sensor and disconnects. The Darwin plugin does not expose bond state
-or removal for the Mac itself. After the sensor accepts and disconnects, open
-**System Settings → Bluetooth**. Forget the sensor only if it is still paired.
-The new device can sync readings still on the sensor. See
-[Move a sensor](supported-sensors.md#move-a-sensor) for setup and recovery.
+It sends one confirmed request to a supported sensor and disconnects.
+Check which pairings the sensor will remove before you confirm.
+The Darwin plugin does not expose bond state or removal for the Mac itself.
+
+After the sensor accepts and disconnects, open **System Settings → Bluetooth**.
+If the sensor is still paired, forget it there. On the new device, select
+**Find my sensor**, check the package label and select **Connect**. The new
+device syncs readings still on the sensor. If the response is unknown, do
+not retry or forget the pairing. Follow the recovery message in OpenGlucose.
 
 ## Data and platform limits
 

@@ -3351,6 +3351,93 @@ void main() {
     await session.disconnect();
   });
 
+  group('new device sync after unpair', () {
+    // Both radios expose the same active session and retained history.
+    // No app state, saved offsets or history rows cross between the hosts.
+    _FakeBleTransport host({required bool android, required bool source}) {
+      return _FakeBleTransport(
+        supportsBondLifecycle: android,
+        initiallyBonded: source || !android,
+        configureLink: (link, _) => link.supportsSensorBondRelease = !android,
+        bondManagementFeature: const [0x10],
+        historyRangePayload: const [1, 1, 0, 5, 0, 5, 0],
+        initialSessionStart: DateTime.utc(2026, 4, 2, 3, 3, 10),
+        initialElapsedMinutes: 85,
+      );
+    }
+
+    Future<AidexSession> connectFresh(_FakeBleTransport radio) async {
+      final session =
+          await _activationTestDriver(
+                radio,
+              ).connect(_activationTestSensor(allowSessionActivation: true))
+              as AidexSession;
+      addTearDown(session.disconnect);
+      final synced = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await synced.timeout(const Duration(seconds: 3));
+      expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      expect(session.currentSnapshot.history, isNotEmpty);
+      expect(radio.lastConnection.requestedHistoryIndices.first, 1);
+      return session;
+    }
+
+    for (final source in ['Apple', 'Android']) {
+      for (final destination in ['Apple', 'Android']) {
+        test(
+          '$source to $destination reads retained history without restarting the session',
+          () async {
+            final oldHost = host(android: source == 'Android', source: true);
+            final first = await connectFresh(oldHost);
+            final prior = first.currentSnapshot.history;
+            final plan = await first.inspectBondTransfer();
+            var accepted = 0;
+            await first.executeBondTransfer(
+              plan,
+              onSensorAccepted: () async {
+                accepted++;
+              },
+            );
+            expect(accepted, 1);
+            expect(first.currentSnapshot.stage, CgmSyncStage.disconnected);
+            expect(oldHost.lastConnection.didRemoveBond, source == 'Android');
+
+            final newHost = host(
+              android: destination == 'Android',
+              source: false,
+            );
+            final second = await connectFresh(newHost);
+            final synced = second.currentSnapshot.history;
+            expect(synced, hasLength(prior.length));
+            for (var index = 0; index < prior.length; index++) {
+              expect(
+                synced[index].sensorMinute == prior[index].sensorMinute,
+                isTrue,
+              );
+              expect(synced[index].valueMgdl == prior[index].valueMgdl, isTrue);
+            }
+            for (final link in [
+              ...oldHost.connections,
+              ...newHost.connections,
+            ]) {
+              expect(link.didRequestStartSession, isFalse);
+              expect(link.didWriteSessionStart, isFalse);
+              expect(link.didVendorUnpair, isFalse);
+            }
+            expect(
+              newHost.connections.every(
+                (link) => link.bondManagementOpcode == null,
+              ),
+              isTrue,
+            );
+          },
+        );
+      }
+    }
+  });
+
   group('sensor-side unpair safeguards', () {
     Future<AidexSession> ready(_FakeBleTransport transport) async {
       final session =
