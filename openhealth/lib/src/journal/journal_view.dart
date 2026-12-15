@@ -8,7 +8,9 @@ import '../health_chart_presentation.dart';
 import 'journal_controller.dart';
 import 'journal_event.dart';
 import 'journal_event_list.dart';
+import 'meal_editor.dart';
 import 'meal_glucose.dart';
+import 'previous_meal_button.dart';
 
 class JournalView extends StatelessWidget {
   const JournalView({
@@ -94,6 +96,14 @@ class _EventRow extends StatelessWidget {
       if (end != null) format(end, date: !DateUtils.isSameDay(start, end)),
     ].join(' – ');
     final record = event is HealthChartEvent ? event as HealthChartEvent : null;
+    final meal =
+        event.source == DataSource.manual &&
+            JournalKind.of(event) == JournalKind.meal &&
+            event.payload is MealPayload
+        ? event.payload! as MealPayload
+        : null;
+    final name = meal?.description?.trim();
+    final nutrition = meal == null ? '' : mealNutritionSummary(context, meal);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Container(
@@ -107,16 +117,25 @@ class _EventRow extends StatelessWidget {
         ),
         child: Icon(journalEventIcon(event), color: tint, size: 21),
       ),
-      title: Text(journalEventLabel(context, event)),
+      title: Text(
+        name != null && name.isNotEmpty
+            ? name
+            : journalEventLabel(context, event),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Text(
         [
           if (record != null && record.samples.isNotEmpty)
             record.preview(context),
           if (record != null) record.sourceLabel(context),
           time,
+          if (nutrition.isNotEmpty) nutrition,
         ].join(' · '),
       ),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: meal != null && event.tags.contains(favoriteMealTag)
+          ? Icon(Icons.star_rounded, semanticLabel: context.l10n.mealFavorite)
+          : const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
   }
@@ -231,6 +250,14 @@ Future<HealthEvent?> showJournalQuickAdd(
   });
   if (!context.mounted || kind == null) return null;
   final anchor = (timestamp ?? DateTime.now()).toLocal();
+  if (kind == JournalKind.meal) {
+    return showJournalMealEditor(
+      context,
+      controller,
+      anchor: anchor,
+      eventColors: eventColors,
+    );
+  }
   if (kind.hasInterval || kind.hasText || anchor.isAfter(DateTime.now())) {
     return _sheet<HealthEvent>(
       context,
@@ -251,6 +278,23 @@ Future<HealthEvent?> showJournalQuickAdd(
   }
   return null;
 }
+
+Future<HealthEvent?> showJournalMealEditor(
+  BuildContext context,
+  JournalController controller, {
+  required DateTime anchor,
+  bool eventColors = true,
+  MealPayload? draft,
+}) => _sheet<HealthEvent>(
+  context,
+  (_) => _Editor(
+    controller: controller,
+    kind: JournalKind.meal,
+    anchor: anchor.toLocal(),
+    mealDraft: draft,
+    eventColors: eventColors,
+  ),
+);
 
 Future<void> showJournalEvents(
   BuildContext context,
@@ -407,6 +451,7 @@ class _Editor extends StatefulWidget {
     required this.eventColors,
     this.existing,
     this.mealDetails,
+    this.mealDraft,
   });
 
   final JournalController controller;
@@ -414,6 +459,7 @@ class _Editor extends StatefulWidget {
   final DateTime anchor;
   final HealthEvent? existing;
   final Widget? mealDetails;
+  final MealPayload? mealDraft;
   final bool eventColors;
 
   @override
@@ -421,6 +467,7 @@ class _Editor extends StatefulWidget {
 }
 
 class _EditorState extends State<_Editor> {
+  MealDraft? _meal;
   late DateTime _start;
   DateTime? _end;
   late String _text;
@@ -448,6 +495,24 @@ class _EditorState extends State<_Editor> {
         );
       }
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.kind != JournalKind.meal || _meal != null) return;
+    final payload = widget.existing?.payload;
+    _meal = MealDraft(
+      context.appLanguage,
+      payload is MealPayload ? payload : widget.mealDraft,
+      favorite: widget.existing?.tags.contains(favoriteMealTag) ?? false,
+    );
+  }
+
+  @override
+  void dispose() {
+    _meal?.dispose();
+    super.dispose();
   }
 
   Future<void> _delete() async {
@@ -484,15 +549,29 @@ class _EditorState extends State<_Editor> {
 
   Future<void> _save() async {
     final existing = widget.existing;
-    // Editing a meal changes its time only. Keep any nutrition and tags.
-    final event = existing != null && widget.kind == JournalKind.meal
-        ? existing.copyWith(timestamp: _start.toUtc())
-        : widget.kind.create(
-            start: _start,
-            end: _end,
-            id: existing?.id,
-            text: _text,
-          );
+    final meal = _meal;
+    if (_saving || meal?.valid == false) return;
+    final HealthEvent event;
+    if (meal != null) {
+      final original = existing ?? JournalKind.meal.create(start: _start);
+      final payload = meal.payload;
+      event = original.copyWith(
+        timestamp: _start.toUtc(),
+        payload: payload,
+        clearPayload: payload == null,
+        tags: [
+          ...original.tags.where((tag) => tag != favoriteMealTag),
+          if (meal.favorite && payload != null) favoriteMealTag,
+        ],
+      );
+    } else {
+      event = widget.kind.create(
+        start: _start,
+        end: _end,
+        id: existing?.id,
+        text: _text,
+      );
+    }
     setState(() => _saving = true);
     final saved = await widget.controller.save(event);
     if (!mounted) return;
@@ -602,6 +681,7 @@ class _EditorState extends State<_Editor> {
     final canSave =
         !_saving &&
         validation == null &&
+        (_meal?.valid ?? true) &&
         (!kind.hasText || _text.trim().isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -643,6 +723,29 @@ class _EditorState extends State<_Editor> {
         if (end != null) _timeRow(l10n.journalEnd, end, start: false),
         if (_start.isAtSameMomentAs(widget.anchor) && !_invalidStart)
           ?widget.mealDetails,
+        if (_meal case final meal?) ...[
+          const SizedBox(height: 12),
+          AbsorbPointer(
+            absorbing: _saving,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.existing == null)
+                  PreviousMealButton(
+                    controller: widget.controller,
+                    onSelected: (payload) => setState(() {
+                      meal.replace(payload);
+                      _error = null;
+                    }),
+                  ),
+                MealEditorFields(
+                  draft: meal,
+                  onChanged: () => setState(() => _error = null),
+                ),
+              ],
+            ),
+          ),
+        ],
         if (validation != null || _error != null)
           Text(
             validation ?? _error!,

@@ -45,6 +45,16 @@ void main() {
     final copyButton = find.byKey(
       const ValueKey<String>('copyBleSupportCodeButton'),
     );
+    final diagnostics = find.text('Connection diagnostics');
+    await tester.ensureVisible(diagnostics);
+    await tester.pumpAndSettle();
+    await tester.tap(diagnostics);
+    await tester.pumpAndSettle();
+    expect(find.text('Live update setup'), findsOneWidget);
+    expect(find.text('Pairing incomplete'), findsOneWidget);
+    expect(find.textContaining('fake.subscribe'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
     if (kOgPrivateSupport) {
       expect(copyButton, findsOneWidget);
       String? copiedText;
@@ -60,6 +70,8 @@ void main() {
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
+      await tester.ensureVisible(copyButton);
+      await tester.pumpAndSettle();
       await tester.tap(copyButton);
       await tester.pumpAndSettle();
       expect(find.text('Support code copied'), findsOneWidget);
@@ -580,12 +592,12 @@ void main() {
       await tester.pumpAndSettle();
 
       final connectFinder = find.byKey(
-        ValueKey<String>('connectButton-${driver.sensor.deviceId}'),
+        const ValueKey('connectButton'),
       );
       expect(tester.widget<FilledButton>(connectFinder).onPressed, isNull);
       await tester.tap(
         find.byKey(
-          ValueKey<String>('resolveInterruptedMove-${driver.sensor.deviceId}'),
+          const ValueKey('resolveInterruptedMove'),
         ),
       );
       await tester.pumpAndSettle();

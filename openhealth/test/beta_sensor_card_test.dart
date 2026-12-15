@@ -8,6 +8,7 @@ import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/beta_sensor_card.dart';
 import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/nearby_sensor_card.dart';
 
 Widget _app({
   required Future<BetaCheckResult> Function(Future<bool> Function()) onCheck,
@@ -44,6 +45,45 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'signal bars follow Bluetooth strength and expose a readable label',
+    (tester) async {
+      for (final sample in [
+        (-94, 1, 'Weak'),
+        (-85, 2, 'Fair'),
+        (-70, 3, 'Good'),
+        (-55, 4, 'Strong'),
+        (0, 0, ''),
+        (127, 0, ''),
+        (-127, 0, ''),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: glanceTheme(Brightness.dark),
+            home: Scaffold(body: BluetoothSignal(rssi: sample.$1)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final signal = find.byType(BluetoothSignal);
+        final label = sample.$2 == 0
+            ? 'Bluetooth signal unavailable'
+            : '${sample.$3} Bluetooth signal';
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        final ink = Theme.of(tester.element(signal)).colorScheme.onSurface;
+        final bars = tester.widgetList<AnimatedContainer>(
+          find.descendant(of: signal, matching: find.byType(AnimatedContainer)),
+        );
+        expect(
+          bars.where((bar) => (bar.decoration! as BoxDecoration).color == ink),
+          hasLength(sample.$2),
+        );
+      }
+    },
+  );
+
   testWidgets('Libre is discovery only and offers no connection action', (
     tester,
   ) async {
@@ -55,8 +95,10 @@ void main() {
     );
     expect(find.text('Possible FreeStyle Libre sensor'), findsOneWidget);
     expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('RSSI -45 dBm'), findsOneWidget);
-    expect(find.textContaining('requires receiver setup'), findsOneWidget);
+    expect(find.byTooltip('Strong Bluetooth signal'), findsOneWidget);
+    expect(find.textContaining('RSSI'), findsNothing);
+    expect(find.textContaining('dBm'), findsNothing);
+    expect(find.textContaining('Discovery only'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
   });
@@ -100,7 +142,7 @@ void main() {
     );
     expect(find.text('Possible SIBIONICS sensor'), findsOneWidget);
     expect(
-      find.textContaining('Glucose readings and history are unavailable'),
+      find.textContaining('No glucose readings or history'),
       findsOneWidget,
     );
     expect(find.text('Connect'), findsNothing);

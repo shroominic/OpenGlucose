@@ -11,6 +11,7 @@ import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/beta_sensor_card.dart';
+import 'package:openglucose/src/connection_diagnostics.dart';
 import 'package:openglucose/src/health_chart_scope.dart';
 import 'package:openglucose/src/health_chart.dart';
 import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
@@ -34,9 +35,11 @@ import 'package:openglucose/src/messaging/message_context_builder.dart';
 import 'package:openglucose/src/messaging/message_controller.dart';
 import 'package:openglucose/src/messaging/message_host.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
+import 'package:openglucose/src/nearby_sensor_card.dart';
 import 'package:openglucose/src/onboarding/onboarding_flow.dart';
 import 'package:openglucose/src/onboarding/onboarding_store.dart';
 import 'package:openglucose/src/sensor_lifecycle_card.dart';
+import 'package:openglucose/src/sensor_compatibility.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:openglucose/src/sensor_archive_export.dart';
 import 'package:openglucose/src/sensor_archive_share_file.dart';
@@ -782,12 +785,12 @@ Future<void> _showDemoScenarios(
 
 /// Preserve the correct result when signal strength reorders the scan list.
 /// Keep native identifiers out of widget descriptions.
-class _BetaCandidateKey extends ValueKey<(String, String)> {
-  _BetaCandidateKey(DiscoveredSensor sensor)
+class _SensorCandidateKey extends ValueKey<(String, String)> {
+  _SensorCandidateKey(DiscoveredSensor sensor)
     : super((sensor.driverId, sensor.deviceId));
 
   @override
-  String toString() => 'Beta sensor candidate';
+  String toString() => 'Nearby sensor';
 }
 
 class _ScanView extends StatelessWidget {
@@ -806,320 +809,390 @@ class _ScanView extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final archivedSensors = controller.archivedSensors;
-    final sensors = controller.sensors;
+    final found = controller.sensors;
+    // Keep the most useful actions first. Signal strength never selects a device.
+    final live = found
+        .where((s) => controller.betaFamilyFor(s) == null)
+        .toList();
+    final sensors = [
+      ...live,
+      ...found.where((s) => controller.betaFamilyFor(s) != null),
+    ];
     final checking = controller.checkingBetaSensor;
-    final latestArchived = archivedSensors.isEmpty
-        ? null
-        : archivedSensors.first;
-    final inactiveMessage = switch (latestArchived?.reason) {
+    final searching = controller.scanning;
+    final showResults =
+        sensors.isNotEmpty || searching || controller.hasCompletedScan;
+    final failed = controller.scanFailed;
+    final showSample = controller.allHistoricalReadings.isEmpty;
+    final phone = layout == GlanceLayout.phone;
+    final inactiveMessage = switch (archivedSensors.firstOrNull?.reason) {
       SensorArchiveReason.expired => l10n.inactiveSensorExpired,
       SensorArchiveReason.replaced => l10n.inactiveSensorReplaced,
       SensorArchiveReason.disconnected => l10n.inactiveSensorDisconnected,
-      null => l10n.inactiveSensorWelcome,
+      null => l10n.scanReadyHint,
     };
-    return CustomScrollView(
-      slivers: <Widget>[
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Card(
-              color: theme.colorScheme.surfaceContainerLow,
+    final start = searching || checking
+        ? null
+        : () => unawaited(controller.scan());
+    final guide = TextButton.icon(
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => GlanceSettingsPage(
+            title: context.l10n.sensorCompatibility,
+            child: SensorCompatibilityPane(sample: controller.isMockDriver),
+          ),
+        ),
+      ),
+      icon: const Icon(Icons.fact_check_outlined, size: 19),
+      label: Text(l10n.sensorCompatibility),
+    );
+    final secondary = Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      children: [
+        guide,
+        if (showSample)
+          TextButton.icon(
+            key: const ValueKey('sampleDashboardButton'),
+            onPressed: () =>
+                _openSampleDashboard(context, controller.displayPreferences),
+            icon: const Icon(Icons.visibility_outlined, size: 19),
+            label: Text(l10n.exploreSampleData),
+          ),
+      ],
+    );
+    final hint = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      height: 1.4,
+    );
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 820),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            layout == GlanceLayout.sidebar
-                                ? l10n.connectSensor
-                                : l10n.appTitle,
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: theme.colorScheme.onSurface,
-                              fontWeight: FontWeight.w600,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (phone)
+                      Row(
+                        children: [
+                          const ExcludeSemantics(child: GlanceMark()),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l10n.appTitle,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
-                        ),
-                        if (layout == GlanceLayout.phone)
                           IconButton(
                             tooltip: l10n.settings,
                             onPressed: onSettings,
-                            color: theme.colorScheme.onSurface,
                             icon: const Icon(Icons.settings_outlined),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      inactiveMessage,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: <Widget>[
-                        FilledButton.icon(
-                          key: const ValueKey<String>('scanSensorsButton'),
-                          onPressed: controller.scanning || checking
-                              ? null
-                              : () => unawaited(controller.scan()),
-                          icon: controller.scanning
-                              ? const SizedBox.square(
-                                  dimension: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.bluetooth_searching_rounded),
-                          label: Text(
-                            controller.scanning
-                                ? l10n.scanning
-                                : l10n.findMySensor,
+                    if (showResults) ...[
+                      SizedBox(height: phone ? 14 : 6),
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.nearbySensors,
+                              style: theme.textTheme.headlineSmall,
+                            ),
+                          ),
+                          if (!failed)
+                            TextButton.icon(
+                              key: const ValueKey('scanSensorsButton'),
+                              onPressed: start,
+                              icon: searching
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.refresh_rounded, size: 19),
+                              label: Text(
+                                searching ? l10n.scanning : l10n.scanAgain,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (searching || sensors.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            !searching &&
+                                    !failed &&
+                                    sensors.length > 1 &&
+                                    live.any(
+                                      (s) =>
+                                          controller.scanSelection(s) ==
+                                          ScanSelection.direct,
+                                    )
+                                ? l10n.scanMatchHint
+                                : l10n.sensorsFound(sensors.length),
+                            style: hint,
                           ),
                         ),
-                        if (controller.allHistoricalReadings.isEmpty)
-                          OutlinedButton.icon(
-                            key: const ValueKey<String>(
-                              'sampleDashboardButton',
-                            ),
-                            onPressed: () => _openSampleDashboard(
-                              context,
-                              controller.displayPreferences,
-                            ),
-                            icon: const Icon(Icons.visibility_outlined),
-                            label: Text(l10n.exploreSampleData),
-                          ),
                       ],
-                    ),
+                    ] else if (!failed) ...[
+                      SizedBox(height: archivedSensors.isEmpty ? 36 : 10),
+                      if (archivedSensors.isEmpty) ...[
+                        const Center(child: SensorMark(size: 80)),
+                        const SizedBox(height: 20),
+                      ],
+                      Text(
+                        l10n.connectSensor,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        inactiveMessage,
+                        textAlign: TextAlign.center,
+                        style: hint,
+                      ),
+                      const SizedBox(height: 22),
+                      Center(
+                        child: FilledButton.icon(
+                          key: const ValueKey('scanSensorsButton'),
+                          onPressed: start,
+                          icon: const Icon(Icons.bluetooth_searching_rounded),
+                          label: Text(l10n.findMySensor),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      secondary,
+                    ],
                     if (controller.lastError != null &&
-                        controller.scanFailure == null) ...<Widget>[
+                        controller.scanFailure == null) ...[
                       const SizedBox(height: 16),
                       Text(
                         controller.lastError!,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.error,
-                        ),
+                        style: hint?.copyWith(color: theme.colorScheme.error),
                       ),
+                      if (failed) ...[
+                        const ConnectionDiagnosticsButton(
+                          ConnectionDiagnostics.scan(BleFailureKind.unexpected),
+                        ),
+                        Center(
+                          child: FilledButton.icon(
+                            key: const ValueKey('scanSensorsButton'),
+                            onPressed: start,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(l10n.tryAgain),
+                          ),
+                        ),
+                      ],
                     ],
                   ],
                 ),
               ),
             ),
-          ),
-        ),
-        if (shouldShowMacosPreviewNotice(
-          platform: defaultTargetPlatform,
-          isWeb: kIsWeb,
-        ))
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-              child: MacosPreviewNotice(),
-            ),
-          ),
-        if (controller.archivedSensors.isNotEmpty)
-          SliverToBoxAdapter(
-            child: _HistoricalOverviewCard(controller: controller),
-          ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              children: <Widget>[
-                Text(
-                  l10n.nearbySensors,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  l10n.sensorsFound(sensors.length),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (sensors.isNotEmpty &&
-            !controller.scanning &&
-            controller.scanFailure != null)
-          SliverToBoxAdapter(child: _ScanFailureBanner(controller: controller)),
-        if (sensors.isEmpty &&
-            !controller.scanning &&
-            controller.scanFailure != null)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: _ScanFailureState(controller: controller),
-          )
-        else if (sensors.isEmpty && !controller.scanning)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(l10n.noSensorsFound, textAlign: TextAlign.center),
+            if (sensors.isNotEmpty &&
+                !searching &&
+                controller.scanFailure != null)
+              SliverToBoxAdapter(
+                child: _ScanFailureBanner(controller: controller),
               ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            sliver: SliverList.separated(
-              itemCount: sensors.length,
-              findItemIndexCallback: (key) {
-                if (key is! _BetaCandidateKey) return null;
-                final index = sensors.indexWhere(
-                  (sensor) => key.value == (sensor.driverId, sensor.deviceId),
-                );
-                return index < 0 ? null : index;
-              },
-              itemBuilder: (context, index) {
-                final sensor = sensors[index];
-                final family = controller.betaFamilyFor(sensor);
-                if (family != null) {
-                  return BetaSensorCard(
-                    key: _BetaCandidateKey(sensor),
-                    family: family,
-                    rssi: sensor.rssi,
-                    // Wait for the full scan in case a second device matches.
-                    busy: checking || controller.scanning,
-                    multipleNearby: sensors.any(
-                      (other) =>
-                          other.deviceId != sensor.deviceId &&
-                          controller.betaFamilyFor(other) == family,
-                    ),
-                    onCheck: (confirm) =>
-                        controller.checkBetaSensor(sensor, confirm: confirm),
-                  );
-                }
-                final advertisement = sensor.advertisement;
-                final serial = sensor.metadata['serial'];
-                final hasInterruptedTransfer = controller
-                    .sensorHasInterruptedTransfer(sensor);
-                final canAcknowledgeInterruptedTransfer = controller
-                    .canAcknowledgeInterruptedSensorTransfer(sensor);
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    sensor.displayName,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    serial?.isNotEmpty == true
-                                        ? serial!
-                                        : sensor.deviceId,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+            if (sensors.isEmpty && !searching && controller.scanFailure != null)
+              SliverToBoxAdapter(
+                child: _ScanFailureState(controller: controller),
+              )
+            else if (sensors.isEmpty && controller.hasCompletedScan)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 48,
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.bluetooth_searching_rounded, size: 42),
+                      const SizedBox(height: 16),
+                      Text(
+                        controller.scanHasConflicts
+                            ? l10n.sensorAmbiguous
+                            : l10n.noSensorsFound,
+                        textAlign: TextAlign.center,
+                        style: hint,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (sensors.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+                sliver: SliverList.separated(
+                  itemCount: sensors.length,
+                  findItemIndexCallback: (key) {
+                    if (key is! _SensorCandidateKey) return null;
+                    final index = sensors.indexWhere(
+                      (sensor) =>
+                          key.value == (sensor.driverId, sensor.deviceId),
+                    );
+                    return index < 0 ? null : index;
+                  },
+                  itemBuilder: (context, index) {
+                    final sensor = sensors[index];
+                    final family = controller.betaFamilyFor(sensor);
+                    if (family != null) {
+                      return Column(
+                        key: _SensorCandidateKey(sensor),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (index == live.length && live.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 14,
+                                bottom: 12,
                               ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: <Widget>[
-                                if (hasInterruptedTransfer)
-                                  OutlinedButton(
-                                    key: ValueKey<String>(
-                                      'resolveInterruptedMove-'
-                                      '${sensor.deviceId}',
-                                    ),
-                                    onPressed:
-                                        canAcknowledgeInterruptedTransfer &&
-                                            !checking
-                                        ? () => unawaited(
-                                            _confirmInterruptedSensorTransferRecovery(
-                                              context,
-                                              controller,
-                                              sensor,
-                                            ),
-                                          )
-                                        : null,
-                                    child: Text(
-                                      canAcknowledgeInterruptedTransfer
-                                          ? l10n.reviewMove
-                                          : l10n.moveNeedsSupport,
-                                    ),
-                                  ),
-                                FilledButton(
-                                  key: ValueKey<String>(
-                                    'connectButton-${sensor.deviceId}',
-                                  ),
-                                  onPressed:
-                                      sensor.capabilities.supportsDirectBle &&
-                                          !checking &&
-                                          !hasInterruptedTransfer
-                                      ? () => unawaited(
-                                          controller.connect(sensor),
-                                        )
-                                      : null,
-                                  child: Text(l10n.connect),
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  l10n.scanOtherDevices,
+                                  style: theme.textTheme.titleMedium,
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            _MetricChip(label: 'RSSI ${sensor.rssi} dBm'),
-                            // A scan cannot verify a live glucose reading.
-                            if (advertisement?.counter != null)
-                              _MetricChip(
-                                label: l10n.counter(advertisement!.counter!),
                               ),
-                            if (sensor.metadata['mode'] == 'demo')
-                              _MetricChip(label: l10n.demoTransport),
-                          ],
-                        ),
-                        if (hasInterruptedTransfer &&
-                            !canAcknowledgeInterruptedTransfer) ...<Widget>[
-                          const SizedBox(height: 12),
-                          Text(
-                            l10n.unknownSensorResponse,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.error,
-                              height: 1.35,
+                            ),
+                          BetaSensorCard(
+                            family: family,
+                            rssi: sensor.rssi,
+                            busy: checking || searching,
+                            multipleNearby: sensors.any(
+                              (other) =>
+                                  other.deviceId != sensor.deviceId &&
+                                  controller.betaFamilyFor(other) == family,
+                            ),
+                            onCheck: (confirm) => controller.checkBetaSensor(
+                              sensor,
+                              confirm: confirm,
                             ),
                           ),
                         ],
-                      ],
-                    ),
+                      );
+                    }
+                    final suffix = controller.serialSuffix(sensor);
+                    final selection = controller.scanSelection(sensor);
+                    final canSelect = selection == ScanSelection.direct;
+                    final title = controller.isMockDriver
+                        ? sensor.displayName
+                        : controller.scanFamilyName(sensor) ?? l10n.sensor;
+                    final interrupted = controller.sensorHasInterruptedTransfer(
+                      sensor,
+                    );
+                    final canReview = controller
+                        .canAcknowledgeInterruptedSensorTransfer(sensor);
+                    return NearbySensorCard(
+                      key: _SensorCandidateKey(sensor),
+                      title: title,
+                      rssi: sensor.rssi,
+                      detail: suffix != null
+                          ? '${l10n.serial} ••••$suffix'
+                          : controller.isMockDriver
+                          ? l10n.sampleDataNotSensor
+                          : null,
+                      feedback: interrupted && !canReview
+                          ? l10n.unknownSensorResponse
+                          : selection == ScanSelection.ambiguous
+                          ? l10n.sensorAmbiguous
+                          : null,
+                      error: interrupted && !canReview,
+                      action: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (interrupted)
+                            OutlinedButton(
+                              key: const ValueKey('resolveInterruptedMove'),
+                              onPressed: canReview && canSelect
+                                  ? () => unawaited(
+                                      _confirmInterruptedSensorTransferRecovery(
+                                        context,
+                                        controller,
+                                        sensor,
+                                      ),
+                                    )
+                                  : null,
+                              child: Text(
+                                canReview
+                                    ? l10n.reviewMove
+                                    : l10n.moveNeedsSupport,
+                              ),
+                            ),
+                          FilledButton(
+                            key: const ValueKey('connectButton'),
+                            onPressed: canSelect && !interrupted
+                                ? () async {
+                                    final started = await controller
+                                        .connectScannedSensor(sensor);
+                                    if (!started && context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(l10n.sensorScanExpired),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                : null,
+                            child: Text(
+                              l10n.connect,
+                              semanticsLabel: suffix == null
+                                  ? null
+                                  : '${l10n.connect} · $title · $suffix',
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                ),
+              ),
+            if ((showResults || failed) && !searching)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 16,
                   ),
-                );
-              },
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-            ),
-          ),
-      ],
+                  child: secondary,
+                ),
+              ),
+            if (shouldShowMacosPreviewNotice(
+              platform: defaultTargetPlatform,
+              isWeb: kIsWeb,
+            ))
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: MacosPreviewNotice(),
+                ),
+              ),
+            if (archivedSensors.isNotEmpty)
+              SliverToBoxAdapter(
+                child: _HistoricalOverviewCard(controller: controller),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1212,6 +1285,9 @@ class _ScanFailureState extends StatelessWidget {
               icon: const Icon(Icons.refresh_rounded),
               label: Text(context.l10n.tryAgain),
             ),
+            ConnectionDiagnosticsButton(
+              ConnectionDiagnostics.scan(failure.kind),
+            ),
           ],
         ),
       ),
@@ -1270,6 +1346,9 @@ class _ScanFailureBanner extends StatelessWidget {
                     : () => unawaited(controller.scan()),
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(context.l10n.scanAgain),
+              ),
+              ConnectionDiagnosticsButton(
+                ConnectionDiagnostics.scan(failure.kind),
               ),
             ],
           ),
@@ -1418,32 +1497,6 @@ class _HistoricalOverviewCard extends StatelessWidget {
   }
 }
 
-class _MetricChip extends StatelessWidget {
-  const _MetricChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DashboardFeedback extends StatelessWidget {
   const _DashboardFeedback({required this.controller, required this.snapshot});
   final CgmAppController controller;
@@ -1460,7 +1513,11 @@ class _DashboardFeedback extends StatelessWidget {
         ? privateBleSupportCodeForSnapshot(snapshot)
         : null;
     final requiresAction = controller.connectionRequiresUserAction;
-    if (error == null && supportCode == null && !requiresAction) {
+    final details = ConnectionDiagnostics.fromSnapshot(snapshot);
+    if (error == null &&
+        supportCode == null &&
+        !requiresAction &&
+        details == null) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -1494,6 +1551,7 @@ class _DashboardFeedback extends StatelessWidget {
                 ),
               ],
             ),
+          if (details != null) ConnectionDiagnosticsButton(details),
           if (supportCode != null)
             OutlinedButton.icon(
               key: const ValueKey('copyBleSupportCodeButton'),
@@ -1691,6 +1749,13 @@ class _SettingsOverview extends StatelessWidget {
           listenable: controller,
           builder: (_) => _SensorArchivePane(controller: controller),
         ),
+        _SettingsDestination(
+          icon: Icons.fact_check_outlined,
+          title: l10n.sensorCompatibility,
+          builder: (_) => SensorCompatibilityPane(
+            sample: controller.isMockDriver,
+          ),
+        ),
       ],
     );
     final preferences = GlanceSettingsGroup(
@@ -1793,20 +1858,6 @@ class _SettingsOverview extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (wide)
-                    Row(
-                      children: [
-                        Text(
-                          l10n.glanceMode,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const Spacer(),
-                        const SizedBox(width: 340, child: GlanceAppearance()),
-                      ],
-                    )
-                  else
-                    const GlanceAppearance(),
-                  const SizedBox(height: 28),
                   if (wide)
                     Row(
                       key: const ValueKey('settingsColumns'),

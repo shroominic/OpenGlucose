@@ -22,6 +22,8 @@ Widget _app({
   List<CgmReading>? readings,
   CgmReading? selected,
   ValueChanged<CgmReading?>? onSelect,
+  DateTime? selectedGap,
+  ValueChanged<DateTime>? onGap,
   List<HealthEvent> events = const [],
   ValueChanged<List<HealthEvent>>? onEventTap,
   bool showEvents = true,
@@ -54,6 +56,8 @@ Widget _app({
             now: _now,
             selectedReading: selected,
             onReadingSelected: onSelect,
+            selectedGap: selectedGap,
+            onGapSelected: onGap,
             initialHours: initialHours,
             events: events,
             showEvents: showEvents,
@@ -74,6 +78,14 @@ Finder get _trace => find
       matching: find.byType(CustomPaint),
     )
     .first;
+
+PaintPatternPredicate _ring(double x, {double? y, double radius = 6}) =>
+    (method, args) {
+      if (method != #drawCircle || args[1] != radius) return false;
+      final center = args.first as Offset;
+      return (center.dx - x).abs() < .001 &&
+          (y == null || (center.dy - y).abs() < .001);
+    };
 
 void main() {
   testWidgets(
@@ -221,7 +233,7 @@ void main() {
   );
 
   testWidgets(
-    'dense styles still select the original minute and show its pin',
+    'dense dots pin a sample and candles pin the close on the wick',
     (tester) async {
       final readings = [
         for (var i = 180; i >= 0; i--) _sample(i, value: 90.0 + (i % 4) * 3),
@@ -255,7 +267,16 @@ void main() {
         }
         await tester.tapAt(tester.getTopLeft(_trace) + const Offset(145, 90));
         await tester.pumpWidget(chart());
-        expect(selected, same(readings[90]));
+        // The plot spans x=5..285. In this window an eight-minute candle
+        // contains samples 88..95, so its wick is at minute 91.5.
+        final candle = style == ChartStyle.candles;
+        final expected = readings[candle ? 95 : 90];
+        final x = candle ? 5 + 280 * 91.5 / 180 : 145.0;
+        expect(selected, same(expected));
+        final origin = tester.getTopLeft(_trace);
+        final high = tester.getCenter(find.text('120')).dy - origin.dy;
+        final low = tester.getCenter(find.text('70')).dy - origin.dy;
+        final y = low - (expected.valueMgdl - 70) * (low - high) / 50;
         expect(
           _trace,
           paints
@@ -263,12 +284,264 @@ void main() {
               (method, args) => method == #drawCircle && args[1] == 6.4,
             )
             ..circle(radius: 4.5)
-            ..circle(x: 145, radius: 6)
-            ..circle(x: 145, radius: 3.8),
+            ..something((method, args) {
+              if (method != #drawLine) return false;
+              final start = args[0] as Offset;
+              final end = args[1] as Offset;
+              return (start.dx - x).abs() < .001 && end.dx == start.dx;
+            })
+            ..something(_ring(x, y: y))
+            ..something(_ring(x, y: y, radius: 3.8)),
         );
       }
     },
   );
+
+  testWidgets('drag, arrow keys and VoiceOver step by whole candles', (
+    tester,
+  ) async {
+    final readings = [
+      for (var i = 0; i <= 36; i++) _sample(180 - 5 * i, value: 80.0 + i),
+    ];
+    CgmReading? selected;
+    Widget chart() => _app(
+      width: 400,
+      readings: readings,
+      style: ChartStyle.candles,
+      selected: selected,
+      onSelect: (reading) => selected = reading,
+    );
+    await tester.pumpWidget(chart());
+    final origin = tester.getTopLeft(_trace);
+    final gesture = await tester.startGesture(origin + const Offset(75, 90));
+    await gesture.moveTo(origin + const Offset(185, 90));
+    await tester.pumpWidget(chart());
+    // The open, middle and close all select the last reading in 18..20.
+    for (final x in [185.0, 195.0, 205.0]) {
+      await gesture.moveTo(origin + Offset(x, 90));
+      await tester.pumpWidget(chart());
+      expect(selected, same(readings[20]));
+      expect(_trace, paints..something(_ring(195)));
+    }
+    await gesture.moveTo(origin + const Offset(215, 90));
+    await gesture.up();
+    await tester.pumpWidget(chart());
+    expect(selected, same(readings[23]));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpWidget(chart());
+    expect(selected, same(readings[20]));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpWidget(chart());
+    expect(selected, same(readings[23]));
+    final slider = find.semantics.byLabel('Glucose history');
+    tester.semantics.decrease(slider);
+    await tester.pumpWidget(chart());
+    expect(selected, same(readings[20]));
+    tester.semantics.increase(slider);
+    await tester.pumpWidget(chart());
+    expect(selected, same(readings[23]));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpWidget(chart());
+    expect(selected, isNull);
+  });
+
+  testWidgets('only drawn dots respond to taps, keys and VoiceOver', (
+    tester,
+  ) async {
+    final readings = [for (var i = 180; i >= 0; i--) _sample(i)];
+    CgmReading? selected;
+    Widget chart(ChartStyle style) => StatefulBuilder(
+      builder: (context, update) => _app(
+        width: 400,
+        readings: readings,
+        selected: selected,
+        style: style,
+        onSelect: (reading) => update(() => selected = reading),
+      ),
+    );
+    await tester.pumpWidget(chart(ChartStyle.dots));
+    final origin = tester.getTopLeft(_trace);
+    // Samples are 2 pixels apart. On a flat trace, only every third dot
+    // fits. Minute 91 must resolve to 90, and minute 92 to 93.
+    await tester.tapAt(origin + const Offset(187, 90));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[90]));
+    expect(
+      _trace,
+      paints
+        ..something(_ring(185, radius: 2))
+        ..something(_ring(185)),
+    );
+    await tester.tapAt(origin + const Offset(189, 90));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[93]));
+    final slider = find.semantics.byLabel('Glucose history');
+    tester.semantics.decrease(slider);
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[90]));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[87]));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[90]));
+    tester.semantics.increase(slider);
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[93]));
+    await tester.pumpWidget(chart(ChartStyle.line));
+    await tester.tapAt(origin + const Offset(187, 90));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[91]));
+  });
+
+  testWidgets('a gap has no pin and steps to the nearest dot on each side', (
+    tester,
+  ) async {
+    final readings = [
+      for (var i = 180; i >= 0; i--)
+        if (i > 92 || i < 88) _sample(i),
+    ];
+    CgmReading? selected;
+    DateTime? gap;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, update) => _app(
+          width: 400,
+          readings: readings,
+          selected: selected,
+          selectedGap: gap,
+          style: ChartStyle.dots,
+          onSelect: (reading) => update(() {
+            selected = reading;
+            gap = null;
+          }),
+          onGap: (time) => update(() {
+            selected = null;
+            gap = time;
+          }),
+        ),
+      ),
+    );
+    for (final direction in [
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+    ]) {
+      await tester.tapAt(tester.getTopLeft(_trace) + const Offset(185, 90));
+      await tester.pumpAndSettle();
+      expect(gap, _sample(90).recordedAt);
+      expect(selected, isNull);
+      await tester.sendKeyEvent(direction);
+      await tester.pumpAndSettle();
+      expect(gap, isNull);
+      expect(
+        selected?.recordedAt,
+        _sample(direction == LogicalKeyboardKey.arrowLeft ? 93 : 87).recordedAt,
+      );
+    }
+  });
+
+  testWidgets('taps and keyboard skip a run hidden under the latest marker', (
+    tester,
+  ) async {
+    final readings = [
+      for (final m in [1440, 1439, 1438, 2, 0]) _sample(m),
+    ];
+    CgmReading? selected;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, update) => _app(
+          width: 340,
+          initialHours: 24,
+          readings: readings,
+          selected: selected,
+          style: ChartStyle.dots,
+          onSelect: (reading) => update(() => selected = reading),
+        ),
+      ),
+    );
+    final origin = tester.getTopLeft(_trace);
+    await tester.tapAt(origin + const Offset(305, 90));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings.last));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(selected, same(readings.first));
+    tester.semantics.increase(find.semantics.byLabel('Glucose history'));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings.last));
+    await tester.tapAt(origin + const Offset(305 - 300 * 2 / 1440, 90));
+    await tester.pumpAndSettle();
+    expect(selected, isNull);
+    expect(_trace, paintsExactlyCountTimes(#drawCircle, 4));
+  });
+
+  testWidgets('resizing regroups a pinned candle and refreshes its readout', (
+    tester,
+  ) async {
+    final readings = [for (var i = 180; i >= 0; i--) _sample(i)];
+    CgmReading? selected;
+    Widget chart(double width) => StatefulBuilder(
+      builder: (context, update) => _app(
+        width: width,
+        readings: readings,
+        selected: selected,
+        style: ChartStyle.candles,
+        onSelect: (reading) => update(() => selected = reading),
+      ),
+    );
+    await tester.pumpWidget(chart(760));
+    await tester.tapAt(tester.getTopLeft(_trace) + const Offset(125, 90));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[32]));
+    await tester.pumpWidget(chart(320));
+    await tester.pumpAndSettle();
+    expect(selected, same(readings[39]));
+    expect(_trace, paints..something(_ring(5 + 280 * 35.5 / 180)));
+    await tester.tap(find.text('6h'));
+    await tester.pumpAndSettle();
+    expect(selected, isNull);
+  });
+
+  testWidgets('archive tooltip and endpoint use the same partial candle', (
+    tester,
+  ) async {
+    final readings = [
+      for (var i = 0; i <= 7; i++)
+        CgmReading(
+          source: CgmRecordSource.vendor,
+          sensorMinute: i,
+          valueMgdl: 100.0 + i,
+        ),
+    ];
+    Widget chart(ChartStyle style) => _app(
+      width: 390,
+      initialHours: 0,
+      readings: readings,
+      style: style,
+    );
+    await tester.pumpWidget(chart(ChartStyle.candles));
+    final origin = tester.getTopLeft(_trace);
+    final gesture = await tester.startGesture(origin + const Offset(55, 90));
+    await tester.pump();
+    expect(find.text('102 mg/dL · Minute 2'), findsOneWidget);
+    await gesture.moveTo(origin + const Offset(305, 90));
+    await tester.pump();
+    expect(find.text('107 mg/dL · Minute 7'), findsOneWidget);
+    expect(
+      _trace,
+      paints
+        ..something(_ring(330, radius: 6.4))
+        ..something(_ring(330)),
+    );
+    await tester.pumpWidget(chart(ChartStyle.line));
+    expect(find.textContaining('Minute 7'), findsNothing);
+    await gesture.moveTo(origin + const Offset(306, 90));
+    await tester.pump();
+    expect(find.text('106 mg/dL · Minute 6'), findsOneWidget);
+    await gesture.up();
+    await tester.pump();
+    expect(find.textContaining('Minute 6'), findsNothing);
+  });
 
   testWidgets('only confirmed candles use range colors on crossing wicks', (
     tester,

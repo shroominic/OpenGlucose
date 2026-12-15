@@ -26,6 +26,8 @@ import 'session_presentation.dart';
 
 export 'cgm_driver_registry.dart' show BetaCheckResult;
 
+enum ScanSelection { unavailable, direct, ambiguous }
+
 typedef LiveActivityPrivacySetter =
     Future<void> Function({required bool enabled});
 
@@ -109,7 +111,10 @@ class CgmAppController extends ChangeNotifier {
   bool _scanning = false;
   bool _checkingBetaSensor = false;
   BleFailure? _scanFailure;
+  bool _scanFailed = false;
   Completer<void>? _scanDone;
+  bool _completedScan = false;
+  int? _registryScan;
   bool _disposed = false;
   int _disconnectGeneration = 0;
   int _disconnectsInProgress = 0;
@@ -155,13 +160,90 @@ class CgmAppController extends ChangeNotifier {
               !registry.hasConflictingEvidence(sensor.deviceId),
         )
         .toList(growable: false);
-    values.sort((left, right) => right.rssi.compareTo(left.rssi));
+    int strength(int value) => value >= 0 || value <= -127 ? -128 : value;
+    values.sort(
+      (left, right) => strength(right.rssi).compareTo(strength(left.rssi)),
+    );
     return values;
   }
 
   bool get scanning => _scanning;
 
+  bool get hasCompletedScan => _completedScan;
+
+  bool get scanHasConflicts {
+    final driver = _driver;
+    return hasCompletedScan &&
+        driver is CgmDriverRegistry &&
+        driver.hasConflicts;
+  }
+
   bool get checkingBetaSensor => _checkingBetaSensor;
+
+  String? _serialFor(DiscoveredSensor sensor) =>
+      _policy(sensor.driverId)?.labelIdentity?.call(sensor)?.serial;
+
+  String? scanFamilyName(DiscoveredSensor sensor) =>
+      _policy(sensor.driverId)?.labelIdentity?.call(sensor)?.family;
+
+  String? serialSuffix(DiscoveredSensor sensor) {
+    final serial = _serialFor(sensor);
+    return serial == null || serial.length <= 4
+        ? null
+        : serial.substring(serial.length - 4);
+  }
+
+  ScanSelection scanSelection(DiscoveredSensor sensor) {
+    final registry = _driver;
+    if (_disposed ||
+        !_completedScan ||
+        _scanning ||
+        _checkingBetaSensor ||
+        _connectInProgress ||
+        _session != null ||
+        _selectedSensor != null ||
+        _disconnectsInProgress != 0 ||
+        _bondTransferInFlight ||
+        !sensor.capabilities.supportsDirectBle ||
+        _policy(sensor.driverId) == null ||
+        !identical(_sensorsById[(sensor.driverId, sensor.deviceId)], sensor) ||
+        (registry is CgmDriverRegistry &&
+            (_registryScan != registry.scanNumber ||
+                !registry.permitsSession(sensor.deviceId)))) {
+      return ScanSelection.unavailable;
+    }
+    // A discarded peripheral may have claimed another result's serial.
+    // Only a clean scan can authorize a new live session.
+    if (registry is CgmDriverRegistry && registry.hasConflicts) {
+      return ScanSelection.ambiguous;
+    }
+    if (_sensorsById.length == 1) return ScanSelection.direct;
+    final suffix = serialSuffix(sensor);
+    if (suffix == null ||
+        (registry is CgmDriverRegistry &&
+            registry.suffixSeenElsewhere(sensor.deviceId, suffix)) ||
+        _sensorsById.values.any(
+          (other) =>
+              !identical(other, sensor) &&
+              other.metadata['serial']?.trim().toUpperCase().endsWith(suffix) ==
+                  true,
+        )) {
+      return ScanSelection.ambiguous;
+    }
+    return ScanSelection.direct;
+  }
+
+  /// This guard is only for new selections. Saved reconnects already have
+  /// a verified identity and must never select a nearby replacement.
+  Future<bool> connectScannedSensor(DiscoveredSensor sensor) async {
+    final registry = _driver;
+    if (scanSelection(sensor) != ScanSelection.direct ||
+        (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
+      return false;
+    }
+    await connect(sensor);
+    return true;
+  }
 
   BetaSensorFamily? betaFamilyFor(DiscoveredSensor sensor) {
     final registry = _driver;
@@ -209,6 +291,7 @@ class CgmAppController extends ChangeNotifier {
   }
 
   BleFailure? get scanFailure => _scanFailure;
+  bool get scanFailed => _scanFailed;
 
   String? get scanFailureMessage => switch (_scanFailure) {
     final failure? => userMessageForBleFailure(
@@ -662,7 +745,6 @@ class CgmAppController extends ChangeNotifier {
     _scanning = true;
     _scanFailure = null;
     _lastError = null;
-    _sensorsById.clear();
     notifyListeners();
 
     try {
@@ -685,7 +767,29 @@ class CgmAppController extends ChangeNotifier {
               betaFamilyFor(sensor) == null) {
             return;
           }
-          _sensorsById[(sensor.driverId, sensor.deviceId)] = sensor;
+          final key = (sensor.driverId, sensor.deviceId);
+          final previous = _sensorsById[key];
+          // Some radios alternate the named response and a nameless packet.
+          // Carry the validated identity only within this scan and driver.
+          if (previous != null &&
+              _serialFor(previous) != null &&
+              sensor.metadata['serial'] == null &&
+              sensor.displayName == sensor.deviceId &&
+              sensor.storageKey == sensor.deviceId) {
+            _sensorsById[key] = DiscoveredSensor(
+              driverId: previous.driverId,
+              deviceId: previous.deviceId,
+              displayName: previous.displayName,
+              storageKey: previous.storageKey,
+              capabilities: previous.capabilities,
+              metadata: previous.metadata,
+              notes: previous.notes,
+              rssi: sensor.rssi,
+              advertisement: sensor.advertisement,
+            );
+          } else {
+            _sensorsById[key] = sensor;
+          }
           notifyListeners();
         },
         onDone: finish,
@@ -693,9 +797,15 @@ class CgmAppController extends ChangeNotifier {
           if (!done.isCompleted) done.completeError(error, stack);
         },
       );
+      final number = registry is CgmDriverRegistry ? registry.scanNumber : null;
       await done.future;
+      if (_scanDone == done) {
+        _completedScan = true;
+        _registryScan = number;
+      }
     } catch (error) {
       if (_scanDone != done) return;
+      _scanFailed = true;
       _sensorsById.removeWhere((_, sensor) => betaFamilyFor(sensor) != null);
       if (error is BleFailure) {
         _scanFailure = error;
@@ -1728,6 +1838,10 @@ class CgmAppController extends ChangeNotifier {
   }
 
   void _invalidateScan() {
+    _sensorsById.clear();
+    _scanFailed = false;
+    _completedScan = false;
+    _registryScan = null;
     final done = _scanDone;
     _scanDone = null;
     if (done != null && !done.isCompleted) done.complete();

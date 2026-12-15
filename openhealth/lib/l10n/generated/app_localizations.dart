@@ -200,6 +200,54 @@ abstract class AppLocalizations {
   /// **'Scanning…'**
   String get scanning;
 
+  /// No description provided for @signalWeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak Bluetooth signal'**
+  String get signalWeak;
+
+  /// No description provided for @signalFair.
+  ///
+  /// In en, this message translates to:
+  /// **'Fair Bluetooth signal'**
+  String get signalFair;
+
+  /// No description provided for @signalGood.
+  ///
+  /// In en, this message translates to:
+  /// **'Good Bluetooth signal'**
+  String get signalGood;
+
+  /// No description provided for @signalStrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Strong Bluetooth signal'**
+  String get signalStrong;
+
+  /// No description provided for @signalUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth signal unavailable'**
+  String get signalUnknown;
+
+  /// No description provided for @scanReadyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your sensor nearby and turn on Bluetooth.'**
+  String get scanReadyHint;
+
+  /// No description provided for @scanMatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the last four characters against the label on your sensor or its packaging.'**
+  String get scanMatchHint;
+
+  /// No description provided for @scanOtherDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices'**
+  String get scanOtherDevices;
+
   /// No description provided for @nearbySensors.
   ///
   /// In en, this message translates to:
@@ -253,6 +301,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect a sensor'**
   String get connectSensor;
+
+  /// No description provided for @sensorCompatibility.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor compatibility'**
+  String get sensorCompatibility;
+
+  /// No description provided for @sensorGuideSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by brand or model'**
+  String get sensorGuideSearch;
+
+  /// No description provided for @sensorGuideEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No match in this guide. Try the brand name on the box.'**
+  String get sensorGuideEmpty;
+
+  /// No description provided for @sensorGuideLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings and history'**
+  String get sensorGuideLive;
+
+  /// No description provided for @sensorGuideLiveDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect one sensor at a time. Past sessions stay in the sensor archive.'**
+  String get sensorGuideLiveDetails;
+
+  /// No description provided for @sensorGuideCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth check only'**
+  String get sensorGuideCheck;
+
+  /// No description provided for @sensorGuideCheckDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'With your permission, the app checks Bluetooth services and disconnects. No glucose readings or history.'**
+  String get sensorGuideCheckDetails;
+
+  /// No description provided for @sensorGuideDiscovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery only'**
+  String get sensorGuideDiscovery;
+
+  /// No description provided for @sensorGuideDiscoveryDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'A scan can suggest the sensor family. It cannot identify the generation, connect or read glucose.'**
+  String get sensorGuideDiscoveryDetails;
+
+  /// No description provided for @sensorGuidePlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'Device requirements'**
+  String get sensorGuidePlatforms;
+
+  /// No description provided for @sensorGuideRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.'**
+  String get sensorGuideRequirements;
+
+  /// No description provided for @sensorGuideVariants.
+  ///
+  /// In en, this message translates to:
+  /// **'Support varies by model, region and firmware. Finding a sensor in a scan does not confirm compatibility.'**
+  String get sensorGuideVariants;
+
+  /// No description provided for @sensorGuideSample.
+  ///
+  /// In en, this message translates to:
+  /// **'This demo uses sample data and cannot connect to a physical sensor.'**
+  String get sensorGuideSample;
 
   /// No description provided for @sensorArchive.
   ///
@@ -452,6 +578,150 @@ abstract class AppLocalizations {
   /// **'Latest reading at {time}'**
   String latestReadingAt(String time);
 
+  /// No description provided for @connectionDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection diagnostics'**
+  String get connectionDiagnostics;
+
+  /// No description provided for @diagnosticScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor search'**
+  String get diagnosticScan;
+
+  /// No description provided for @diagnosticConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth connection'**
+  String get diagnosticConnect;
+
+  /// No description provided for @diagnosticPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing'**
+  String get diagnosticPair;
+
+  /// No description provided for @diagnosticServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth service check'**
+  String get diagnosticServices;
+
+  /// No description provided for @diagnosticUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Live update setup'**
+  String get diagnosticUpdates;
+
+  /// No description provided for @diagnosticVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor identification'**
+  String get diagnosticVerify;
+
+  /// No description provided for @diagnosticSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor setup'**
+  String get diagnosticSetup;
+
+  /// No description provided for @diagnosticHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History sync'**
+  String get diagnosticHistory;
+
+  /// No description provided for @diagnosticPairIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing incomplete'**
+  String get diagnosticPairIncomplete;
+
+  /// No description provided for @diagnosticTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out'**
+  String get diagnosticTimeout;
+
+  /// No description provided for @diagnosticInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor may be in use'**
+  String get diagnosticInUse;
+
+  /// No description provided for @diagnosticIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t finish this step'**
+  String get diagnosticIncomplete;
+
+  /// No description provided for @diagnosticWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get diagnosticWorking;
+
+  /// No description provided for @diagnosticAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow OpenGlucose to use Bluetooth in system settings. On Android, check Nearby devices or Location permissions too.'**
+  String get diagnosticAllow;
+
+  /// No description provided for @diagnosticEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that Bluetooth is on in system settings. Keep the sensor nearby and try again.'**
+  String get diagnosticEnable;
+
+  /// No description provided for @diagnosticPairHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the sensor nearby. Check whether another device is connected. Accept a pairing request only for your own sensor.'**
+  String get diagnosticPairHelp;
+
+  /// No description provided for @diagnosticWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep OpenGlucose open and stay near the sensor until this step finishes.'**
+  String get diagnosticWait;
+
+  /// No description provided for @diagnosticRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the sensor closer and check for another connected device. If the problem continues, copy the summary for support. Do not reset an active sensor.'**
+  String get diagnosticRetry;
+
+  /// No description provided for @diagnosticPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Support summary'**
+  String get diagnosticPreview;
+
+  /// No description provided for @diagnosticPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the text above goes to your clipboard. It excludes readings and device IDs. Nothing is sent automatically.'**
+  String get diagnosticPrivacy;
+
+  /// No description provided for @diagnosticCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy summary'**
+  String get diagnosticCopy;
+
+  /// No description provided for @diagnosticCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary copied'**
+  String get diagnosticCopied;
+
+  /// No description provided for @diagnosticCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t copy the summary. Check clipboard access and try again.'**
+  String get diagnosticCopyFailed;
+
   /// No description provided for @supportCodeCopied.
   ///
   /// In en, this message translates to:
@@ -493,6 +763,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sensor details'**
   String get sensorDetails;
+
+  /// No description provided for @sensorAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'We can’t identify this sensor uniquely. Move away from other sensors and scan again.'**
+  String get sensorAmbiguous;
+
+  /// No description provided for @sensorScanExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'These results are out of date. Scan again.'**
+  String get sensorScanExpired;
 
   /// No description provided for @serial.
   ///
@@ -3835,6 +4117,54 @@ abstract class AppLocalizations {
   /// **'Add event'**
   String get journalAddEvent;
 
+  /// No description provided for @mealName.
+  ///
+  /// In en, this message translates to:
+  /// **'Meal name'**
+  String get mealName;
+
+  /// No description provided for @mealCarbs.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs'**
+  String get mealCarbs;
+
+  /// No description provided for @mealCalories.
+  ///
+  /// In en, this message translates to:
+  /// **'Calories'**
+  String get mealCalories;
+
+  /// No description provided for @mealFieldsOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'All fields are optional.'**
+  String get mealFieldsOptional;
+
+  /// No description provided for @mealInvalidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number of 0 or more.'**
+  String get mealInvalidAmount;
+
+  /// No description provided for @mealAddFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorite meals'**
+  String get mealAddFavorite;
+
+  /// No description provided for @mealRemoveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorite meals'**
+  String get mealRemoveFavorite;
+
+  /// No description provided for @mealFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite meal'**
+  String get mealFavorite;
+
   /// No description provided for @journalMeal.
   ///
   /// In en, this message translates to:
@@ -4009,6 +4339,48 @@ abstract class AppLocalizations {
   /// **'Choose a time that has already passed.'**
   String get journalFuture;
 
+  /// No description provided for @copyPreviousMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy previous meal'**
+  String get copyPreviousMeal;
+
+  /// No description provided for @previousMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous meals'**
+  String get previousMeals;
+
+  /// No description provided for @mealFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get mealFavorites;
+
+  /// No description provided for @recentMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent meals'**
+  String get recentMeals;
+
+  /// No description provided for @searchMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'Search meals'**
+  String get searchMeals;
+
+  /// No description provided for @noMatchingMeals.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching meals'**
+  String get noMatchingMeals;
+
+  /// No description provided for @noMealsToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'No meals to copy'**
+  String get noMealsToCopy;
+
   /// No description provided for @journalToday.
   ///
   /// In en, this message translates to:
@@ -4120,13 +4492,13 @@ abstract class AppLocalizations {
   /// No description provided for @betaServicesOnly.
   ///
   /// In en, this message translates to:
-  /// **'Bluetooth check only. Glucose readings and history are unavailable.'**
+  /// **'Bluetooth check only. No glucose readings or history.'**
   String get betaServicesOnly;
 
   /// No description provided for @betaDiscoveryOnly.
   ///
   /// In en, this message translates to:
-  /// **'Discovery only. Connecting requires receiver setup, which this app does not support.'**
+  /// **'Discovery only. This app can’t connect to this sensor.'**
   String get betaDiscoveryOnly;
 
   /// No description provided for @betaCheckConnection.

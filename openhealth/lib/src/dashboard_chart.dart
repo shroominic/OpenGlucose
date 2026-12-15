@@ -72,12 +72,22 @@ class CgmDashboardChart extends StatefulWidget {
 class _CgmDashboardChartState extends State<CgmDashboardChart> {
   late int _minutes = widget.initialHours * 60;
   CgmReading? _tooltip;
+  final _chartFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _chartFocus.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(CgmDashboardChart oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.initialHours != oldWidget.initialHours) {
       _minutes = widget.initialHours * 60;
+      _tooltip = null;
+    }
+    if (widget.preferences.chartStyle != oldWidget.preferences.chartStyle) {
       _tooltip = null;
     }
   }
@@ -193,15 +203,18 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         widget.onEventTap != null &&
         widget.events.any((e) => ChartEventLayout.inWindow(e, series));
     final selected = _selection;
-    final index = selected == null
+    var index = selected == null
         ? -1
-        : points.indexWhere(
-            (p) =>
-                p.reading == selected ||
-                (p.reading.recordedAt == selected.recordedAt &&
-                    p.reading.sensorMinute == selected.sensorMinute),
-          );
-    final selectedPoint = index < 0 ? null : points[index];
+        : points.indexWhere((p) => p.reading == selected);
+    if (index < 0 && selected != null) {
+      // Prefer the exact sample when several share a timestamp. Fall back
+      // to its position only when the history has been reloaded.
+      index = points.indexWhere(
+        (p) =>
+            p.reading.recordedAt == selected.recordedAt &&
+            p.reading.sensorMinute == selected.sensorMinute,
+      );
+    }
     final textStyle = theme.textTheme.labelMedium!.copyWith(
       color: scheme.onSurfaceVariant,
       fontWeight: FontWeight.w400,
@@ -253,15 +266,31 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           preferences: preferences,
           labelHeight: labelHeight,
         );
+        final marks = ChartMarks(series, scale, preferences.chartStyle);
+        ChartSample sample(int mark) => points[marks.sampleFor(mark)];
+        final selectedMark = index < 0 ? -1 : marks.markFor(index) ?? -1;
+        final selectedPoint = selectedMark < 0 ? null : sample(selectedMark);
+        if (index >= 0 &&
+            selectedPoint?.reading != selected &&
+            (selectedMark < 0 || marks.sampleFor(selectedMark) != index)) {
+          // Resizing can regroup candles or hide a previously visible dot.
+          // Keep the external readout aligned without a new haptic gesture.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _selection != selected) return;
+            if (widget.onReadingSelected == null) {
+              _tooltip = selectedPoint?.reading;
+            } else {
+              widget.onReadingSelected!(selectedPoint?.reading);
+            }
+          });
+        }
         final paints = _ChartPainter(
-          scale: scale,
           bands:
               layout?.bands(context, plot, colors: widget.eventColors) ??
               const [],
-          series: series,
+          marks: marks,
           scheme: scheme,
-          selectedIndex: index,
-          style: preferences.chartStyle,
+          selectedMark: selectedMark,
           muted: muted,
           showRangeBand: widget.showRangeBand,
           lowColor: widget.showRangeColors
@@ -273,16 +302,16 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         );
 
         void inspect(Offset position) {
+          _chartFocus.requestFocus();
           final fraction = ((position.dx - plot.left) / plot.width).clamp(
             0.0,
             1.0,
           );
-          final nearest = series.nearest(fraction);
+          final nearest = marks.nearest(fraction);
           if (nearest == null &&
               series.usesClock &&
               widget.onGapSelected != null) {
-            final at =
-                series.start + ((series.end - series.start) * fraction).round();
+            final at = series.positionAt(fraction);
             widget.onGapSelected!(
               DateTime.fromMicrosecondsSinceEpoch(at, isUtc: true),
             );
@@ -295,27 +324,28 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           painter: paints,
           child: const SizedBox.expand(),
         );
-        final current = index >= 0 ? index : points.length - 1;
+        final current = selectedMark >= 0 ? selectedMark : marks.length - 1;
+        final gap = widget.selectedGap;
+        final nextMark = gap == null
+            ? current + 1
+            : marks.firstAfter(gap.microsecondsSinceEpoch);
+        final previousMark = gap == null ? current - 1 : nextMark - 1;
+        final next = nextMark < marks.length ? sample(nextMark) : null;
+        final previous = previousMark >= 0 ? sample(previousMark) : null;
         final slider = Semantics(
           label: l10n.glucoseHistory,
           hint:
               '${l10n.referenceRange} ${context.localizeDecimal(preferences.targetLabel)} ${unit.label}',
-          slider: points.length > 1,
+          slider: next != null || previous != null,
           value: widget.selectedGap != null
               ? l10n.chartMissingReading
               : current < 0
               ? null
-              : description(points[current]),
-          increasedValue: current + 1 < points.length
-              ? description(points[current + 1])
-              : null,
-          decreasedValue: current > 0 ? description(points[current - 1]) : null,
-          onIncrease: current + 1 < points.length
-              ? () => _choose(points[current + 1].reading)
-              : null,
-          onDecrease: current > 0
-              ? () => _choose(points[current - 1].reading)
-              : null,
+              : description(sample(current)),
+          increasedValue: next == null ? null : description(next),
+          decreasedValue: previous == null ? null : description(previous),
+          onIncrease: next == null ? null : () => _choose(next.reading),
+          onDecrease: previous == null ? null : () => _choose(previous.reading),
           child: widget.onReadingSelected == null
               ? Listener(
                   behavior: HitTestBehavior.opaque,
@@ -351,7 +381,25 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                         ),
                       ),
                     )
-                  : slider,
+                  : Focus(
+                      focusNode: _chartFocus,
+                      onKeyEvent: (_, event) {
+                        if (event is KeyUpEvent) return KeyEventResult.ignored;
+                        final key = event.logicalKey;
+                        if (key == LogicalKeyboardKey.arrowLeft) {
+                          if (previous != null) _choose(previous.reading);
+                        } else if (key == LogicalKeyboardKey.arrowRight) {
+                          if (next != null) _choose(next.reading);
+                        } else if (key == LogicalKeyboardKey.escape &&
+                            (selected != null || widget.selectedGap != null)) {
+                          _choose(null);
+                        } else {
+                          return KeyEventResult.ignored;
+                        }
+                        return KeyEventResult.handled;
+                      },
+                      child: slider,
+                    ),
             ),
             if (points.isNotEmpty)
               for (final tick in scale.ticks)
@@ -472,24 +520,23 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
-    required this.scale,
     required this.bands,
-    required this.series,
+    required this.marks,
     required this.scheme,
-    required this.selectedIndex,
-    required this.style,
+    required this.selectedMark,
     required this.muted,
     required this.showRangeBand,
     required this.lowColor,
     required this.highColor,
   });
 
-  final DashboardChartScale scale;
+  DashboardChartScale get scale => marks.scale;
   final List<ChartEventBand> bands;
-  final ChartSeries series;
+  final ChartMarks marks;
+  ChartSeries get series => marks.series;
   final ColorScheme scheme;
-  final int selectedIndex;
-  final ChartStyle style;
+  final int selectedMark;
+  ChartStyle get style => marks.style;
   final bool muted;
   final bool showRangeBand;
   final Color lowColor;
@@ -517,13 +564,7 @@ class _ChartPainter extends CustomPainter {
       scheme: scheme,
       showBand: showRangeBand,
     );
-    final points = [
-      for (final sample in samples)
-        Offset(
-          plot.left + series.fraction(sample.position) * plot.width,
-          y(sample.value),
-        ),
-    ];
+    final points = marks.points;
     Color color(int i) => muted || samples[i].reading.isDisplayProvisional
         ? scheme.onSurfaceVariant
         : samples[i].value > high
@@ -631,47 +672,48 @@ class _ChartPainter extends CustomPainter {
       }
       paint.style = PaintingStyle.fill;
     } else if (style == ChartStyle.dots) {
-      final indices = chartDots(
-        series,
-        points,
-        width: plot.width,
-        low: low,
-        high: high,
-      );
-      for (final i in indices) {
-        canvas.drawCircle(points[i], 2, paint..color = color(i));
+      for (final i in marks.dots!) {
+        canvas.drawCircle(points[i], chartDotRadius, paint..color = color(i));
       }
     } else {
       _paintCandles(canvas, points);
     }
-    canvas.drawCircle(points.last, 6.4, paint..color = scheme.surface);
+    final endpoint = marks.anchor(marks.length - 1);
     canvas.drawCircle(
-      points.last,
+      endpoint,
+      chartEndpointHaloRadius,
+      paint..color = scheme.surface,
+    );
+    canvas.drawCircle(
+      endpoint,
       4.5,
       paint..color = color(points.length - 1),
     );
     if (samples.last.reading.isDisplayProvisional || muted) {
-      canvas.drawCircle(points.last, 2.4, paint..color = scheme.surface);
+      canvas.drawCircle(endpoint, 2.4, paint..color = scheme.surface);
     }
-    if (selectedIndex >= 0) {
-      final point = points[selectedIndex];
+    if (selectedMark >= 0) {
+      final point = marks.anchor(selectedMark);
       paint
         ..color = scheme.onSurfaceVariant
         ..strokeWidth = 1;
       for (var dy = plot.top; dy < plot.bottom; dy += 6) {
         canvas.drawLine(Offset(point.dx, dy), Offset(point.dx, dy + 2), paint);
       }
-      canvas.drawCircle(point, 6, paint..color = color(selectedIndex));
+      canvas.drawCircle(
+        point,
+        6,
+        paint..color = color(marks.sampleFor(selectedMark)),
+      );
       canvas.drawCircle(point, 3.8, paint..color = scheme.surface);
     }
   }
 
   void _paintCandles(Canvas canvas, List<Offset> points) {
     final plot = scale.plot;
-    final interval = candleInterval(series, plot.width);
     final top = scale.y(scale.high);
     final bottom = scale.y(scale.low);
-    for (final group in chartIntervals(series, interval)) {
+    for (final (mark, group) in marks.candles!.indexed) {
       final first = points[group.first];
       final last = points[group.last];
       final high = points[group.high].dy;
@@ -679,7 +721,7 @@ class _ChartPainter extends CustomPainter {
       final width = ((last.dx - first.dx) * .8).clamp(4.0, 14.0);
       void draw(Color ink) => paintCandle(
         canvas,
-        x: (first.dx + last.dx) / 2,
+        x: marks.anchor(mark).dx,
         width: width,
         openY: first.dy,
         closeY: last.dy,
@@ -712,7 +754,7 @@ class _ChartPainter extends CustomPainter {
       oldDelegate.series != series ||
       oldDelegate.bands != bands ||
       oldDelegate.scale != scale ||
-      oldDelegate.selectedIndex != selectedIndex ||
+      oldDelegate.selectedMark != selectedMark ||
       oldDelegate.scheme != scheme ||
       oldDelegate.muted != muted ||
       oldDelegate.style != style ||

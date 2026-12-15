@@ -57,6 +57,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanning => '正在扫描…';
 
   @override
+  String get signalWeak => '蓝牙信号弱';
+
+  @override
+  String get signalFair => '蓝牙信号一般';
+
+  @override
+  String get signalGood => '蓝牙信号良好';
+
+  @override
+  String get signalStrong => '蓝牙信号强';
+
+  @override
+  String get signalUnknown => '蓝牙信号不可用';
+
+  @override
+  String get scanReadyHint => '请将传感器放在附近并打开蓝牙。';
+
+  @override
+  String get scanMatchHint => '请核对传感器或包装标签上序列号的最后四位。';
+
+  @override
+  String get scanOtherDevices => '其他设备';
+
+  @override
   String get nearbySensors => '附近的传感器';
 
   @override
@@ -84,6 +108,47 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectSensor => '连接传感器';
+
+  @override
+  String get sensorCompatibility => '传感器兼容性';
+
+  @override
+  String get sensorGuideSearch => '按品牌或型号搜索';
+
+  @override
+  String get sensorGuideEmpty => '本指南中未找到匹配项。请尝试搜索包装盒上的品牌名称。';
+
+  @override
+  String get sensorGuideLive => '读数和历史记录';
+
+  @override
+  String get sensorGuideLiveDetails => '一次只能连接一个传感器。以往的使用记录会保留在传感器归档中。';
+
+  @override
+  String get sensorGuideCheck => '仅检查蓝牙服务';
+
+  @override
+  String get sensorGuideCheckDetails => '经你同意后，应用会检查蓝牙服务，然后断开连接。不会读取血糖值或历史记录。';
+
+  @override
+  String get sensorGuideDiscovery => '仅可发现';
+
+  @override
+  String get sensorGuideDiscoveryDetails =>
+      '扫描可提示可能的传感器系列，但无法识别具体代数、连接传感器或读取血糖值。';
+
+  @override
+  String get sensorGuidePlatforms => '设备要求';
+
+  @override
+  String get sensorGuideRequirements =>
+      'Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或运行 macOS 11 及以上版本的 Apple 芯片 Mac。Mac 不支持转移传感器。';
+
+  @override
+  String get sensorGuideVariants => '支持情况因型号、地区和固件而异。扫描发现传感器并不代表兼容。';
+
+  @override
+  String get sensorGuideSample => '此演示使用示例数据，无法连接实体传感器。';
 
   @override
   String get sensorArchive => '传感器归档';
@@ -189,6 +254,80 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get connectionDiagnostics => '连接诊断';
+
+  @override
+  String get diagnosticScan => '搜索传感器';
+
+  @override
+  String get diagnosticConnect => '蓝牙连接';
+
+  @override
+  String get diagnosticPair => '配对';
+
+  @override
+  String get diagnosticServices => '检查蓝牙服务';
+
+  @override
+  String get diagnosticUpdates => '设置实时更新';
+
+  @override
+  String get diagnosticVerify => '识别传感器';
+
+  @override
+  String get diagnosticSetup => '设置传感器';
+
+  @override
+  String get diagnosticHistory => '同步历史记录';
+
+  @override
+  String get diagnosticPairIncomplete => '配对未完成';
+
+  @override
+  String get diagnosticTimeout => '操作超时';
+
+  @override
+  String get diagnosticInUse => '传感器可能正在使用中';
+
+  @override
+  String get diagnosticIncomplete => '无法完成这一步';
+
+  @override
+  String get diagnosticWorking => '正在进行';
+
+  @override
+  String get diagnosticAllow =>
+      '在系统设置中允许 OpenGlucose 使用蓝牙。使用安卓设备时，还请检查附近设备或位置信息权限。';
+
+  @override
+  String get diagnosticEnable => '在系统设置中确认蓝牙已开启。让传感器靠近设备后重试。';
+
+  @override
+  String get diagnosticPairHelp => '让传感器靠近设备，检查是否有其他设备已连接。只接受自己传感器的配对请求。';
+
+  @override
+  String get diagnosticWait => '保持 OpenGlucose 打开，让传感器靠近设备，直到此步骤完成。';
+
+  @override
+  String get diagnosticRetry =>
+      '让传感器靠近设备，检查是否有其他设备已连接。如果问题仍然存在，请复制摘要以便联系技术支持。请勿重置正在使用的传感器。';
+
+  @override
+  String get diagnosticPreview => '技术支持摘要';
+
+  @override
+  String get diagnosticPrivacy => '仅将上方摘要复制到剪贴板，不含读数或设备标识。不会自动发送任何内容。';
+
+  @override
+  String get diagnosticCopy => '复制摘要';
+
+  @override
+  String get diagnosticCopied => '已复制摘要';
+
+  @override
+  String get diagnosticCopyFailed => '无法复制摘要。请检查剪贴板权限后重试。';
+
+  @override
   String get supportCodeCopied => '已复制支持代码';
 
   @override
@@ -208,6 +347,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sensorDetails => '传感器详情';
+
+  @override
+  String get sensorAmbiguous => '无法唯一识别此传感器。请远离其他传感器后重新扫描。';
+
+  @override
+  String get sensorScanExpired => '扫描结果已过期，请重新扫描。';
 
   @override
   String get serial => '序列号';
@@ -2023,6 +2168,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get journalAddEvent => '添加事件';
 
   @override
+  String get mealName => '餐食名称';
+
+  @override
+  String get mealCarbs => '碳水化合物';
+
+  @override
+  String get mealCalories => '热量';
+
+  @override
+  String get mealFieldsOptional => '所有字段均可留空。';
+
+  @override
+  String get mealInvalidAmount => '请输入不小于 0 的数字。';
+
+  @override
+  String get mealAddFavorite => '添加到常用餐食';
+
+  @override
+  String get mealRemoveFavorite => '从常用餐食中移除';
+
+  @override
+  String get mealFavorite => '常用餐食';
+
+  @override
   String get journalMeal => '用餐';
 
   @override
@@ -2110,6 +2279,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get journalFuture => '请选择已过去的时间。';
 
   @override
+  String get copyPreviousMeal => '复制之前的餐食';
+
+  @override
+  String get previousMeals => '之前的餐食';
+
+  @override
+  String get mealFavorites => '收藏';
+
+  @override
+  String get recentMeals => '最近的餐食';
+
+  @override
+  String get searchMeals => '搜索餐食';
+
+  @override
+  String get noMatchingMeals => '没有匹配的餐食';
+
+  @override
+  String get noMealsToCopy => '暂无可复制的餐食';
+
+  @override
   String get journalToday => '今天';
 
   @override
@@ -2171,10 +2361,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get betaServicesOnly => '仅可检查蓝牙连接，无法读取葡萄糖读数或历史记录。';
+  String get betaServicesOnly => '仅检查蓝牙连接，无法读取血糖值或历史记录。';
 
   @override
-  String get betaDiscoveryOnly => '仅可发现设备。连接前需设置接收器，此应用暂不支持该设置。';
+  String get betaDiscoveryOnly => '仅支持发现，应用无法连接此传感器。';
 
   @override
   String get betaCheckConnection => '检查连接';

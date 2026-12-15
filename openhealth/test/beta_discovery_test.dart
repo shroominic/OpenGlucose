@@ -111,6 +111,222 @@ void main() {
     });
   }
 
+  BleScanResult live(String id, String name, {int rssi = -65}) => BleScanResult(
+    deviceId: id,
+    deviceName: name,
+    serviceUuids: const ['181F'],
+    rssi: rssi,
+    manufacturerData: const [BleManufacturerData(companyId: 0x59, bytes: [])],
+  );
+
+  Future<void> scanPackets(
+    WidgetTester tester,
+    List<BleScanResult> packets,
+  ) async {
+    final scanning = app.scan();
+    await tester.pump();
+    final source = radio.sources.last;
+    packets.forEach(source.add);
+    await source.close();
+    await scanning;
+    await tester.pump();
+  }
+
+  testCheck('a single live result needs no serial dialog, even when unnamed', (
+    tester,
+  ) async {
+    await scanPackets(tester, [live('only', '')]);
+    expect(app.scanSelection(app.sensors.single), ScanSelection.direct);
+    expect(app.serialSuffix(app.sensors.single), isNull);
+  });
+
+  testCheck(
+    'conflicting, duplicate and missing serial evidence cannot select a device',
+    (tester) async {
+      final first = live('left', 'AiDEX-SYNTHETIC1');
+      await scanPackets(tester, [
+        first,
+        live('right', 'LinX-synthetic1'),
+        live('right', ''),
+        live('anon', ''),
+        live('partial', 'AiDEX-SYNTH'),
+        live('weak', 'Other-AiDEX-SYNTHETIC2'),
+      ]);
+      expect(app.sensors, hasLength(5));
+      for (final sensor in app.sensors) {
+        expect(app.scanSelection(sensor), ScanSelection.ambiguous);
+        expect(await app.connectScannedSensor(sensor), isFalse);
+      }
+      await scanPackets(tester, [
+        first,
+        live('left', ''),
+        live('left', 'AiDEX-SYNTHETIC2'),
+        first,
+      ]);
+      expect(app.sensors, isEmpty);
+      expect(registry.hasConflictingEvidence('left'), isTrue);
+      expect(radio.attempts, isEmpty);
+      await scanPackets(tester, [first]);
+      expect(app.scanSelection(app.sensors.single), ScanSelection.direct);
+    },
+  );
+
+  testCheck(
+    'discarding a conflicting peripheral never makes its second serial unique',
+    (tester) async {
+      final other = live('right', 'LinX-SYNTHETIC2');
+      for (final conflict in [
+        live('left', 'AiDEX-SYNTHETIC2'),
+        const BleScanResult(
+          deviceId: 'left',
+          deviceName: 'AiDEX-SYNTHETIC2',
+          serviceUuids: ['181f', 'ff30'],
+          rssi: -45,
+        ),
+      ]) {
+        await scanPackets(tester, [
+          live('left', 'AiDEX-SYNTHETIC1'),
+          conflict,
+          other,
+        ]);
+        final remaining = app.sensors.single;
+        expect(app.scanSelection(remaining), ScanSelection.ambiguous);
+        expect(await app.connectScannedSensor(remaining), isFalse);
+      }
+      expect(radio.attempts, isEmpty);
+      await scanPackets(tester, [other]);
+      expect(app.scanSelection(app.sensors.single), ScanSelection.direct);
+    },
+  );
+
+  testCheck('a failed scan cannot authorize even a single live link', (
+    tester,
+  ) async {
+    final scan = app.scan();
+    await tester.pump();
+    final source = radio.sources.last;
+    source.add(live('left', 'AiDEX-SYNTHETIC1'));
+    source.addError(StateError('synthetic'));
+    await scan;
+    await source.close();
+    expect(app.scanFailed, isTrue);
+    expect(app.scanSelection(app.sensors.single), ScanSelection.unavailable);
+    expect(radio.attempts, isEmpty);
+  });
+
+  testCheck(
+    'a new scan invalidates the previous selection even with identical packets',
+    (tester) async {
+      final packets = [live('left', 'LinX-SYNTHETIC1'), _packet];
+      await scanPackets(tester, packets);
+      final sensor = app.sensors.singleWhere((s) => s.driverId == 'aidex');
+      expect(app.scanSelection(sensor), ScanSelection.direct);
+      await scanPackets(tester, packets);
+      expect(await app.connectScannedSensor(sensor), isFalse);
+      expect(app.snapshot, isNull);
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck(
+    'different serials with the same visible ending cannot be selected',
+    (tester) async {
+      await scanPackets(tester, [
+        live('left', 'AiDEX-SAMPLEDEMO'),
+        live('right', 'LinX-SECONDDEMO'),
+      ]);
+      for (final sensor in app.sensors) {
+        expect(app.serialSuffix(sensor), 'DEMO');
+        expect(app.scanSelection(sensor), ScanSelection.ambiguous);
+        expect(await app.connectScannedSensor(sensor), isFalse);
+      }
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck('a nameless repeat updates the signal without losing the label', (
+    tester,
+  ) async {
+    await scanPackets(tester, [
+      live('left', 'LinX-SAMPLEDEMO'),
+      live('left', '', rssi: -89),
+      live('unknown', 'AiDEX-SAMPLETEST', rssi: 127),
+    ]);
+    final first = app.sensors.first;
+    expect(first.rssi, -89);
+    expect(app.serialSuffix(first), 'DEMO');
+    expect(app.scanFamilyName(first), 'LinX');
+    expect(app.scanSelection(first), ScanSelection.direct);
+    await scanPackets(tester, [live('left', '')]);
+    expect(app.serialSuffix(app.sensors.single), isNull);
+  });
+
+  testCheck(
+    'one tap selects the chosen label after scanning without typing or choosing by signal',
+    (tester) async {
+      await preferences.setBool('openHealth.onboarding.completed', true);
+      await app.initialize();
+      await tester.binding.setSurfaceSize(const Size(880, 1150));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        OpenGlucoseApp(
+          controller: app,
+          preferences: preferences,
+          healthExport: HealthExportController(
+            preferences: preferences,
+            writesAllowed: false,
+          )..initialize(),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('scanSensorsButton')));
+      await tester.pump();
+      final source = radio.sources.last;
+      source.add(live('farther', 'LinX-SYNTHETIC2'));
+      await tester.pump();
+      final buttons = find.byKey(const ValueKey('connectButton'));
+      expect(tester.widget<FilledButton>(buttons).onPressed, isNull);
+      expect(find.byTooltip('Good Bluetooth signal'), findsOneWidget);
+      source.add(live('farther', 'LinX-SYNTHETIC2', rssi: -89));
+      await tester.pump();
+      expect(find.byTooltip('Weak Bluetooth signal'), findsOneWidget);
+      expect(find.byTooltip('Good Bluetooth signal'), findsNothing);
+      expect(find.textContaining('dBm'), findsNothing);
+      expect(find.textContaining('RSSI'), findsNothing);
+      expect(find.text('LinX'), findsOneWidget);
+      source.add(live('nearer', 'AiDEX-SYNTHETIC1', rssi: -25));
+      await source.close();
+      await tester.pumpAndSettle();
+      expect(buttons, findsNWidgets(2));
+      expect(find.textContaining('SYNTHETIC'), findsNothing);
+      expect(find.textContaining('farther'), findsNothing);
+      expect(find.textContaining('••••TIC2'), findsOneWidget);
+      expect(find.textContaining('Check the last four'), findsOneWidget);
+      expect(find.bySemanticsLabel('Connect · LinX · TIC2'), findsOneWidget);
+      expect(radio.attempts, isEmpty);
+      radio.open = () async => throw BleFailure(
+        kind: BleFailureKind.bondRejected,
+        operation: BleOperation.connect,
+        diagnosticCode: 'test.stop',
+      );
+      await tester.tap(buttons.last);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(radio.attempts, ['farther']);
+      expect(app.sensors, isEmpty);
+      expect(preferences.getString('openHealth.lastSensor'), isNull);
+      expect(preferences.getString('openHealth.history.fixture'), 'preserved');
+      expect(
+        preferences.getKeys().any(
+          (key) => preferences.get(key).toString().contains('synthetic2'),
+        ),
+        isFalse,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   Future<DiscoveredSensor> discover(WidgetTester tester) async {
     final scan = app.scan();
     await tester.pump();

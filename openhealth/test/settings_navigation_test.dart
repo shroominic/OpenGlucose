@@ -7,6 +7,7 @@ import 'package:openglucose/main.dart';
 import 'package:openglucose/src/ai/ai_settings_pane.dart';
 import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/demo_driver.dart';
+import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/glance_settings.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -106,6 +107,21 @@ void main() {
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settingsColumns')), findsOneWidget);
+      expect(find.byType(GlanceAppearance), findsNothing);
+      expect(find.text('Appearance'), findsNothing);
+      await tester.tap(find.text('Design'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlanceAppearance), findsOneWidget);
+      await tester.tap(find.text('Dark'));
+      await tester.pumpAndSettle();
+      expect(
+        DesignPreferences.decode(
+          preferences.get(DesignController.storageKey),
+        ).mode,
+        ThemeMode.dark,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(find.text('AI & models'), findsOneWidget);
       expect(find.text('Apple Health'), findsNothing);
       expect(find.text('Health Connect'), findsNothing);
@@ -141,6 +157,17 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('settingsColumns')), findsNothing);
+      expect(find.byType(GlanceAppearance), findsNothing);
+      await tester.ensureVisible(find.text('Design'));
+      await tester.tap(find.text('Design'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GlanceAppearance), findsOneWidget);
+      expect(
+        Theme.of(tester.element(find.byType(GlanceAppearance))).brightness,
+        Brightness.dark,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       expect(find.text('Privacy & data'), findsOneWidget);
       expect(find.text('AI & models'), findsOneWidget);
       expect(tester.takeException(), isNull);

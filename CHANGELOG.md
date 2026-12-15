@@ -14,6 +14,17 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Added
 
+- See nearby sensors with signal bars that update during a search.
+  Sensors with glucose support appear above beta devices.
+- Search the offline sensor guide before pairing. When several sensors
+  are nearby, select the matching serial ending without typing. Review
+  connection progress and copy a short, redacted support summary.
+- Log a meal name, calories, carbohydrates, protein and fat. Star a favorite
+  or copy a previous manual meal into an editable entry.
+- Show reading age, change and a one-hour trace in the Mac menu panel
+  when fresh data is available. Keep Appearance in **Settings → Design**.
+- Snap the chart cursor to visible dots and candle centers. Selecting
+  a candle shows its closing reading and the actual time of that reading.
 - Select Spanish, German or French in **Settings → Language**. The app,
   Android notifications, iOS Live Activities and Mac menu-bar panel follow
   the choice. System uses the first supported device language.

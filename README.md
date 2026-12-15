@@ -47,8 +47,9 @@ Hooks are fast local feedback; `make check` and CI remain authoritative.
 
 On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
 open OpenGlucose. Choose **Explore sample data** on first launch to
-try the dashboard without a sensor. Click the menu-bar item for a compact reading panel.
-Choose **Open OpenGlucose** in that panel to show the full window. Use `make package-macos` to create a
+try the dashboard without a sensor. Click the menu-bar item to see the
+reading, its age and a recent trend when available. Choose **Open app**
+to show the full window. Use `make package-macos` to create a
 DMG. See the [macOS installation guide](docs/macos-preview.md).
 
 Useful focused commands include:
@@ -81,6 +82,10 @@ Run the demo UI without BLE hardware:
 cd openhealth
 flutter run -d chrome
 ```
+
+Open **Sensor compatibility** on the search screen or in Settings to
+check a model before pairing. See the [sensor guide](docs/supported-sensors.md)
+for sensor selection and connection diagnostics.
 
 Mobile development requires the platform Bluetooth permissions and a supported
 sensor. See the [app README](openhealth/README.md) and

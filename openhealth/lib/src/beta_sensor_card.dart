@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'app_controller.dart';
 import 'app_localizations_extension.dart';
+import 'nearby_sensor_card.dart';
 
 /// A possible family match is never offered the normal connection action.
 /// Only the family and signal strength reach the presentation layer.
@@ -110,8 +111,6 @@ class _BetaSensorCardState extends State<BetaSensorCard>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final l10n = context.l10n;
     final family = widget.family;
     final feedback = widget.multipleNearby && family.canCheck
@@ -123,108 +122,27 @@ class _BetaSensorCardState extends State<BetaSensorCard>
             BetaCheckResult.unavailable => l10n.betaCheckUnavailable,
             BetaCheckResult.cancelled || null => null,
           };
-    final description = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.secondaryContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
-                child: Text(
-                  l10n.betaLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSecondaryContainer,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+    return NearbySensorCard(
+      title: l10n.betaPossibleSensor(family.displayName),
+      rssi: widget.rssi,
+      beta: true,
+      detail: family.canCheck ? l10n.betaServicesOnly : l10n.betaDiscoveryOnly,
+      feedback: feedback,
+      error: _result == BetaCheckResult.failed,
+      action: !_canCheck
+          ? null
+          : OutlinedButton(
+              onPressed: widget.busy || _pending
+                  ? null
+                  : () => unawaited(_check()),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text(
+                _pending && _confirmed
+                    ? l10n.betaChecking
+                    : l10n.betaCheckConnection,
+                textAlign: TextAlign.center,
               ),
             ),
-            Text(
-              'RSSI ${widget.rssi} dBm',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          l10n.betaPossibleSensor(family.displayName),
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          family.canCheck ? l10n.betaServicesOnly : l10n.betaDiscoveryOnly,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: colors.onSurfaceVariant,
-            height: 1.35,
-          ),
-        ),
-        if (feedback != null) ...[
-          const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              feedback,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: _result == BetaCheckResult.failed
-                    ? colors.error
-                    : colors.onSurface,
-                fontWeight: FontWeight.w500,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-    final action = OutlinedButton(
-      onPressed: widget.busy || _pending ? null : () => unawaited(_check()),
-      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-      child: Text(
-        _pending && _confirmed ? l10n.betaChecking : l10n.betaCheckConnection,
-        textAlign: TextAlign.center,
-      ),
-    );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (!_canCheck) return description;
-            if (constraints.maxWidth >= 560 &&
-                MediaQuery.textScalerOf(context).scale(14) <= 18) {
-              return Row(
-                children: [
-                  Expanded(child: description),
-                  const SizedBox(width: 20),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 224),
-                    child: action,
-                  ),
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [description, const SizedBox(height: 14), action],
-            );
-          },
-        ),
-      ),
     );
   }
 }

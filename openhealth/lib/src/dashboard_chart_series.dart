@@ -107,11 +107,14 @@ class ChartSeries {
   double fraction(int position) =>
       start == end ? 0.5 : (position - start) / (end - start);
 
+  int positionAt(double fraction) =>
+      start + ((end - start) * fraction.clamp(0, 1)).round();
+
   /// Lookup uses original observations, including short excursions on dense
   /// charts. A pointer inside a recording gap must not select a distant value.
   int? nearest(double fraction) {
     if (samples.isEmpty) return null;
-    final target = start + ((end - start) * fraction.clamp(0, 1)).round();
+    final target = positionAt(fraction);
     var left = 0;
     var right = samples.length - 1;
     while (left < right) {

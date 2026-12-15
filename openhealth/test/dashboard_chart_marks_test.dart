@@ -14,28 +14,31 @@ CgmReading _reading(int minute, double value, {bool provisional = false}) =>
       valueMgdl: value,
     );
 
-List<int> _dots(
+ChartMarks _marks(
   ChartSeries series,
-  DisplayPreferences preferences,
-  double width,
-) {
+  double width, {
+  ChartStyle style = ChartStyle.candles,
+  DisplayPreferences preferences = const DisplayPreferences(),
+}) {
   final scale = DashboardChartScale(
     plot: Rect.fromLTWH(0, 0, width, 200),
     samples: series.samples,
     preferences: preferences,
     labelHeight: 16,
   );
-  return chartDots(
-    series,
-    [
-      for (final s in series.samples)
-        Offset(series.fraction(s.position) * width, scale.y(s.value)),
-    ],
-    width: width,
-    low: scale.low,
-    high: scale.high,
-  ).toList();
+  return ChartMarks(series, scale, style);
 }
+
+List<int> _dots(
+  ChartSeries series,
+  DisplayPreferences preferences,
+  double width,
+) => _marks(
+  series,
+  width,
+  style: ChartStyle.dots,
+  preferences: preferences,
+).dots!;
 
 void main() {
   test('a dense slot preserves short excursions and readings between them', () {
@@ -81,6 +84,102 @@ void main() {
     }
   });
 
+  test('dense dots snap in time order including extremes and the endpoint', () {
+    final series = ChartSeries(
+      readings: [
+        for (var i = 0; i <= 179; i++)
+          _reading(i, switch (i) {
+            31 => 160,
+            32 => 55,
+            _ => 100,
+          }),
+      ],
+      preferences: const DisplayPreferences(),
+      minutes: 0,
+    );
+    final marks = _marks(series, 358, style: ChartStyle.dots);
+    final visible = marks.dots!;
+    expect(visible, containsAllInOrder([0, 31, 32, 179]));
+    expect(visible, isNot(contains(177)));
+    expect(visible.length, lessThan(series.samples.length));
+    expect(marks.nearest(1), 179);
+    expect(marks.nearest(177 / 179), 179);
+    for (var i = 0; i < marks.length; i++) {
+      if (i > 0) expect(visible[i], greaterThan(visible[i - 1]));
+      expect(marks.anchor(i), marks.points[visible[i]]);
+      expect(marks.nearest(visible[i] / 179), visible[i]);
+    }
+    for (var i = 0; i <= 179; i++) {
+      expect(marks.nearest(i / 179), isIn(visible));
+    }
+  });
+
+  test('thinning never snaps across a recording gap or quality change', () {
+    final series = ChartSeries(
+      readings: [
+        for (var i = 0; i <= 30; i++)
+          if (i != 11) _reading(i, 98, provisional: i >= 21),
+      ],
+      preferences: const DisplayPreferences(),
+      minutes: 0,
+    );
+    final marks = _marks(series, 15, style: ChartStyle.dots);
+    int? minute(int at) {
+      final index = marks.nearest(at / 30);
+      return index == null ? null : series.samples[index].reading.sensorMinute;
+    }
+
+    expect(minute(10), 0);
+    expect(minute(11), isNull);
+    expect(minute(12), 12);
+    expect(minute(20), 12);
+    expect(minute(21), 30);
+  });
+
+  test('the endpoint hides a whole run across a gap or quality split', () {
+    for (final minute in [1438, 1439]) {
+      ChartMarks layout(double priorValue) {
+        final series = ChartSeries(
+          readings: [
+            for (final i in [0, 1, 2]) _reading(i, 96),
+            _reading(minute, priorValue, provisional: minute == 1439),
+            _reading(1440, 96),
+          ],
+          preferences: const DisplayPreferences(),
+          minutes: 1440,
+        );
+        return _marks(series, 300, style: ChartStyle.dots);
+      }
+
+      final covered = layout(96);
+      expect(covered.dots, [0, 4]);
+      expect(covered.markFor(3), isNull);
+      expect(covered.nearest(minute / 1440), isNull);
+      expect(covered.nearest(1), 4);
+      // The same horizontal distance with a visible vertical separation.
+      final separate = layout(113);
+      expect(separate.dots, [0, 3, 4]);
+      expect(separate.nearest(minute / 1440), 3);
+    }
+  });
+
+  test('no visible predecessor does not move a selection across a split', () {
+    final series = ChartSeries(
+      readings: [
+        _reading(1438, 98),
+        _reading(1439, 98, provisional: true),
+        _reading(1440, 98),
+      ],
+      preferences: const DisplayPreferences(),
+      minutes: 1440,
+    );
+    final marks = _marks(series, 300, style: ChartStyle.dots);
+    expect(marks.dots, [2]);
+    expect(marks.nearest(1438 / 1440), isNull);
+    expect(marks.nearest(1439 / 1440), isNull);
+    expect(marks.nearest(1), 2);
+  });
+
   test(
     'archive candles split at outages, quality changes and clock boundaries',
     () {
@@ -113,8 +212,45 @@ void main() {
       ]);
       expect(candleInterval(series, 300), 3 * minute);
       expect(candleInterval(series, 30), greaterThan(3 * minute));
+      final marks = _marks(series, 11);
+      expect(marks.length, 5);
+      expect(marks.nearest(0), 3);
+      expect(marks.nearest(3 / 15), 3);
+      expect(marks.nearest(4 / 15), 5);
+      expect(marks.nearest(6 / 15), 6);
+      expect(marks.nearest(9 / 15), isNull);
+      expect(marks.nearest(12 / 15), 9);
+      expect(marks.nearest(1), 10);
+      final raw = _marks(series, 11, style: ChartStyle.line);
+      expect(raw.nearest(4 / 15), 4);
+      expect(raw.nearest(9 / 15), isNull);
     },
   );
+
+  test('a live candle cannot claim an empty window or the stale tail', () {
+    final now = DateTime.utc(2026, 1, 1, 12);
+    for (final count in [0, 1, 5]) {
+      final series = ChartSeries(
+        readings: [
+          for (var i = 0; i < count; i++)
+            _reading(i, 98).copyWith(
+              recordedAt: now.subtract(Duration(minutes: 45 - i)),
+            ),
+        ],
+        preferences: const DisplayPreferences(),
+        minutes: 60,
+        now: now,
+      );
+      final marks = _marks(series, 200);
+      expect(marks.nearest(0), isNull);
+      expect(marks.nearest(1), isNull);
+      if (count == 0) {
+        expect(marks.length, 0);
+      } else {
+        expect(marks.nearest(.25), isNotNull);
+      }
+    }
+  });
 
   test(
     'candles stop at observed extremes and distinguish rise, fall and flat',

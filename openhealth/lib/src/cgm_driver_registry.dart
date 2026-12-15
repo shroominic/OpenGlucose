@@ -87,6 +87,7 @@ final class CgmDriverRegistry implements CgmDriver {
   final _candidates = <String, DiscoveredSensor>{};
   final _conflicts = <String>{};
   final _observations = <String, String>{};
+  final _advertisedSerials = <String, String>{};
   final _pendingCleanup = <String>{};
   final _scanAge = Stopwatch();
   int _scanNumber = 0;
@@ -120,6 +121,7 @@ final class CgmDriverRegistry implements CgmDriver {
       _candidates.clear();
       _conflicts.clear();
       _observations.clear();
+      _advertisedSerials.clear();
       _scanAge
         ..reset()
         ..start();
@@ -280,27 +282,43 @@ final class CgmDriverRegistry implements CgmDriver {
       if (match != null) return _discardConflict(id);
       match = sensor;
     }
-    if (match != null && _betaFamilies.isNotEmpty) {
+    if (match != null) {
       final previous = _observations[id];
-      if (previous != null && previous != match.driverId) {
+      if (_betaFamilies.isNotEmpty &&
+          previous != null &&
+          previous != match.driverId) {
         return _discardConflict(id);
       }
       _observations[id] = match.driverId;
+      // Repeat packets can omit the name. Keep the previous evidence so
+      // two different serials cannot be hidden by an intervening blank.
+      final serial = match.metadata['serial']?.trim().toUpperCase();
+      if (serial != null &&
+          serial.isNotEmpty &&
+          _advertisedSerials.putIfAbsent(id, () => serial) != serial) {
+        return _discardConflict(id);
+      }
     }
     return match;
   }
 
   DiscoveredSensor? _discardConflict(String id) {
-    if (_betaFamilies.isNotEmpty) {
-      _candidates.remove(id);
-      if (_conflicts.add(id) && _observations.containsKey(id)) {
-        _active?.onConflict?.call(id);
-      }
+    _candidates.remove(id);
+    if (_conflicts.add(id) && _observations.containsKey(id)) {
+      _active?.onConflict?.call(id);
     }
     return null;
   }
 
   bool hasConflictingEvidence(String deviceId) => _conflicts.contains(deviceId);
+
+  int get scanNumber => _scanNumber;
+  bool get hasConflicts => _conflicts.isNotEmpty;
+  bool suffixSeenElsewhere(String deviceId, String suffix) =>
+      _advertisedSerials.entries.any(
+        (entry) => entry.key != deviceId && entry.value.endsWith(suffix),
+      );
+  bool get scanIsRecent => _scanAge.elapsed < const Duration(minutes: 1);
 
   bool permitsSession(String deviceId) =>
       !_checking &&

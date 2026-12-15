@@ -94,6 +94,7 @@ const _sleepTag = 'journal.sleep';
 const _coffeeTag = 'journal.coffee';
 const _moodTag = 'journal.mood';
 const _endPrefix = 'journal.end:';
+const favoriteMealTag = 'journal.meal.favorite';
 
 String newJournalEventId() {
   final random = Random.secure();

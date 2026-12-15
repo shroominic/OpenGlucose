@@ -113,8 +113,12 @@ compatibility notice and keeps both actions.
 ### Use the menu bar
 
 Click the menu-bar item to show a compact panel. Click outside it to
-dismiss it. Choose **Open OpenGlucose** to show the full window, including
+dismiss it. Choose **Open app** to show the full window, including
 after closing or minimizing it. Choose **Quit** or press **Command-Q** to quit.
+
+The [panel](images/glance-menu.png) shows reading age and, when available,
+direction and change. The chart covers the hour ending at the reading time.
+Gaps stay empty. A short session can have a reading without a trace.
 
 The item shows a current sensor reading in the selected unit on your unlocked
 desktop. Anyone viewing that display or a screen share can see it. The number

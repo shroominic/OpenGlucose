@@ -40,10 +40,18 @@ Activation permission and the resume buffer stay out of the saved selection.
 In 0.2.0, the foreground sensor search receives unfiltered Bluetooth
 advertisements for up to six seconds. It ignores unrelated devices. The app
 keeps beta candidate routing IDs in memory and displays only the possible
-family and signal strength. Consent applies to one check. The check inspects
+family and a signal icon. Consent applies to one check. The check inspects
 service and characteristic properties, then requests disconnection. It never
 reads characteristic values or copies candidate data to the archive, health
 stores, menu bar, notifications, exports, AI summaries or a server.
+
+The live sensor search shows only the last four characters of a recognized
+serial. Select the matching result directly. There is no serial entry or
+camera access. Normal storage of the selected sensor identity still applies. The offline
+compatibility guide does not send searches anywhere. **Connection diagnostics**
+previews the app version, platform, setup phase and status. Only **Copy
+summary** puts these fields on the system clipboard, which other apps may
+be able to read. The summary excludes raw errors, logs, identifiers and readings.
 
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
@@ -103,18 +111,25 @@ outstanding.
 
 The macOS app shows the current sensor value and its unit in the unlocked
 desktop menu bar, including while the main window is closed. The native status
-item receives display text and an expiry time in memory. It clears the value
-on expiry or session loss, and hides it while the Mac is locked or the user
-session is inactive. Screen sharing can expose this part of the desktop.
+item receives display text, reading and expiry times, optional direction
+and change, and up to 61 normalized chart positions from the last hour.
+These are sensitive even without raw glucose values. AppKit uses them
+only in memory. The change has its own expiry. The reading and trace
+clear on expiry or session loss and hide when the Mac is locked or the
+user session is inactive. Screen sharing can expose the panel.
 
 ## Manual journal
 
-The native app stores manually entered event types, times, durations and
-optional note or mood text in `OpenGlucose/HealthDatabase/openhealth_journal.db`
+The native app stores manual event types, times, durations, notes, moods
+and optional meal names, nutrition and favorites in
+`OpenGlucose/HealthDatabase/openhealth_journal.db`
 under Application Support. Each entry has a random ID. The chart and Log use
 these records locally across sensor changes. The journal is separate from the
 optional AI database. Entries do not go to AI providers, Apple Health,
 Health Connect, sensor exports, notifications or platform preferences.
+Copying a meal fills a draft with the name and nutrition. Saving creates
+a separate event with its own time and ID. Search and copy use only
+manual journal entries.
 
 The journal uses the existing SQLite repository. Before opening it on iOS,
 the native storage gate must confirm protection and backup exclusion. If open

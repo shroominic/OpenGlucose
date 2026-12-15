@@ -148,6 +148,46 @@ void main() {
     controller.dispose();
   });
 
+  testWidgets('an untyped scan failure offers only a generic summary', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'openHealth.onboarding.completed': true,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final controller = CgmAppController(
+      preferences: preferences,
+      driver: _FailingScanDriver(StateError('fixture-private')),
+    );
+    await controller.initialize();
+    await tester.pumpWidget(
+      OpenGlucoseApp(
+        controller: controller,
+        healthExport: HealthExportController(
+          preferences: preferences,
+          writesAllowed: false,
+        )..initialize(),
+        preferences: preferences,
+      ),
+    );
+    await tester.pump();
+    final diagnostics = find.text('Connection diagnostics');
+    expect(diagnostics, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('scanSensorsButton')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(diagnostics);
+    await tester.pumpAndSettle();
+    await tester.tap(diagnostics);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Sensor search · Couldn’t finish this step'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('fixture-private'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
   testWidgets('Bluetooth-off scan shows enable guidance and retry', (
     tester,
   ) async {
@@ -195,6 +235,20 @@ void main() {
     expect(find.textContaining('No sensors found yet'), findsNothing);
     expect(find.textContaining('StateError'), findsNothing);
     expect(find.textContaining('BleFailure'), findsNothing);
+
+    final diagnostics = find.text('Connection diagnostics');
+    await tester.ensureVisible(diagnostics);
+    await tester.pumpAndSettle();
+    await tester.tap(diagnostics);
+    await tester.pumpAndSettle();
+    expect(find.text('Sensor search'), findsOneWidget);
+    expect(
+      find.textContaining('Sensor search · Bluetooth is off'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('test.adapter.off'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
 
     final retry = find.byKey(const ValueKey<String>('retrySensorScanButton'));
     await tester.ensureVisible(retry);
@@ -244,7 +298,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('scanSensorsButton')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sensor partial'), findsOneWidget);
+    expect(find.text('Sensor partial'), findsNothing);
+    expect(find.text('Connection diagnostics'), findsOneWidget);
+    final connect = find.byKey(const ValueKey('connectButton'));
+    await tester.scrollUntilVisible(
+      connect,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Sensor'), findsOneWidget);
+    expect(tester.widget<FilledButton>(connect).onPressed, isNull);
     expect(find.text('203 mg/dL'), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('sensorScanInlineFailure')),

@@ -22,6 +22,31 @@ does not select a decoder from the language or region of your phone.
 After reconnecting, the chart can show saved history while **Now** waits
 for a fresh, confirmed reading.
 
+## Find the right sensor
+
+Open **Sensor compatibility** on the search screen or in Settings. Search
+by brand or model to see [what the app can do](images/glance-guide.png).
+The guide works offline and does not start Bluetooth.
+
+Select **Find my sensor** and wait for the search to finish.
+On [phone](images/glance-scan-phone.png) and [Mac](images/glance-scan-mac.png),
+the bars update with the latest Bluetooth signal during the search.
+More bars mean a stronger signal. A hollow icon means the signal is unknown.
+Hover, long-press or use a screen reader for the description.
+Sensors that can provide readings appear first. When several
+sensors are nearby, compare the last four characters on the card with your
+sensor or packaging. Tap **Connect** on the matching card. No typing is
+required. Signal strength does not prove identity. When several results
+share an ending, a result lacks a recognizable serial or Bluetooth
+advertisements conflict, move away from other sensors and search again.
+A new search invalidates the previous results.
+Automatic reconnects use the saved sensor.
+
+If a search fails or setup stops, open **Connection diagnostics**. Check
+the step and follow the guidance. Review the [support summary](images/glance-diagnostics.png)
+before using **Copy summary**. Nothing is sent automatically. Keep readings,
+serial numbers, screenshots of personal data and Bluetooth addresses private.
+
 ## Beta discovery
 
 Select **Find my sensor** with the display on. Android can defer an

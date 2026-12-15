@@ -57,6 +57,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanning => 'Scanning…';
 
   @override
+  String get signalWeak => 'Weak Bluetooth signal';
+
+  @override
+  String get signalFair => 'Fair Bluetooth signal';
+
+  @override
+  String get signalGood => 'Good Bluetooth signal';
+
+  @override
+  String get signalStrong => 'Strong Bluetooth signal';
+
+  @override
+  String get signalUnknown => 'Bluetooth signal unavailable';
+
+  @override
+  String get scanReadyHint => 'Keep your sensor nearby and turn on Bluetooth.';
+
+  @override
+  String get scanMatchHint =>
+      'Check the last four characters against the label on your sensor or its packaging.';
+
+  @override
+  String get scanOtherDevices => 'Other devices';
+
+  @override
   String get nearbySensors => 'Nearby sensors';
 
   @override
@@ -85,6 +110,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectSensor => 'Connect a sensor';
+
+  @override
+  String get sensorCompatibility => 'Sensor compatibility';
+
+  @override
+  String get sensorGuideSearch => 'Search by brand or model';
+
+  @override
+  String get sensorGuideEmpty =>
+      'No match in this guide. Try the brand name on the box.';
+
+  @override
+  String get sensorGuideLive => 'Readings and history';
+
+  @override
+  String get sensorGuideLiveDetails =>
+      'Connect one sensor at a time. Past sessions stay in the sensor archive.';
+
+  @override
+  String get sensorGuideCheck => 'Bluetooth check only';
+
+  @override
+  String get sensorGuideCheckDetails =>
+      'With your permission, the app checks Bluetooth services and disconnects. No glucose readings or history.';
+
+  @override
+  String get sensorGuideDiscovery => 'Discovery only';
+
+  @override
+  String get sensorGuideDiscoveryDetails =>
+      'A scan can suggest the sensor family. It cannot identify the generation, connect or read glucose.';
+
+  @override
+  String get sensorGuidePlatforms => 'Device requirements';
+
+  @override
+  String get sensorGuideRequirements =>
+      'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.';
+
+  @override
+  String get sensorGuideVariants =>
+      'Support varies by model, region and firmware. Finding a sensor in a scan does not confirm compatibility.';
+
+  @override
+  String get sensorGuideSample =>
+      'This demo uses sample data and cannot connect to a physical sensor.';
 
   @override
   String get sensorArchive => 'Sensor archive';
@@ -192,6 +263,85 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get connectionDiagnostics => 'Connection diagnostics';
+
+  @override
+  String get diagnosticScan => 'Sensor search';
+
+  @override
+  String get diagnosticConnect => 'Bluetooth connection';
+
+  @override
+  String get diagnosticPair => 'Pairing';
+
+  @override
+  String get diagnosticServices => 'Bluetooth service check';
+
+  @override
+  String get diagnosticUpdates => 'Live update setup';
+
+  @override
+  String get diagnosticVerify => 'Sensor identification';
+
+  @override
+  String get diagnosticSetup => 'Sensor setup';
+
+  @override
+  String get diagnosticHistory => 'History sync';
+
+  @override
+  String get diagnosticPairIncomplete => 'Pairing incomplete';
+
+  @override
+  String get diagnosticTimeout => 'Timed out';
+
+  @override
+  String get diagnosticInUse => 'Sensor may be in use';
+
+  @override
+  String get diagnosticIncomplete => 'Couldn’t finish this step';
+
+  @override
+  String get diagnosticWorking => 'In progress';
+
+  @override
+  String get diagnosticAllow =>
+      'Allow OpenGlucose to use Bluetooth in system settings. On Android, check Nearby devices or Location permissions too.';
+
+  @override
+  String get diagnosticEnable =>
+      'Check that Bluetooth is on in system settings. Keep the sensor nearby and try again.';
+
+  @override
+  String get diagnosticPairHelp =>
+      'Keep the sensor nearby. Check whether another device is connected. Accept a pairing request only for your own sensor.';
+
+  @override
+  String get diagnosticWait =>
+      'Keep OpenGlucose open and stay near the sensor until this step finishes.';
+
+  @override
+  String get diagnosticRetry =>
+      'Bring the sensor closer and check for another connected device. If the problem continues, copy the summary for support. Do not reset an active sensor.';
+
+  @override
+  String get diagnosticPreview => 'Support summary';
+
+  @override
+  String get diagnosticPrivacy =>
+      'Only the text above goes to your clipboard. It excludes readings and device IDs. Nothing is sent automatically.';
+
+  @override
+  String get diagnosticCopy => 'Copy summary';
+
+  @override
+  String get diagnosticCopied => 'Summary copied';
+
+  @override
+  String get diagnosticCopyFailed =>
+      'Couldn’t copy the summary. Check clipboard access and try again.';
+
+  @override
   String get supportCodeCopied => 'Support code copied';
 
   @override
@@ -211,6 +361,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorDetails => 'Sensor details';
+
+  @override
+  String get sensorAmbiguous =>
+      'We can’t identify this sensor uniquely. Move away from other sensors and scan again.';
+
+  @override
+  String get sensorScanExpired => 'These results are out of date. Scan again.';
 
   @override
   String get serial => 'Serial';
@@ -2315,6 +2472,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get journalAddEvent => 'Add event';
 
   @override
+  String get mealName => 'Meal name';
+
+  @override
+  String get mealCarbs => 'Carbs';
+
+  @override
+  String get mealCalories => 'Calories';
+
+  @override
+  String get mealFieldsOptional => 'All fields are optional.';
+
+  @override
+  String get mealInvalidAmount => 'Enter a number of 0 or more.';
+
+  @override
+  String get mealAddFavorite => 'Add to favorite meals';
+
+  @override
+  String get mealRemoveFavorite => 'Remove from favorite meals';
+
+  @override
+  String get mealFavorite => 'Favorite meal';
+
+  @override
   String get journalMeal => 'Meal';
 
   @override
@@ -2404,6 +2585,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get journalFuture => 'Choose a time that has already passed.';
 
   @override
+  String get copyPreviousMeal => 'Copy previous meal';
+
+  @override
+  String get previousMeals => 'Previous meals';
+
+  @override
+  String get mealFavorites => 'Favorites';
+
+  @override
+  String get recentMeals => 'Recent meals';
+
+  @override
+  String get searchMeals => 'Search meals';
+
+  @override
+  String get noMatchingMeals => 'No matching meals';
+
+  @override
+  String get noMealsToCopy => 'No meals to copy';
+
+  @override
   String get journalToday => 'Today';
 
   @override
@@ -2468,11 +2670,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get betaServicesOnly =>
-      'Bluetooth check only. Glucose readings and history are unavailable.';
+      'Bluetooth check only. No glucose readings or history.';
 
   @override
   String get betaDiscoveryOnly =>
-      'Discovery only. Connecting requires receiver setup, which this app does not support.';
+      'Discovery only. This app can’t connect to this sensor.';
 
   @override
   String get betaCheckConnection => 'Check connection';

@@ -253,6 +253,7 @@ void main() {
       final expiry = recordedAt.add(const Duration(minutes: 10));
       expect(calls.last.arguments, {
         'text': '107 mg/dL',
+        'recordedAtMs': recordedAt.millisecondsSinceEpoch,
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
       await controller.updateDisplayPreferences(
@@ -261,6 +262,7 @@ void main() {
       await _drainEventQueue();
       expect(calls.last.arguments, {
         'text': '5.9 mmol/L',
+        'recordedAtMs': recordedAt.millisecondsSinceEpoch,
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
       await controller.updateDisplayPreferences(
@@ -272,6 +274,7 @@ void main() {
       await _drainEventQueue();
       expect(calls.last.arguments, {
         'text': '6.5 mmol/L · Adjusted',
+        'recordedAtMs': recordedAt.millisecondsSinceEpoch,
         'expiresAtMs': expiry.millisecondsSinceEpoch,
       });
       for (final (language, number, marker) in const [
@@ -284,6 +287,7 @@ void main() {
         await _drainEventQueue();
         expect(calls.last.arguments, {
           'text': '$number mmol/L · $marker',
+          'recordedAtMs': recordedAt.millisecondsSinceEpoch,
           'expiresAtMs': expiry.millisecondsSinceEpoch,
         });
       }

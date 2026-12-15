@@ -57,6 +57,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scanning => 'Recherche en cours…';
 
   @override
+  String get signalWeak => 'Signal Bluetooth faible';
+
+  @override
+  String get signalFair => 'Signal Bluetooth moyen';
+
+  @override
+  String get signalGood => 'Bon signal Bluetooth';
+
+  @override
+  String get signalStrong => 'Signal Bluetooth fort';
+
+  @override
+  String get signalUnknown => 'Signal Bluetooth indisponible';
+
+  @override
+  String get scanReadyHint =>
+      'Gardez votre capteur à proximité et activez le Bluetooth.';
+
+  @override
+  String get scanMatchHint =>
+      'Vérifiez les quatre derniers caractères sur le capteur ou son emballage.';
+
+  @override
+  String get scanOtherDevices => 'Autres appareils';
+
+  @override
   String get nearbySensors => 'Capteurs à proximité';
 
   @override
@@ -86,6 +112,52 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectSensor => 'Connecter un capteur';
+
+  @override
+  String get sensorCompatibility => 'Compatibilité des capteurs';
+
+  @override
+  String get sensorGuideSearch => 'Rechercher une marque ou un modèle';
+
+  @override
+  String get sensorGuideEmpty =>
+      'Aucun résultat. Essayez le nom de la marque sur la boîte.';
+
+  @override
+  String get sensorGuideLive => 'Mesures et historique';
+
+  @override
+  String get sensorGuideLiveDetails =>
+      'Connectez un seul capteur à la fois. Les anciennes sessions restent dans les archives des capteurs.';
+
+  @override
+  String get sensorGuideCheck => 'Vérification Bluetooth uniquement';
+
+  @override
+  String get sensorGuideCheckDetails =>
+      'Avec votre accord, l’app vérifie les services Bluetooth puis se déconnecte. Elle ne lit ni les mesures de glucose ni l’historique.';
+
+  @override
+  String get sensorGuideDiscovery => 'Détection uniquement';
+
+  @override
+  String get sensorGuideDiscoveryDetails =>
+      'La recherche peut indiquer la famille du capteur. L’app ne peut pas identifier la génération, se connecter ou lire les mesures de glucose.';
+
+  @override
+  String get sensorGuidePlatforms => 'Configuration requise';
+
+  @override
+  String get sensorGuideRequirements =>
+      'Android 8 ou plus récent, iOS ou iPadOS 14 ou plus récent, ou un Mac avec puce Apple sous macOS 11 ou plus récent. Le transfert de capteur est indisponible sur Mac.';
+
+  @override
+  String get sensorGuideVariants =>
+      'La compatibilité varie selon le modèle, la région et le micrologiciel. La détection d’un capteur ne garantit pas sa compatibilité.';
+
+  @override
+  String get sensorGuideSample =>
+      'Cette démo utilise des données fictives et ne peut pas se connecter à un capteur réel.';
 
   @override
   String get sensorArchive => 'Archives des capteurs';
@@ -198,6 +270,85 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get connectionDiagnostics => 'Diagnostic de connexion';
+
+  @override
+  String get diagnosticScan => 'Recherche de capteur';
+
+  @override
+  String get diagnosticConnect => 'Connexion Bluetooth';
+
+  @override
+  String get diagnosticPair => 'Jumelage';
+
+  @override
+  String get diagnosticServices => 'Vérification des services Bluetooth';
+
+  @override
+  String get diagnosticUpdates => 'Configuration des données en direct';
+
+  @override
+  String get diagnosticVerify => 'Identification du capteur';
+
+  @override
+  String get diagnosticSetup => 'Configuration du capteur';
+
+  @override
+  String get diagnosticHistory => 'Synchronisation de l’historique';
+
+  @override
+  String get diagnosticPairIncomplete => 'Jumelage incomplet';
+
+  @override
+  String get diagnosticTimeout => 'Délai dépassé';
+
+  @override
+  String get diagnosticInUse => 'Capteur peut-être déjà utilisé';
+
+  @override
+  String get diagnosticIncomplete => 'Échec de cette étape';
+
+  @override
+  String get diagnosticWorking => 'En cours';
+
+  @override
+  String get diagnosticAllow =>
+      'Autorisez OpenGlucose à utiliser le Bluetooth dans les réglages système. Sur Android, vérifiez aussi les autorisations pour les appareils à proximité ou la position.';
+
+  @override
+  String get diagnosticEnable =>
+      'Vérifiez que le Bluetooth est activé dans les réglages système. Gardez le capteur à proximité et réessayez.';
+
+  @override
+  String get diagnosticPairHelp =>
+      'Gardez le capteur à proximité. Vérifiez si un autre appareil est connecté. N’acceptez une demande de jumelage que pour votre propre capteur.';
+
+  @override
+  String get diagnosticWait =>
+      'Gardez OpenGlucose ouvert et restez près du capteur jusqu’à la fin de cette étape.';
+
+  @override
+  String get diagnosticRetry =>
+      'Rapprochez le capteur et vérifiez si un autre appareil est connecté. Si le problème persiste, copiez le résumé pour l’assistance. Ne réinitialisez pas un capteur actif.';
+
+  @override
+  String get diagnosticPreview => 'Résumé pour l’assistance';
+
+  @override
+  String get diagnosticPrivacy =>
+      'Seul le texte ci-dessus est copié, sans mesures ni identifiants d’appareil. Rien n’est envoyé automatiquement.';
+
+  @override
+  String get diagnosticCopy => 'Copier le résumé';
+
+  @override
+  String get diagnosticCopied => 'Résumé copié';
+
+  @override
+  String get diagnosticCopyFailed =>
+      'Impossible de copier le résumé. Vérifiez l’accès au presse-papiers et réessayez.';
+
+  @override
   String get supportCodeCopied => 'Code d’assistance copié';
 
   @override
@@ -218,6 +369,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sensorDetails => 'Détails du capteur';
+
+  @override
+  String get sensorAmbiguous =>
+      'Impossible d’identifier ce capteur avec certitude. Éloignez-vous des autres capteurs et relancez la recherche.';
+
+  @override
+  String get sensorScanExpired =>
+      'Ces résultats ont expiré. Relancez la recherche.';
 
   @override
   String get serial => 'Nº de série';
@@ -2352,6 +2511,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get journalAddEvent => 'Ajouter un événement';
 
   @override
+  String get mealName => 'Nom du repas';
+
+  @override
+  String get mealCarbs => 'Glucides';
+
+  @override
+  String get mealCalories => 'Calories';
+
+  @override
+  String get mealFieldsOptional => 'Tous les champs sont facultatifs.';
+
+  @override
+  String get mealInvalidAmount => 'Saisissez un nombre positif ou nul.';
+
+  @override
+  String get mealAddFavorite => 'Ajouter aux repas favoris';
+
+  @override
+  String get mealRemoveFavorite => 'Retirer des repas favoris';
+
+  @override
+  String get mealFavorite => 'Repas favori';
+
+  @override
   String get journalMeal => 'Repas';
 
   @override
@@ -2444,6 +2627,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get journalFuture => 'Choisissez une heure déjà passée.';
 
   @override
+  String get copyPreviousMeal => 'Copier un repas précédent';
+
+  @override
+  String get previousMeals => 'Repas précédents';
+
+  @override
+  String get mealFavorites => 'Favoris';
+
+  @override
+  String get recentMeals => 'Repas récents';
+
+  @override
+  String get searchMeals => 'Rechercher un repas';
+
+  @override
+  String get noMatchingMeals => 'Aucun repas correspondant';
+
+  @override
+  String get noMealsToCopy => 'Aucun repas à copier';
+
+  @override
   String get journalToday => 'Aujourd’hui';
 
   @override
@@ -2509,11 +2713,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get betaServicesOnly =>
-      'Vérification Bluetooth uniquement. Les mesures de glucose et l’historique sont indisponibles.';
+      'Test Bluetooth uniquement. Ni mesures de glucose ni historique.';
 
   @override
   String get betaDiscoveryOnly =>
-      'Détection uniquement. La connexion nécessite de configurer le récepteur, ce que cette app ne permet pas.';
+      'Détection uniquement. L’app ne peut pas se connecter à ce capteur.';
 
   @override
   String get betaCheckConnection => 'Vérifier la connexion';

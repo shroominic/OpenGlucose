@@ -46,7 +46,7 @@ shows only icons. Phones keep their tabs at the bottom.
 
 | Mac Settings | Reference range |
 | --- | --- |
-| ![Appearance, sensor, display and app options](../docs/images/glance-settings.png) | ![Units, reference limits and chart style](../docs/images/glance-display.png) |
+| ![Sensor, preferences, data and app options](../docs/images/glance-settings.png) | ![Units, reference limits and chart style](../docs/images/glance-display.png) |
 
 These Flutter renders use synthetic readings and events. The phone views
 below use an iOS layout without the system status bar.
@@ -67,6 +67,10 @@ below use an iOS layout without the system status bar.
 | --- | --- | --- |
 | ![Chart events in time order](../docs/images/glance-events.png) | ![A saved meal with enough confirmed observations](../docs/images/glance-meal.png) | ![A filled square beside the in-range status](../docs/images/glance-mono.png) |
 
+| Add a meal | Copy a meal | Inspect a candle |
+| --- | --- | --- |
+| ![Meal name, calories, macros and favorite](../docs/images/glance-meal-editor.png) | ![Search favorites and recent meals](../docs/images/glance-meal-copy.png) | ![Cursor on a candle with its closing reading](../docs/images/glance-selection.png) |
+
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
@@ -86,7 +90,12 @@ below use an iOS layout without the system status bar.
   adjusts to the chart width and sample rate. Its body spans the first and
   last readings. Hollow means a rise, solid means a fall, and a dash means
   little or no visible change or just one reading. Wicks extend to the
-  lowest and highest readings. Selecting a time uses the original readings.
+  lowest and highest readings. The cursor selects visible dots or candle
+  centers. Each candle shows its closing reading and that reading’s time.
+- Choose **Meal** to save a time alone or add a name, calories, carbohydrates,
+  protein and fat. Star an entry for quick access. **Copy previous meal**
+  shows favorites and recent manual meals with a name or nutrition.
+  Edit the draft and save it at the selected time. The original stays intact.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
@@ -245,7 +254,8 @@ retry, start a new search. The previous search cannot add late results.
 
 After a temporary link failure, the app waits 3, 6, 12 and 24 seconds
 between retries. On a phone, use **Try again** after the last attempt.
-Click the Mac menu-bar item for a compact panel. Choose **Open OpenGlucose**
+Click the Mac menu-bar item for a [compact panel](../docs/images/glance-menu.png).
+Choose **Open app**
 to show the full window. Apple Health is unavailable on Mac.
 The Mac app continues checking for a saved sensor every five minutes.
 Pairing or permission errors need user action. Keep the existing selection
