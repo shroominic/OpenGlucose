@@ -160,7 +160,8 @@ CalibrationResult calibrateSignal({
         if ((sample.minute - minute).abs() <= rules.pairingMinutes)
           sample.value,
     ];
-    if (near.isEmpty) continue;
+    // One sample cannot show whether the signal was changing.
+    if (near.length < 2) continue;
     final signal = median(near);
     final drift = near.reduce(math.max) - near.reduce(math.min);
     if (drift > signal * rules.maximumDrift) continue;

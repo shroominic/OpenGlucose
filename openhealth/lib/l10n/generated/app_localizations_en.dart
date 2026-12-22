@@ -2873,8 +2873,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signalCleanupSmooth => 'Smooth';
 
   @override
-  String get signalCleanupOffHint =>
-      'Shows every reading exactly as the sensor sent it.';
+  String get signalCleanupOffHint => 'Shows every reading without cleanup.';
 
   @override
   String get signalCleanupSpikesHint =>

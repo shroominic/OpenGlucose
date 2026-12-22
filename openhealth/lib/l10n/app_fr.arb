@@ -1245,7 +1245,7 @@
   "signalCleanupOff": "Désactivé",
   "signalCleanupSpikes": "Retirer les pics",
   "signalCleanupSmooth": "Lisser",
-  "signalCleanupOffHint": "Affiche chaque mesure telle que le capteur l’a envoyée.",
+  "signalCleanupOffHint": "Affiche chaque mesure sans nettoyage.",
   "signalCleanupSpikesHint": "Relie la courbe par-dessus les mesures isolées qui s’écartent de leurs voisines. Les valeurs sous votre plage de référence ne sont jamais modifiées.",
   "signalCleanupSmoothHint": "Retire les pics isolés et réduit le bruit de la courbe. Les valeurs sous votre plage de référence ne sont jamais modifiées.",
   "signalCleanupCandles": "Les chandeliers affichent toujours les mesures d’origine.",

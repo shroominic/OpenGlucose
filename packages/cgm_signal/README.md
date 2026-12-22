@@ -18,7 +18,8 @@ weighted straight line. It returns a `SignalCalibration` or a rejection reason.
 
 - It needs at least three checks at different times, at least 30 mg/dL apart
   from lowest to highest.
-- It ignores a check while the raw signal is changing quickly.
+- It ignores a check while the raw signal is changing quickly, or with fewer
+  than two raw samples nearby to show that.
 - Each check must be predicted by the others within 20% on average.
 - `estimate` returns null more than 24 hours from a check, far outside the
   checked range, or outside 40 to 400 mg/dL.

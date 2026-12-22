@@ -18,8 +18,8 @@ statistics and synthetic tests. It accepts no vendor constants, factory tables o
 code derived from another glucose app.
 
 Calibrate raw signals only from meter checks that the user enters. Reject weak
-evidence and return no value instead of extrapolating. Treat each result as
-provisional.
+evidence and return no value far outside the checked range. Treat each result
+as provisional.
 
 Offer signal cleanup in **Settings → Glucose & display**, off by default. Apply
 it only to the drawn line or dots. Readings, statistics, exports, AI summaries,

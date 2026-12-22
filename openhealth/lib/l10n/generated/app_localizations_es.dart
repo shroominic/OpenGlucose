@@ -2904,8 +2904,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signalCleanupSmooth => 'Suavizar';
 
   @override
-  String get signalCleanupOffHint =>
-      'Muestra cada lectura tal como la envió el sensor.';
+  String get signalCleanupOffHint => 'Muestra cada lectura sin limpieza.';
 
   @override
   String get signalCleanupSpikesHint =>

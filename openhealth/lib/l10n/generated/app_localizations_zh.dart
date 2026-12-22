@@ -2534,7 +2534,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get signalCleanupSmooth => '平滑';
 
   @override
-  String get signalCleanupOffHint => '按传感器发送的原始数据显示每个读数。';
+  String get signalCleanupOffHint => '显示每个读数，不做信号处理。';
 
   @override
   String get signalCleanupSpikesHint => '跳过与前后读数明显不符的单个读数。低于参考范围的数值不会改变。';

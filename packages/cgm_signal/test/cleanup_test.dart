@@ -79,10 +79,35 @@ void main() {
   });
 
   test('never draws a low that was not observed', () {
-    final values = [100.0, 90.0, 80.0, 71.0, 50.0, 48.0, 50.0, 72.0, 85.0];
-    final result = _clean(_points(values), SignalCleanup.smooth);
-    for (final (i, value) in values.indexed) {
-      expect(result.values[i] < 70, value < 70);
+    for (final values in [
+      [100.0, 90.0, 80.0, 71.0, 50.0, 48.0, 50.0, 72.0, 85.0],
+      [60.0, 61.0, 60.0, 180.0, 61.0, 60.0, 60.0],
+      [55.0, 55.0, 56.0, 76.0, 55.0, 54.0, 55.0],
+    ]) {
+      for (final mode in SignalCleanup.values) {
+        final result = _clean(_points(values), mode);
+        for (final (i, value) in values.indexed) {
+          expect(result.values[i] < 70, value < 70, reason: '$mode $i');
+        }
+      }
+    }
+  });
+
+  test('random traces never gain or lose a low', () {
+    final random = math.Random(11);
+    for (var trace = 0; trace < 5000; trace++) {
+      final base = 50 + random.nextDouble() * 60;
+      final values = [
+        for (var i = 0; i < 12; i++)
+          base + random.nextDouble() * 8 + (random.nextInt(6) == 0 ? 80 : 0),
+      ];
+      for (final mode in SignalCleanup.values) {
+        final result = _clean(_points(values), mode);
+        for (final (i, value) in values.indexed) {
+          expect(result.values[i] < 70, value < 70);
+          if (value < 70) expect(result.values[i], value);
+        }
+      }
     }
   });
 

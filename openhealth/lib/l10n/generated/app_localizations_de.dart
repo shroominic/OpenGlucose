@@ -2910,8 +2910,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get signalCleanupSmooth => 'Glätten';
 
   @override
-  String get signalCleanupOffHint =>
-      'Zeigt jeden Messwert genau so, wie ihn der Sensor gesendet hat.';
+  String get signalCleanupOffHint => 'Zeigt jeden Messwert ohne Bereinigung.';
 
   @override
   String get signalCleanupSpikesHint =>

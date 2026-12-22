@@ -2914,8 +2914,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get signalCleanupSmooth => 'Lisser';
 
   @override
-  String get signalCleanupOffHint =>
-      'Affiche chaque mesure telle que le capteur l’a envoyée.';
+  String get signalCleanupOffHint => 'Affiche chaque mesure sans nettoyage.';
 
   @override
   String get signalCleanupSpikesHint =>

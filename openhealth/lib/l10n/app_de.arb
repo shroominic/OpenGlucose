@@ -1245,7 +1245,7 @@
   "signalCleanupOff": "Aus",
   "signalCleanupSpikes": "Ausreißer entfernen",
   "signalCleanupSmooth": "Glätten",
-  "signalCleanupOffHint": "Zeigt jeden Messwert genau so, wie ihn der Sensor gesendet hat.",
+  "signalCleanupOffHint": "Zeigt jeden Messwert ohne Bereinigung.",
   "signalCleanupSpikesHint": "Überbrückt einzelne Messwerte, die von beiden Nachbarwerten abweichen. Werte unter deinem Referenzbereich werden nie verändert.",
   "signalCleanupSmoothHint": "Entfernt einzelne Ausreißer und verringert das Rauschen der Linie. Werte unter deinem Referenzbereich werden nie verändert.",
   "signalCleanupCandles": "Kerzen zeigen immer die ursprünglichen Messwerte.",

@@ -89,6 +89,15 @@ void main() {
       reason([...checks.take(2), const MeterCheck(minute: 300, mgdl: 0)]),
       CalibrationRejection.tooFewChecks,
     );
+    // One nearby sample cannot show whether the signal was steady.
+    expect(
+      reason(checks, [
+        ..._around(100, 80),
+        RawSignal(minute: 300, value: _signal(120)),
+        ..._around(500, 180),
+      ]),
+      CalibrationRejection.tooFewChecks,
+    );
     expect(
       reason(checks, [
         ..._around(100, 80),
@@ -104,7 +113,8 @@ void main() {
       calibrateSignal(
         samples: [
           for (final (i, pair) in pairs.indexed)
-            RawSignal(minute: i * 100, value: pair.$1),
+            for (final offset in [-1, 1])
+              RawSignal(minute: i * 100 + offset, value: pair.$1),
         ],
         checks: [
           for (final (i, pair) in pairs.indexed)

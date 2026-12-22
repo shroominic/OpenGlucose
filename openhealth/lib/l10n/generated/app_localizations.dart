@@ -4810,7 +4810,7 @@ abstract class AppLocalizations {
   /// No description provided for @signalCleanupOffHint.
   ///
   /// In en, this message translates to:
-  /// **'Shows every reading exactly as the sensor sent it.'**
+  /// **'Shows every reading without cleanup.'**
   String get signalCleanupOffHint;
 
   /// No description provided for @signalCleanupSpikesHint.

@@ -71,14 +71,17 @@ CleanSignal cleanSignal(
       if (points[i].mgdl < protectBelow || !_isSpike(points, i, first, last)) {
         continue;
       }
-      spikes.add(i);
       // The neighbours are observations, never earlier replacements. Two
       // adjacent samples cannot both be isolated.
       final before = points[i - 1];
       final after = points[i + 1];
       final span = after.time - before.time;
       final at = span == 0 ? 0.5 : (points[i].time - before.time) / span;
-      values[i] = before.mgdl + (after.mgdl - before.mgdl) * at;
+      final bridge = before.mgdl + (after.mgdl - before.mgdl) * at;
+      // Keep the observation when bridging would draw an unobserved low.
+      if (bridge < protectBelow) continue;
+      spikes.add(i);
+      values[i] = bridge;
     }
   }
   if (mode == SignalCleanup.spikes) return CleanSignal(values, spikes);
