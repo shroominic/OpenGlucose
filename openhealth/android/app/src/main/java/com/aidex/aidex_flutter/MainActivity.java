@@ -21,19 +21,47 @@ public final class MainActivity extends FlutterFragmentActivity {
 
   private boolean requestedNotificationPermission;
   private HealthConnectChartChannel healthChart;
+  private SensorQrChannel sensorQr;
+  private LibreNfcChannel libreNfc;
 
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
     super.configureFlutterEngine(flutterEngine);
     healthChart =
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    sensorQr = new SensorQrChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    libreNfc = new LibreNfcChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     new MethodChannel(
             flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL_NAME)
         .setMethodCallHandler(this::handleLiveUpdateCall);
   }
 
   @Override
+  protected void onPause() {
+    if (libreNfc != null) libreNfc.cancel();
+    super.onPause();
+  }
+
+  @Override
+  protected void onDestroy() {
+    disposeScanners();
+    super.onDestroy();
+  }
+
+  private void disposeScanners() {
+    if (sensorQr != null) {
+      sensorQr.close();
+      sensorQr = null;
+    }
+    if (libreNfc != null) {
+      libreNfc.dispose();
+      libreNfc = null;
+    }
+  }
+
+  @Override
   public void cleanUpFlutterEngine(FlutterEngine flutterEngine) {
+    disposeScanners();
     if (healthChart != null) {
       healthChart.close();
       healthChart = null;

@@ -28,6 +28,8 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSCameraUsageDescription</key>
+	<string>OpenGlucose uses the camera to scan the QR code on your sensor package. Images stay on this device and are not saved.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>OpenGlucose uses Bluetooth to find and communicate with a sensor you choose.</string>
 	<key>NSPrincipalClass</key>

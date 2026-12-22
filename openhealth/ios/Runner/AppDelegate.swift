@@ -6,6 +6,7 @@ import UIKit
   private var exportShareChannel: ExportShareChannel?
   private var privacyStorageChannel: PrivacyStorageChannel?
   private var appleHealthChartChannel: AppleHealthChartChannel?
+  private var sensorQRChannel: SensorQRChannel?
   private let protectedData = ProtectedDataGate()
   private var backgroundMonitorStarted = false
 
@@ -65,5 +66,6 @@ import UIKit
       }
     )
     appleHealthChartChannel = AppleHealthChartChannel(messenger: messenger)
+    sensorQRChannel = SensorQRChannel(messenger: messenger)
   }
 }

@@ -2821,4 +2821,73 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get betaMultipleNearby =>
       'Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda.';
+
+  @override
+  String get sensorQrScan => 'Escanear código del envase';
+
+  @override
+  String get sensorQrHint =>
+      'Centra en la cámara un solo código del envase del sensor.';
+
+  @override
+  String get sensorQrUnsupported =>
+      'Este código no contiene un número de serie que OpenGlucose pueda usar. Compara los últimos cuatro caracteres de la etiqueta.';
+
+  @override
+  String get sensorQrDenied =>
+      'El acceso a la cámara está desactivado. Permítelo en los ajustes del sistema o compara la etiqueta tú mismo.';
+
+  @override
+  String get sensorQrFailed =>
+      'No se pudo escanear el código. Inténtalo de nuevo o compara la etiqueta tú mismo.';
+
+  @override
+  String get sensorQrMissing => 'Sensor no encontrado';
+
+  @override
+  String get sensorQrMatched => 'Sensor encontrado';
+
+  @override
+  String get sensorQrNoMatch =>
+      'Ningún sensor cercano coincide con este envase. Mantén el sensor cerca y comprueba que ninguna otra app esté conectada a él.';
+
+  @override
+  String get sensorQrConfirm =>
+      'El número de serie completo coincide con el envase. ¿Conectar con este sensor?';
+
+  @override
+  String get libreNfcAction => 'Comprobar sensor Libre';
+
+  @override
+  String get libreNfcHold =>
+      'Acerca la parte superior del teléfono al sensor y no lo muevas.';
+
+  @override
+  String get libreNfcFound =>
+      'Es un sensor FreeStyle Libre 2 (Gen1). OpenGlucose todavía no puede leer su glucosa.';
+
+  @override
+  String get libreNfcOff =>
+      'El NFC está desactivado. Actívalo en los ajustes del sistema e inténtalo de nuevo.';
+
+  @override
+  String get libreNfcUnsupported =>
+      'Este sensor o teléfono no admite la comprobación.';
+
+  @override
+  String get libreNfcFailed =>
+      'No se pudo leer el sensor. Mantén el teléfono quieto e inténtalo de nuevo.';
+
+  @override
+  String get libreNfcScope =>
+      'Esta comprobación beta solo lee el modelo del sensor. No inicia el sensor, no cambia su conexión ni lee la glucosa.';
+
+  @override
+  String get betaModelScope =>
+      'Si el sensor comunica el nombre del modelo y la versión de firmware, la comprobación los muestra.';
+
+  @override
+  String betaModelReported(String model) {
+    return 'El sensor indica $model. Esto no activa las lecturas de glucosa.';
+  }
 }

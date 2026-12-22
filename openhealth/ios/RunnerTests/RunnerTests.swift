@@ -1,6 +1,8 @@
 import Foundation
 import HealthKit
 @testable import Runner
+import CoreImage
+import Vision
 import XCTest
 
 final class RunnerTests: XCTestCase {
@@ -1660,5 +1662,38 @@ final class AppleHealthChartTests: XCTestCase {
     }
     let locked = NSError(domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue)
     XCTAssertNotNil(AppleHealthChartChannel.readError(locked))
+  }
+
+  func testPackageScannerReadsOneCodeAndRejectsAmbiguousFrames() throws {
+    func image(_ texts: [String]) throws -> CGImage {
+      var canvas = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 900, height: 400))
+      for (index, text) in texts.enumerated() {
+        let filter = try XCTUnwrap(CIFilter(name: "CIQRCodeGenerator"))
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        let code = try XCTUnwrap(filter.outputImage)
+          .transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+          .transformed(by: CGAffineTransform(translationX: CGFloat(60 + index * 450), y: 60))
+        canvas = code.composited(over: canvas)
+      }
+      return try XCTUnwrap(CIContext().createCGImage(canvas, from: canvas.extent))
+    }
+    XCTAssertEqual(SensorQRCodes.single(["SYNTHETIC1", "SYNTHETIC1"]), "SYNTHETIC1")
+    XCTAssertNil(SensorQRCodes.single(["SYNTHETIC1", "SYNTHETIC2"]))
+    XCTAssertNil(SensorQRCodes.single(["SYNTHETIC1", nil]))
+    XCTAssertNil(SensorQRCodes.single([]))
+    XCTAssertNil(SensorQRCodes.single([" "]))
+    XCTAssertNil(SensorQRCodes.single([String(repeating: "1", count: 4097)]))
+    XCTAssertNil(SensorQRText(["title": "a", "hint": "b"]))
+    #if targetEnvironment(simulator)
+      // Vision has no inference context in the simulator. The macOS tests
+      // decode real images with this same source file.
+      throw XCTSkip("Image decoding needs a device or a Mac")
+    #endif
+    func decode(_ texts: [String]) throws -> String? {
+      try SensorQRCodes.decode(VNImageRequestHandler(cgImage: image(texts)))
+    }
+    XCTAssertEqual(try decode(["SYNTHETIC1"]), "SYNTHETIC1")
+    XCTAssertNil(try decode(["SYNTHETIC1", "SYNTHETIC2"]))
+    XCTAssertNil(try decode([]))
   }
 }

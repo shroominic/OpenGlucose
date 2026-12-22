@@ -1,1 +1,2 @@
+"NSCameraUsageDescription" = "OpenGlucose 使用相机扫描传感器包装上的二维码。图像仅在本设备上处理，不会保存。";
 "NSBluetoothAlwaysUsageDescription" = "OpenGlucose 使用蓝牙查找你选择的传感器并与其通信。";

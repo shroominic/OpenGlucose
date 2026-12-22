@@ -2831,4 +2831,73 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get betaMultipleNearby =>
       'Plusieurs appareils correspondent. Éloignez-vous des autres capteurs et relancez la recherche.';
+
+  @override
+  String get sensorQrScan => 'Scanner le code de l’emballage';
+
+  @override
+  String get sensorQrHint =>
+      'Placez un seul code de l’emballage du capteur au centre de l’image.';
+
+  @override
+  String get sensorQrUnsupported =>
+      'Ce code ne contient pas de numéro de série utilisable par OpenGlucose. Comparez plutôt les quatre derniers caractères de l’étiquette.';
+
+  @override
+  String get sensorQrDenied =>
+      'L’accès à la caméra est désactivé. Autorisez-le dans les réglages du système ou comparez l’étiquette vous-même.';
+
+  @override
+  String get sensorQrFailed =>
+      'Le code n’a pas pu être scanné. Réessayez ou comparez l’étiquette vous-même.';
+
+  @override
+  String get sensorQrMissing => 'Capteur introuvable';
+
+  @override
+  String get sensorQrMatched => 'Capteur trouvé';
+
+  @override
+  String get sensorQrNoMatch =>
+      'Aucun capteur à proximité ne correspond à cet emballage. Gardez le capteur près de vous et vérifiez qu’aucune autre app n’y est connectée.';
+
+  @override
+  String get sensorQrConfirm =>
+      'Le numéro de série complet correspond à l’emballage. Se connecter à ce capteur ?';
+
+  @override
+  String get libreNfcAction => 'Vérifier un capteur Libre';
+
+  @override
+  String get libreNfcHold =>
+      'Placez le haut du téléphone contre le capteur et ne bougez plus.';
+
+  @override
+  String get libreNfcFound =>
+      'C’est un capteur FreeStyle Libre 2 (Gen1). OpenGlucose ne peut pas encore lire sa glycémie.';
+
+  @override
+  String get libreNfcOff =>
+      'Le NFC est désactivé. Activez-le dans les réglages du système et réessayez.';
+
+  @override
+  String get libreNfcUnsupported =>
+      'Ce capteur ou ce téléphone ne prend pas en charge la vérification.';
+
+  @override
+  String get libreNfcFailed =>
+      'Le capteur n’a pas pu être lu. Gardez le téléphone immobile et réessayez.';
+
+  @override
+  String get libreNfcScope =>
+      'Cette vérification bêta lit uniquement le modèle du capteur. Elle ne démarre pas le capteur, ne modifie pas sa connexion et ne lit pas le glucose.';
+
+  @override
+  String get betaModelScope =>
+      'Si le capteur communique son modèle et la version de son micrologiciel, la vérification les affiche.';
+
+  @override
+  String betaModelReported(String model) {
+    return 'Le capteur indique $model. Cela n’active pas les mesures de glucose.';
+  }
 }

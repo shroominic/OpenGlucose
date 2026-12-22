@@ -120,6 +120,7 @@ assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signin
 required_entitlements = %w[
   com.apple.security.app-sandbox
   com.apple.security.device.bluetooth
+  com.apple.security.device.camera
   com.apple.security.network.client
 ]
 required_entitlements.each do |key|
@@ -177,7 +178,7 @@ assert(
 assert(
   release_entitlements.scan(%r{<key>([^<]*)</key>}).flatten.sort == required_entitlements.sort &&
     release_entitlements.scan(%r{<key>([^<]*)</key>\s*<true\s*/>}).flatten.sort == required_entitlements.sort,
-  "release entitlements must enable only the sandbox, Bluetooth and outgoing connections"
+  "release entitlements must enable only the sandbox, Bluetooth, camera and outgoing connections"
 )
 assert(
   release_config.match?(/^ARCHS = arm64$/),

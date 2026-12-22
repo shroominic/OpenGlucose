@@ -16,7 +16,8 @@ history, you can move the old app bundle to the Trash. Keep the app data.
 
 - Flutter builds one Apple-silicon `arm64` application bundle. Every bundled
   Mach-O must contain an `arm64` slice before the Mac package is created.
-- The release sandbox permits Bluetooth and outgoing connections for
+- The release sandbox permits the camera for the optional package scan,
+  Bluetooth and outgoing connections for
   optional cloud AI. It has no network server entitlement.
 - Release startup sets `flutter_blue_plus` logging to `none` before storage or
   BLE work and stops startup if that setting fails.

@@ -4674,6 +4674,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Several devices match. Move away from other sensors and scan again.'**
   String get betaMultipleNearby;
+
+  /// No description provided for @sensorQrScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan package code'**
+  String get sensorQrScan;
+
+  /// No description provided for @sensorQrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Center one code from your sensor package in the camera view.'**
+  String get sensorQrHint;
+
+  /// No description provided for @sensorQrUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This code does not contain a serial number that OpenGlucose can use. Compare the last four characters on the label instead.'**
+  String get sensorQrUnsupported;
+
+  /// No description provided for @sensorQrDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera access is off. Allow it in system settings, or compare the label yourself.'**
+  String get sensorQrDenied;
+
+  /// No description provided for @sensorQrFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The code could not be scanned. Try again, or compare the label yourself.'**
+  String get sensorQrFailed;
+
+  /// No description provided for @sensorQrMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor not found'**
+  String get sensorQrMissing;
+
+  /// No description provided for @sensorQrMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor found'**
+  String get sensorQrMatched;
+
+  /// No description provided for @sensorQrNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.'**
+  String get sensorQrNoMatch;
+
+  /// No description provided for @sensorQrConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The full serial number matches your package. Connect to this sensor?'**
+  String get sensorQrConfirm;
+
+  /// No description provided for @libreNfcAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Libre sensor'**
+  String get libreNfcAction;
+
+  /// No description provided for @libreNfcHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the top of your phone against the sensor and keep it still.'**
+  String get libreNfcHold;
+
+  /// No description provided for @libreNfcFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a FreeStyle Libre 2 sensor (Gen1). OpenGlucose cannot read glucose from it yet.'**
+  String get libreNfcFound;
+
+  /// No description provided for @libreNfcOff.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC is off. Turn it on in system settings and try again.'**
+  String get libreNfcOff;
+
+  /// No description provided for @libreNfcUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This sensor or phone does not support the check.'**
+  String get libreNfcUnsupported;
+
+  /// No description provided for @libreNfcFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor could not be read. Hold the phone still and try again.'**
+  String get libreNfcFailed;
+
+  /// No description provided for @libreNfcScope.
+  ///
+  /// In en, this message translates to:
+  /// **'This beta check reads only the sensor model. It does not start the sensor, change its connection or read glucose.'**
+  String get libreNfcScope;
+
+  /// No description provided for @betaModelScope.
+  ///
+  /// In en, this message translates to:
+  /// **'If the sensor shares its model name and firmware version, the check shows them.'**
+  String get betaModelScope;
+
+  /// No description provided for @betaModelReported.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor reports {model}. This does not enable glucose readings.'**
+  String betaModelReported(String model);
 }
 
 class _AppLocalizationsDelegate

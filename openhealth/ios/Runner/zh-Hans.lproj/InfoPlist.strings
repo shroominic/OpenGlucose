@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "OpenGlucose 使用相机扫描传感器包装上的二维码。图像仅在本设备上处理，不会保存。";
 "NSBluetoothAlwaysUsageDescription" = "OpenGlucose 通过蓝牙直接连接附近的葡萄糖传感器。";
 "NSBluetoothPeripheralUsageDescription" = "OpenGlucose 通过蓝牙直接连接附近的葡萄糖传感器。";
 "NSHealthShareUsageDescription" = "OpenGlucose 仅读取你选择在葡萄糖图表上显示的类别。你可以显示睡眠、体能训练与活动、正念、营养与食物名称、饮水、咖啡因、心率与呼吸指标、血氧、体重和体脂率。";

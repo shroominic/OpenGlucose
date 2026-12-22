@@ -40,6 +40,7 @@ import 'package:openglucose/src/onboarding/onboarding_flow.dart';
 import 'package:openglucose/src/onboarding/onboarding_store.dart';
 import 'package:openglucose/src/sensor_lifecycle_card.dart';
 import 'package:openglucose/src/sensor_handoff.dart';
+import 'package:openglucose/src/sensor_setup_tools.dart';
 import 'package:openglucose/src/sensor_compatibility.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:openglucose/src/sensor_archive_export.dart';
@@ -975,6 +976,8 @@ class _ScanView extends StatelessWidget {
                           label: Text(l10n.findMySensor),
                         ),
                       ),
+                      if (!controller.isMockDriver)
+                        SensorSetupTools(controller: controller),
                       const SizedBox(height: 10),
                       secondary,
                     ],
@@ -1173,7 +1176,13 @@ class _ScanView extends StatelessWidget {
                     vertical: 10,
                     horizontal: 16,
                   ),
-                  child: secondary,
+                  child: Column(
+                    children: [
+                      if (!controller.isMockDriver)
+                        SensorSetupTools(controller: controller),
+                      secondary,
+                    ],
+                  ),
                 ),
               ),
             if (shouldShowMacosPreviewNotice(

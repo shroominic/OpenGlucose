@@ -1215,5 +1215,30 @@
       }
     }
   },
-  "betaMultipleNearby": "Several devices match. Move away from other sensors and scan again."
+  "betaMultipleNearby": "Several devices match. Move away from other sensors and scan again.",
+  "sensorQrScan": "Scan package code",
+  "sensorQrHint": "Center one code from your sensor package in the camera view.",
+  "sensorQrUnsupported": "This code does not contain a serial number that OpenGlucose can use. Compare the last four characters on the label instead.",
+  "sensorQrDenied": "Camera access is off. Allow it in system settings, or compare the label yourself.",
+  "sensorQrFailed": "The code could not be scanned. Try again, or compare the label yourself.",
+  "sensorQrMissing": "Sensor not found",
+  "sensorQrMatched": "Sensor found",
+  "sensorQrNoMatch": "No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.",
+  "sensorQrConfirm": "The full serial number matches your package. Connect to this sensor?",
+  "libreNfcAction": "Check Libre sensor",
+  "libreNfcHold": "Hold the top of your phone against the sensor and keep it still.",
+  "libreNfcFound": "This is a FreeStyle Libre 2 sensor (Gen1). OpenGlucose cannot read glucose from it yet.",
+  "libreNfcOff": "NFC is off. Turn it on in system settings and try again.",
+  "libreNfcUnsupported": "This sensor or phone does not support the check.",
+  "libreNfcFailed": "The sensor could not be read. Hold the phone still and try again.",
+  "libreNfcScope": "This beta check reads only the sensor model. It does not start the sensor, change its connection or read glucose.",
+  "betaModelScope": "If the sensor shares its model name and firmware version, the check shows them.",
+  "betaModelReported": "The sensor reports {model}. This does not enable glucose readings.",
+  "@betaModelReported": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  }
 }
