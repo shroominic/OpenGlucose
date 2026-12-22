@@ -2900,4 +2900,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String betaModelReported(String model) {
     return 'Le capteur indique $model. Cela n’active pas les mesures de glucose.';
   }
+
+  @override
+  String get signalCleanupTitle => 'Nettoyage du signal';
+
+  @override
+  String get signalCleanupOff => 'Désactivé';
+
+  @override
+  String get signalCleanupSpikes => 'Retirer les pics';
+
+  @override
+  String get signalCleanupSmooth => 'Lisser';
+
+  @override
+  String get signalCleanupOffHint => 'Affiche chaque mesure sans nettoyage.';
+
+  @override
+  String get signalCleanupSpikesHint =>
+      'Relie la courbe par-dessus les mesures isolées qui s’écartent de leurs voisines. Les valeurs sous votre plage de référence ne sont jamais modifiées.';
+
+  @override
+  String get signalCleanupSmoothHint =>
+      'Retire les pics isolés et réduit le bruit de la courbe. Les valeurs sous votre plage de référence ne sont jamais modifiées.';
+
+  @override
+  String get signalCleanupCandles =>
+      'Les chandeliers affichent toujours les mesures d’origine.';
+
+  @override
+  String get signalCleanupActive =>
+      'Courbe nettoyée. Les mesures restent inchangées.';
 }

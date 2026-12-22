@@ -10,6 +10,13 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+- Choose **Remove spikes** or **Smooth** under **Settings → Glucose & display →
+  Signal cleanup**. Cleanup is off by default and changes only the drawn line or
+  dots. Selected readings, statistics and exports keep the original values, and
+  low values are never changed.
+- Add an independent MIT-licensed calibration engine for raw sensor signals. It
+  uses the user's own meter checks. No sensor uses it yet.
+
 - Scan the QR or Data Matrix code on a sensor package to find the exact
   matching AiDEX or LinX sensor nearby. Nothing connects until you confirm.
   Camera images stay in memory on the device. Manual selection still works

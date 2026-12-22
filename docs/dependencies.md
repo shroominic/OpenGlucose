@@ -118,6 +118,14 @@ upgrade. Remove the adapter, read permissions, rationale activity and direct
 pins together to revert the Android integration. No Health Connect records
 need migration.
 
+## Signal processing
+
+`cgm_signal` 0.0.1 is a local MIT package without runtime dependencies. It adds
+no external package, native component, permission or network destination. To
+withdraw it, remove the display setting, the chart trace, the path dependency,
+the lockfile entry and the notice entry together. An unknown saved setting falls
+back to the original trace.
+
 ## Package code scanning
 
 The optional package scan and NFC model check add these Android artifacts.

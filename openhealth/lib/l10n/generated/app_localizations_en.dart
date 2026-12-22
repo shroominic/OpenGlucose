@@ -2859,4 +2859,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String betaModelReported(String model) {
     return 'The sensor reports $model. This does not enable glucose readings.';
   }
+
+  @override
+  String get signalCleanupTitle => 'Signal cleanup';
+
+  @override
+  String get signalCleanupOff => 'Off';
+
+  @override
+  String get signalCleanupSpikes => 'Remove spikes';
+
+  @override
+  String get signalCleanupSmooth => 'Smooth';
+
+  @override
+  String get signalCleanupOffHint => 'Shows every reading without cleanup.';
+
+  @override
+  String get signalCleanupSpikesHint =>
+      'Bridges single readings that jump away from both neighbors. Values below your reference range are never changed.';
+
+  @override
+  String get signalCleanupSmoothHint =>
+      'Removes single spikes and reduces noise in the line. Values below your reference range are never changed.';
+
+  @override
+  String get signalCleanupCandles =>
+      'Candles always show the original readings.';
+
+  @override
+  String get signalCleanupActive => 'Cleaned line. Readings are unchanged.';
 }

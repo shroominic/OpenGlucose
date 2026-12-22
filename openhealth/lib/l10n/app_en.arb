@@ -1240,5 +1240,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "signalCleanupTitle": "Signal cleanup",
+  "signalCleanupOff": "Off",
+  "signalCleanupSpikes": "Remove spikes",
+  "signalCleanupSmooth": "Smooth",
+  "signalCleanupOffHint": "Shows every reading without cleanup.",
+  "signalCleanupSpikesHint": "Bridges single readings that jump away from both neighbors. Values below your reference range are never changed.",
+  "signalCleanupSmoothHint": "Removes single spikes and reduces noise in the line. Values below your reference range are never changed.",
+  "signalCleanupCandles": "Candles always show the original readings.",
+  "signalCleanupActive": "Cleaned line. Readings are unchanged."
 }

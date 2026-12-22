@@ -4782,6 +4782,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The sensor reports {model}. This does not enable glucose readings.'**
   String betaModelReported(String model);
+
+  /// No description provided for @signalCleanupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signal cleanup'**
+  String get signalCleanupTitle;
+
+  /// No description provided for @signalCleanupOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get signalCleanupOff;
+
+  /// No description provided for @signalCleanupSpikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove spikes'**
+  String get signalCleanupSpikes;
+
+  /// No description provided for @signalCleanupSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth'**
+  String get signalCleanupSmooth;
+
+  /// No description provided for @signalCleanupOffHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows every reading without cleanup.'**
+  String get signalCleanupOffHint;
+
+  /// No description provided for @signalCleanupSpikesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Bridges single readings that jump away from both neighbors. Values below your reference range are never changed.'**
+  String get signalCleanupSpikesHint;
+
+  /// No description provided for @signalCleanupSmoothHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes single spikes and reduces noise in the line. Values below your reference range are never changed.'**
+  String get signalCleanupSmoothHint;
+
+  /// No description provided for @signalCleanupCandles.
+  ///
+  /// In en, this message translates to:
+  /// **'Candles always show the original readings.'**
+  String get signalCleanupCandles;
+
+  /// No description provided for @signalCleanupActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaned line. Readings are unchanged.'**
+  String get signalCleanupActive;
 }
 
 class _AppLocalizationsDelegate

@@ -2890,4 +2890,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String betaModelReported(String model) {
     return 'El sensor indica $model. Esto no activa las lecturas de glucosa.';
   }
+
+  @override
+  String get signalCleanupTitle => 'Limpieza de señal';
+
+  @override
+  String get signalCleanupOff => 'Desactivada';
+
+  @override
+  String get signalCleanupSpikes => 'Quitar picos';
+
+  @override
+  String get signalCleanupSmooth => 'Suavizar';
+
+  @override
+  String get signalCleanupOffHint => 'Muestra cada lectura sin limpieza.';
+
+  @override
+  String get signalCleanupSpikesHint =>
+      'Une la línea por encima de lecturas aisladas que se alejan de sus vecinas. Los valores por debajo de tu intervalo de referencia nunca cambian.';
+
+  @override
+  String get signalCleanupSmoothHint =>
+      'Quita picos aislados y reduce el ruido de la línea. Los valores por debajo de tu intervalo de referencia nunca cambian.';
+
+  @override
+  String get signalCleanupCandles =>
+      'Las velas siempre muestran las lecturas originales.';
+
+  @override
+  String get signalCleanupActive => 'Línea procesada. Las lecturas no cambian.';
 }

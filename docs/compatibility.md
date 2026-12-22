@@ -79,6 +79,7 @@ The public API of a package is the surface exported from its top-level library:
 - `package:cgm_aidex/cgm_aidex.dart`
 - `package:cgm_cbio/cgm_cbio.dart` (unpublished, offline only)
 - `package:cgm_discovery/cgm_discovery.dart` (unpublished, classification only)
+- `package:cgm_signal/cgm_signal.dart` (unpublished)
 - `package:cgm_ble_flutter/cgm_ble_flutter.dart`
 
 Declarations below `lib/src/`, unexported helpers, test fixtures, and diagnostic

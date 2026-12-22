@@ -1240,5 +1240,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "signalCleanupTitle": "Limpieza de señal",
+  "signalCleanupOff": "Desactivada",
+  "signalCleanupSpikes": "Quitar picos",
+  "signalCleanupSmooth": "Suavizar",
+  "signalCleanupOffHint": "Muestra cada lectura sin limpieza.",
+  "signalCleanupSpikesHint": "Une la línea por encima de lecturas aisladas que se alejan de sus vecinas. Los valores por debajo de tu intervalo de referencia nunca cambian.",
+  "signalCleanupSmoothHint": "Quita picos aislados y reduce el ruido de la línea. Los valores por debajo de tu intervalo de referencia nunca cambian.",
+  "signalCleanupCandles": "Las velas siempre muestran las lecturas originales.",
+  "signalCleanupActive": "Línea procesada. Las lecturas no cambian."
 }

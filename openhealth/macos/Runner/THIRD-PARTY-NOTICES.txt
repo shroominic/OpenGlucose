@@ -46,6 +46,7 @@ cgm_ble_flutter 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged c
 cgm_cbio 0.0.1  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_core 1.1.0  |  runtime graph  |  OpenGlucose source at the packaged commit
 cgm_discovery 0.0.1  |  runtime graph  |  OpenGlucose source at the packaged commit
+cgm_signal 0.0.1  |  runtime graph  |  OpenGlucose source at the packaged commit
 characters 1.4.1  |  runtime graph  |  https://pub.dev/api/archives/characters-1.4.1.tar.gz
 checked_yaml 2.0.4  |  tool-only graph  |  https://pub.dev/api/archives/checked_yaml-2.0.4.tar.gz
 cli_util 0.4.2  |  tool-only graph  |  https://pub.dev/api/archives/cli_util-0.4.2.tar.gz

@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
 
 enum ChartStyle { line, dots, candles }
 
@@ -9,6 +10,7 @@ class DisplayPreferences {
     this.calibrationScale = 1.0,
     this.calibrationOffset = 0.0,
     this.cropFirstSamples = 0,
+    this.signalCleanup = SignalCleanup.off,
     this.targetLowMgdl = defaultTargetLowMgdl,
     this.targetHighMgdl = defaultTargetHighMgdl,
   }) : assert(targetLowMgdl > 0, 'Target low must be positive.'),
@@ -25,6 +27,10 @@ class DisplayPreferences {
   final double calibrationScale;
   final double calibrationOffset;
   final int cropFirstSamples;
+
+  /// Changes only the drawn line or dots. Readings, statistics, exports and
+  /// live displays always use the original values.
+  final SignalCleanup signalCleanup;
   final double targetLowMgdl;
   final double targetHighMgdl;
 
@@ -72,6 +78,7 @@ class DisplayPreferences {
     double? calibrationScale,
     double? calibrationOffset,
     int? cropFirstSamples,
+    SignalCleanup? signalCleanup,
     double? targetLowMgdl,
     double? targetHighMgdl,
   }) {
@@ -81,6 +88,7 @@ class DisplayPreferences {
       calibrationScale: calibrationScale ?? this.calibrationScale,
       calibrationOffset: calibrationOffset ?? this.calibrationOffset,
       cropFirstSamples: cropFirstSamples ?? this.cropFirstSamples,
+      signalCleanup: signalCleanup ?? this.signalCleanup,
       targetLowMgdl: targetLowMgdl ?? this.targetLowMgdl,
       targetHighMgdl: targetHighMgdl ?? this.targetHighMgdl,
     );
@@ -92,6 +100,7 @@ class DisplayPreferences {
     'calibrationScale': calibrationScale,
     'calibrationOffset': calibrationOffset,
     'cropFirstSamples': cropFirstSamples,
+    'signalCleanup': signalCleanup.name,
     'targetLowMgdl': targetLowMgdl,
     'targetHighMgdl': targetHighMgdl,
   };
@@ -126,6 +135,10 @@ class DisplayPreferences {
       calibrationScale: (json['calibrationScale'] as num?)?.toDouble() ?? 1.0,
       calibrationOffset: (json['calibrationOffset'] as num?)?.toDouble() ?? 0.0,
       cropFirstSamples: (json['cropFirstSamples'] as num?)?.toInt() ?? 0,
+      // An unknown choice from another version shows the original trace.
+      signalCleanup:
+          SignalCleanup.values.asNameMap()[json['signalCleanup']] ??
+          SignalCleanup.off,
       targetLowMgdl: validRange ? candidateLow : defaultTargetLowMgdl,
       targetHighMgdl: validRange ? candidateHigh : defaultTargetHighMgdl,
     );

@@ -12,6 +12,7 @@ packages/cgm_ble_flutter
 packages/cgm_aidex
 packages/cgm_cbio
 packages/cgm_discovery
+packages/cgm_signal
 openhealth
 "
 

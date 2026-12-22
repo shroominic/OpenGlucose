@@ -2520,4 +2520,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String betaModelReported(String model) {
     return '传感器报告的型号为 $model。这不会启用葡萄糖读数。';
   }
+
+  @override
+  String get signalCleanupTitle => '信号处理';
+
+  @override
+  String get signalCleanupOff => '关闭';
+
+  @override
+  String get signalCleanupSpikes => '去除尖峰';
+
+  @override
+  String get signalCleanupSmooth => '平滑';
+
+  @override
+  String get signalCleanupOffHint => '显示每个读数，不做信号处理。';
+
+  @override
+  String get signalCleanupSpikesHint => '跳过与前后读数明显不符的单个读数。低于参考范围的数值不会改变。';
+
+  @override
+  String get signalCleanupSmoothHint => '去除单个尖峰并减少曲线噪声。低于参考范围的数值不会改变。';
+
+  @override
+  String get signalCleanupCandles => 'K 线图始终显示原始读数。';
+
+  @override
+  String get signalCleanupActive => '曲线已处理，读数未更改。';
 }
