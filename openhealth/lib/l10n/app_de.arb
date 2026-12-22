@@ -1078,6 +1078,73 @@
       }
     }
   },
+  "peakEventAt": "Zeitpunkt des Ereignisses · {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakAtSelection": "Bei der Spitze",
+  "peakMinutesBefore": "{minutes} Min. vorher",
+  "@peakMinutesBefore": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "peakIntervalEndHint": "Bei Schlaf und Bewegung ist dies die Endzeit.",
+  "peakInspect": "Spitzen ansehen",
+  "peakPosition": "Spitze {index} von {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Vorherige Spitze",
+  "peakNext": "Nächste Spitze",
+  "peakAddContext": "Kontext hinzufügen",
+  "peakEventSaved": "Ereignis im Tagebuch gespeichert.",
+  "peakChange": "{change} gegenüber dem Ausgangswert von {start} ({time})",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakDefinition": "Eine Spitze ist der höchste Messwert eines abgeschlossenen Zeitraums mit Werten über {limit}.",
+  "@peakDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "peakPriorEvents": "Ereignisse in den zwei Stunden davor",
+  "peakZoomIn": "Vergrößern",
+  "peakZoomOut": "Verkleinern",
+  "peakSince": "{elapsed} seit dieser Spitze",
+  "@peakSince": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Ereignis hinzufügen",
   "mealName": "Name der Mahlzeit",
   "mealCarbs": "Kohlenhydrate",

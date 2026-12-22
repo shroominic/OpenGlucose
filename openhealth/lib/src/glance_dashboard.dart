@@ -5,6 +5,9 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
+import 'chart_peak_inspector.dart';
+import 'chart_peaks.dart';
+import 'dashboard_chart_series.dart';
 import 'health_chart_scope.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
@@ -68,6 +71,13 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   GlanceTab _tab = GlanceTab.now;
   CgmReading? _selected;
   DateTime? _gap;
+  DateTime? _peakAt;
+
+  void _inspect(ChartPeak? peak) => setState(() {
+    _select(null);
+    _peakAt = peak?.highest.reading.recordedAt;
+  });
+
   void _select(CgmReading? reading, {DateTime? gap}) {
     _selected = reading;
     _gap = gap;
@@ -131,6 +141,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     super.didChangeDependencies();
     final hours = DesignScope.of(context).hours;
     if (_initialHours != hours) {
+      _peakAt = null;
       _select(null);
       _nowHours = null;
     }
@@ -145,6 +156,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final sourceChanged =
         oldSensor?.driverId != sensor?.driverId ||
         oldSensor?.storageKey != sensor?.storageKey;
+    if (sourceChanged ||
+        oldWidget.preferences != widget.preferences ||
+        oldWidget.snapshot?.stage != widget.snapshot?.stage ||
+        widget.scan != null) {
+      _peakAt = null;
+    }
     if ((_selected != null && !widget.readings.contains(_selected)) ||
         (_gap != null && !identical(oldWidget.readings, widget.readings)) ||
         sourceChanged ||
@@ -259,6 +276,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void _showTab(GlanceTab tab) {
     setState(() {
       _tab = tab;
+      _peakAt = null;
       _select(null);
     });
   }
@@ -273,14 +291,23 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       _showTab(GlanceTab.log);
       return;
     }
+    final peak = _peakAt;
     final event = await showJournalQuickAdd(
       context,
       _journal,
+      peakTime: peak,
       timestamp:
           _selected?.recordedAt?.toLocal() ?? _gap?.toLocal() ?? widget.clock,
       eventColors: design.eventColors,
     );
-    if (mounted && event != null) _showTab(GlanceTab.log);
+    if (!mounted || event == null) return;
+    if (peak == null) {
+      _showTab(GlanceTab.log);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.peakEventSaved)),
+      );
+    }
   }
 
   Widget _header(
@@ -424,6 +451,67 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final snapshot = widget.snapshot;
     final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
     final showChart = !warmup && widget.readings.isNotEmpty;
+    final hours = _nowHours ?? design.hours;
+    List<HealthEvent> events() => [
+      ..._journal.events,
+      if (design.showEvents && chart != null) ...chart.events,
+    ];
+    void openEvents(List<HealthEvent> events) => showJournalEvents(
+      context,
+      _journal,
+      events,
+      eventColors: design.eventColors,
+      mealGlucose: _mealGlucose(now),
+    );
+
+    // Keep only the selected instant between updates. Backfill can change
+    // the maximum, split a run, or disqualify it altogether.
+    final peakAt = _peakAt;
+    if (peakAt != null) {
+      final peaks = showChart
+          ? chartPeaks(
+              ChartSeries(
+                readings: widget.readings,
+                preferences: widget.preferences,
+                minutes: hours * 60,
+                now: now,
+              ),
+              widget.preferences,
+            )
+          : const <ChartPeak>[];
+      final index = peaks.indexWhere(
+        (p) => p.highest.position == peakAt.microsecondsSinceEpoch,
+      );
+      if (index >= 0) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _inspect(null);
+          },
+          child: ListenableBuilder(
+            listenable: _journal,
+            builder: (context, _) => ChartPeakInspector(
+              peaks: peaks,
+              index: index,
+              readings: widget.readings,
+              preferences: widget.preferences,
+              design: design,
+              now: now,
+              sync: activeDashboardSync(snapshot, now),
+              events: events(),
+              onEventTap: openEvents,
+              onSelect: _inspect,
+              onAdd: () => _addEvent(design),
+              feedback: widget.feedback,
+              messages: widget.messages,
+            ),
+          ),
+        );
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _peakAt == peakAt) _inspect(null);
+      });
+    }
     final view = LayoutBuilder(
       builder: (context, box) {
         // Reserve the complete time selector and bottom inset. If text or
@@ -483,30 +571,22 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       historySync:
                           snapshot?.historySync ?? const CgmHistorySyncState(),
                       now: now,
-                      initialHours: _nowHours ?? design.hours,
+                      initialHours: hours,
+                      onInspectPeaks: _inspect,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),
                       showRangeBand: design.showRangeBand,
                       showRangeColors: design.showRangeColors,
                       showEvents: design.showEvents,
                       eventColors: design.eventColors,
-                      events: [
-                        ..._journal.events,
-                        if (design.showEvents && chart != null) ...chart.events,
-                      ],
+                      events: events(),
                       selectedReading: _selected,
                       selectedGap: _gap,
                       onGapSelected: (gap) =>
                           setState(() => _select(null, gap: gap)),
                       onReadingSelected: (reading) =>
                           setState(() => _select(reading)),
-                      onEventTap: (events) => showJournalEvents(
-                        context,
-                        _journal,
-                        events,
-                        eventColors: design.eventColors,
-                        mealGlucose: _mealGlucose(now),
-                      ),
+                      onEventTap: openEvents,
                     ),
                   ),
                 ),

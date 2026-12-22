@@ -10,6 +10,11 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Added
+
+- Inspect completed glucose peaks on Now, zoom in on the trace and review
+  nearby events. Add an editable Log entry at the peak or earlier.
+
 ## [0.2.0] - In development
 
 ### Added

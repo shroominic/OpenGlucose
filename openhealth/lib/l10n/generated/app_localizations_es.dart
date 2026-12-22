@@ -2502,6 +2502,67 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String peakEventAt(String time) {
+    return 'Hora del evento · $time';
+  }
+
+  @override
+  String get peakAtSelection => 'En el pico';
+
+  @override
+  String peakMinutesBefore(int minutes) {
+    return '$minutes min antes';
+  }
+
+  @override
+  String get peakIntervalEndHint =>
+      'Para el sueño y el ejercicio, esta es la hora de finalización.';
+
+  @override
+  String get peakInspect => 'Ver picos';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Pico $index de $count';
+  }
+
+  @override
+  String get peakPrevious => 'Pico anterior';
+
+  @override
+  String get peakNext => 'Pico siguiente';
+
+  @override
+  String get peakAddContext => 'Añadir contexto';
+
+  @override
+  String get peakEventSaved => 'Evento guardado en el registro.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change respecto a la lectura inicial de $start ($time)';
+  }
+
+  @override
+  String peakDefinition(String limit) {
+    return 'Un pico es la lectura más alta de un período ya terminado con valores superiores a $limit.';
+  }
+
+  @override
+  String get peakPriorEvents => 'Eventos en las dos horas anteriores';
+
+  @override
+  String get peakZoomIn => 'Acercar';
+
+  @override
+  String get peakZoomOut => 'Alejar';
+
+  @override
+  String peakSince(String elapsed) {
+    return '$elapsed desde este pico';
+  }
+
+  @override
   String get journalAddEvent => 'Añadir evento';
 
   @override

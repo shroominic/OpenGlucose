@@ -131,6 +131,14 @@ Copying a meal fills a draft with the name and nutrition. Saving creates
 a separate event with its own time and ID. Search and copy use only
 manual journal entries.
 
+Now calculates completed peaks from the selected session in memory.
+The peak view uses the same event visibility setting and temporary health
+records as the main chart. It excludes hourly aggregates from the list of
+nearby events. The app saves only entries the user confirms in the journal.
+It stores no peak identifier, inferred cause or link to an imported record.
+Removing the peak view needs no migration. Existing entries remain editable
+in Log.
+
 The journal uses the existing SQLite repository. Before opening it on iOS,
 the native storage gate must confirm protection and backup exclusion. If open
 or read fails, Log offers a retry. There is no fallback to unprotected storage.

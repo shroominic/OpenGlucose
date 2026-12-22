@@ -1078,6 +1078,73 @@
       }
     }
   },
+  "peakEventAt": "Heure de l’événement · {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakAtSelection": "Au moment du pic",
+  "peakMinutesBefore": "{minutes} min avant",
+  "@peakMinutesBefore": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "peakIntervalEndHint": "Pour le sommeil et l’exercice, il s’agit de l’heure de fin.",
+  "peakInspect": "Examiner les pics",
+  "peakPosition": "Pic {index} sur {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Pic précédent",
+  "peakNext": "Pic suivant",
+  "peakAddContext": "Ajouter du contexte",
+  "peakEventSaved": "Événement enregistré dans le journal.",
+  "peakChange": "{change} par rapport à la mesure initiale de {start} ({time})",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakDefinition": "Un pic est la mesure la plus élevée d’une période terminée au-dessus de {limit}.",
+  "@peakDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "peakPriorEvents": "Événements des deux heures précédentes",
+  "peakZoomIn": "Zoom avant",
+  "peakZoomOut": "Zoom arrière",
+  "peakSince": "{elapsed} depuis ce pic",
+  "@peakSince": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Ajouter un événement",
   "mealName": "Nom du repas",
   "mealCarbs": "Glucides",

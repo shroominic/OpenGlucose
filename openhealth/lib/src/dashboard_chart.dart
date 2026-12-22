@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import 'app_localizations_extension.dart';
+import 'chart_peaks.dart';
 import 'dashboard_chart_events.dart';
 import 'dashboard_chart_marks.dart';
 import 'dashboard_chart_scale.dart';
@@ -23,6 +24,8 @@ class CgmDashboardChart extends StatefulWidget {
     required this.historySync,
     this.events = const [],
     this.onEventTap,
+    this.onInspectPeaks,
+    this.focusAt,
     this.onReadingSelected,
     this.selectedReading,
     this.selectedGap,
@@ -43,6 +46,10 @@ class CgmDashboardChart extends StatefulWidget {
   final CgmHistorySyncState historySync;
   final List<HealthEvent> events;
   final ValueChanged<List<HealthEvent>>? onEventTap;
+  final ValueChanged<ChartPeak>? onInspectPeaks;
+
+  /// A historical detail plot has a fixed center and external zoom controls.
+  final DateTime? focusAt;
 
   /// With a callback, selection is owned by the dashboard's numeric readout.
   /// Without one the standalone chart displays a tooltip during the gesture.
@@ -83,7 +90,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   @override
   void didUpdateWidget(CgmDashboardChart oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialHours != oldWidget.initialHours) {
+    if (widget.initialHours != oldWidget.initialHours ||
+        widget.focusAt != oldWidget.focusAt) {
       _minutes = widget.initialHours * 60;
       _tooltip = null;
     }
@@ -94,12 +102,23 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 
   @override
   Widget build(BuildContext context) {
+    final focus = widget.focusAt;
+    final centeredEnd = focus?.add(Duration(minutes: _minutes ~/ 2));
+    final cutoff =
+        centeredEnd != null &&
+            (widget.now == null || centeredEnd.isBefore(widget.now!))
+        ? centeredEnd
+        : widget.now;
     final series = ChartSeries(
       readings: widget.readings,
       preferences: widget.preferences,
       minutes: _minutes,
-      now: widget.now,
+      now: cutoff,
     );
+    if (focus != null) return _plot(series, const []);
+    final peaks = widget.onInspectPeaks == null
+        ? const <ChartPeak>[]
+        : chartPeaks(series, widget.preferences);
     return Column(
       children: [
         Expanded(
@@ -110,14 +129,63 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                   series.samples.isEmpty &&
                   widget.historySync.inProgress
               ? const Center(child: CircularProgressIndicator.adaptive())
-              : _plot(series),
+              : _plot(series, peaks),
         ),
         const SizedBox(height: 14),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
-          child: _controls(series),
+          child: peaks.isEmpty
+              ? _controls(series)
+              : _controlsWithPeaks(series, peaks),
         ),
       ],
+    );
+  }
+
+  Widget _controlsWithPeaks(ChartSeries series, List<ChartPeak> peaks) {
+    void open() {
+      final at = _selection?.recordedAt?.microsecondsSinceEpoch;
+      final peak = at == null
+          ? null
+          : peaks
+                .where((p) => p.before.position < at && at < p.after.position)
+                .firstOrNull;
+      widget.onInspectPeaks!(peak ?? peaks.last);
+    }
+
+    const key = ValueKey('chart-peaks');
+    final label = context.l10n.peakInspect;
+    const icon = Icon(Icons.show_chart_rounded);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Preserve four short periods and the overflow menu in Split View.
+        if (box.maxWidth < 280) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _controls(series),
+              TextButton.icon(
+                key: key,
+                onPressed: open,
+                icon: icon,
+                label: Text(label),
+              ),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: _controls(series)),
+            const SizedBox(width: 6),
+            IconButton.filledTonal(
+              key: key,
+              tooltip: label,
+              icon: icon,
+              onPressed: open,
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -183,7 +251,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     if (reading != null) unawaited(HapticFeedback.selectionClick());
   }
 
-  Widget _plot(ChartSeries series) {
+  Widget _plot(ChartSeries series, List<ChartPeak> peaks) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
@@ -194,7 +262,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     final last = points.lastOrNull?.reading.recordedAt;
     final muted =
         widget.muted ||
-        (widget.now != null &&
+        (widget.focusAt == null &&
+            widget.now != null &&
             (last == null ||
                 widget.now!.difference(last) > const Duration(minutes: 10)));
     final showEvents =
@@ -269,6 +338,13 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final marks = ChartMarks(series, scale, preferences.chartStyle);
         ChartSample sample(int mark) => points[marks.sampleFor(mark)];
         final selectedMark = index < 0 ? -1 : marks.markFor(index) ?? -1;
+        final anchors = _peakAnchors(marks, peaks);
+        final focus = widget.focusAt;
+        final focusIndex = focus == null
+            ? -1
+            : points.indexWhere(
+                (s) => s.position == focus.microsecondsSinceEpoch,
+              );
         final selectedPoint = selectedMark < 0 ? null : sample(selectedMark);
         if (index >= 0 &&
             selectedPoint?.reading != selected &&
@@ -285,12 +361,15 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           });
         }
         final paints = _ChartPainter(
+          peaks: anchors.values,
           bands:
               layout?.bands(context, plot, colors: widget.eventColors) ??
               const [],
           marks: marks,
           scheme: scheme,
-          selectedMark: selectedMark,
+          selectedMark: selectedMark < 0 && focusIndex >= 0
+              ? marks.markFor(focusIndex) ?? -1
+              : selectedMark,
           muted: muted,
           showRangeBand: widget.showRangeBand,
           lowColor: widget.showRangeColors
@@ -301,8 +380,26 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               : scheme.onSurface,
         );
 
-        void inspect(Offset position) {
+        void inspect(Offset position, {bool tap = false}) {
           _chartFocus.requestFocus();
+          if (tap &&
+              anchors.isNotEmpty &&
+              (position - marks.anchor(marks.length - 1)).distance >
+                  chartEndpointHaloRadius) {
+            var distance = 16.0 * 16;
+            int? hit;
+            for (final marker in anchors.entries) {
+              final d = (marker.value - position).distanceSquared;
+              if (d < distance) {
+                hit = marker.key;
+                distance = d;
+              }
+            }
+            if (hit != null) {
+              widget.onInspectPeaks!(peaks[hit]);
+              return;
+            }
+          }
           final fraction = ((position.dx - plot.left) / plot.width).clamp(
             0.0,
             1.0,
@@ -324,7 +421,9 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           painter: paints,
           child: const SizedBox.expand(),
         );
-        final current = selectedMark >= 0 ? selectedMark : marks.length - 1;
+        final current = paints.selectedMark >= 0
+            ? paints.selectedMark
+            : marks.length - 1;
         final gap = widget.selectedGap;
         final nextMark = gap == null
             ? current + 1
@@ -357,7 +456,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                 )
               : GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) => inspect(d.localPosition),
+                  onTapUp: (d) => inspect(d.localPosition, tap: true),
                   onHorizontalDragStart: (d) => inspect(d.localPosition),
                   onHorizontalDragUpdate: (d) => inspect(d.localPosition),
                   child: painting,
@@ -489,7 +588,10 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     final maxWidth = MediaQuery.textScalerOf(context).scale(multiDay ? 76 : 60);
     final count = (width / maxWidth).floor().clamp(2, 4);
     String label(int i) {
-      if (i == count - 1 && widget.now != null && series.usesClock) {
+      if (i == count - 1 &&
+          widget.now != null &&
+          widget.focusAt == null &&
+          series.usesClock) {
         return l10n.glanceNow;
       }
       final pos =
@@ -518,8 +620,32 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   }
 }
 
+/// Preserve the time and height of a real maximum. A candle represents
+/// several readings, so only its actual wick high can carry a marker.
+Map<int, Offset> _peakAnchors(ChartMarks marks, List<ChartPeak> peaks) {
+  final result = <int, Offset>{};
+  if (peaks.isEmpty) return result;
+  final endpoint = marks.anchor(marks.length - 1);
+  var next = 0;
+  for (var mark = 0; mark < marks.length; mark++) {
+    final index = marks.candles?[mark].high ?? marks.sampleFor(mark);
+    final point = marks.series.samples[index];
+    while (peaks[next].highest.position < point.position) {
+      if (++next == peaks.length) return result;
+    }
+    if (point == peaks[next].highest) {
+      final anchor = Offset(marks.anchor(mark).dx, marks.points[index].dy);
+      if ((anchor - endpoint).distance > chartEndpointHaloRadius + 5) {
+        result[next] = anchor;
+      }
+    }
+  }
+  return result;
+}
+
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
+    required this.peaks,
     required this.bands,
     required this.marks,
     required this.scheme,
@@ -533,6 +659,7 @@ class _ChartPainter extends CustomPainter {
   DashboardChartScale get scale => marks.scale;
   final List<ChartEventBand> bands;
   final ChartMarks marks;
+  final Iterable<Offset> peaks;
   ChartSeries get series => marks.series;
   final ColorScheme scheme;
   final int selectedMark;
@@ -677,6 +804,14 @@ class _ChartPainter extends CustomPainter {
       }
     } else {
       _paintCandles(canvas, points);
+    }
+    for (final peak in peaks) {
+      canvas.drawCircle(
+        peak,
+        5,
+        paint..color = muted ? scheme.onSurfaceVariant : highColor,
+      );
+      canvas.drawCircle(peak, 2.8, paint..color = scheme.surface);
     }
     final endpoint = marks.anchor(marks.length - 1);
     canvas.drawCircle(

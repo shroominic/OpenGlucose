@@ -2165,6 +2165,66 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String peakEventAt(String time) {
+    return '事件时间 · $time';
+  }
+
+  @override
+  String get peakAtSelection => '峰值时';
+
+  @override
+  String peakMinutesBefore(int minutes) {
+    return '提前 $minutes 分钟';
+  }
+
+  @override
+  String get peakIntervalEndHint => '对于睡眠和运动，此时间为结束时间。';
+
+  @override
+  String get peakInspect => '查看峰值';
+
+  @override
+  String peakPosition(int index, int count) {
+    return '第 $index 个峰值，共 $count 个';
+  }
+
+  @override
+  String get peakPrevious => '上一个峰值';
+
+  @override
+  String get peakNext => '下一个峰值';
+
+  @override
+  String get peakAddContext => '补充记录';
+
+  @override
+  String get peakEventSaved => '事件已保存到日志。';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '与 $time 的 $start 相比，变化为 $change';
+  }
+
+  @override
+  String peakDefinition(String limit) {
+    return '读数升至 $limit 以上后回落到该值或以下，这段时间内的最高读数就是峰值。';
+  }
+
+  @override
+  String get peakPriorEvents => '峰值前两小时内的事件';
+
+  @override
+  String get peakZoomIn => '放大';
+
+  @override
+  String get peakZoomOut => '缩小';
+
+  @override
+  String peakSince(String elapsed) {
+    return '距此峰值已过 $elapsed';
+  }
+
+  @override
   String get journalAddEvent => '添加事件';
 
   @override

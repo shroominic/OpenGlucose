@@ -1078,6 +1078,73 @@
       }
     }
   },
+  "peakEventAt": "Hora del evento · {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakAtSelection": "En el pico",
+  "peakMinutesBefore": "{minutes} min antes",
+  "@peakMinutesBefore": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "peakIntervalEndHint": "Para el sueño y el ejercicio, esta es la hora de finalización.",
+  "peakInspect": "Ver picos",
+  "peakPosition": "Pico {index} de {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Pico anterior",
+  "peakNext": "Pico siguiente",
+  "peakAddContext": "Añadir contexto",
+  "peakEventSaved": "Evento guardado en el registro.",
+  "peakChange": "{change} respecto a la lectura inicial de {start} ({time})",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakDefinition": "Un pico es la lectura más alta de un período ya terminado con valores superiores a {limit}.",
+  "@peakDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "peakPriorEvents": "Eventos en las dos horas anteriores",
+  "peakZoomIn": "Acercar",
+  "peakZoomOut": "Alejar",
+  "peakSince": "{elapsed} desde este pico",
+  "@peakSince": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Añadir evento",
   "mealName": "Nombre de la comida",
   "mealCarbs": "Carbohidratos",

@@ -1078,6 +1078,73 @@
       }
     }
   },
+  "peakEventAt": "Event time · {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakAtSelection": "At peak",
+  "peakMinutesBefore": "{minutes} min before",
+  "@peakMinutesBefore": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "peakIntervalEndHint": "For sleep and exercise, this is the end time.",
+  "peakInspect": "Inspect peaks",
+  "peakPosition": "Peak {index} of {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Previous peak",
+  "peakNext": "Next peak",
+  "peakAddContext": "Add context",
+  "peakEventSaved": "Event saved to Log.",
+  "peakChange": "{change} from {start} at {time}",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakDefinition": "A peak is the highest reading in a completed rise above {limit}.",
+  "@peakDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "peakPriorEvents": "Events in the preceding two hours",
+  "peakZoomIn": "Zoom in",
+  "peakZoomOut": "Zoom out",
+  "peakSince": "{elapsed} since this peak",
+  "@peakSince": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Add event",
   "mealName": "Meal name",
   "mealCarbs": "Carbs",

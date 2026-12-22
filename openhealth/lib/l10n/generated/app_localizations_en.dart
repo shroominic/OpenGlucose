@@ -2469,6 +2469,67 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String peakEventAt(String time) {
+    return 'Event time · $time';
+  }
+
+  @override
+  String get peakAtSelection => 'At peak';
+
+  @override
+  String peakMinutesBefore(int minutes) {
+    return '$minutes min before';
+  }
+
+  @override
+  String get peakIntervalEndHint =>
+      'For sleep and exercise, this is the end time.';
+
+  @override
+  String get peakInspect => 'Inspect peaks';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Peak $index of $count';
+  }
+
+  @override
+  String get peakPrevious => 'Previous peak';
+
+  @override
+  String get peakNext => 'Next peak';
+
+  @override
+  String get peakAddContext => 'Add context';
+
+  @override
+  String get peakEventSaved => 'Event saved to Log.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change from $start at $time';
+  }
+
+  @override
+  String peakDefinition(String limit) {
+    return 'A peak is the highest reading in a completed rise above $limit.';
+  }
+
+  @override
+  String get peakPriorEvents => 'Events in the preceding two hours';
+
+  @override
+  String get peakZoomIn => 'Zoom in';
+
+  @override
+  String get peakZoomOut => 'Zoom out';
+
+  @override
+  String peakSince(String elapsed) {
+    return '$elapsed since this peak';
+  }
+
+  @override
   String get journalAddEvent => 'Add event';
 
   @override

@@ -2502,6 +2502,67 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String peakEventAt(String time) {
+    return 'Zeitpunkt des Ereignisses · $time';
+  }
+
+  @override
+  String get peakAtSelection => 'Bei der Spitze';
+
+  @override
+  String peakMinutesBefore(int minutes) {
+    return '$minutes Min. vorher';
+  }
+
+  @override
+  String get peakIntervalEndHint =>
+      'Bei Schlaf und Bewegung ist dies die Endzeit.';
+
+  @override
+  String get peakInspect => 'Spitzen ansehen';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Spitze $index von $count';
+  }
+
+  @override
+  String get peakPrevious => 'Vorherige Spitze';
+
+  @override
+  String get peakNext => 'Nächste Spitze';
+
+  @override
+  String get peakAddContext => 'Kontext hinzufügen';
+
+  @override
+  String get peakEventSaved => 'Ereignis im Tagebuch gespeichert.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change gegenüber dem Ausgangswert von $start ($time)';
+  }
+
+  @override
+  String peakDefinition(String limit) {
+    return 'Eine Spitze ist der höchste Messwert eines abgeschlossenen Zeitraums mit Werten über $limit.';
+  }
+
+  @override
+  String get peakPriorEvents => 'Ereignisse in den zwei Stunden davor';
+
+  @override
+  String get peakZoomIn => 'Vergrößern';
+
+  @override
+  String get peakZoomOut => 'Verkleinern';
+
+  @override
+  String peakSince(String elapsed) {
+    return '$elapsed seit dieser Spitze';
+  }
+
+  @override
   String get journalAddEvent => 'Ereignis hinzufügen';
 
   @override

@@ -1078,6 +1078,73 @@
       }
     }
   },
+  "peakEventAt": "事件时间 · {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakAtSelection": "峰值时",
+  "peakMinutesBefore": "提前 {minutes} 分钟",
+  "@peakMinutesBefore": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "peakIntervalEndHint": "对于睡眠和运动，此时间为结束时间。",
+  "peakInspect": "查看峰值",
+  "peakPosition": "第 {index} 个峰值，共 {count} 个",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "上一个峰值",
+  "peakNext": "下一个峰值",
+  "peakAddContext": "补充记录",
+  "peakEventSaved": "事件已保存到日志。",
+  "peakChange": "与 {time} 的 {start} 相比，变化为 {change}",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakDefinition": "读数升至 {limit} 以上后回落到该值或以下，这段时间内的最高读数就是峰值。",
+  "@peakDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "peakPriorEvents": "峰值前两小时内的事件",
+  "peakZoomIn": "放大",
+  "peakZoomOut": "缩小",
+  "peakSince": "距此峰值已过 {elapsed}",
+  "@peakSince": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "添加事件",
   "mealName": "餐食名称",
   "mealCarbs": "碳水化合物",

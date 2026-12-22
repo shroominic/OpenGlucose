@@ -4111,6 +4111,102 @@ abstract class AppLocalizations {
   /// **'{count} events'**
   String chartEventGroup(int count);
 
+  /// No description provided for @peakEventAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Event time · {time}'**
+  String peakEventAt(String time);
+
+  /// No description provided for @peakAtSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'At peak'**
+  String get peakAtSelection;
+
+  /// No description provided for @peakMinutesBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min before'**
+  String peakMinutesBefore(int minutes);
+
+  /// No description provided for @peakIntervalEndHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For sleep and exercise, this is the end time.'**
+  String get peakIntervalEndHint;
+
+  /// No description provided for @peakInspect.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect peaks'**
+  String get peakInspect;
+
+  /// No description provided for @peakPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak {index} of {count}'**
+  String peakPosition(int index, int count);
+
+  /// No description provided for @peakPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous peak'**
+  String get peakPrevious;
+
+  /// No description provided for @peakNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next peak'**
+  String get peakNext;
+
+  /// No description provided for @peakAddContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Add context'**
+  String get peakAddContext;
+
+  /// No description provided for @peakEventSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Event saved to Log.'**
+  String get peakEventSaved;
+
+  /// No description provided for @peakChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} from {start} at {time}'**
+  String peakChange(String change, String start, String time);
+
+  /// No description provided for @peakDefinition.
+  ///
+  /// In en, this message translates to:
+  /// **'A peak is the highest reading in a completed rise above {limit}.'**
+  String peakDefinition(String limit);
+
+  /// No description provided for @peakPriorEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Events in the preceding two hours'**
+  String get peakPriorEvents;
+
+  /// No description provided for @peakZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get peakZoomIn;
+
+  /// No description provided for @peakZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get peakZoomOut;
+
+  /// No description provided for @peakSince.
+  ///
+  /// In en, this message translates to:
+  /// **'{elapsed} since this peak'**
+  String peakSince(String elapsed);
+
   /// No description provided for @journalAddEvent.
   ///
   /// In en, this message translates to:

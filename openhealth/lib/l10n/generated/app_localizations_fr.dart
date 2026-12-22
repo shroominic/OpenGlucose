@@ -2508,6 +2508,67 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String peakEventAt(String time) {
+    return 'Heure de l’événement · $time';
+  }
+
+  @override
+  String get peakAtSelection => 'Au moment du pic';
+
+  @override
+  String peakMinutesBefore(int minutes) {
+    return '$minutes min avant';
+  }
+
+  @override
+  String get peakIntervalEndHint =>
+      'Pour le sommeil et l’exercice, il s’agit de l’heure de fin.';
+
+  @override
+  String get peakInspect => 'Examiner les pics';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Pic $index sur $count';
+  }
+
+  @override
+  String get peakPrevious => 'Pic précédent';
+
+  @override
+  String get peakNext => 'Pic suivant';
+
+  @override
+  String get peakAddContext => 'Ajouter du contexte';
+
+  @override
+  String get peakEventSaved => 'Événement enregistré dans le journal.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change par rapport à la mesure initiale de $start ($time)';
+  }
+
+  @override
+  String peakDefinition(String limit) {
+    return 'Un pic est la mesure la plus élevée d’une période terminée au-dessus de $limit.';
+  }
+
+  @override
+  String get peakPriorEvents => 'Événements des deux heures précédentes';
+
+  @override
+  String get peakZoomIn => 'Zoom avant';
+
+  @override
+  String get peakZoomOut => 'Zoom arrière';
+
+  @override
+  String peakSince(String elapsed) {
+    return '$elapsed depuis ce pic';
+  }
+
+  @override
   String get journalAddEvent => 'Ajouter un événement';
 
   @override

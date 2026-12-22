@@ -50,7 +50,7 @@ class JournalView extends StatelessWidget {
         return JournalEventList(
           key: ObjectKey(controller),
           entries: controller.events,
-          row: (event) => _EventRow(
+          row: (event) => JournalEventRow(
             event: event,
             eventColors: eventColors,
             onTap: () => showJournalEvents(
@@ -67,8 +67,9 @@ class JournalView extends StatelessWidget {
   }
 }
 
-class _EventRow extends StatelessWidget {
-  const _EventRow({
+class JournalEventRow extends StatelessWidget {
+  const JournalEventRow({
+    super.key,
     required this.event,
     required this.eventColors,
     required this.onTap,
@@ -187,8 +188,13 @@ Future<HealthEvent?> showJournalQuickAdd(
   BuildContext context,
   JournalController controller, {
   DateTime? timestamp,
+  DateTime? peakTime,
   bool eventColors = true,
 }) async {
+  var minutesBefore = 30;
+  DateTime eventTime(DateTime peak) =>
+      peak.toUtc().subtract(Duration(minutes: minutesBefore)).toLocal();
+
   final kind = await _sheet<JournalKind>(context, (context) {
     final theme = Theme.of(context);
     return Column(
@@ -197,6 +203,49 @@ Future<HealthEvent?> showJournalQuickAdd(
         _SheetHeader(context.l10n.journalAddEvent),
         if (controller.isSample)
           Text(context.l10n.journalSample, style: theme.textTheme.bodySmall),
+        if (peakTime != null) ...[
+          const SizedBox(height: 12),
+          StatefulBuilder(
+            builder: (context, setOffset) {
+              final l = context.l10n;
+              final at = eventTime(peakTime);
+              final locale = MaterialLocalizations.of(context);
+              final date = locale.formatShortDate(at);
+              final time = TimeOfDay.fromDateTime(at).format(context);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l.peakEventAt('$date · $time'),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final minutes in const [0, 15, 30, 60])
+                        ChoiceChip(
+                          label: Text(
+                            minutes == 0
+                                ? l.peakAtSelection
+                                : l.peakMinutesBefore(minutes),
+                          ),
+                          selected: minutesBefore == minutes,
+                          onSelected: (_) =>
+                              setOffset(() => minutesBefore = minutes),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(l.peakIntervalEndHint, style: theme.textTheme.bodySmall),
+                ],
+              );
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -249,7 +298,9 @@ Future<HealthEvent?> showJournalQuickAdd(
     );
   });
   if (!context.mounted || kind == null) return null;
-  final anchor = (timestamp ?? DateTime.now()).toLocal();
+  final anchor = peakTime == null
+      ? (timestamp ?? DateTime.now()).toLocal()
+      : eventTime(peakTime);
   if (kind == JournalKind.meal) {
     return showJournalMealEditor(
       context,
@@ -258,7 +309,10 @@ Future<HealthEvent?> showJournalQuickAdd(
       eventColors: eventColors,
     );
   }
-  if (kind.hasInterval || kind.hasText || anchor.isAfter(DateTime.now())) {
+  if (peakTime != null ||
+      kind.hasInterval ||
+      kind.hasText ||
+      anchor.isAfter(DateTime.now())) {
     return _sheet<HealthEvent>(
       context,
       (_) => _Editor(
@@ -422,7 +476,7 @@ Future<HealthEvent?> _eventList(
               child: ListView.builder(
                 shrinkWrap: true,
                 itemCount: visible.length,
-                itemBuilder: (context, index) => _EventRow(
+                itemBuilder: (context, index) => JournalEventRow(
                   event: visible[index],
                   showDate: true,
                   eventColors: eventColors,

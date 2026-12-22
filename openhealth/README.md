@@ -71,6 +71,10 @@ below use an iOS layout without the system status bar.
 | --- | --- | --- |
 | ![Meal name, calories, macros and favorite](../docs/images/glance-meal-editor.png) | ![Search favorites and recent meals](../docs/images/glance-meal-copy.png) | ![Cursor on a candle with its closing reading](../docs/images/glance-selection.png) |
 
+| Inspect a peak | Log an earlier event |
+| --- | --- |
+| ![Selected peak, glucose change and earlier entries](../docs/images/glance-peak.png) | ![Choose an event time relative to the peak](../docs/images/glance-peak-event.png) |
+
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
@@ -99,6 +103,23 @@ below use an iOS layout without the system status bar.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
+- Tap a peak ring on **Now**, or use **Inspect peaks** beside the time
+  ranges. The button opens the selected rise or the latest completed one.
+  The arrows move between peaks in this window. For a longer history,
+  choose **3d** or **7d** when available. Pinch the detail chart or use
+  **−** and **+** to zoom. The detail view uses a line so you can inspect
+  individual readings even when the main chart groups them into candles.
+- A peak is the highest confirmed reading in a continuous rise above your
+  upper reference limit. The chart needs readings at or below the limit on
+  both sides within the selected window. The change starts at the last such
+  reading before the rise. A gap, provisional reading or duplicate time
+  interrupts the calculation. As history syncs, peaks can change or disappear.
+- **Add context** starts a draft 30 minutes before the peak. Choose the peak
+  time or 15, 30 or 60 minutes earlier, then check the exact date and time
+  before saving. For exercise and sleep, this sets the end time. Use **Note**
+  for other activities. When events are visible, the detail view lists entries
+  that overlap the preceding two hours. Timing alone cannot establish a cause
+  or confirm a fast.
 - Tap a chart icon or duration bar for details. When the chart has multiple
   markers, the list button on the right shows the events in this period,
   newest first. Tap a grouped marker to choose between nearby events.
