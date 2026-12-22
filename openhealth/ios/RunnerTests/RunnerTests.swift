@@ -1684,6 +1684,11 @@ final class AppleHealthChartTests: XCTestCase {
     XCTAssertNil(SensorQRCodes.single([" "]))
     XCTAssertNil(SensorQRCodes.single([String(repeating: "1", count: 4097)]))
     XCTAssertNil(SensorQRText(["title": "a", "hint": "b"]))
+    #if targetEnvironment(simulator)
+      // Vision has no inference context in the simulator. The macOS tests
+      // decode real images with this same source file.
+      throw XCTSkip("Image decoding needs a device or a Mac")
+    #endif
     func decode(_ texts: [String]) throws -> String? {
       try SensorQRCodes.decode(VNImageRequestHandler(cgImage: image(texts)))
     }
