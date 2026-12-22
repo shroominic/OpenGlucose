@@ -52,7 +52,7 @@ abstract interface class CgmUnsafeAdmin {
 /// The Bluetooth-standard bond deletion procedure selected for an explicit
 /// sensor move.
 enum CgmBondTransferScope {
-  /// Delete only the requesting phone's LE bond (BMS opcode 0x03).
+  /// Delete only the requesting device's LE bond (BMS opcode 0x03).
   requestingDeviceLe,
 
   /// Delete every LE bond stored by the sensor (BMS opcode 0x06).
@@ -60,18 +60,25 @@ enum CgmBondTransferScope {
 }
 
 class CgmBondTransferPlan {
-  const CgmBondTransferPlan(this.scope);
+  const CgmBondTransferPlan(this.scope, {this.requiresManualCleanup = false});
 
   final CgmBondTransferScope scope;
+
+  /// The host cannot inspect or remove its own Bluetooth pairing. A successful
+  /// request confirms sensor acceptance and disconnection only. The caller
+  /// must retain the recovery marker until the user checks local Bluetooth.
+  final bool requiresManualCleanup;
 
   bool get removesAllLeBonds => scope == CgmBondTransferScope.allLe;
 
   @override
   bool operator ==(Object other) =>
-      other is CgmBondTransferPlan && other.scope == scope;
+      other is CgmBondTransferPlan &&
+      other.scope == scope &&
+      other.requiresManualCleanup == requiresManualCleanup;
 
   @override
-  int get hashCode => scope.hashCode;
+  int get hashCode => Object.hash(scope, requiresManualCleanup);
 }
 
 /// How far an explicit bond-transfer procedure progressed.
@@ -146,20 +153,20 @@ class CgmBondTransferException implements Exception {
 
   String get userMessage => switch (kind) {
     CgmBondTransferFailureKind.unsupportedPlatform =>
-      'Moving a sensor is available only on Android.',
+      'This device does not support unpairing the sensor.',
     CgmBondTransferFailureKind.sessionNotReady =>
-      'Connect this phone to the sensor before moving it.',
+      'Connect this device to the sensor before unpairing it.',
     CgmBondTransferFailureKind.linkNotAuthenticated =>
       'The sensor connection is not authenticated.',
     CgmBondTransferFailureKind.localBondMissing =>
-      'This phone does not own the active sensor bond.',
+      'This device does not own the active sensor bond.',
     CgmBondTransferFailureKind.bondStateUnavailable =>
       'Android could not confirm the sensor bond.',
     CgmBondTransferFailureKind.serviceUnavailable ||
     CgmBondTransferFailureKind.featureUnavailable ||
     CgmBondTransferFailureKind.featureMalformed ||
     CgmBondTransferFailureKind.procedureUnsupported =>
-      'This sensor does not advertise a safe phone-transfer procedure.',
+      'This sensor does not advertise a supported unpairing procedure.',
     CgmBondTransferFailureKind.authorizationCodeRequired =>
       'This sensor requires an authorization code that the app does not have.',
     CgmBondTransferFailureKind.featureChanged =>
@@ -185,13 +192,14 @@ class CgmBondTransferException implements Exception {
       '$diagnosticCode)';
 }
 
-/// Optional capability implemented by sessions that can safely move their
-/// current Bluetooth bond to another phone.
+/// Optional capability to release the current sensor's Bluetooth pairing.
 abstract interface class CgmBondTransferSession {
   /// Reads and validates the sensor's current BMS feature value.
   Future<CgmBondTransferPlan> inspectBondTransfer();
 
   /// Executes one user-confirmed transfer plan without automatic retries.
+  /// Check [CgmBondTransferPlan.requiresManualCleanup] before assuming the
+  /// host pairing was removed. No readings are transferred between hosts.
   Future<void> executeBondTransfer(
     CgmBondTransferPlan plan, {
     required Future<void> Function() onSensorAccepted,

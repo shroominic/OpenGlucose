@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:cgm_aidex/cgm_aidex.dart';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:cgm_discovery/cgm_discovery.dart';
@@ -89,6 +90,36 @@ class _Radio extends Fake implements BleTransport {
 }
 
 void main() {
+  test(
+    'a revision table stays with its driver, separate from beta discovery',
+    () {
+      final radio = _Radio();
+      final router = CgmFirmwareRouter(const [
+        CgmSensorProfile(
+          protocolFamily: AidexDiscovery.driverId,
+          source: CgmSensorVariantSource.deviceInformation,
+          manufacturer: 'Synthetic maker',
+          model: 'Synthetic model',
+          firmwareRevision: 'fixture-A',
+          value: AidexReadingDecoder(),
+        ),
+      ]);
+      final registry = buildNativeRegistry(radio, aidexFirmware: router);
+      expect(
+        registry.driverFor(AidexDiscovery.driverId),
+        isA<AidexSensorDriver>().having(
+          (driver) => driver.firmwareRouter,
+          'firmware router',
+          same(router),
+        ),
+      );
+      for (final family in BetaSensorFamily.values) {
+        expect(registry.driverFor(family.driverId), isNull);
+      }
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
   late _Radio radio;
   late CgmDriverRegistry registry;
   late CgmAppController app;

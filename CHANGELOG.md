@@ -10,6 +10,15 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+- Separate **Disconnect** from **Unpair sensor**. Show which pairings will
+  be removed. Keep readings in the local archive and explain how the next
+  device syncs from the sensor. Apple support is experimental and requires
+  a separate check of the old device's Bluetooth settings.
+- Read separate device firmware, hardware and software fields when available.
+  Add exact, manufacturer-specific decoder selection for drivers with
+  reviewed revision tables. Existing AiDEX/LinX sessions retain their shared
+  decoder. This change adds no new sensor compatibility claims.
+
 ## [0.2.0] - In development
 
 ### Added

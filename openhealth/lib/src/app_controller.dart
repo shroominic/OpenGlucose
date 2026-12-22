@@ -121,7 +121,6 @@ class CgmAppController extends ChangeNotifier {
   bool _connectInProgress = false;
   bool _freshnessInFlight = false;
   bool _bondTransferInFlight = false;
-  bool _finalizingBondTransfer = false;
   CgmBondTransferSession? _inspectedBondTransferSession;
   (String, String)? _inspectedBondTransferIdentity;
   CgmBondTransferPlan? _inspectedBondTransferPlan;
@@ -214,7 +213,8 @@ class CgmAppController extends ChangeNotifier {
     }
     // A discarded peripheral may have claimed another result's serial.
     // Only a clean scan can authorize a new live session.
-    if (registry is CgmDriverRegistry && registry.hasConflicts) {
+    if ((registry is CgmDriverRegistry && registry.hasConflicts) ||
+        _hasConflictingTransferIdentity(sensor)) {
       return ScanSelection.ambiguous;
     }
     if (_sensorsById.length == 1) return ScanSelection.direct;
@@ -339,6 +339,16 @@ class CgmAppController extends ChangeNotifier {
       _liveActivityPrivacyUpdateInFlight;
 
   bool get bondTransferInFlight => _bondTransferInFlight;
+
+  bool get transferCleanupFailed =>
+      _persistenceErrors.containsKey('Clearing sensor transfer state');
+
+  /// A reconnect starts a new generation even for the same physical sensor.
+  /// A confirmation opened during teardown cannot authorize a later session.
+  int? get sensorSessionGeneration =>
+      _disposed || _disconnectsInProgress != 0 || _selectedSensor == null
+      ? null
+      : _disconnectGeneration;
 
   bool get canMoveSensorToAnotherPhone =>
       !_bondTransferInFlight &&
@@ -869,6 +879,11 @@ class CgmAppController extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      if (_hasConflictingTransferIdentity(sensor)) {
+        _lastError = interruptedBondTransferText(null, language: _appLanguage);
+        notifyListeners();
+        return;
+      }
       if (!isMockDriver && _bondTransferTombstone(sensor) != null) {
         _lastError = interruptedBondTransferText(
           _bondTransferTombstone(sensor),
@@ -1336,8 +1351,10 @@ class CgmAppController extends ChangeNotifier {
       );
     }
     final transferSession = session as CgmBondTransferSession;
+    // Preflight is read-only. Its result belongs to the move dialog, not
+    // the connection state used to decide whether a reading is current.
+    _clearInspectedBondTransfer();
     _bondTransferInFlight = true;
-    _lastError = null;
     notifyListeners();
     try {
       final plan = await transferSession.inspectBondTransfer();
@@ -1353,12 +1370,17 @@ class CgmAppController extends ChangeNotifier {
       _inspectedBondTransferIdentity = (sensor.driverId, sensor.storageKey);
       _inspectedBondTransferPlan = plan;
       return plan;
-    } catch (error) {
-      _lastError = _safeError('Sensor transfer check', error);
-      rethrow;
     } finally {
       _bondTransferInFlight = false;
       notifyListeners();
+    }
+  }
+
+  /// Dismissing a confirmation revokes its one-use plan. A stale dialog must
+  /// not discard a different session's inspection.
+  void cancelSensorTransferInspection(int? generation) {
+    if (generation != null && generation == sensorSessionGeneration) {
+      _clearInspectedBondTransfer();
     }
   }
 
@@ -1421,19 +1443,22 @@ class CgmAppController extends ChangeNotifier {
           _bondTransferSensorAccepted,
         ),
       );
-      // The driver has confirmed the sensor-side response, disconnected the
-      // transport, and removed the local Android bond. This final teardown
-      // archives app data and closes session streams; it does not unpair.
-      _finalizingBondTransfer = true;
-      try {
-        await disconnect(
-          archiveReason: SensorArchiveReason.disconnected,
-          archiveWhenClearing: true,
+      // A driver returning without the durable acceptance callback must not
+      // turn an unknown outcome into a successful release.
+      if (_bondTransferTombstone(sensor) != _bondTransferSensorAccepted) {
+        throw const CgmBondTransferException(
+          CgmBondTransferFailureKind.statePersistenceFailed,
+          outcome: CgmBondTransferOutcome.unknown,
         );
-      } finally {
-        _finalizingBondTransfer = false;
       }
-      if (_selectedSensor != null || _bondTransferTombstone(sensor) != null) {
+      // The sensor accepted and the link is down. Archive now, even if the
+      // user defers checking the old pairing in Apple Bluetooth settings.
+      await _disconnect(finalizingTransfer: plan);
+      final expectedMarker = plan.requiresManualCleanup
+          ? _bondTransferSensorAccepted
+          : null;
+      if (_selectedSensor != null ||
+          _bondTransferTombstone(sensor) != expectedMarker) {
         throw const CgmBondTransferException(
           CgmBondTransferFailureKind.statePersistenceFailed,
           outcome: CgmBondTransferOutcome.sensorAccepted,
@@ -1609,8 +1634,21 @@ class CgmAppController extends ChangeNotifier {
     SensorArchiveReason archiveReason = SensorArchiveReason.disconnected,
     bool archiveWhenClearing = true,
     bool acknowledgeInterruptedTransfer = false,
+  }) => _disconnect(
+    clearSelection: clearSelection,
+    archiveReason: archiveReason,
+    archiveWhenClearing: archiveWhenClearing,
+    acknowledgeInterruptedTransfer: acknowledgeInterruptedTransfer,
+  );
+
+  Future<void> _disconnect({
+    bool clearSelection = true,
+    SensorArchiveReason archiveReason = SensorArchiveReason.disconnected,
+    bool archiveWhenClearing = true,
+    bool acknowledgeInterruptedTransfer = false,
+    CgmBondTransferPlan? finalizingTransfer,
   }) async {
-    if (_bondTransferInFlight && !_finalizingBondTransfer) {
+    if (_bondTransferInFlight && finalizingTransfer == null) {
       return;
     }
     final selectedSensor = _selectedSensor;
@@ -1618,7 +1656,7 @@ class CgmAppController extends ChangeNotifier {
         ? null
         : _bondTransferTombstone(selectedSensor);
     if (clearSelection &&
-        !_finalizingBondTransfer &&
+        finalizingTransfer == null &&
         interruptedTransfer != null &&
         (!acknowledgeInterruptedTransfer ||
             interruptedTransfer != _bondTransferSensorAccepted)) {
@@ -1638,6 +1676,7 @@ class CgmAppController extends ChangeNotifier {
         clearSelection: clearSelection,
         archiveReason: archiveReason,
         archiveWhenClearing: archiveWhenClearing,
+        keepTransferMarker: finalizingTransfer?.requiresManualCleanup ?? false,
       );
     } finally {
       _disconnectsInProgress--;
@@ -1648,6 +1687,7 @@ class CgmAppController extends ChangeNotifier {
     required bool clearSelection,
     required SensorArchiveReason archiveReason,
     required bool archiveWhenClearing,
+    required bool keepTransferMarker,
   }) async {
     _clearInspectedBondTransfer();
     _invalidateScan();
@@ -1768,7 +1808,8 @@ class CgmAppController extends ChangeNotifier {
         if (selectionError == null) {
           await _clearPlatformBackgroundState();
         }
-        if (_selectedSensor == null &&
+        if (!keepTransferMarker &&
+            _selectedSensor == null &&
             sensorToArchive != null &&
             _bondTransferTombstone(sensorToArchive) != null) {
           try {
@@ -2016,6 +2057,30 @@ class CgmAppController extends ChangeNotifier {
         ? SensorArchiveReason.expired
         : SensorArchiveReason.replaced;
     return disconnect(archiveReason: reason);
+  }
+
+  /// A nameless advertisement may identify the same peripheral by its radio
+  /// ID alone. A previous pairing under another storage key can veto a new
+  /// connection, but the radio ID alone can never authorize clearing it.
+  bool _hasConflictingTransferIdentity(DiscoveredSensor candidate) {
+    if (isMockDriver || candidate.deviceId.isEmpty) return false;
+    final peer = candidate.deviceId.toUpperCase();
+    bool conflicts(String driver, String device, String key) =>
+        driver == candidate.driverId &&
+        key != candidate.storageKey &&
+        device.toUpperCase() == peer &&
+        (_healthStateStore
+                .getString(sensorTransferKey(driver, key))
+                ?.isNotEmpty ??
+            false);
+    final selected = _selectedSensor;
+    if (selected != null &&
+        conflicts(selected.driverId, selected.deviceId, selected.storageKey)) {
+      return true;
+    }
+    return _archivedSensors.any(
+      (entry) => conflicts(entry.driverId, entry.deviceId, entry.storageKey),
+    );
   }
 
   String? _bondTransferTombstone(DiscoveredSensor sensor) {

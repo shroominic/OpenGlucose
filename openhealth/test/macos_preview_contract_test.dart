@@ -54,11 +54,11 @@ void main() {
     }
   });
 
-  test('macOS transport cannot expose confirmed sensor transfer', () {
+  test('Mac can request sensor release but cannot remove a system bond', () {
     final transport = _read(
       '../packages/cgm_ble_flutter/lib/src/flutter_blue_plus_transport.dart',
     );
-    final app = _read('lib/main.dart');
+    final handoff = _read('lib/src/sensor_handoff.dart');
     final documentation = _read('../docs/macos-preview.md');
 
     expect(
@@ -67,9 +67,12 @@ void main() {
         'bool get supportsBondLifecycle => !kIsWeb && Platform.isAndroid',
       ),
     );
-    expect(app, contains('defaultTargetPlatform == TargetPlatform.android'));
+    expect(transport, contains('bool get supportsSensorBondRelease'));
+    expect(transport, contains('Platform.isIOS || Platform.isMacOS'));
+    expect(handoff, contains('plan.requiresManualCleanup != _appleHost'));
+    expect(handoff, contains('l.unpairAppleCleanup'));
     expect(documentation, contains('does not expose bond state'));
-    expect(documentation, contains('hides **Move sensor** on macOS'));
+    expect(documentation, contains('**Unpair sensor**'));
     expect(documentation, contains('one Mac and one AiDEX sensor'));
   });
 

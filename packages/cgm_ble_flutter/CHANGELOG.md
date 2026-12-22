@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Opt iOS and macOS into sensor-side bond release with manual system
+  cleanup. Report an unknown local bond on unsupported hosts. Reject
+  characteristic handles that belong to another service or peer and
+  reject disconnect completion if the plugin still reports a live link.
+
 - Preserve the exact advertised name during unfiltered scans. Ignore cached
   platform names and keep updates that add name or service data evidence.
   Service-filtered scans retain their existing name fallback.

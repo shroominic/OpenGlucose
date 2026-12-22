@@ -50,6 +50,8 @@ class AidexUuids {
   static const manufacturerName = '2A29';
   static const modelNumber = '2A24';
   static const serialNumber = '2A25';
+  static const firmwareRevision = '2A26';
+  static const hardwareRevision = '2A27';
   static const softwareRevision = '2A28';
   static const bondManagementControlPoint = '2AA4';
   static const bondManagementFeature = '2AA5';
@@ -58,6 +60,24 @@ class AidexUuids {
   static const f002 = 'F002';
   static const f003 = 'F003';
   static const f005 = 'F005';
+}
+
+/// One coherent implementation for the three reading sources on a link.
+/// A revision can specialize a parser without changing the app, BLE transport,
+/// pairing, transfer permissions or storage identity.
+class AidexReadingDecoder {
+  const AidexReadingDecoder();
+
+  List<CgmReading> measurements(List<int> bytes) =>
+      parseStandardMeasurementNotification(bytes);
+
+  AidexVendorBroadcastData broadcast(List<int> bytes) =>
+      parseVendorBroadcastData(bytes);
+
+  AidexVendorHistoryPage? history(
+    List<int> bytes, {
+    required CgmRecordSource source,
+  }) => parseVendorHistoryPagePayload(bytes, source: source);
 }
 
 /// Selects the narrowest Bluetooth BMS procedure whose exact, no-

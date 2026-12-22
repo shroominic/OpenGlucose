@@ -1,3 +1,12 @@
+## Unreleased
+
+- Add the optional `requiresManualCleanup` flag to `CgmBondTransferPlan`.
+  Plan comparison includes the local cleanup requirement as well as scope.
+
+- Add optional manufacturer evidence to sensor variants and profiles.
+  `CgmFirmwareRouter` selects one exact implementation from a fresh observation
+  and keeps firmware and software revision matches separate.
+
 ## 1.1.0
 
 - Validate provider selections against local summary statistics. Reject

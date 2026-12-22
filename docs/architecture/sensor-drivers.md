@@ -83,6 +83,35 @@ confirmed glucose reading.
   into a variant. Keep discovery metadata minimal and safe for restricted
   storage.
 
+## Select a revision-specific implementation
+
+The shared scan identifies one protocol family. Read the revision on the
+same connection the driver will use. Feed a fresh observation to
+`CgmFirmwareRouter<T>` with the family, manufacturer, model or variant code
+and exact firmware revision. A software-only rule applies only when the
+device has no distinct firmware field. A present but unreadable field must
+stop selection. Treat revisions as opaque, including case and leading zeros.
+The table may require both revisions, a specific region, hardware revision
+or security generation. Multiple matches fail regardless of order.
+
+Use the returned implementation on that link only. Repeat selection after
+any GATT replacement and keep the same driver and wear keys on reconnect.
+A failed match must stop setup before subscriptions, vendor commands,
+activation and new readings. Do not try each decoder until a value looks
+plausible. The [shared router tests](../../packages/cgm_core/test/firmware_router_test.dart)
+cover identical model labels across vendors. The [app integration test](../../openhealth/test/integration/multi_sensor_platform_test.dart)
+changes a synthetic revision on restart and checks history continuity.
+
+For AiDEX/LinX the app still uses the established shared decoder. The
+repository contains synthetic revision fixtures, without evidence for a
+second production decoder or an exhaustive list of supported model numbers.
+When that evidence exists, pass a reviewed
+`CgmFirmwareRouter<AidexReadingDecoder>` to `AidexSensorDriver` at native
+registration. The table then covers the whole driver. Include all previously
+supported models and test upgrade and rollback before enabling it.
+The [session tests](../../packages/cgm_aidex/test/aidex_session_test.dart)
+exercise this path with two decoders and simulated Device Information.
+
 ## Readings, commands and integrations
 
 Provide sensor timestamps and normalized mg/dL values. Leave `sensorMinute`

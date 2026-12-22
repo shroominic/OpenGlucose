@@ -8,6 +8,325 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  group('firmware-specific decoding', () {
+    CgmSensorProfile<AidexReadingDecoder> route(
+      AidexReadingDecoder decoder, {
+      String? firmware,
+      String? hardware,
+      String? software = '1.8.1',
+      String manufacturer = 'Microtech Medical',
+    }) => CgmSensorProfile(
+      protocolFamily: AidexDiscovery.driverId,
+      source: CgmSensorVariantSource.deviceInformation,
+      manufacturer: manufacturer,
+      model: 'GX-01S',
+      hardwareRevision: hardware,
+      firmwareRevision: firmware,
+      softwareRevision: software,
+      value: decoder,
+    );
+
+    test(
+      'selects on each link and uses one decoder for all reading paths',
+      () async {
+        final first = _CountingDecoder();
+        final second = _CountingDecoder();
+        final legacy = _CountingDecoder();
+        final transport = _FakeBleTransport(
+          configureLink: (link, attempt) {
+            link.addRevision(AidexUuids.hardwareRevision, 'hardware'.codeUnits);
+            link.addRevision(
+              AidexUuids.firmwareRevision,
+              (attempt == 1 ? 'F-01' : 'F-02').codeUnits,
+            );
+          },
+        );
+        final driver = _activationTestDriver(
+          transport,
+          firmwareRouter: CgmFirmwareRouter([
+            route(legacy),
+            route(second, firmware: 'F-02', hardware: 'hardware'),
+            route(first, firmware: 'F-01', hardware: 'hardware'),
+          ]),
+        );
+        for (final decoder in [first, second]) {
+          final session =
+              await driver.connect(_activationTestSensor()) as AidexSession;
+          try {
+            await session.initialize();
+            expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+            final info = session.currentSnapshot.sessionInfo;
+            expect(info.sensorVariant!.manufacturer, info.manufacturer);
+            expect(info.sensorVariant!.hardwareRevision, 'hardware');
+            expect(
+              info.sensorVariant!.firmwareRevision,
+              decoder == first ? 'F-01' : 'F-02',
+            );
+            expect(info.sensorVariant!.softwareRevision, '1.8.1');
+            expect(info.firmware, '1.8.1');
+            final link = transport.lastConnection;
+            expect(
+              link.operations,
+              containsAllInOrder([
+                'read:${AidexUuids.firmwareRevision}',
+                'write:${AidexUuids.f001}',
+                'setNotify:${AidexUuids.measurement}',
+              ]),
+            );
+            await session.syncHistory();
+            await session.refreshLiveData();
+            link.emitMeasurementMinute(66);
+            await Future<void>.delayed(Duration.zero);
+            expect(
+              decoder.paths,
+              containsAll(['notification', 'broadcast', 'vendor']),
+            );
+            expect(
+              link.operations.where(
+                (op) => op == 'read:${AidexUuids.firmwareRevision}',
+              ),
+              hasLength(1),
+            );
+            if (decoder == first) expect(second.paths, isEmpty);
+            expect(legacy.paths, isEmpty);
+          } finally {
+            await session.disconnect();
+          }
+        }
+      },
+    );
+
+    test(
+      'software-only route works on a legacy link without firmware',
+      () async {
+        final decoder = _CountingDecoder();
+        final transport = _FakeBleTransport();
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter([route(decoder)]),
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+        await session.refreshLiveData();
+        expect(decoder.paths, contains('broadcast'));
+        expect(
+          transport.operations,
+          isNot(contains('read:${AidexUuids.firmwareRevision}')),
+        );
+      },
+    );
+
+    test('firmware route needs no separate software field', () async {
+      final decoder = _CountingDecoder();
+      final transport = _FakeBleTransport(
+        configureLink: (link, _) {
+          link.removeIdentityField(AidexUuids.softwareRevision);
+          link.addRevision(AidexUuids.firmwareRevision, 'F-01'.codeUnits);
+        },
+      );
+      final session =
+          await _activationTestDriver(
+                transport,
+                firmwareRouter: CgmFirmwareRouter([
+                  route(decoder, firmware: 'F-01', software: null),
+                ]),
+              ).connect(_activationTestSensor())
+              as AidexSession;
+      addTearDown(session.disconnect);
+      await session.initialize();
+      expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      expect(
+        session.currentSnapshot.sessionInfo.sensorVariant!.softwareRevision,
+        isNull,
+      );
+      expect(session.currentSnapshot.sessionInfo.firmware, isEmpty);
+      await session.refreshLiveData();
+      expect(decoder.paths, contains('broadcast'));
+    });
+
+    test(
+      'optional identity fields cannot disable the shared legacy codec',
+      () async {
+        final transport = _FakeBleTransport(
+          configureLink: (link, _) {
+            link.addRevision(AidexUuids.firmwareRevision, [0xff, 0x01]);
+            link.addRevision(AidexUuids.hardwareRevision, []);
+            link._reads[AidexUuids.softwareRevision] = Uint8List.fromList(
+              ' 1.8.1 '.codeUnits,
+            );
+          },
+        );
+        final session =
+            await _activationTestDriver(
+                  transport,
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+        final variant = session.currentSnapshot.sessionInfo.sensorVariant!;
+        expect(variant.firmwareRevision, isNull);
+        expect(variant.hardwareRevision, isNull);
+        expect(variant.softwareRevision, '1.8.1');
+      },
+    );
+
+    for (final fault in [
+      'padded firmware',
+      'missing manufacturer',
+      'missing model',
+      'missing software',
+      'unknown firmware',
+      'unreadable firmware',
+      'wrong manufacturer',
+      'duplicate characteristic',
+      'ambiguous profile',
+      'malformed revision',
+      'wrong service',
+      'missing required revision',
+    ]) {
+      test('$fault stops before vendor writes or decoding', () async {
+        final decoder = _CountingDecoder();
+        final transport = _FakeBleTransport(
+          uninitialized: true,
+          configureLink: (link, _) {
+            switch (fault) {
+              case 'padded firmware':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  ' F-01'.codeUnits,
+                );
+              case 'missing manufacturer':
+                link.removeIdentityField(AidexUuids.manufacturerName);
+              case 'missing model':
+                link.removeIdentityField(AidexUuids.modelNumber);
+              case 'missing software':
+                link.removeIdentityField(AidexUuids.softwareRevision);
+              case 'unknown firmware':
+                link.addRevision(AidexUuids.firmwareRevision, 'F-99'.codeUnits);
+              case 'unreadable firmware':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  [],
+                  readable: false,
+                );
+              case 'duplicate characteristic':
+                link.addRevision(
+                  AidexUuids.softwareRevision,
+                  '1.8.1'.codeUnits,
+                );
+              case 'malformed revision':
+                link.addRevision(AidexUuids.firmwareRevision, [
+                  ...'F-01'.codeUnits,
+                  0,
+                  1,
+                ]);
+              case 'wrong service':
+                link.addRevision(
+                  AidexUuids.firmwareRevision,
+                  'F-01'.codeUnits,
+                  service: 'FEED',
+                );
+            }
+          },
+        );
+        final routes = [
+          route(decoder, firmware: 'F-01'),
+          if (!{'missing required revision', 'wrong service'}.contains(fault))
+            route(
+              decoder,
+              manufacturer: fault == 'wrong manufacturer'
+                  ? 'Other'
+                  : 'Microtech Medical',
+            ),
+          if (fault == 'ambiguous profile') route(decoder),
+        ];
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter(routes),
+                ).connect(
+                  _activationTestSensor(
+                    allowSessionActivation: true,
+                    metadata: const {'firmware': 'F-01'},
+                  ),
+                )
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(session.currentSnapshot.stage, CgmSyncStage.error);
+        final failure = BleFailure.fromMetadata(
+          session.currentSnapshot.metadata,
+        )!;
+        expect(failure.diagnosticCode, aidexUnsupportedRevisionCode);
+        expect(failure.allowsAutomaticRetry, isFalse);
+        expect(
+          transport.operations.where((op) => op.startsWith('write:')),
+          isEmpty,
+        );
+        expect(
+          transport.operations.where((op) => op.startsWith('setNotify:')),
+          isEmpty,
+        );
+        expect(
+          transport.operations,
+          isNot(contains('setNotify:${AidexUuids.measurement}')),
+        );
+        expect(transport.operations, contains('disconnect'));
+        expect(decoder.paths, isEmpty);
+      });
+    }
+
+    test(
+      'subscription recovery cannot carry a decoder to a changed link',
+      () async {
+        final transport = _FakeBleTransport(
+          configureLink: (link, attempt) => link.addRevision(
+            AidexUuids.firmwareRevision,
+            'F-0$attempt'.codeUnits,
+          ),
+          subscribeFailures: [
+            (
+              uuid: AidexUuids.f003,
+              failure: BleFailure(
+                kind: BleFailureKind.operationTimedOut,
+                operation: BleOperation.subscribe,
+                diagnosticCode: 'test.subscribe.timeout',
+              ),
+            ),
+          ],
+        );
+        final decoder = _CountingDecoder();
+        final session =
+            await _activationTestDriver(
+                  transport,
+                  firmwareRouter: CgmFirmwareRouter([
+                    route(decoder, firmware: 'F-01'),
+                  ]),
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(transport.connections, hasLength(2));
+        expect(session.currentSnapshot.stage, CgmSyncStage.error);
+        expect(
+          transport.lastConnection.operations,
+          contains('read:${AidexUuids.firmwareRevision}'),
+        );
+        expect(
+          transport.lastConnection.operations.where(
+            (op) => op.startsWith('write:'),
+          ),
+          isEmpty,
+        );
+        expect(decoder.paths, isEmpty);
+      },
+    );
+  });
+
   test('shared and standalone discovery preserve AiDEX identity', () async {
     final transport = _FakeBleTransport();
     final result = await transport.scan().first;
@@ -2622,6 +2941,7 @@ void main() {
       final plan = await session.inspectBondTransfer();
       var acceptedStateCalls = 0;
       expect(plan.scope, testCase.scope);
+      expect(plan.requiresManualCleanup, isFalse);
       await session.executeBondTransfer(
         plan,
         onSensorAccepted: () async {
@@ -2672,6 +2992,72 @@ void main() {
 
       await session.disconnect();
     });
+
+    test(
+      'manual cleanup accepts one ${testCase.name} request and disconnects',
+      () async {
+        final transport = _FakeBleTransport(
+          supportsBondLifecycle: false,
+          configureLink: (link, _) => link.supportsSensorBondRelease = true,
+          bondManagementFeature: testCase.feature,
+        );
+        final session =
+            await _activationTestDriver(
+                  transport,
+                ).connect(_activationTestSensor())
+                as AidexSession;
+        addTearDown(session.disconnect);
+        await session.initialize();
+        expect(transport.operations, isNot(contains('currentBondState')));
+        expect(
+          transport.operations,
+          isNot(contains('read:${AidexUuids.bondManagementFeature}')),
+        );
+        transport.operations.clear();
+        final plan = await session.inspectBondTransfer();
+        expect(plan.requiresManualCleanup, isTrue);
+        expect(plan.scope, testCase.scope);
+        final connection = transport.lastConnection;
+        expect(connection.bondManagementOpcode, isNull);
+        await session.executeBondTransfer(
+          plan,
+          onSensorAccepted: () async => transport.operations.add('persist'),
+        );
+        expect(session.currentSnapshot.stage, CgmSyncStage.disconnected);
+        expect(
+          session.currentSnapshot.metadata[cgmBondTransferStateMetadataKey],
+          'sensor-accepted',
+        );
+        expect(connection.bondManagementOpcode, testCase.opcode);
+        expect(connection.bondManagementWriteWithoutResponse, isFalse);
+        expect(connection.didVendorUnpair, isFalse);
+        expect(connection.didRequestStartSession, isFalse);
+        expect(connection.didRemoveBond, isFalse);
+        expect(transport.operations, isNot(contains('currentBondState')));
+        expect(
+          transport.operations,
+          containsAllInOrder([
+            'read:${AidexUuids.serialNumber}',
+            'read:${AidexUuids.bondManagementFeature}',
+            'read:${AidexUuids.serialNumber}',
+            'read:${AidexUuids.bondManagementFeature}',
+            'write:${AidexUuids.bondManagementControlPoint}',
+            'persist',
+            'disconnect',
+          ]),
+        );
+        await expectLater(
+          session.executeBondTransfer(plan, onSensorAccepted: () async {}),
+          throwsA(isA<CgmBondTransferException>()),
+        );
+        expect(
+          transport.operations.where(
+            (op) => op == 'write:${AidexUuids.bondManagementControlPoint}',
+          ),
+          hasLength(1),
+        );
+      },
+    );
   }
 
   test(
@@ -2965,7 +3351,327 @@ void main() {
     await session.disconnect();
   });
 
-  test('non-Android setup and transfer do not read F005 or BMS', () async {
+  group('new device sync after unpair', () {
+    // Both radios expose the same active session and retained history.
+    // No app state, saved offsets or history rows cross between the hosts.
+    _FakeBleTransport host({required bool android, required bool source}) {
+      return _FakeBleTransport(
+        supportsBondLifecycle: android,
+        initiallyBonded: source || !android,
+        configureLink: (link, _) => link.supportsSensorBondRelease = !android,
+        bondManagementFeature: const [0x10],
+        historyRangePayload: const [1, 1, 0, 5, 0, 5, 0],
+        initialSessionStart: DateTime.utc(2026, 4, 2, 3, 3, 10),
+        initialElapsedMinutes: 85,
+      );
+    }
+
+    Future<AidexSession> connectFresh(_FakeBleTransport radio) async {
+      final session =
+          await _activationTestDriver(
+                radio,
+              ).connect(_activationTestSensor(allowSessionActivation: true))
+              as AidexSession;
+      addTearDown(session.disconnect);
+      final synced = session.snapshots.firstWhere(
+        (s) => s.historySync.lastSyncAt != null,
+      );
+      await session.initialize();
+      await synced.timeout(const Duration(seconds: 3));
+      expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      expect(session.currentSnapshot.history, isNotEmpty);
+      expect(radio.lastConnection.requestedHistoryIndices.first, 1);
+      return session;
+    }
+
+    for (final source in ['Apple', 'Android']) {
+      for (final destination in ['Apple', 'Android']) {
+        test(
+          '$source to $destination reads retained history without restarting the session',
+          () async {
+            final oldHost = host(android: source == 'Android', source: true);
+            final first = await connectFresh(oldHost);
+            final prior = first.currentSnapshot.history;
+            final plan = await first.inspectBondTransfer();
+            var accepted = 0;
+            await first.executeBondTransfer(
+              plan,
+              onSensorAccepted: () async {
+                accepted++;
+              },
+            );
+            expect(accepted, 1);
+            expect(first.currentSnapshot.stage, CgmSyncStage.disconnected);
+            expect(oldHost.lastConnection.didRemoveBond, source == 'Android');
+
+            final newHost = host(
+              android: destination == 'Android',
+              source: false,
+            );
+            final second = await connectFresh(newHost);
+            final synced = second.currentSnapshot.history;
+            expect(synced, hasLength(prior.length));
+            for (var index = 0; index < prior.length; index++) {
+              expect(
+                synced[index].sensorMinute == prior[index].sensorMinute,
+                isTrue,
+              );
+              expect(synced[index].valueMgdl == prior[index].valueMgdl, isTrue);
+            }
+            for (final link in [
+              ...oldHost.connections,
+              ...newHost.connections,
+            ]) {
+              expect(link.didRequestStartSession, isFalse);
+              expect(link.didWriteSessionStart, isFalse);
+              expect(link.didVendorUnpair, isFalse);
+            }
+            expect(
+              newHost.connections.every(
+                (link) => link.bondManagementOpcode == null,
+              ),
+              isTrue,
+            );
+          },
+        );
+      }
+    }
+  });
+
+  group('sensor-side unpair safeguards', () {
+    Future<AidexSession> ready(_FakeBleTransport transport) async {
+      final session =
+          await _activationTestDriver(
+                transport,
+              ).connect(_activationTestSensor())
+              as AidexSession;
+      addTearDown(session.disconnect);
+      await session.initialize();
+      expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      return session;
+    }
+
+    for (final defect in [
+      'duplicate service',
+      'duplicate control point',
+      'misplaced feature',
+      'wrong parent reference',
+      'unreadable feature',
+      'write without response only',
+    ]) {
+      test('$defect blocks unpair without blocking sync', () async {
+        final transport = _FakeBleTransport(
+          supportsBondLifecycle: false,
+          configureLink: (link, _) {
+            link.supportsSensorBondRelease = true;
+            final service = link._services.removeLast();
+            final control = service.characteristics.first;
+            final feature = service.characteristics.last;
+            switch (defect) {
+              case 'duplicate service':
+                link._services.add(
+                  const BleService(
+                    uuid: '0000181e-0000-1000-8000-00805f9b34fb',
+                    characteristics: [],
+                  ),
+                );
+              case 'duplicate control point':
+                service.characteristics.add(control);
+              case 'misplaced feature':
+                service.characteristics.removeLast();
+                link._services.add(
+                  BleService(
+                    uuid: AidexUuids.cgmService,
+                    characteristics: [
+                      feature.copyWith(serviceUuid: AidexUuids.cgmService),
+                    ],
+                  ),
+                );
+              case 'wrong parent reference':
+                service.characteristics[0] = control.copyWith(
+                  serviceUuid: AidexUuids.cgmService,
+                );
+              case 'unreadable feature':
+                service.characteristics[1] = feature.copyWith(
+                  properties: const BleCharacteristicProperties(),
+                );
+              case 'write without response only':
+                service.characteristics[0] = control.copyWith(
+                  properties: const BleCharacteristicProperties(
+                    writeWithoutResponse: true,
+                  ),
+                );
+            }
+            link._services.add(service);
+          },
+        );
+        final session = await ready(transport);
+        await expectLater(
+          session.inspectBondTransfer(),
+          throwsA(
+            isA<CgmBondTransferException>().having(
+              (e) => e.kind,
+              'kind',
+              CgmBondTransferFailureKind.serviceUnavailable,
+            ),
+          ),
+        );
+        expect(
+          transport.operations,
+          isNot(contains('read:${AidexUuids.bondManagementFeature}')),
+        );
+        expect(transport.lastConnection.bondManagementOpcode, isNull);
+        expect(session.currentSnapshot.stage, CgmSyncStage.ready);
+      });
+    }
+
+    test('a missing local bond cannot fall back to manual cleanup', () async {
+      final transport = _FakeBleTransport(
+        configureLink: (link, _) => link.supportsSensorBondRelease = true,
+      );
+      final session = await ready(transport);
+      final plan = await session.inspectBondTransfer();
+      expect(plan.requiresManualCleanup, isFalse);
+      transport.lastConnection._isBonded = false;
+      await expectLater(
+        session.executeBondTransfer(plan, onSensorAccepted: () async {}),
+        throwsA(
+          isA<CgmBondTransferException>().having(
+            (e) => e.kind,
+            'kind',
+            CgmBondTransferFailureKind.localBondMissing,
+          ),
+        ),
+      );
+      expect(transport.lastConnection.bondManagementOpcode, isNull);
+    });
+
+    test(
+      'duplicate Device Information serial cannot authorize unpair',
+      () async {
+        final transport = _FakeBleTransport(
+          supportsBondLifecycle: false,
+          configureLink: (link, _) {
+            link.supportsSensorBondRelease = true;
+            link.addRevision(
+              AidexUuids.serialNumber,
+              link._reads[AidexUuids.serialNumber]!,
+            );
+          },
+        );
+        final session = await ready(transport);
+        await expectLater(
+          session.inspectBondTransfer(),
+          throwsA(
+            isA<CgmBondTransferException>().having(
+              (e) => e.kind,
+              'kind',
+              CgmBondTransferFailureKind.linkNotAuthenticated,
+            ),
+          ),
+        );
+        expect(transport.lastConnection.bondManagementOpcode, isNull);
+      },
+    );
+
+    for (final change in [
+      'peripheral',
+      'serial',
+      'cleanup mode',
+      'scope',
+      'link loss',
+    ]) {
+      test('rechecks $change before writing', () async {
+        final transport = _FakeBleTransport(
+          supportsBondLifecycle: false,
+          configureLink: (link, _) => link.supportsSensorBondRelease = true,
+          bondManagementFeature: const [0x10],
+        );
+        final session = await ready(transport);
+        var plan = await session.inspectBondTransfer();
+        final link = transport.lastConnection;
+        switch (change) {
+          case 'peripheral':
+            link.deviceId = 'different-peer';
+          case 'serial':
+            link._reads[AidexUuids.serialNumber] = Uint8List.fromList(
+              'mismatch'.codeUnits,
+            );
+          case 'cleanup mode':
+            plan = CgmBondTransferPlan(plan.scope);
+          case 'scope':
+            link.setBondManagementFeature(const [0, 4]);
+          case 'link loss':
+            link.onBondFeatureRead = link.emitDisconnected;
+        }
+        await expectLater(
+          session.executeBondTransfer(
+            plan,
+            onSensorAccepted: () async => fail('unexpected write'),
+          ),
+          throwsA(
+            isA<CgmBondTransferException>().having(
+              (e) => e.outcome,
+              'outcome',
+              CgmBondTransferOutcome.notStarted,
+            ),
+          ),
+        );
+        expect(link.bondManagementOpcode, isNull);
+        expect(link.didRemoveBond, isFalse);
+      });
+    }
+
+    for (final lostResponse in [true, false]) {
+      final step = lostResponse ? 'write' : 'disconnect';
+      test('uncertain $step stops without retry or local removal', () async {
+        final transport = _FakeBleTransport(
+          supportsBondLifecycle: false,
+          configureLink: (link, _) => link.supportsSensorBondRelease = true,
+          bondManagementWriteFailure: lostResponse
+              ? TimeoutException('write')
+              : null,
+          disconnectFailure: lostResponse
+              ? null
+              : TimeoutException('disconnect'),
+        );
+        final session = await ready(transport);
+        final plan = await session.inspectBondTransfer();
+        var accepted = false;
+        await expectLater(
+          session.executeBondTransfer(
+            plan,
+            onSensorAccepted: () async => accepted = true,
+          ),
+          throwsA(
+            isA<CgmBondTransferException>().having(
+              (e) => e.outcome,
+              'outcome',
+              lostResponse
+                  ? CgmBondTransferOutcome.unknown
+                  : CgmBondTransferOutcome.sensorAccepted,
+            ),
+          ),
+        );
+        expect(accepted, !lostResponse);
+        expect(session.currentSnapshot.stage, CgmSyncStage.error);
+        await expectLater(
+          session.executeBondTransfer(plan, onSensorAccepted: () async {}),
+          throwsA(isA<CgmBondTransferException>()),
+        );
+        expect(
+          transport.operations.where(
+            (op) => op == 'write:${AidexUuids.bondManagementControlPoint}',
+          ),
+          hasLength(1),
+        );
+        expect(transport.lastConnection.didRemoveBond, isFalse);
+        expect(transport.operations, isNot(contains('currentBondState')));
+      });
+    }
+  });
+
+  test('a host without either capability does not read F005 or BMS', () async {
     final transport = _FakeBleTransport(supportsBondLifecycle: false);
     final session =
         await _activationTestDriver(transport).connect(_activationTestSensor())
@@ -3191,13 +3897,40 @@ void main() {
   });
 }
 
+class _CountingDecoder extends AidexReadingDecoder {
+  final paths = <String>{};
+
+  @override
+  List<CgmReading> measurements(List<int> bytes) {
+    paths.add('notification');
+    return super.measurements(bytes);
+  }
+
+  @override
+  AidexVendorBroadcastData broadcast(List<int> bytes) {
+    paths.add('broadcast');
+    return super.broadcast(bytes);
+  }
+
+  @override
+  AidexVendorHistoryPage? history(
+    List<int> bytes, {
+    required CgmRecordSource source,
+  }) {
+    paths.add(source.name);
+    return super.history(bytes, source: source);
+  }
+}
+
 AidexSensorDriver _activationTestDriver(
   _FakeBleTransport transport, {
+  CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
   DateTime Function()? clock,
   Duration vendorCommandTimeout = const Duration(seconds: 1),
 }) {
   return AidexSensorDriver(
     transport,
+    firmwareRouter: firmwareRouter,
     clock: clock ?? () => DateTime.parse('2026-04-02T04:28:10Z'),
     timingProfile: AidexTimingProfile(
       gattGap: Duration.zero,
@@ -3242,6 +3975,7 @@ DiscoveredSensor _activationTestSensor({
 
 class _FakeBleTransport implements BleTransport {
   _FakeBleTransport({
+    this.configureLink,
     bool failDiscoverServicesOnce = false,
     List<BleFailure> discoverServicesFailures = const <BleFailure>[],
     List<Object?> discoverServicesOutcomes = const <Object?>[],
@@ -3290,6 +4024,7 @@ class _FakeBleTransport implements BleTransport {
          ...subscribeFailures,
        ];
 
+  final void Function(_FakeBleConnection, int)? configureLink;
   final bool autoUpdateEnabled;
   final DateTime? initialSessionStart;
   final int? initialElapsedMinutes;
@@ -3373,6 +4108,7 @@ class _FakeBleTransport implements BleTransport {
           ? initialBondStateReadRelease
           : null,
     );
+    configureLink?.call(lastConnection, attempt);
     connections.add(lastConnection);
     if (attempt == 1) {
       final connectStarted = initialConnectStarted;
@@ -3437,7 +4173,7 @@ class _FakeBleTransport implements BleTransport {
   }
 }
 
-class _FakeBleConnection implements BleConnection {
+class _FakeBleConnection implements BleSensorBondRelease {
   _FakeBleConnection(
     this.deviceId, {
     bool autoUpdateEnabled = true,
@@ -3499,18 +4235,22 @@ class _FakeBleConnection implements BleConnection {
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.manufacturerName,
+            properties: BleCharacteristicProperties(read: true),
           ),
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.modelNumber,
+            properties: BleCharacteristicProperties(read: true),
           ),
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.serialNumber,
+            properties: BleCharacteristicProperties(read: true),
           ),
           BleCharacteristicRef(
             serviceUuid: AidexUuids.deviceInfoService,
             characteristicUuid: AidexUuids.softwareRevision,
+            properties: BleCharacteristicProperties(read: true),
           ),
         ],
       ),
@@ -3636,7 +4376,10 @@ class _FakeBleConnection implements BleConnection {
   }
 
   @override
-  final String deviceId;
+  String deviceId;
+
+  @override
+  bool supportsSensorBondRelease = false;
 
   late final List<BleService> _services;
   final StreamController<BleConnectionState> _connectionStates =
@@ -3686,6 +4429,7 @@ class _FakeBleConnection implements BleConnection {
   final List<int> requestedRawHistoryIndices = <int>[];
   bool Function(AidexVendorOpcode)? sendVendorResponse;
   void Function()? onPairWrite;
+  void Function()? onBondFeatureRead;
   bool returnUnusableHistory = false;
   final Map<int, List<int>> historyPageRecords = {};
   List<int> broadcastPayload = [0x55, 0];
@@ -3701,6 +4445,31 @@ class _FakeBleConnection implements BleConnection {
 
   @override
   Stream<BleConnectionState> get connectionStates => _connectionStates.stream;
+
+  void removeIdentityField(String uuid) {
+    final info = _services.first;
+    _services[0] = BleService(
+      uuid: info.uuid,
+      characteristics: info.characteristics
+          .where((ref) => ref.characteristicUuid != uuid)
+          .toList(),
+    );
+  }
+
+  void addRevision(
+    String uuid,
+    List<int> value, {
+    bool readable = true,
+    String service = AidexUuids.deviceInfoService,
+  }) {
+    final ref = BleCharacteristicRef(
+      serviceUuid: service,
+      characteristicUuid: uuid,
+      properties: BleCharacteristicProperties(read: readable),
+    );
+    _services.add(BleService(uuid: service, characteristics: [ref]));
+    _reads[uuid] = Uint8List.fromList(value);
+  }
 
   void emitConnectionError(Object error) {
     _connectionStates.addError(error, StackTrace.current);
@@ -3825,6 +4594,9 @@ class _FakeBleConnection implements BleConnection {
   @override
   Future<List<int>> read(BleCharacteristicRef characteristic) async {
     _recordOperation('read:${characteristic.characteristicUuid}');
+    if (characteristic.characteristicUuid == AidexUuids.bondManagementFeature) {
+      onBondFeatureRead?.call();
+    }
     if (characteristic.characteristicUuid == AidexUuids.bondManagementFeature &&
         _bondManagementFeatureReadFailure != null) {
       throw _bondManagementFeatureReadFailure;

@@ -15,13 +15,18 @@ enum _Phase { scan, connect, pair, services, updates, verify, setup, history }
 /// constructing the sheet, including any diagnostic code or free-form text.
 @immutable
 final class ConnectionDiagnostics {
-  const ConnectionDiagnostics._(this._phase, this._failure);
+  const ConnectionDiagnostics._(
+    this._phase,
+    this._failure, {
+    bool unsupportedRevision = false,
+  }) : _unsupportedRevision = unsupportedRevision;
 
   const ConnectionDiagnostics.scan(BleFailureKind failure)
     : this._(_Phase.scan, failure);
 
   final _Phase _phase;
   final BleFailureKind? _failure;
+  final bool _unsupportedRevision;
 
   static ConnectionDiagnostics? fromSnapshot(CgmSessionSnapshot snapshot) {
     final metadata = snapshot.metadata;
@@ -75,6 +80,8 @@ final class ConnectionDiagnostics {
             CgmSyncStage.error => BleFailureKind.unexpected,
             _ => null,
           },
+      unsupportedRevision:
+          failure?.diagnosticCode == aidexUnsupportedRevisionCode,
     );
   }
 
@@ -103,6 +110,7 @@ final class ConnectionDiagnostics {
   };
 
   String _guidance(AppLocalizations l) => switch (_failure) {
+    _ when _unsupportedRevision => l.sensorRevisionUnsupported,
     BleFailureKind.permissionRequired => l.diagnosticAllow,
     BleFailureKind.bluetoothOff ||
     BleFailureKind.bluetoothUnavailable => l.diagnosticEnable,

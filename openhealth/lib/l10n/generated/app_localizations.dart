@@ -176,6 +176,102 @@ abstract class AppLocalizations {
   /// **'Disconnect'**
   String get disconnect;
 
+  /// No description provided for @disconnectSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop live readings and keep the Bluetooth pairing.'**
+  String get disconnectSummary;
+
+  /// No description provided for @disconnectSensorQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect this sensor?'**
+  String get disconnectSensorQuestion;
+
+  /// No description provided for @disconnectSensorDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose will stop receiving readings and won’t reconnect automatically. Your Bluetooth pairing and saved readings stay on this device.'**
+  String get disconnectSensorDescription;
+
+  /// No description provided for @sensorMoveGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching devices'**
+  String get sensorMoveGuide;
+
+  /// No description provided for @sensorMoveBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the sensor. Keep it nearby.'**
+  String get sensorMoveBusy;
+
+  /// No description provided for @moveSensorSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpair and disconnect so you can set up the sensor on another device.'**
+  String get moveSensorSummary;
+
+  /// No description provided for @moveDeviceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose can’t remove the pairing on this device. Disconnect leaves the sensor paired.'**
+  String get moveDeviceUnsupported;
+
+  /// No description provided for @sensorSessionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection changed. Review the current sensor and try again.'**
+  String get sensorSessionChanged;
+
+  /// No description provided for @moveHistoryLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved readings stay on this device. Your new device syncs the readings still stored on the sensor.'**
+  String get moveHistoryLocal;
+
+  /// No description provided for @removeAllSensorPairings.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all pairings'**
+  String get removeAllSensorPairings;
+
+  /// No description provided for @unpairAppleCleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'If the sensor is still listed as paired in this device’s Bluetooth settings, choose “Forget This Device”.'**
+  String get unpairAppleCleanup;
+
+  /// No description provided for @unpairAppleDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The sensor will remove only this device’s pairing and disconnect. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.'**
+  String get unpairAppleDescription;
+
+  /// No description provided for @unpairAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor disconnected'**
+  String get unpairAccepted;
+
+  /// No description provided for @unpairCleanupLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get unpairCleanupLater;
+
+  /// No description provided for @moveDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'On the new device, open OpenGlucose and select “Find my sensor”.'**
+  String get moveDestination;
+
+  /// No description provided for @moveMatchSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Match the sensor to its package label, then select “Connect”.'**
+  String get moveMatchSensor;
+
   /// No description provided for @tryAgain.
   ///
   /// In en, this message translates to:
@@ -308,6 +404,12 @@ abstract class AppLocalizations {
   /// **'Sensor compatibility'**
   String get sensorCompatibility;
 
+  /// No description provided for @sensorRevisionUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose could not verify this sensor version. Check Sensor compatibility before connecting again.'**
+  String get sensorRevisionUnsupported;
+
   /// No description provided for @sensorGuideSearch.
   ///
   /// In en, this message translates to:
@@ -365,7 +467,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorGuideRequirements.
   ///
   /// In en, this message translates to:
-  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+. Sensor transfer is unavailable on Mac.'**
+  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+.'**
   String get sensorGuideRequirements;
 
   /// No description provided for @sensorGuideVariants.
@@ -743,19 +845,19 @@ abstract class AppLocalizations {
   /// No description provided for @reviewMove.
   ///
   /// In en, this message translates to:
-  /// **'Review move'**
+  /// **'Review unpairing'**
   String get reviewMove;
 
   /// No description provided for @moveNeedsSupport.
   ///
   /// In en, this message translates to:
-  /// **'Move needs support'**
+  /// **'Unpairing needs support'**
   String get moveNeedsSupport;
 
   /// No description provided for @moveSensorToAnotherPhone.
   ///
   /// In en, this message translates to:
-  /// **'Move sensor to another phone'**
+  /// **'Unpair sensor'**
   String get moveSensorToAnotherPhone;
 
   /// No description provided for @sensorDetails.
@@ -1229,13 +1331,13 @@ abstract class AppLocalizations {
   /// No description provided for @sensorMoveCheckFailed.
   ///
   /// In en, this message translates to:
-  /// **'The sensor move could not be checked safely. Review Bluetooth settings before trying again.'**
+  /// **'Could not check if the sensor can be unpaired. Check Bluetooth settings before trying again.'**
   String get sensorMoveCheckFailed;
 
   /// No description provided for @sensorMoveStopped.
   ///
   /// In en, this message translates to:
-  /// **'The sensor move stopped. Do not retry until you review Bluetooth settings.'**
+  /// **'Unpairing stopped. Do not retry. Check the sensor status in Settings.'**
   String get sensorMoveStopped;
 
   /// No description provided for @sessionCleanupFailed.
@@ -1259,7 +1361,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearSensorMoveFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not clear the sensor move state. Review Settings and try again.'**
+  /// **'Could not clear the unpairing status. Check Settings before you continue.'**
   String get clearSensorMoveFailed;
 
   /// No description provided for @lockPrivacyFailed.
@@ -1301,13 +1403,13 @@ abstract class AppLocalizations {
   /// No description provided for @moveAndroidOnly.
   ///
   /// In en, this message translates to:
-  /// **'Moving a sensor is available only on Android.'**
+  /// **'OpenGlucose can’t unpair a sensor on this device.'**
   String get moveAndroidOnly;
 
   /// No description provided for @moveConnectFirst.
   ///
   /// In en, this message translates to:
-  /// **'Connect this phone to the sensor before moving it.'**
+  /// **'Connect to the sensor before unpairing it.'**
   String get moveConnectFirst;
 
   /// No description provided for @moveUnauthenticated.
@@ -1319,7 +1421,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveNoLocalBond.
   ///
   /// In en, this message translates to:
-  /// **'This phone does not own the active sensor bond.'**
+  /// **'This device does not have the active sensor pairing.'**
   String get moveNoLocalBond;
 
   /// No description provided for @moveBondUnconfirmed.
@@ -1331,7 +1433,7 @@ abstract class AppLocalizations {
   /// No description provided for @moveUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This sensor does not advertise a safe phone-transfer procedure.'**
+  /// **'This sensor does not offer a supported way to unpair in OpenGlucose.'**
   String get moveUnsupported;
 
   /// No description provided for @moveCodeRequired.
@@ -1343,25 +1445,19 @@ abstract class AppLocalizations {
   /// No description provided for @moveFeatureChanged.
   ///
   /// In en, this message translates to:
-  /// **'The sensor transfer capability changed. Reopen Settings and try again.'**
+  /// **'The sensor’s unpairing options changed. Reopen Settings and check them again.'**
   String get moveFeatureChanged;
 
   /// No description provided for @moveSaveFailed.
   ///
   /// In en, this message translates to:
-  /// **'The app could not save the transfer state safely. Do not retry.'**
+  /// **'The app could not save the unpairing status. Do not retry.'**
   String get moveSaveFailed;
-
-  /// No description provided for @moveUnknownResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'The sensor response is unknown. Do not retry. Check Bluetooth settings.'**
-  String get moveUnknownResponse;
 
   /// No description provided for @moveRejected.
   ///
   /// In en, this message translates to:
-  /// **'The sensor did not accept the transfer request.'**
+  /// **'The sensor did not accept the unpairing request.'**
   String get moveRejected;
 
   /// No description provided for @moveDisconnectUnconfirmed.
@@ -1379,19 +1475,19 @@ abstract class AppLocalizations {
   /// No description provided for @interruptedMoveUnknown.
   ///
   /// In en, this message translates to:
-  /// **'The sensor response to the move is unknown. Do not reconnect, forget the Android bond, disconnect, or retry. Contact support for a reviewed recovery.'**
+  /// **'The sensor’s response is unknown. Do not reconnect, forget the sensor, disconnect or retry. Contact support for help.'**
   String get interruptedMoveUnknown;
 
   /// No description provided for @interruptedMoveAccepted.
   ///
   /// In en, this message translates to:
-  /// **'The sensor accepted the move, but app cleanup was interrupted. Do not retry. Check Android Bluetooth settings and forget the old bond if it is still listed. Then review the move in Settings.'**
+  /// **'The sensor accepted the unpairing request. Do not retry. Check Bluetooth settings and finish unpairing in OpenGlucose.'**
   String get interruptedMoveAccepted;
 
   /// No description provided for @interruptedMoveReview.
   ///
   /// In en, this message translates to:
-  /// **'The sensor move needs review. Do not retry until you check Android Bluetooth settings.'**
+  /// **'Check the unpairing status in Bluetooth settings. Do not retry.'**
   String get interruptedMoveReview;
 
   /// No description provided for @timeframeMinutesShort.
@@ -1694,28 +1790,22 @@ abstract class AppLocalizations {
   /// **'Demo transport'**
   String get demoTransport;
 
-  /// No description provided for @unknownSensorResponse.
-  ///
-  /// In en, this message translates to:
-  /// **'The sensor response is unknown. Do not reconnect or forget the Android bond. Contact support for a reviewed recovery.'**
-  String get unknownSensorResponse;
-
   /// No description provided for @reviewInterruptedSensorMove.
   ///
   /// In en, this message translates to:
-  /// **'Review interrupted sensor move'**
+  /// **'Finish unpairing'**
   String get reviewInterruptedSensorMove;
 
   /// No description provided for @interruptedSensorMoveReview.
   ///
   /// In en, this message translates to:
-  /// **'Open Android Bluetooth settings before you continue. Confirm that the sensor is not listed as paired. If it is listed, choose Forget first. This action only clears the app safety marker. It does not contact the sensor or change a Bluetooth bond.'**
+  /// **'In Bluetooth settings, wait until the sensor is disconnected. If it’s still paired, forget it there. Continue only when it’s no longer paired. OpenGlucose will clear the warning without contacting the sensor.'**
   String get interruptedSensorMoveReview;
 
   /// No description provided for @interruptedSelectedSensorMoveReview.
   ///
   /// In en, this message translates to:
-  /// **'Open Android Bluetooth settings. Confirm that the sensor is not listed as paired. If it is listed, choose Forget first. Continuing clears the app safety marker and archives this selection. It does not contact the sensor or change a Bluetooth bond.'**
+  /// **'In Bluetooth settings, wait until the sensor is disconnected. If it’s still paired, forget it there. Continue only when it’s no longer paired. OpenGlucose will archive this session and clear the warning without contacting the sensor.'**
   String get interruptedSelectedSensorMoveReview;
 
   /// No description provided for @checkedBluetooth.
@@ -1727,7 +1817,7 @@ abstract class AppLocalizations {
   /// No description provided for @interruptedSensorMoveCouldNotClear.
   ///
   /// In en, this message translates to:
-  /// **'The interrupted sensor move could not be cleared.'**
+  /// **'Could not finish unpairing in OpenGlucose.'**
   String get interruptedSensorMoveCouldNotClear;
 
   /// No description provided for @sensorNoLongerActive.
@@ -2039,55 +2129,55 @@ abstract class AppLocalizations {
   /// No description provided for @reviewSelectedInterruptedMove.
   ///
   /// In en, this message translates to:
-  /// **'Review interrupted move'**
+  /// **'Review unpairing'**
   String get reviewSelectedInterruptedMove;
 
   /// No description provided for @removeAllSensorPhoneBonds.
   ///
   /// In en, this message translates to:
-  /// **'Remove all sensor phone bonds?'**
+  /// **'Remove all sensor pairings?'**
   String get removeAllSensorPhoneBonds;
 
   /// No description provided for @moveSensorToAnotherPhoneQuestion.
   ///
   /// In en, this message translates to:
-  /// **'Move sensor to another phone?'**
+  /// **'Unpair sensor?'**
   String get moveSensorToAnotherPhoneQuestion;
 
   /// No description provided for @removeAllSensorPhoneBondsDescription.
   ///
   /// In en, this message translates to:
-  /// **'This sensor only supports removing every phone bond stored by the transmitter. It will disconnect from this phone and all other phones. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.'**
+  /// **'This sensor can only remove all Bluetooth LE pairings at once. It will unpair from this device and all other paired devices, then disconnect. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.'**
   String get removeAllSensorPhoneBondsDescription;
 
   /// No description provided for @moveSensorToAnotherPhoneDescription.
   ///
   /// In en, this message translates to:
-  /// **'This removes this phone\'s bond from the sensor and Android, then disconnects. The sensor session is not reset. Keep the sensor close and do not retry if an error appears.'**
+  /// **'This disconnects the sensor and removes the pairing from the sensor and this Android device. The sensor session continues. Keep the sensor nearby. Do not retry if an error appears.'**
   String get moveSensorToAnotherPhoneDescription;
 
   /// No description provided for @moveSensor.
   ///
   /// In en, this message translates to:
-  /// **'Move sensor'**
+  /// **'Unpair sensor'**
   String get moveSensor;
 
   /// No description provided for @sensorReadyToPairAnotherPhone.
   ///
   /// In en, this message translates to:
-  /// **'Sensor is ready to pair with another phone.'**
+  /// **'Ready to pair on your new device'**
   String get sensorReadyToPairAnotherPhone;
 
   /// No description provided for @sensorCannotMoveSafely.
   ///
   /// In en, this message translates to:
-  /// **'The sensor cannot be moved safely.'**
+  /// **'OpenGlucose can’t safely unpair this sensor.'**
   String get sensorCannotMoveSafely;
 
   /// No description provided for @sensorTransferStopped.
   ///
   /// In en, this message translates to:
-  /// **'Sensor transfer stopped. Do not retry automatically.'**
+  /// **'Unpairing stopped. Do not retry.'**
   String get sensorTransferStopped;
 
   /// No description provided for @developer.
@@ -3706,7 +3796,7 @@ abstract class AppLocalizations {
   /// No description provided for @macosTransportPreviewDescription.
   ///
   /// In en, this message translates to:
-  /// **'Tested with one Mac and one sensor. Other setups are unverified. This app cannot remove a system Bluetooth bond or transfer a sensor. Use Move sensor on Android if available.'**
+  /// **'Sync was tested with one Mac and one sensor. Other setups are unverified. “Unpair sensor” is experimental. OpenGlucose cannot remove a system Bluetooth bond on your Mac.'**
   String get macosTransportPreviewDescription;
 
   /// No description provided for @messageWarmupTitle.

@@ -11,6 +11,7 @@ final class CgmSensorVariant {
   const CgmSensorVariant({
     required this.protocolFamily,
     required this.source,
+    this.manufacturer,
     this.model,
     this.variantCode,
     this.region,
@@ -29,6 +30,7 @@ final class CgmSensorVariant {
         (value) => value.name == json['source'],
         orElse: () => CgmSensorVariantSource.unknown,
       ),
+      manufacturer = _text(json['manufacturer']),
       model = _text(json['model']),
       variantCode = _text(json['variantCode']),
       region = _text(json['region']),
@@ -41,6 +43,7 @@ final class CgmSensorVariant {
   final bool _restored;
   final String protocolFamily;
   final CgmSensorVariantSource source;
+  final String? manufacturer;
   final String? model;
 
   /// A non-unique model discriminator shared by a class of sensors.
@@ -54,6 +57,7 @@ final class CgmSensorVariant {
   Map<String, Object?> toJson() => <String, Object?>{
     'protocolFamily': _text(protocolFamily) ?? 'unknown',
     'source': source.name,
+    'manufacturer': ?_text(manufacturer),
     'model': ?_text(model),
     'variantCode': ?_text(variantCode),
     'region': ?_text(region),
@@ -68,6 +72,9 @@ final class CgmSensorVariant {
 }
 
 final _controlCharacters = RegExp(r'[\x00-\x1f\x7f-\x9f]');
+
+bool _known(String value) =>
+    _text(value) == value && value.toLowerCase() != 'unknown';
 
 String? _text(Object? value) {
   if (value is! String ||
@@ -90,6 +97,7 @@ final class CgmSensorProfile<T extends Object> {
     required this.protocolFamily,
     required this.source,
     required this.value,
+    this.manufacturer,
     this.model,
     this.variantCode,
     this.region,
@@ -102,6 +110,7 @@ final class CgmSensorProfile<T extends Object> {
   final String protocolFamily;
   final CgmSensorVariantSource source;
   final T value;
+  final String? manufacturer;
   final String? model;
   final String? variantCode;
   final String? region;
@@ -113,14 +122,13 @@ final class CgmSensorProfile<T extends Object> {
   bool _matches(CgmSensorVariant observed) {
     bool matches(String? requiredValue, String? actual) =>
         requiredValue == null ||
-        (requiredValue == actual &&
-            _text(requiredValue) == requiredValue &&
-            requiredValue.toLowerCase() != 'unknown');
+        (requiredValue == actual && _known(requiredValue));
 
     return source != CgmSensorVariantSource.unknown &&
         source == observed.source &&
         (model != null || variantCode != null) &&
         matches(protocolFamily, observed.protocolFamily) &&
+        matches(manufacturer, observed.manufacturer) &&
         matches(model, observed.model) &&
         matches(variantCode, observed.variantCode) &&
         matches(region, observed.region) &&
@@ -148,4 +156,50 @@ T? matchCgmSensorProfile<T extends Object>(
     match = profile.value;
   }
   return match;
+}
+
+/// Selects a driver implementation or decoder from fresh revision evidence.
+///
+/// Unlike general discovery profiles, firmware routes require a manufacturer
+/// and an exact revision. A software-only rule is usable only on a sensor
+/// that does not report a separate firmware revision. No version ordering,
+/// best-effort match or implicit fallback is applied.
+final class CgmFirmwareRouter<T extends Object> {
+  CgmFirmwareRouter(Iterable<CgmSensorProfile<T>> profiles)
+    : _profiles = List.unmodifiable(profiles) {
+    for (final profile in _profiles) {
+      if (profile.manufacturer == null ||
+          (profile.model == null && profile.variantCode == null) ||
+          (profile.firmwareRevision == null &&
+              profile.softwareRevision == null) ||
+          profile.source == CgmSensorVariantSource.unknown ||
+          ![
+            profile.protocolFamily,
+            profile.manufacturer,
+            profile.model,
+            profile.variantCode,
+            profile.region,
+            profile.hardwareRevision,
+            profile.firmwareRevision,
+            profile.softwareRevision,
+            profile.securityGeneration,
+          ].whereType<String>().every(_known)) {
+        throw ArgumentError('A firmware route needs exact sensor evidence.');
+      }
+    }
+  }
+
+  final List<CgmSensorProfile<T>> _profiles;
+
+  T? select(CgmSensorVariant? observed) {
+    if (observed == null) return null;
+    return matchCgmSensorProfile(
+      observed,
+      _profiles.where(
+        (profile) =>
+            observed.firmwareRevision == null ||
+            profile.firmwareRevision != null,
+      ),
+    );
+  }
 }

@@ -212,7 +212,7 @@ cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS.md"
 mkdir "$stage/images"
-guide_images='images/macos-welcome.png images/glance-ai-session.png'
+guide_images='images/macos-welcome.png images/glance-ai-session.png images/glance-menu.png images/sensor-unpair-actions.png'
 for image in $guide_images; do
   cp "$repo_root/docs/$image" "$stage/images/"
 done
