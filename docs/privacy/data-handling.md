@@ -37,6 +37,13 @@ sensor market from the phone language. The compound key for a new driver
 is sensitive even when encoded. The on-disk filename remains a digest.
 Activation permission and the resume buffer stay out of the saved selection.
 
+The optional package scan uses the camera only while its window is open. The
+app analyzes frames in memory and does not save, log or send images or codes.
+A scanned serial selects one sensor from a new search and is then discarded.
+Without camera access, compare the label manually. The Android NFC model check
+runs only after the user starts it. No tag identifier or response leaves the
+Android layer. Dart receives a fixed result such as "Libre 2 Gen1".
+
 In 0.2.0, the foreground sensor search receives unfiltered Bluetooth
 advertisements for up to six seconds. It ignores unrelated devices. The app
 keeps beta candidate routing IDs in memory and displays only the possible

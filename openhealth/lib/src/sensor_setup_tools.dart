@@ -1,0 +1,359 @@
+import 'dart:async';
+
+import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'app_controller.dart';
+import 'app_localizations_extension.dart';
+import 'glance_theme.dart';
+import 'libre_nfc.dart';
+import 'sensor_label.dart';
+
+const _camera = MethodChannel('com.openglucose.app/sensor_qr');
+const _nfc = LibreNfc();
+
+/// Optional paths are independent of the manual Bluetooth selection flow.
+class SensorSetupTools extends StatefulWidget {
+  const SensorSetupTools({required this.controller, super.key});
+  final CgmAppController controller;
+
+  @override
+  State<SensorSetupTools> createState() => _SensorSetupToolsState();
+}
+
+class _SensorSetupToolsState extends State<SensorSetupTools> {
+  bool _qrAvailable = false;
+  bool _nfcAvailable = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) return;
+    // Independent checks. A missing NFC reader must not hide the camera, and
+    // neither can prevent manual selection.
+    unawaited(_checkCamera());
+    unawaited(_checkNfc());
+  }
+
+  Future<void> _checkCamera() async {
+    try {
+      final available = await _camera.invokeMethod<bool>('isAvailable') == true;
+      if (mounted) setState(() => _qrAvailable = available);
+    } on Object {
+      // No camera support on this platform.
+    }
+  }
+
+  Future<void> _checkNfc() async {
+    final available = await _nfc.isAvailable();
+    if (mounted) setState(() => _nfcAvailable = available);
+  }
+
+  Future<void> _scanLabel() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final l = context.l10n;
+      final raw = await _camera
+          .invokeMethod<String>('scan', {
+            'title': l.sensorQrScan,
+            'hint': l.sensorQrHint,
+            'cancel': l.cancel,
+          })
+          .timeout(const Duration(minutes: 2));
+      if (!mounted ||
+          raw == null ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      final label = SensorLabel.parse(raw);
+      if (label == null) {
+        _message(l.sensorQrUnsupported);
+        return;
+      }
+      final controller = widget.controller;
+      if (!controller.canStartPackageScan) {
+        _message(l.sensorScanExpired);
+        return;
+      }
+      // The scan view may rebuild while Bluetooth starts. The dialog owns
+      // the match and receipt, so a list reorder cannot change the target.
+      await showDialog<void>(
+        context: context,
+        builder: (_) => _PackageMatch(controller: controller, label: label),
+      );
+    } on PlatformException catch (error) {
+      if (!mounted || error.code == 'cancelled') return;
+      _message(
+        error.code == 'denied'
+            ? context.l10n.sensorQrDenied
+            : context.l10n.sensorQrFailed,
+      );
+    } on Object {
+      if (mounted) _message(context.l10n.sensorQrFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  void dispose() {
+    if (_busy) {
+      unawaited(_camera.invokeMethod<void>('cancel').catchError((Object _) {}));
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final controller = widget.controller;
+    final available = !_busy && controller.canStartPackageScan;
+    if (!_qrAvailable && !_nfcAvailable) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        alignment: WrapAlignment.center,
+        children: [
+          if (_qrAvailable)
+            OutlinedButton.icon(
+              key: const ValueKey('scanSensorLabel'),
+              onPressed: available ? _scanLabel : null,
+              icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
+              label: Text(l.sensorQrScan),
+            ),
+          if (_nfcAvailable)
+            OutlinedButton.icon(
+              key: const ValueKey('checkLibreNfc'),
+              onPressed: !available
+                  ? null
+                  : () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const _LibreCheck(),
+                    ),
+              icon: const Icon(Icons.nfc_rounded, size: 19),
+              label: Text(l.libreNfcAction),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PackageMatch extends StatefulWidget {
+  const _PackageMatch({required this.controller, required this.label});
+  final CgmAppController controller;
+  final SensorLabel label;
+
+  @override
+  State<_PackageMatch> createState() => _PackageMatchState();
+}
+
+class _PackageMatchState extends State<_PackageMatch>
+    with WidgetsBindingObserver {
+  bool _searching = true;
+  bool _expired = false;
+  bool _connecting = false;
+  DiscoveredSensor? _match;
+  Timer? _expiry;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_find());
+    });
+  }
+
+  Future<void> _find() async {
+    final controller = widget.controller;
+    if (!controller.canStartPackageScan) {
+      setState(() => _expired = true);
+      return;
+    }
+    _expiry = Timer(const Duration(minutes: 1), _expire);
+    final pending = controller.scan();
+    final generation = controller.scanGeneration;
+    await pending;
+    if (!mounted || _expired) return;
+    if (controller.scanGeneration != generation) {
+      _expire();
+      return;
+    }
+    setState(() {
+      _searching = false;
+      _match = controller.matchPackage(widget.label);
+    });
+  }
+
+  void _expire() {
+    if (mounted) setState(() => _expired = true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _expire();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _expiry?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    final sensor = _match;
+    if (_connecting || _expired || sensor == null) return;
+    _connecting = true;
+    final controller = widget.controller;
+    if (!identical(controller.matchPackage(widget.label), sensor)) {
+      _expire();
+      return;
+    }
+    Navigator.pop(context);
+    await controller.connectScannedSensor(sensor, label: widget.label);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final match = _match;
+    final controller = widget.controller;
+    return AlertDialog(
+      scrollable: true,
+      constraints: const BoxConstraints(maxWidth: 430),
+      icon: Icon(
+        match == null || _expired
+            ? Icons.qr_code_scanner
+            : Icons.verified_outlined,
+        color: match == null || _expired ? null : GlanceColors.good(context),
+      ),
+      title: Text(
+        _expired
+            ? l.sensorScanExpired
+            : _searching
+            ? l.scanning
+            : match == null
+            ? l.sensorQrMissing
+            : l.sensorQrMatched,
+      ),
+      content: _expired
+          ? null
+          : _searching
+          ? const LinearProgressIndicator()
+          : match == null
+          ? Text(controller.scanFailureMessage ?? l.sensorQrNoMatch)
+          : Text(
+              '${controller.scanFamilyName(match)}  ·  ••••${controller.serialSuffix(match)}\n\n${l.sensorQrConfirm}',
+            ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            match == null && !_searching || _expired ? l.close : l.cancel,
+          ),
+        ),
+        if (match != null && !_expired)
+          FilledButton(
+            key: const ValueKey('connectPackageMatch'),
+            onPressed: _connect,
+            child: Text(l.connect),
+          ),
+      ],
+    );
+  }
+}
+
+class _LibreCheck extends StatefulWidget {
+  const _LibreCheck();
+  @override
+  State<_LibreCheck> createState() => _LibreCheckState();
+}
+
+class _LibreCheckState extends State<_LibreCheck> {
+  bool _pending = false;
+  LibreNfcResult? _result;
+
+  Future<void> _start() async {
+    if (_pending) return;
+    setState(() => _pending = true);
+    final result = await _nfc.scan();
+    if (!mounted) return;
+    if (result == LibreNfcResult.cancelled) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _pending = false;
+      _result = result;
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_pending) unawaited(_nfc.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AlertDialog(
+      scrollable: true,
+      constraints: const BoxConstraints(maxWidth: 430),
+      icon: const Icon(Icons.nfc_rounded),
+      title: Text('${l.libreNfcAction} · ${l.betaLabel}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_pending) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 16),
+          ],
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _pending
+                  ? l.libreNfcHold
+                  : switch (_result) {
+                      LibreNfcResult.libre2Gen1 => l.libreNfcFound,
+                      LibreNfcResult.disabled => l.libreNfcOff,
+                      LibreNfcResult.unavailable ||
+                      LibreNfcResult.unsupported => l.libreNfcUnsupported,
+                      LibreNfcResult.failed ||
+                      LibreNfcResult.timedOut => l.libreNfcFailed,
+                      _ => l.libreNfcScope,
+                    },
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          autofocus: true,
+          onPressed: () => Navigator.pop(context),
+          child: Text(_result == null ? l.cancel : l.close),
+        ),
+        if (!_pending && _result == null)
+          FilledButton(onPressed: _start, child: Text(l.continueLabel)),
+      ],
+    );
+  }
+}

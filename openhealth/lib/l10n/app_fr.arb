@@ -1215,5 +1215,30 @@
       }
     }
   },
-  "betaMultipleNearby": "Plusieurs appareils correspondent. Éloignez-vous des autres capteurs et relancez la recherche."
+  "betaMultipleNearby": "Plusieurs appareils correspondent. Éloignez-vous des autres capteurs et relancez la recherche.",
+  "sensorQrScan": "Scanner le code de l’emballage",
+  "sensorQrHint": "Dirigez la caméra vers un seul code sur l’emballage du capteur.",
+  "sensorQrUnsupported": "Ce code ne contient pas de numéro de série utilisable par OpenGlucose. Comparez plutôt les quatre derniers caractères de l’étiquette.",
+  "sensorQrDenied": "L’accès à la caméra est désactivé. Autorisez-le dans les réglages du système ou comparez l’étiquette vous-même.",
+  "sensorQrFailed": "Le code n’a pas pu être scanné. Réessayez ou comparez l’étiquette vous-même.",
+  "sensorQrMissing": "Capteur introuvable",
+  "sensorQrMatched": "Capteur trouvé",
+  "sensorQrNoMatch": "Aucun capteur à proximité ne correspond à cet emballage. Gardez le capteur près de vous et vérifiez qu’aucune autre app n’y est connectée.",
+  "sensorQrConfirm": "Le numéro de série complet correspond à l’emballage. Se connecter à ce capteur ?",
+  "libreNfcAction": "Vérifier un capteur Libre",
+  "libreNfcHold": "Placez le haut du téléphone contre le capteur et ne bougez plus.",
+  "libreNfcFound": "C’est un capteur FreeStyle Libre 2 (Gen1). OpenGlucose ne peut pas encore lire sa glycémie.",
+  "libreNfcOff": "Le NFC est désactivé. Activez-le dans les réglages du système et réessayez.",
+  "libreNfcUnsupported": "Ce capteur ou ce téléphone ne prend pas en charge la vérification.",
+  "libreNfcFailed": "Le capteur n’a pas pu être lu. Gardez le téléphone immobile et réessayez.",
+  "libreNfcScope": "Cette vérification bêta lit uniquement le modèle du capteur. Elle ne démarre pas le capteur, ne modifie pas sa connexion et ne lit pas le glucose.",
+  "betaModelScope": "Si le capteur communique son modèle et la version de son micrologiciel, la vérification les affiche.",
+  "betaModelReported": "Le capteur indique {model}. Cela n’active pas les mesures de glucose.",
+  "@betaModelReported": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  }
 }

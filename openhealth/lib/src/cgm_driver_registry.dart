@@ -9,7 +9,29 @@ import 'sensor_driver_policy.dart';
 
 typedef CgmDiscoveryMapper = DiscoveredSensor? Function(BleScanResult result);
 
-enum BetaCheckResult { cancelled, unavailable, matched, mismatch, failed }
+enum BetaCheckResult {
+  cancelled,
+  unavailable,
+  matched,
+  mismatch,
+  failed,
+  sibionicsGs1(BetaSensorModel.sibionicsGs1),
+  sibionicsGs3(BetaSensorModel.sibionicsGs3),
+  anytime5p(BetaSensorModel.anytime5p),
+  anytime5pV1140(BetaSensorModel.anytime5pV1140),
+  anytime5pV1150(BetaSensorModel.anytime5pV1150)
+  ;
+
+  const BetaCheckResult([this._model]);
+  final BetaSensorModel? _model;
+
+  /// Fixed public label. No raw Bluetooth attribute reaches the UI.
+  String? get modelLabel => _model?.label;
+
+  static BetaCheckResult _reported(BetaSensorModel? model) => model == null
+      ? matched
+      : values.singleWhere((result) => result._model == model);
+}
 
 /// A vendor driver and the pure classifier it uses for shared BLE discovery.
 final class CgmDriverRegistration {
@@ -358,7 +380,7 @@ final class CgmDriverRegistry implements CgmDriver {
     try {
       if (!await confirm()) return BetaCheckResult.cancelled;
       if (!valid()) return BetaCheckResult.unavailable;
-      return await _serialize(() async {
+      final result = await _serialize(() async {
         if (!valid()) return BetaCheckResult.unavailable;
         await _stopForConnection();
         if (!valid()) return BetaCheckResult.unavailable;
@@ -381,10 +403,40 @@ final class CgmDriverRegistry implements CgmDriver {
           final services = await connection.discoverServices().timeout(
             const Duration(seconds: 12),
           );
-          if (!valid()) return BetaCheckResult.unavailable;
-          return family.matchesServices(services)
-              ? BetaCheckResult.matched
-              : BetaCheckResult.mismatch;
+          bool current() => connection.deviceId == id && valid();
+          if (!current()) return BetaCheckResult.unavailable;
+          if (!family.matchesServices(services)) {
+            return BetaCheckResult.mismatch;
+          }
+          final plan = family.deviceInformation(services);
+          if (plan == null) return BetaCheckResult.matched;
+
+          // Only read recognized, unique standard attributes from this link.
+          // Stop on the first error, stale approval or changed peer.
+          Future<List<int>> read(BleCharacteristicRef ref) =>
+              connection.read(ref).timeout(const Duration(seconds: 3));
+          final model = await read(plan.model);
+          if (!current()) return BetaCheckResult.unavailable;
+          final maker = plan.manufacturer;
+          final manufacturer = maker == null ? null : await read(maker);
+          if (!current()) return BetaCheckResult.unavailable;
+          final reported = plan.classify(
+            modelBytes: model,
+            manufacturerBytes: manufacturer,
+          );
+          final firmware = plan.firmware;
+          if (reported != BetaSensorModel.anytime5p || firmware == null) {
+            return BetaCheckResult._reported(reported);
+          }
+          final revision = await read(firmware);
+          if (!current()) return BetaCheckResult.unavailable;
+          return BetaCheckResult._reported(
+            plan.classify(
+              modelBytes: model,
+              manufacturerBytes: manufacturer,
+              firmwareBytes: revision,
+            ),
+          );
         } finally {
           final closing = connection.disconnect();
           await closing.timeout(
@@ -396,6 +448,9 @@ final class CgmDriverRegistry implements CgmDriver {
           );
         }
       });
+      // Disconnect can take several seconds. Do not publish a result to a
+      // different scan if the user left this one during cleanup.
+      return valid() ? result : BetaCheckResult.unavailable;
     } on Object {
       return BetaCheckResult.failed;
     } finally {

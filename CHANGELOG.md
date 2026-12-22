@@ -10,6 +10,15 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+- Scan the QR or Data Matrix code on a sensor package to find the exact
+  matching AiDEX or LinX sensor nearby. Nothing connects until you confirm.
+  Camera images stay in memory on the device. Manual selection still works
+  without a camera.
+- Check a FreeStyle Libre sensor model with NFC on Android. The check reads
+  the model only and does not start or change the sensor.
+- Show the model and firmware label that a SIBIONICS or Yuwell Anytime sensor
+  reports during a beta connection check.
+
 - Separate **Disconnect** from **Unpair sensor**. Show which pairings will
   be removed. Keep readings in the local archive and explain how the next
   device syncs from the sensor. Apple support is experimental and requires

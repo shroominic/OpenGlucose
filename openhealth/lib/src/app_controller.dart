@@ -21,6 +21,7 @@ import 'mock_scenarios.dart';
 import 'sensor_archive.dart';
 import 'sensor_driver_policy.dart';
 import 'sensor_history_migration.dart';
+import 'sensor_label.dart';
 import 'sensor_state.dart';
 import 'session_presentation.dart';
 
@@ -114,6 +115,7 @@ class CgmAppController extends ChangeNotifier {
   bool _scanFailed = false;
   Completer<void>? _scanDone;
   bool _completedScan = false;
+  int _scanGeneration = 0;
   int? _registryScan;
   bool _disposed = false;
   int _disconnectGeneration = 0;
@@ -170,6 +172,20 @@ class CgmAppController extends ChangeNotifier {
 
   bool get hasCompletedScan => _completedScan;
 
+  /// Changes whenever a new search or connection invalidates earlier results.
+  int get scanGeneration => _scanGeneration;
+
+  /// A package search must never displace a connection or another check.
+  bool get canStartPackageScan =>
+      !_disposed &&
+      !_scanning &&
+      !_checkingBetaSensor &&
+      !_connectInProgress &&
+      _session == null &&
+      _selectedSensor == null &&
+      _disconnectsInProgress == 0 &&
+      !_bondTransferInFlight;
+
   bool get scanHasConflicts {
     final driver = _driver;
     return hasCompletedScan &&
@@ -192,7 +208,12 @@ class CgmAppController extends ChangeNotifier {
         : serial.substring(serial.length - 4);
   }
 
-  ScanSelection scanSelection(DiscoveredSensor sensor) {
+  ScanSelection scanSelection(DiscoveredSensor sensor) =>
+      _scanSelection(sensor, null);
+
+  /// Only a complete, freshly scanned identity can disambiguate equal endings.
+  /// Keep all other transfer, conflict, freshness and registry guards intact.
+  ScanSelection _scanSelection(DiscoveredSensor sensor, SensorLabel? label) {
     final registry = _driver;
     if (_disposed ||
         !_completedScan ||
@@ -217,6 +238,22 @@ class CgmAppController extends ChangeNotifier {
         _hasConflictingTransferIdentity(sensor)) {
       return ScanSelection.ambiguous;
     }
+    if (label != null) {
+      final serial = _serialFor(sensor);
+      if (serial == null ||
+          !label.matches(serial, scanFamilyName(sensor)) ||
+          (registry is CgmDriverRegistry &&
+              (!registry.scanIsRecent ||
+                  registry.suffixSeenElsewhere(sensor.deviceId, serial))) ||
+          _sensorsById.values.any(
+            (other) =>
+                !identical(other, sensor) &&
+                other.metadata['serial']?.trim().toUpperCase() == serial,
+          )) {
+        return ScanSelection.ambiguous;
+      }
+      return ScanSelection.direct;
+    }
     if (_sensorsById.length == 1) return ScanSelection.direct;
     final suffix = serialSuffix(sensor);
     if (suffix == null ||
@@ -233,11 +270,25 @@ class CgmAppController extends ChangeNotifier {
     return ScanSelection.direct;
   }
 
+  /// Resolve a package locally. Never save the label or choose by RSSI.
+  DiscoveredSensor? matchPackage(SensorLabel label) {
+    final eligible = sensors.where(
+      (s) =>
+          _scanSelection(s, label) == ScanSelection.direct &&
+          !sensorHasInterruptedTransfer(s),
+    );
+    return eligible.length == 1 ? eligible.single : null;
+  }
+
   /// This guard is only for new selections. Saved reconnects already have
   /// a verified identity and must never select a nearby replacement.
-  Future<bool> connectScannedSensor(DiscoveredSensor sensor) async {
+  Future<bool> connectScannedSensor(
+    DiscoveredSensor sensor, {
+    SensorLabel? label,
+  }) async {
     final registry = _driver;
-    if (scanSelection(sensor) != ScanSelection.direct ||
+    if (_scanSelection(sensor, label) != ScanSelection.direct ||
+        (label != null && !identical(matchPackage(label), sensor)) ||
         (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
       return false;
     }
@@ -1882,6 +1933,7 @@ class CgmAppController extends ChangeNotifier {
     _sensorsById.clear();
     _scanFailed = false;
     _completedScan = false;
+    _scanGeneration++;
     _registryScan = null;
     final done = _scanDone;
     _scanDone = null;

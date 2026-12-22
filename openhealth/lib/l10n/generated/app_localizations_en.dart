@@ -2790,4 +2790,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get betaMultipleNearby =>
       'Several devices match. Move away from other sensors and scan again.';
+
+  @override
+  String get sensorQrScan => 'Scan package code';
+
+  @override
+  String get sensorQrHint =>
+      'Point the camera at one code on your sensor package.';
+
+  @override
+  String get sensorQrUnsupported =>
+      'This code does not contain a serial number that OpenGlucose can use. Compare the last four characters on the label instead.';
+
+  @override
+  String get sensorQrDenied =>
+      'Camera access is off. Allow it in system settings, or compare the label yourself.';
+
+  @override
+  String get sensorQrFailed =>
+      'The code could not be scanned. Try again, or compare the label yourself.';
+
+  @override
+  String get sensorQrMissing => 'Sensor not found';
+
+  @override
+  String get sensorQrMatched => 'Sensor found';
+
+  @override
+  String get sensorQrNoMatch =>
+      'No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.';
+
+  @override
+  String get sensorQrConfirm =>
+      'The full serial number matches your package. Connect to this sensor?';
+
+  @override
+  String get libreNfcAction => 'Check Libre sensor';
+
+  @override
+  String get libreNfcHold =>
+      'Hold the top of your phone against the sensor and keep it still.';
+
+  @override
+  String get libreNfcFound =>
+      'This is a FreeStyle Libre 2 sensor (Gen1). OpenGlucose cannot read glucose from it yet.';
+
+  @override
+  String get libreNfcOff =>
+      'NFC is off. Turn it on in system settings and try again.';
+
+  @override
+  String get libreNfcUnsupported =>
+      'This sensor or phone does not support the check.';
+
+  @override
+  String get libreNfcFailed =>
+      'The sensor could not be read. Hold the phone still and try again.';
+
+  @override
+  String get libreNfcScope =>
+      'This beta check reads only the sensor model. It does not start the sensor, change its connection or read glucose.';
+
+  @override
+  String get betaModelScope =>
+      'If the sensor shares its model name and firmware version, the check shows them.';
+
+  @override
+  String betaModelReported(String model) {
+    return 'The sensor reports $model. This does not enable glucose readings.';
+  }
 }

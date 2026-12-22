@@ -26,6 +26,8 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>OpenGlucose uses the camera to scan the QR code on your sensor package. Images stay on this device and are not saved.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>OpenGlucose uses Bluetooth to connect directly to nearby glucose sensors.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>

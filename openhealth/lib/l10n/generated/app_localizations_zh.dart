@@ -2462,4 +2462,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get betaMultipleNearby => '发现多个匹配的设备。请远离其他传感器，然后重新扫描。';
+
+  @override
+  String get sensorQrScan => '扫描包装二维码';
+
+  @override
+  String get sensorQrHint => '将相机对准传感器包装上的一个二维码。';
+
+  @override
+  String get sensorQrUnsupported =>
+      '此二维码不包含 OpenGlucose 可用的序列号。请改为核对标签上的最后四位字符。';
+
+  @override
+  String get sensorQrDenied => '相机权限已关闭。请在系统设置中允许访问，或自行核对标签。';
+
+  @override
+  String get sensorQrFailed => '无法扫描二维码。请重试，或自行核对标签。';
+
+  @override
+  String get sensorQrMissing => '未找到传感器';
+
+  @override
+  String get sensorQrMatched => '已找到传感器';
+
+  @override
+  String get sensorQrNoMatch => '附近没有与此包装匹配的传感器。请靠近传感器，并确认没有其他应用与其连接。';
+
+  @override
+  String get sensorQrConfirm => '完整序列号与包装一致。要连接此传感器吗？';
+
+  @override
+  String get libreNfcAction => '检查 Libre 传感器';
+
+  @override
+  String get libreNfcHold => '将手机顶部贴近传感器并保持不动。';
+
+  @override
+  String get libreNfcFound =>
+      '这是 FreeStyle Libre 2 传感器（Gen1）。OpenGlucose 目前还无法读取其葡萄糖数据。';
+
+  @override
+  String get libreNfcOff => 'NFC 已关闭。请在系统设置中打开后重试。';
+
+  @override
+  String get libreNfcUnsupported => '此传感器或手机不支持该检查。';
+
+  @override
+  String get libreNfcFailed => '无法读取传感器。请保持手机不动并重试。';
+
+  @override
+  String get libreNfcScope => '此测试版检查仅读取传感器型号，不会启动传感器、更改其连接或读取葡萄糖数据。';
+
+  @override
+  String get betaModelScope => '如果传感器提供型号名称和固件版本，检查结果会显示这些信息。';
+
+  @override
+  String betaModelReported(String model) {
+    return '传感器报告的型号为 $model。这不会启用葡萄糖读数。';
+  }
 }

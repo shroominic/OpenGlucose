@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "OpenGlucose utilise la caméra pour scanner le code QR sur l’emballage du capteur. Les images restent sur cet appareil et ne sont pas enregistrées.";
 "NSBluetoothAlwaysUsageDescription" = "OpenGlucose utilise le Bluetooth pour se connecter directement aux capteurs de glucose à proximité.";
 "NSBluetoothPeripheralUsageDescription" = "OpenGlucose utilise le Bluetooth pour se connecter directement aux capteurs de glucose à proximité.";
 "NSHealthShareUsageDescription" = "OpenGlucose lit uniquement les catégories sélectionnées pour votre graphique de glucose. Vous pouvez afficher le sommeil, les entraînements et l’activité, la pleine conscience, les données nutritionnelles et le nom des aliments, l’eau, la caféine, les mesures cardiaques et respiratoires, l’oxygène sanguin, le poids et la masse grasse.";

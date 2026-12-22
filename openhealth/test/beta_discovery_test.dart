@@ -38,6 +38,18 @@ const _services = [
   ),
 ];
 
+final _deviceInfo = BleService(
+  uuid: '180a',
+  characteristics: [
+    for (final id in ['2a25', '2a29', '2a24', '2a28', '2a26', '2a23'])
+      BleCharacteristicRef(
+        serviceUuid: '180a',
+        characteristicUuid: id,
+        properties: const BleCharacteristicProperties(read: true),
+      ),
+  ],
+);
+
 class _Link extends Fake implements BleConnection {
   @override
   String deviceId = 'fixture';
@@ -45,6 +57,15 @@ class _Link extends Fake implements BleConnection {
   int disconnects = 0;
   Future<List<BleService>> Function() services = () async => _services;
   Future<void> Function()? close;
+  final reads = <String>[];
+  Future<List<int>> Function(String)? readField;
+
+  @override
+  Future<List<int>> read(BleCharacteristicRef characteristic) {
+    expectSync(characteristic.serviceUuid, '180a');
+    reads.add(characteristic.characteristicUuid);
+    return readField!(characteristic.characteristicUuid);
+  }
 
   @override
   Future<List<BleService>> discoverServices() {
@@ -532,6 +553,7 @@ void main() {
       expect(radio.attempts, ['fixture', 'fixture']);
       expect(radio.link.discoveries, 2);
       expect(radio.link.disconnects, 2);
+      expect(radio.link.reads, isEmpty);
       expect(app.checkingBetaSensor, isFalse);
       expect(app.snapshot, isNull);
       expect(app.archivedSensors, isEmpty);
@@ -540,6 +562,140 @@ void main() {
       expect(preferences.getString('openHealth.history.fixture'), 'preserved');
     },
   );
+
+  for (final (model, expected) in [
+    ('GS1', BetaCheckResult.sibionicsGs1),
+    ('GS3', BetaCheckResult.sibionicsGs3),
+    ('unrecognized', BetaCheckResult.matched),
+  ]) {
+    testCheck('FF30 shows only a fixed label for the reported $model model', (
+      tester,
+    ) async {
+      final sensor = await discover(tester);
+      final link = radio.link;
+      link.services = () async => [..._services, _deviceInfo];
+      link.readField = (id) async =>
+          (id == '2a24' ? model : 'SIBIONICS').codeUnits;
+      final result = await app.checkBetaSensor(
+        sensor,
+        confirm: () async => true,
+      );
+      expect(result, expected);
+      expect(
+        result.modelLabel,
+        expected == BetaCheckResult.matched ? null : 'SIBIONICS $model',
+      );
+      expect(link.reads, ['2a24', '2a29']);
+      expect(link.disconnects, 1);
+      expect(app.logs, isEmpty);
+      expect(app.snapshot, isNull);
+      expect(preferences.getKeys(), {'openHealth.history.fixture'});
+    });
+  }
+
+  testCheck(
+    '5P verifies the model before reading a fresh revision on each attempt',
+    (
+      tester,
+    ) async {
+      const service = '00001000-1212-efde-1523-785feabcd123';
+      await scanPackets(tester, [
+        const BleScanResult(
+          deviceId: 'fixture',
+          deviceName: 'Anytime0000000000',
+          rssi: -50,
+        ),
+      ]);
+      final link = radio.link;
+      link.services = () async => [
+        const BleService(
+          uuid: service,
+          characteristics: [
+            BleCharacteristicRef(
+              serviceUuid: service,
+              characteristicUuid: '00001001-1212-efde-1523-785feabcd123',
+              properties: BleCharacteristicProperties(notify: true),
+            ),
+            BleCharacteristicRef(
+              serviceUuid: service,
+              characteristicUuid: '00001002-1212-efde-1523-785feabcd123',
+              properties: BleCharacteristicProperties(
+                writeWithoutResponse: true,
+              ),
+            ),
+          ],
+        ),
+        _deviceInfo,
+      ];
+      for (final (model, revision, expected) in [
+        ('Anytime 5P', 'V1140', BetaCheckResult.anytime5pV1140),
+        ('Anytime 5P', 'V1150', BetaCheckResult.anytime5pV1150),
+        ('5P', 'unknown', BetaCheckResult.anytime5p),
+        ('GS1', 'V1150', BetaCheckResult.matched),
+      ]) {
+        link.reads.clear();
+        link.readField = (id) async => switch (id) {
+          '2a29' => 'Yuwell'.codeUnits,
+          '2a24' => model.codeUnits,
+          '2a26' => revision.codeUnits,
+          _ => fail('Unexpected attribute'),
+        };
+        expect(
+          await app.checkBetaSensor(
+            app.sensors.single,
+            confirm: () async => true,
+          ),
+          expected,
+        );
+        expect(link.reads, ['2a24', '2a29', if (model != 'GS1') '2a26']);
+      }
+      expect(link.disconnects, 4);
+      expect(app.archivedSensors, isEmpty);
+      expect(preferences.getKeys(), {'openHealth.history.fixture'});
+    },
+  );
+
+  for (final failure in [
+    'changed link',
+    'read error',
+    'read timeout',
+    'left scan',
+  ]) {
+    testCheck('no stale model after $failure', (tester) async {
+      final sensor = await discover(tester);
+      final link = radio.link;
+      link.services = () async => [..._services, _deviceInfo];
+      var current = true;
+      link.readField = (id) async {
+        if (failure == 'read timeout') return Completer<List<int>>().future;
+        if (failure == 'read error') throw StateError('private error');
+        if (failure == 'changed link') link.deviceId = 'different';
+        return (id == '2a24' ? 'GS1' : 'SIBIONICS').codeUnits;
+      };
+      if (failure == 'left scan') {
+        link.close = () async {
+          current = false;
+        };
+      }
+      final result = registry.checkBetaSensor(
+        sensor,
+        confirm: () async => true,
+        stillCurrent: () => current,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(
+        await result,
+        failure.startsWith('read ')
+            ? BetaCheckResult.failed
+            : BetaCheckResult.unavailable,
+      );
+      expect(link.reads, ['2a24', if (failure == 'left scan') '2a29']);
+      expect(link.disconnects, 1);
+      expect(app.lastError, isNull);
+      expect(app.logs, isEmpty);
+    });
+  }
 
   for (final problem in [
     'wrong link',

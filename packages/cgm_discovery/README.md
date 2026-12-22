@@ -15,8 +15,23 @@ glucose readings.
 | [FreeStyle Libre](https://github.com/shroominic/OpenGlucose/pull/121) | FDE3 appears in the advertised service UUIDs or as a service data key. | None. Discovery alone cannot select a receiver or authorize a connection. |
 
 A layout check inspects characteristic properties only. It rejects missing,
-duplicate and mismatched entries. A match cannot establish the model,
-firmware, compatibility or accuracy of a sensor.
+duplicate and mismatched entries, including competing beta services. A match
+cannot establish the model, firmware, compatibility or accuracy of a sensor.
+
+After a layout match, `deviceInformation` can supply a read plan for the
+standard Device Information service (180A). The app may read a model number
+(2A24), manufacturer (2A29) if present and firmware (2A26) for an explicitly
+reported Anytime 5P. The plan excludes serial numbers and system identifiers.
+It never substitutes the software revision for the firmware revision.
+
+`BetaDeviceInformation.classify` accepts only whole, known labels. Unknown or
+ambiguous model information leaves only the service layout available. The app
+can show a reported GS1, GS3 or Anytime 5P model. It can distinguish V1140
+and V1150 only if the 5P reports that exact firmware label. These are
+self-reports, not proof of device identity or suitability for a decoder.
+Real devices may omit these attributes entirely. No private protocol
+query, reading, pairing request or notification subscription is part of
+the check.
 
 ## Caller responsibilities
 
@@ -41,4 +56,4 @@ dart analyze --fatal-infos
 dart test
 ```
 
-The tests use synthetic advertisements and service tables only.
+The tests use synthetic advertisements, service tables and model labels.

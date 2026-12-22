@@ -1215,5 +1215,30 @@
       }
     }
   },
-  "betaMultipleNearby": "Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda."
+  "betaMultipleNearby": "Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda.",
+  "sensorQrScan": "Escanear código del envase",
+  "sensorQrHint": "Apunta la cámara a un código del envase del sensor.",
+  "sensorQrUnsupported": "Este código no contiene un número de serie que OpenGlucose pueda usar. Compara los últimos cuatro caracteres de la etiqueta.",
+  "sensorQrDenied": "El acceso a la cámara está desactivado. Permítelo en los ajustes del sistema o compara la etiqueta tú mismo.",
+  "sensorQrFailed": "No se pudo escanear el código. Inténtalo de nuevo o compara la etiqueta tú mismo.",
+  "sensorQrMissing": "Sensor no encontrado",
+  "sensorQrMatched": "Sensor encontrado",
+  "sensorQrNoMatch": "Ningún sensor cercano coincide con este envase. Mantén el sensor cerca y comprueba que ninguna otra app esté conectada a él.",
+  "sensorQrConfirm": "El número de serie completo coincide con el envase. ¿Conectar con este sensor?",
+  "libreNfcAction": "Comprobar sensor Libre",
+  "libreNfcHold": "Acerca la parte superior del teléfono al sensor y no lo muevas.",
+  "libreNfcFound": "Es un sensor FreeStyle Libre 2 (Gen1). OpenGlucose todavía no puede leer su glucosa.",
+  "libreNfcOff": "El NFC está desactivado. Actívalo en los ajustes del sistema e inténtalo de nuevo.",
+  "libreNfcUnsupported": "Este sensor o teléfono no admite la comprobación.",
+  "libreNfcFailed": "No se pudo leer el sensor. Mantén el teléfono quieto e inténtalo de nuevo.",
+  "libreNfcScope": "Esta comprobación beta solo lee el modelo del sensor. No inicia el sensor, no cambia su conexión ni lee la glucosa.",
+  "betaModelScope": "Si el sensor comunica el nombre del modelo y la versión de firmware, la comprobación los muestra.",
+  "betaModelReported": "El sensor indica {model}. Esto no activa las lecturas de glucosa.",
+  "@betaModelReported": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  }
 }

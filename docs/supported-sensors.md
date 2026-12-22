@@ -42,6 +42,14 @@ advertisements conflict, move away from other sensors and search again.
 A new search invalidates the previous results.
 Automatic reconnects use the saved sensor.
 
+To let the app compare the full serial for you, select **Scan package
+code** and point the camera at one QR or Data Matrix code on the package.
+The app then runs a new Bluetooth search and offers **Connect** only for one
+sensor with exactly the same serial. It never connects by itself. The offer
+expires after one minute or when you leave the app. Some packages carry a
+product or activation code without a serial. In that case, compare the label
+yourself. Real packages from each market still need to be checked.
+
 If a search fails or setup stops, open **Connection diagnostics**. Check
 the step and follow the guidance. Review the [support summary](images/glance-diagnostics.png)
 before using **Copy summary**. Nothing is sent automatically. Keep readings,
@@ -84,9 +92,15 @@ other sensors and scan again.
 For SIBIONICS or Yuwell Anytime, **Check connection** asks for confirmation
 each time. A brief connection can interrupt another receiver. Only check
 your own sensor. The app inspects Bluetooth service and characteristic
-properties and disconnects. A match does not confirm the model, enable
+properties. If the sensor offers the standard Device Information service, the
+app also reads the model, manufacturer and Anytime 5P firmware label and shows
+a known model. Then it disconnects. A match does not confirm the model, enable
 glucose readings or add a sensor to your history. Cancel leaves the sensor
 alone. See the [implementation and tests](../packages/cgm_discovery/README.md).
+
+On Android phones with NFC, **Check Libre sensor** reads the model of a
+sensor you tap. It recognizes three known Libre 2 Gen1 signatures. It does not
+start the sensor, pair it, read its memory or show glucose.
 
 | Family | What this build can do | Evidence from earlier work |
 | --- | --- | --- |

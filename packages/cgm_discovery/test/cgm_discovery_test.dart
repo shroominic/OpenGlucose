@@ -300,5 +300,201 @@ void main() {
         isFalse,
       );
     });
+
+    test('a service table cannot identify two competing families', () {
+      final ambiguous = [
+        _service(),
+        _service(service: _ct5, input: _ct5Input, output: _ct5Output),
+      ];
+      for (final family in BetaSensorFamily.values) {
+        expect(family.matchesServices(ambiguous), isFalse);
+        expect(family.deviceInformation(ambiguous), isNull);
+      }
+      expect(
+        _sibionics.matchesServices([
+          _service(),
+          const BleService(uuid: 'fde3', characteristics: []),
+        ]),
+        isFalse,
+      );
+    });
+  });
+
+  group('standard, self-reported Device Information', () {
+    const model = BleCharacteristicRef(
+      serviceUuid: '180A',
+      characteristicUuid: '00002A24-0000-1000-8000-00805F9B34FB',
+      properties: _readOnly,
+    );
+    final firmware = model.copyWith(characteristicUuid: '00002a26');
+    final manufacturer = model.copyWith(characteristicUuid: '2a29');
+    final serial = model.copyWith(characteristicUuid: '2a25');
+    final software = model.copyWith(characteristicUuid: '2a28');
+    final ct5 = _service(service: _ct5, input: _ct5Input, output: _ct5Output);
+    BleService info(List<BleCharacteristicRef> fields) => BleService(
+      uuid: '0000180a-0000-1000-8000-00805f9b34fb',
+      characteristics: fields,
+    );
+
+    test('missing, duplicate and mismatched attributes disable the read', () {
+      final normal = info([model]);
+      for (final services in [
+        [normal],
+        [_service()],
+        [_service(), normal, normal],
+        [
+          _service(),
+          info([serial, firmware, software]),
+        ],
+        [
+          _service(),
+          info([model.copyWith(properties: _write)]),
+        ],
+        [
+          _service(),
+          info([model.copyWith(serviceUuid: '180f')]),
+        ],
+        [
+          _service(),
+          info([model, model.copyWith(characteristicUuid: '2a24')]),
+        ],
+        [
+          _service(),
+          info([model, manufacturer, manufacturer]),
+        ],
+        [
+          _service(),
+          info([model, manufacturer.copyWith(properties: _write)]),
+        ],
+      ]) {
+        expect(_sibionics.deviceInformation(services), isNull);
+      }
+      expect(
+        _anytime.deviceInformation([
+          ct5,
+          info([model, firmware, firmware]),
+        ]),
+        isNull,
+      );
+      expect(_libre.deviceInformation([_service(), normal]), isNull);
+    });
+
+    test(
+      'a matching model cannot override contradictory manufacturer evidence',
+      () {
+        final plan = _sibionics.deviceInformation([
+          _service(),
+          info([serial, manufacturer, firmware, model, software]),
+        ])!;
+        expect(plan.model, same(model));
+        expect(plan.manufacturer, same(manufacturer));
+        expect(plan.firmware, isNull);
+        for (final (name, expected) in [
+          ('GS1', BetaSensorModel.sibionicsGs1),
+          ('SIBIONICS GS3', BetaSensorModel.sibionicsGs3),
+        ]) {
+          expect(
+            plan.classify(
+              modelBytes: name.codeUnits,
+              manufacturerBytes: 'Sibionics'.codeUnits,
+            ),
+            expected,
+          );
+          for (final other in [
+            null,
+            'Yuwell'.codeUnits,
+            <int>[],
+            [0xff],
+            'SIBIONICS extra'.codeUnits,
+          ]) {
+            expect(
+              plan.classify(
+                modelBytes: name.codeUnits,
+                manufacturerBytes: other,
+              ),
+              isNull,
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'only whole, printable allowlisted model strings can leave the parser',
+      () {
+        final plan = _sibionics.deviceInformation([
+          _service(),
+          info([model]),
+        ])!;
+        for (final bytes in [
+          <int>[],
+          [-1],
+          [257],
+          [0x80],
+          [...'GS1'.codeUnits, 0],
+          'GS1\n'.codeUnits,
+          'gs1'.codeUnits,
+          'GS3 '.codeUnits,
+          'GS11'.codeUnits,
+          'Anytime 5P'.codeUnits,
+          'GS1-synthetic'.codeUnits,
+          List<int>.filled(200, 65),
+        ]) {
+          expect(plan.classify(modelBytes: bytes), isNull);
+        }
+        expect(
+          plan.classify(modelBytes: 'GS3'.codeUnits),
+          BetaSensorModel.sibionicsGs3,
+        );
+      },
+    );
+
+    test(
+      'the two known 5P firmware names stay distinct, without guessing a revision',
+      () {
+        final plan = _anytime.deviceInformation([
+          ct5,
+          info([model, software, serial, firmware]),
+        ])!;
+        expect(plan.firmware, same(firmware));
+        for (final (revision, expected) in [
+          ('V1140', BetaSensorModel.anytime5pV1140),
+          ('V1150', BetaSensorModel.anytime5pV1150),
+          ('v1140', BetaSensorModel.anytime5p),
+          ('V1150.x', BetaSensorModel.anytime5p),
+          ('V1150\u0000', BetaSensorModel.anytime5p),
+          ('V1160', BetaSensorModel.anytime5p),
+        ]) {
+          expect(
+            plan.classify(
+              modelBytes: 'Anytime 5P'.codeUnits,
+              firmwareBytes: revision.codeUnits,
+            ),
+            expected,
+          );
+        }
+        for (final name in ['CT5', 'GS1', 'GS3', '5P Plus']) {
+          expect(
+            plan.classify(
+              modelBytes: name.codeUnits,
+              firmwareBytes: 'V1140'.codeUnits,
+            ),
+            isNull,
+          );
+        }
+        final withoutFirmware = _anytime.deviceInformation([
+          ct5,
+          info([model, software]),
+        ])!;
+        expect(withoutFirmware.firmware, isNull);
+        expect(
+          withoutFirmware.classify(
+            modelBytes: '5P'.codeUnits,
+            firmwareBytes: 'V1150'.codeUnits,
+          ),
+          BetaSensorModel.anytime5p,
+        );
+      },
+    );
   });
 }

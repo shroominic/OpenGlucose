@@ -43,6 +43,7 @@ void main() {
       unorderedEquals([
         'com.apple.security.app-sandbox',
         'com.apple.security.device.bluetooth',
+        'com.apple.security.device.camera',
         'com.apple.security.network.client',
       ]),
     );

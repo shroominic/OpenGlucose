@@ -2827,4 +2827,73 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get betaMultipleNearby =>
       'Mehrere Geräte passen. Entferne dich von anderen Sensoren und suche erneut.';
+
+  @override
+  String get sensorQrScan => 'Packungscode scannen';
+
+  @override
+  String get sensorQrHint =>
+      'Richte die Kamera auf einen Code auf deiner Sensorpackung.';
+
+  @override
+  String get sensorQrUnsupported =>
+      'Dieser Code enthält keine Seriennummer, die OpenGlucose verwenden kann. Vergleiche stattdessen die letzten vier Zeichen auf dem Etikett.';
+
+  @override
+  String get sensorQrDenied =>
+      'Der Kamerazugriff ist aus. Erlaube ihn in den Systemeinstellungen oder vergleiche das Etikett selbst.';
+
+  @override
+  String get sensorQrFailed =>
+      'Der Code konnte nicht gescannt werden. Versuche es erneut oder vergleiche das Etikett selbst.';
+
+  @override
+  String get sensorQrMissing => 'Sensor nicht gefunden';
+
+  @override
+  String get sensorQrMatched => 'Sensor gefunden';
+
+  @override
+  String get sensorQrNoMatch =>
+      'Kein Sensor in der Nähe passt zu dieser Packung. Halte den Sensor in der Nähe und prüfe, dass keine andere App mit ihm verbunden ist.';
+
+  @override
+  String get sensorQrConfirm =>
+      'Die vollständige Seriennummer stimmt mit deiner Packung überein. Mit diesem Sensor verbinden?';
+
+  @override
+  String get libreNfcAction => 'Libre-Sensor prüfen';
+
+  @override
+  String get libreNfcHold =>
+      'Halte die Oberseite deines Telefons ruhig an den Sensor.';
+
+  @override
+  String get libreNfcFound =>
+      'Das ist ein FreeStyle Libre 2 Sensor (Gen1). OpenGlucose kann seine Glukosewerte noch nicht lesen.';
+
+  @override
+  String get libreNfcOff =>
+      'NFC ist aus. Schalte es in den Systemeinstellungen ein und versuche es erneut.';
+
+  @override
+  String get libreNfcUnsupported =>
+      'Dieser Sensor oder dieses Telefon unterstützt die Prüfung nicht.';
+
+  @override
+  String get libreNfcFailed =>
+      'Der Sensor konnte nicht gelesen werden. Halte das Telefon ruhig und versuche es erneut.';
+
+  @override
+  String get libreNfcScope =>
+      'Diese Beta-Prüfung liest nur das Sensormodell. Sie startet den Sensor nicht, ändert seine Verbindung nicht und liest keine Glukosewerte.';
+
+  @override
+  String get betaModelScope =>
+      'Wenn der Sensor Modellnamen und Firmware-Version mitteilt, zeigt die Prüfung sie an.';
+
+  @override
+  String betaModelReported(String model) {
+    return 'Der Sensor meldet $model. Das aktiviert keine Glukosewerte.';
+  }
 }
