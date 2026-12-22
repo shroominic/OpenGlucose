@@ -174,7 +174,10 @@ void main() {
     );
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('exactly as the sensor sent'), findsOneWidget);
+    expect(
+      find.textContaining('every reading without cleanup'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Remove spikes'));
     await tester.pump();
     expect(find.textContaining('are never changed'), findsOneWidget);
