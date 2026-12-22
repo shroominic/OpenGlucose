@@ -24,6 +24,8 @@ dependencies:
     path: ../packages/cgm_core
   cgm_discovery:
     path: ../packages/cgm_discovery
+  cgm_signal:
+    path: ../packages/cgm_signal
   # Kept aligned with the Flutter SDK's flutter_localizations pin.
   intl: ^0.20.2
   path_provider: ^2.1.5

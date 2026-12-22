@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
 import 'package:flutter/material.dart';
 
 import 'app_language_controller.dart';
@@ -153,145 +154,183 @@ class _DisplayEditorState extends State<_DisplayEditor> {
       canPop: !_saving,
       child: AbsorbPointer(
         absorbing: _saving,
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-          children: [
-            if (widget.sample) ...[
-              Text(
-                l.sampleDisplayNote,
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.sample) ...[
+                Text(
+                  l.sampleDisplayNote,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                ),
+                const SizedBox(height: 18),
+              ],
+              heading(l.unit),
+              const SizedBox(height: 10),
+              GlanceSegments<GlucoseUnit>(
+                values: {
+                  for (final unit in GlucoseUnit.values) unit: unit.label,
+                },
+                selected: _draft.unit,
+                onChanged: (unit) {
+                  if (unit == _draft.unit) return;
+                  setState(() {
+                    final next = _readFields();
+                    if (next == null) {
+                      _invalid = true;
+                      return;
+                    }
+                    _draft = next.copyWith(unit: unit);
+                    _fill();
+                  });
+                },
               ),
               const SizedBox(height: 18),
-            ],
-            heading(l.unit),
-            const SizedBox(height: 10),
-            GlanceSegments<GlucoseUnit>(
-              values: {for (final unit in GlucoseUnit.values) unit: unit.label},
-              selected: _draft.unit,
-              onChanged: (unit) {
-                if (unit == _draft.unit) return;
-                setState(() {
-                  final next = _readFields();
-                  if (next == null) {
-                    _invalid = true;
-                    return;
-                  }
-                  _draft = next.copyWith(unit: unit);
-                  _fill();
-                });
-              },
-            ),
-            const SizedBox(height: 18),
-            OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              children: [
-                heading(l.referenceRange),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _draft = _draft.copyWith(
-                      targetLowMgdl: DisplayPreferences.defaultTargetLowMgdl,
-                      targetHighMgdl: DisplayPreferences.defaultTargetHighMgdl,
-                    );
-                    _fill();
-                  }),
-                  child: Text(l.referenceReset),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, box) {
-                final fields = [
-                  limit(_low, l.referenceLow),
-                  limit(_high, l.referenceHigh),
-                ];
-                if (box.maxWidth <
-                    MediaQuery.textScalerOf(context).scale(330)) {
-                  return Column(spacing: 16, children: fields);
-                }
-                return Row(
-                  spacing: 14,
-                  children: [
-                    for (final field in fields) Expanded(child: field),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            if (_invalid)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  l.targetRangeInvalid,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              )
-            else
-              Row(
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(Icons.horizontal_rule_rounded, color: muted, size: 22),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      range == null
-                          ? '—'
-                          : '${context.localizeDecimal(range.targetLabel)} ${range.unit.label}',
-                      style: theme.textTheme.labelLarge?.copyWith(color: muted),
-                    ),
+                  heading(l.referenceRange),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _draft = _draft.copyWith(
+                        targetLowMgdl: DisplayPreferences.defaultTargetLowMgdl,
+                        targetHighMgdl:
+                            DisplayPreferences.defaultTargetHighMgdl,
+                      );
+                      _fill();
+                    }),
+                    child: Text(l.referenceReset),
                   ),
                 ],
               ),
-            const SizedBox(height: 18),
-            heading(l.chartStyle),
-            const SizedBox(height: 10),
-            GlanceSegments<ChartStyle>(
-              values: {
-                ChartStyle.line: l.line,
-                ChartStyle.dots: l.dots,
-                ChartStyle.candles: l.candles,
-              },
-              selected: _draft.chartStyle,
-              illustration: (style) => CustomPaint(
-                size: const Size(58, 22),
-                painter: _StyleIllustration(
-                  style,
-                  style == _draft.chartStyle
-                      ? theme.colorScheme.onSurface
-                      : muted,
-                ),
-              ),
-              onChanged: (style) =>
-                  setState(() => _draft = _draft.copyWith(chartStyle: style)),
-            ),
-            const SizedBox(height: 10),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                switch (_draft.chartStyle) {
-                  ChartStyle.line => l.chartLineHint,
-                  ChartStyle.dots => l.chartDotsHint,
-                  ChartStyle.candles => l.chartCandlesHint,
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final fields = [
+                    limit(_low, l.referenceLow),
+                    limit(_high, l.referenceHigh),
+                  ];
+                  if (box.maxWidth <
+                      MediaQuery.textScalerOf(context).scale(330)) {
+                    return Column(spacing: 16, children: fields);
+                  }
+                  return Row(
+                    spacing: 14,
+                    children: [
+                      for (final field in fields) Expanded(child: field),
+                    ],
+                  );
                 },
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
               ),
-            ),
-            const SizedBox(height: 18),
-            if (_saveFailed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Semantics(
+              const SizedBox(height: 12),
+              if (_invalid)
+                Semantics(
                   liveRegion: true,
                   child: Text(
-                    l.displaySaveError,
+                    l.targetRangeInvalid,
                     style: TextStyle(color: theme.colorScheme.error),
                   ),
+                )
+              else
+                Row(
+                  children: [
+                    Icon(Icons.horizontal_rule_rounded, color: muted, size: 22),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        range == null
+                            ? '—'
+                            : '${context.localizeDecimal(range.targetLabel)} ${range.unit.label}',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(height: 18),
+              heading(l.chartStyle),
+              const SizedBox(height: 10),
+              GlanceSegments<ChartStyle>(
+                values: {
+                  ChartStyle.line: l.line,
+                  ChartStyle.dots: l.dots,
+                  ChartStyle.candles: l.candles,
+                },
+                selected: _draft.chartStyle,
+                illustration: (style) => CustomPaint(
+                  size: const Size(58, 22),
+                  painter: _StyleIllustration(
+                    style,
+                    style == _draft.chartStyle
+                        ? theme.colorScheme.onSurface
+                        : muted,
+                  ),
+                ),
+                onChanged: (style) =>
+                    setState(() => _draft = _draft.copyWith(chartStyle: style)),
+              ),
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  switch (_draft.chartStyle) {
+                    ChartStyle.line => l.chartLineHint,
+                    ChartStyle.dots => l.chartDotsHint,
+                    ChartStyle.candles => l.chartCandlesHint,
+                  },
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                 ),
               ),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(l.saveSettings),
-            ),
-          ],
+              const SizedBox(height: 18),
+              heading(l.signalCleanupTitle),
+              const SizedBox(height: 10),
+              GlanceSegments<SignalCleanup>(
+                key: const ValueKey('signalCleanup'),
+                values: {
+                  SignalCleanup.off: l.signalCleanupOff,
+                  SignalCleanup.spikes: l.signalCleanupSpikes,
+                  SignalCleanup.smooth: l.signalCleanupSmooth,
+                },
+                selected: _draft.signalCleanup,
+                onChanged: (mode) => setState(
+                  () => _draft = _draft.copyWith(signalCleanup: mode),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _draft.signalCleanup != SignalCleanup.off &&
+                          _draft.chartStyle == ChartStyle.candles
+                      ? l.signalCleanupCandles
+                      : switch (_draft.signalCleanup) {
+                          SignalCleanup.off => l.signalCleanupOffHint,
+                          SignalCleanup.spikes => l.signalCleanupSpikesHint,
+                          SignalCleanup.smooth => l.signalCleanupSmoothHint,
+                        },
+                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (_saveFailed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l.displaySaveError,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(l.saveSettings),
+              ),
+            ],
+          ),
         ),
       ),
     );

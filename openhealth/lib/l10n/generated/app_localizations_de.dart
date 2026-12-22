@@ -2896,4 +2896,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String betaModelReported(String model) {
     return 'Der Sensor meldet $model. Das aktiviert keine Glukosewerte.';
   }
+
+  @override
+  String get signalCleanupTitle => 'Signalbereinigung';
+
+  @override
+  String get signalCleanupOff => 'Aus';
+
+  @override
+  String get signalCleanupSpikes => 'Ausreißer entfernen';
+
+  @override
+  String get signalCleanupSmooth => 'Glätten';
+
+  @override
+  String get signalCleanupOffHint =>
+      'Zeigt jeden Messwert genau so, wie ihn der Sensor gesendet hat.';
+
+  @override
+  String get signalCleanupSpikesHint =>
+      'Überbrückt einzelne Messwerte, die von beiden Nachbarwerten abweichen. Werte unter deinem Referenzbereich werden nie verändert.';
+
+  @override
+  String get signalCleanupSmoothHint =>
+      'Entfernt einzelne Ausreißer und verringert das Rauschen der Linie. Werte unter deinem Referenzbereich werden nie verändert.';
+
+  @override
+  String get signalCleanupCandles =>
+      'Kerzen zeigen immer die ursprünglichen Messwerte.';
+
+  @override
+  String get signalCleanupActive =>
+      'Bereinigte Linie. Messwerte sind unverändert.';
 }

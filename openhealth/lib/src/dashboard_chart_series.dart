@@ -1,17 +1,23 @@
 import 'dart:math' as math;
 
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart';
 
 import 'display_preferences.dart';
 
 /// Chart coordinates are elapsed microseconds. Time-zone conversion happens
 /// only when formatting labels. Untimed archives use sensor minutes instead.
 class ChartSample {
-  const ChartSample(this.reading, this.position, this.value);
+  const ChartSample(this.reading, this.position, this.value, [double? trace])
+    : trace = trace ?? value;
 
   final CgmReading reading;
   final int position;
   final double value;
+
+  /// Height of the drawn mark. It differs from [value] only with optional
+  /// signal cleanup. Labels and selection always report [value].
+  final double trace;
 }
 
 class ChartSeries {
@@ -58,15 +64,56 @@ class ChartSeries {
     if (liveStart == null && minutes > 0) {
       samples.removeWhere((s) => s.position < start);
     }
+    final cadence = _samplingInterval(samples);
     return ChartSeries._(
-      samples: samples,
+      samples: _traced(samples, preferences, cadence),
       start: start,
       end: end,
       usesClock: usesClock,
       historyMinutes: (end - earliest) ~/ Duration.microsecondsPerMinute,
-      cadence: _samplingInterval(samples),
+      cadence: cadence,
+      isCleaned: samples.isNotEmpty && _cleans(preferences),
     );
   }
+
+  /// Whether the drawn trace can differ from the observations.
+  static bool _cleans(DisplayPreferences preferences) =>
+      preferences.signalCleanup != SignalCleanup.off &&
+      // Candles already summarize observed highs and lows. Keep them exact.
+      preferences.chartStyle != ChartStyle.candles;
+
+  static List<ChartSample> _traced(
+    List<ChartSample> samples,
+    DisplayPreferences preferences,
+    int cadence,
+  ) {
+    if (!_cleans(preferences)) return samples;
+    final clean = cleanSignal(
+      [
+        for (final sample in samples)
+          SignalPoint(
+            time: sample.position,
+            mgdl: preferences.calibrate(sample.reading.valueMgdl),
+            run: sample.reading.isDisplayProvisional ? 1 : 0,
+          ),
+      ],
+      mode: preferences.signalCleanup,
+      maxGap: Duration(microseconds: _maxStep(cadence)),
+      // A higher personal limit protects more values, never fewer.
+      protectBelow: math.max(70, preferences.targetLowMgdl),
+    );
+    return [
+      for (final (i, sample) in samples.indexed)
+        ChartSample(
+          sample.reading,
+          sample.position,
+          sample.value,
+          preferences.unit.convertFromMgdl(clean.values[i]),
+        ),
+    ];
+  }
+
+  static int _maxStep(int cadence) => cadence * 3 ~/ 2;
 
   const ChartSeries._({
     required this.samples,
@@ -75,6 +122,7 @@ class ChartSeries {
     required this.usesClock,
     required this.historyMinutes,
     required this.cadence,
+    required this.isCleaned,
   });
 
   final List<ChartSample> samples;
@@ -83,7 +131,10 @@ class ChartSeries {
   final bool usesClock;
   final int historyMinutes;
   final int cadence;
-  int get maxStep => cadence * 3 ~/ 2;
+
+  /// The chart must say when its line is not the plain observations.
+  final bool isCleaned;
+  int get maxStep => _maxStep(cadence);
 
   /// Use the observed sampling cadence, never treating a long outage as
   /// the regular interval. Native, demo and sample datasets differ in cadence.

@@ -112,7 +112,19 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               ? const Center(child: CircularProgressIndicator.adaptive())
               : _plot(series),
         ),
-        const SizedBox(height: 14),
+        if (series.isCleaned)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              context.l10n.signalCleanupActive,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          const SizedBox(height: 14),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: _controls(series),
@@ -567,9 +579,9 @@ class _ChartPainter extends CustomPainter {
     final points = marks.points;
     Color color(int i) => muted || samples[i].reading.isDisplayProvisional
         ? scheme.onSurfaceVariant
-        : samples[i].value > high
+        : samples[i].trace > high
         ? highColor
-        : samples[i].value < low
+        : samples[i].trace < low
         ? lowColor
         : scheme.onSurface;
     bool joined(int i) =>

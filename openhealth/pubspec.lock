@@ -91,6 +91,13 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  cgm_signal:
+    dependency: "direct main"
+    description:
+      path: "../packages/cgm_signal"
+      relative: true
+    source: path
+    version: "0.0.1"
   characters:
     dependency: transitive
     description:

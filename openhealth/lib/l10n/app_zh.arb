@@ -1240,5 +1240,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "signalCleanupTitle": "信号处理",
+  "signalCleanupOff": "关闭",
+  "signalCleanupSpikes": "去除尖峰",
+  "signalCleanupSmooth": "平滑",
+  "signalCleanupOffHint": "按传感器发送的原始数据显示每个读数。",
+  "signalCleanupSpikesHint": "跳过与前后读数明显不符的单个读数。低于参考范围的数值不会改变。",
+  "signalCleanupSmoothHint": "去除单个尖峰并减少曲线噪声。低于参考范围的数值不会改变。",
+  "signalCleanupCandles": "K 线图始终显示原始读数。",
+  "signalCleanupActive": "曲线已处理，读数未更改。"
 }
