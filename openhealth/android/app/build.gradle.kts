@@ -97,6 +97,6 @@ dependencies {
     // identifiers, record metadata and plugin diagnostic logs off the chart.
     implementation("androidx.health.connect:connect-client:1.2.0-alpha02")
     implementation("androidx.fragment:fragment:1.8.9")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
