@@ -1217,7 +1217,7 @@
   },
   "betaMultipleNearby": "Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda.",
   "sensorQrScan": "Escanear código del envase",
-  "sensorQrHint": "Apunta la cámara a un código del envase del sensor.",
+  "sensorQrHint": "Centra en la cámara un solo código del envase del sensor.",
   "sensorQrUnsupported": "Este código no contiene un número de serie que OpenGlucose pueda usar. Compara los últimos cuatro caracteres de la etiqueta.",
   "sensorQrDenied": "El acceso a la cámara está desactivado. Permítelo en los ajustes del sistema o compara la etiqueta tú mismo.",
   "sensorQrFailed": "No se pudo escanear el código. Inténtalo de nuevo o compara la etiqueta tú mismo.",

@@ -2467,7 +2467,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorQrScan => '扫描包装二维码';
 
   @override
-  String get sensorQrHint => '将相机对准传感器包装上的一个二维码。';
+  String get sensorQrHint => '将传感器包装上的一个二维码置于画面中央。';
 
   @override
   String get sensorQrUnsupported =>

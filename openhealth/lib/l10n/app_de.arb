@@ -1217,7 +1217,7 @@
   },
   "betaMultipleNearby": "Mehrere Geräte passen. Entferne dich von anderen Sensoren und suche erneut.",
   "sensorQrScan": "Packungscode scannen",
-  "sensorQrHint": "Richte die Kamera auf einen Code auf deiner Sensorpackung.",
+  "sensorQrHint": "Halte einen Code auf deiner Sensorpackung in die Mitte des Kamerabilds.",
   "sensorQrUnsupported": "Dieser Code enthält keine Seriennummer, die OpenGlucose verwenden kann. Vergleiche stattdessen die letzten vier Zeichen auf dem Etikett.",
   "sensorQrDenied": "Der Kamerazugriff ist aus. Erlaube ihn in den Systemeinstellungen oder vergleiche das Etikett selbst.",
   "sensorQrFailed": "Der Code konnte nicht gescannt werden. Versuche es erneut oder vergleiche das Etikett selbst.",

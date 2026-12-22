@@ -2833,7 +2833,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sensorQrHint =>
-      'Richte die Kamera auf einen Code auf deiner Sensorpackung.';
+      'Halte einen Code auf deiner Sensorpackung in die Mitte des Kamerabilds.';
 
   @override
   String get sensorQrUnsupported =>

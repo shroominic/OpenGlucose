@@ -54,7 +54,7 @@ test: test-unit test-integration ## Run all locally configured automated tests.
 
 build: build-android build-web ## Build the portable Android and web targets.
 
-build-android: ## Build the Android debug APK.
+build-android: ## Build the Android debug APK and run its unit tests.
 	@./scripts/flutter-workspace.sh build-android
 
 build-web: ## Build the web demo.

@@ -103,8 +103,9 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
   private let queue = DispatchQueue(label: "com.openglucose.app.sensor-qr")
   private var finished = false
   private var timeout: Timer?
-  private var observers: [NSObjectProtocol] = []
-  private var close: (() -> Void)?
+  private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+  /// Closes the camera view, then calls back exactly once.
+  private var close: ((@escaping () -> Void) -> Void)?
 
   init(
     text: SensorQRText,
@@ -137,12 +138,20 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
     guard !finished else { return }
     finished = true
     timeout?.invalidate()
-    observers.forEach(NotificationCenter.default.removeObserver)
+    observers.forEach { center, observer in center.removeObserver(observer) }
     let session = self.session
     queue.async { if session.isRunning { session.stopRunning() } }
-    close?()
-    close = nil
-    completion(result)
+    // Reply after the view is gone, so Flutter never shows a dialog behind it.
+    let reply = { [completion] in completion(result) }
+    guard let close = close else { return reply() }
+    self.close = nil
+    close(reply)
+  }
+
+  private func startCapture() {
+    guard !finished else { return }
+    let session = self.session
+    queue.async { session.startRunning() }
   }
 
   private func show() {
@@ -157,8 +166,6 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
     session.addInput(input)
     session.addOutput(output)
     guard present() else { return fail(.failed) }
-    let session = self.session
-    queue.async { session.startRunning() }
   }
 
   func captureOutput(
@@ -171,11 +178,14 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
     DispatchQueue.main.async { [weak self] in self?.finish(code) }
   }
 
-  private func endWhen(_ name: Notification.Name) {
+  private func endWhen(_ name: Notification.Name, on center: NotificationCenter = .default) {
     observers.append(
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
-        [weak self] _ in self?.finish(nil)
-      })
+      (
+        center,
+        center.addObserver(forName: name, object: nil, queue: .main) {
+          [weak self] _ in self?.finish(nil)
+        }
+      ))
   }
 
   #if os(iOS)
@@ -185,15 +195,31 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
         var top = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?
           .rootViewController
       else { return false }
-      while let next = top.presentedViewController { top = next }
+      while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
       let controller = SensorQRViewController(session: session, text: text) { [weak self] in
         self?.finish(nil)
       }
       let navigation = UINavigationController(rootViewController: controller)
       navigation.isModalInPresentation = true
       endWhen(UIApplication.didEnterBackgroundNotification)
-      close = { [weak navigation] in navigation?.dismiss(animated: true) }
-      top.present(navigation, animated: true)
+      // UIKit ignores a dismissal while the presentation still animates. Hold
+      // an early result until the view is up, then remove it.
+      var presented = false
+      var pending: (() -> Void)?
+      close = { done in
+        if navigation.presentingViewController == nil { return done() }
+        let dismiss = { navigation.dismiss(animated: true, completion: done) }
+        if presented { dismiss() } else { pending = dismiss }
+      }
+      top.present(navigation, animated: true) {
+        presented = true
+        if let dismiss = pending {
+          pending = nil
+          dismiss()
+        } else {
+          self.startCapture()
+        }
+      }
       return true
     }
   #else
@@ -220,9 +246,13 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
       sheet.contentView = stack
       sheet.setContentSize(stack.fittingSize)
       endWhen(NSApplication.didHideNotification)
-      endWhen(NSWorkspace.willSleepNotification)
-      close = { [weak parent] in parent?.endSheet(sheet) }
+      endWhen(NSWorkspace.willSleepNotification, on: NSWorkspace.shared.notificationCenter)
+      close = { [weak parent] done in
+        parent?.endSheet(sheet)
+        done()
+      }
       parent.beginSheet(sheet)
+      startCapture()
       return true
     }
 

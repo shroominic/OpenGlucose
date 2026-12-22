@@ -1217,7 +1217,7 @@
   },
   "betaMultipleNearby": "Plusieurs appareils correspondent. Éloignez-vous des autres capteurs et relancez la recherche.",
   "sensorQrScan": "Scanner le code de l’emballage",
-  "sensorQrHint": "Dirigez la caméra vers un seul code sur l’emballage du capteur.",
+  "sensorQrHint": "Placez un seul code de l’emballage du capteur au centre de l’image.",
   "sensorQrUnsupported": "Ce code ne contient pas de numéro de série utilisable par OpenGlucose. Comparez plutôt les quatre derniers caractères de l’étiquette.",
   "sensorQrDenied": "L’accès à la caméra est désactivé. Autorisez-le dans les réglages du système ou comparez l’étiquette vous-même.",
   "sensorQrFailed": "Le code n’a pas pu être scanné. Réessayez ou comparez l’étiquette vous-même.",
