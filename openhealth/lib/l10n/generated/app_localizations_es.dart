@@ -2827,7 +2827,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorQrHint =>
-      'Apunta la cámara a un código del envase del sensor.';
+      'Centra en la cámara un solo código del envase del sensor.';
 
   @override
   String get sensorQrUnsupported =>

@@ -4684,7 +4684,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorQrHint.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at one code on your sensor package.'**
+  /// **'Center one code from your sensor package in the camera view.'**
   String get sensorQrHint;
 
   /// No description provided for @sensorQrUnsupported.

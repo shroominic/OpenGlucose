@@ -1217,7 +1217,7 @@
   },
   "betaMultipleNearby": "Several devices match. Move away from other sensors and scan again.",
   "sensorQrScan": "Scan package code",
-  "sensorQrHint": "Point the camera at one code on your sensor package.",
+  "sensorQrHint": "Center one code from your sensor package in the camera view.",
   "sensorQrUnsupported": "This code does not contain a serial number that OpenGlucose can use. Compare the last four characters on the label instead.",
   "sensorQrDenied": "Camera access is off. Allow it in system settings, or compare the label yourself.",
   "sensorQrFailed": "The code could not be scanned. Try again, or compare the label yourself.",

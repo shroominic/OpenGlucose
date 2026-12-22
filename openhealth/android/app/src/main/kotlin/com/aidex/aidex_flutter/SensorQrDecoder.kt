@@ -34,6 +34,7 @@ internal object SensorQrDecoder {
                 emptyList()
             }
         }
-        return codes.singleOrNull()?.text?.takeIf { it.isNotBlank() && it.length <= 4096 }
+        // The same code printed twice is not ambiguous. Different codes are.
+        return codes.map { it.text }.distinct().singleOrNull()?.takeIf { it.isNotBlank() && it.length <= 4096 }
     }
 }

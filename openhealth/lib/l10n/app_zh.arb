@@ -1217,7 +1217,7 @@
   },
   "betaMultipleNearby": "发现多个匹配的设备。请远离其他传感器，然后重新扫描。",
   "sensorQrScan": "扫描包装二维码",
-  "sensorQrHint": "将相机对准传感器包装上的一个二维码。",
+  "sensorQrHint": "将传感器包装上的一个二维码置于画面中央。",
   "sensorQrUnsupported": "此二维码不包含 OpenGlucose 可用的序列号。请改为核对标签上的最后四位字符。",
   "sensorQrDenied": "相机权限已关闭。请在系统设置中允许访问，或自行核对标签。",
   "sensorQrFailed": "无法扫描二维码。请重试，或自行核对标签。",

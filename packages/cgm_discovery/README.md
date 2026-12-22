@@ -29,9 +29,10 @@ ambiguous model information leaves only the service layout available. The app
 can show a reported GS1, GS3 or Anytime 5P model. It can distinguish V1140
 and V1150 only if the 5P reports that exact firmware label. These are
 self-reports, not proof of device identity or suitability for a decoder.
-Real devices may omit these attributes entirely. No private protocol
-query, reading, pairing request or notification subscription is part of
-the check.
+Real devices may omit these attributes entirely. The check makes no private
+protocol query, glucose reading, pairing request or notification
+subscription. If a device protects these attributes, the operating system
+may ask to pair on its own.
 
 ## Caller responsibilities
 
