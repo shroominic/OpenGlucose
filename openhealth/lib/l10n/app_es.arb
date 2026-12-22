@@ -1096,6 +1096,7 @@
     }
   },
   "peakIntervalEndHint": "Para el sueño y el ejercicio, esta es la hora de finalización.",
+  "peakTitle": "Pico",
   "peakInspect": "Ver picos",
   "peakPosition": "Pico {index} de {count}",
   "@peakPosition": {
@@ -1134,7 +1135,7 @@
       }
     }
   },
-  "peakPriorEvents": "Eventos en las dos horas anteriores",
+  "peakPriorEvents": "2 h antes del pico",
   "peakZoomIn": "Acercar",
   "peakZoomOut": "Alejar",
   "peakSince": "{elapsed} desde este pico",

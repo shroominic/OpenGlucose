@@ -95,11 +95,27 @@ void main() {
         expect(find.byTooltip('Inspect peaks'), findsOneWidget);
         await tester.tapAt(_circle(tester, 5));
         await tester.pumpAndSettle();
-        expect(find.text('Peak 1 of 1'), findsOneWidget);
+        expect(find.text('Peak'), findsOneWidget);
+        expect(find.byTooltip('Previous peak'), findsNothing);
+        expect(find.byTooltip('Next peak'), findsNothing);
         expect(find.text('153 mg/dL'), findsOneWidget);
-        expect(find.textContaining('+52 mg/dL from 101 mg/dL'), findsOneWidget);
+        expect(find.text('+52'), findsOneWidget);
         expect(find.textContaining('Syncing'), findsOneWidget);
+        final change = find.textContaining('+52 mg/dL from 101 mg/dL');
+        expect(change, findsNothing);
+        expect(find.textContaining('A peak is'), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(r'\+52 mg/dL from 101 mg/dL')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byTooltip('Details'));
+        await tester.pumpAndSettle();
+        expect(change, findsOneWidget);
+        expect(find.textContaining('A peak is'), findsOneWidget);
         expect(find.textContaining('1h 30m since this peak'), findsOneWidget);
+        await tester.tap(find.byTooltip('Details'));
+        await tester.pumpAndSettle();
+        expect(change, findsNothing);
         final chart = tester.widget<CgmDashboardChart>(
           find.byType(CgmDashboardChart),
         );
@@ -190,6 +206,70 @@ void main() {
     expect(find.text('153 mg/dL'), findsOneWidget);
   });
 
+  testWidgets(
+    'narrow split view keeps peak navigation and all earlier events',
+    (
+      tester,
+    ) async {
+      const prefs = DisplayPreferences();
+      final readings = [
+        for (final sample in _readings)
+          if (sample.recordedAt == _ago(30)) _sample(30, 145) else sample,
+      ];
+      final peaks = chartPeaks(
+        ChartSeries(
+          readings: readings,
+          preferences: prefs,
+          minutes: 180,
+          now: _now,
+        ),
+        prefs,
+      );
+      final events = [
+        for (final m in [50, 60, 70, 80])
+          JournalKind.coffee.create(start: _ago(m)),
+      ];
+      ChartPeak? selected;
+      List<HealthEvent>? opened;
+      // A 320-point iPad window leaves 256 points after the navigation rail.
+      await tester.binding.setSurfaceSize(const Size(256, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _app(
+          ChartPeakInspector(
+            peaks: peaks,
+            index: 1,
+            readings: readings,
+            preferences: prefs,
+            design: const DesignPreferences(),
+            now: _now,
+            sync: null,
+            events: events,
+            onEventTap: (items) => opened = items,
+            onSelect: (peak) => selected = peak,
+            onAdd: () {},
+          ),
+          scale: 1.5,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(_plot).dy, lessThan(500));
+      await tester.tap(find.byTooltip('Previous peak'));
+      expect(selected, same(peaks.first));
+      final row = find.byKey(const ValueKey('peak-events'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: row, matching: find.text('+2')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('4 events')), findsOneWidget);
+      await tester.tap(row);
+      expect(opened, events);
+    },
+  );
+
   testWidgets('a backfill that invalidates the maximum exits detail', (
     tester,
   ) async {
@@ -237,6 +317,7 @@ void main() {
           end: _ago(70),
         ),
       ];
+      List<HealthEvent>? opened;
       Widget detail({required bool show}) => _app(
         ChartPeakInspector(
           peaks: peaks,
@@ -247,7 +328,7 @@ void main() {
           now: _now,
           sync: null,
           events: events,
-          onEventTap: (_) {},
+          onEventTap: (events) => opened = events,
           onSelect: (_) {},
           onAdd: () {},
         ),
@@ -259,16 +340,17 @@ void main() {
       await tester.pumpWidget(detail(show: true));
       await tester.pumpAndSettle();
       expect(find.text('9,0 mmol/L'), findsOneWidget);
-      expect(
-        tester
-            .widgetList<JournalEventRow>(find.byType(JournalEventRow))
-            .map((w) => w.event),
-        [meal, sleep],
-        reason: 'most recent entry first',
-      );
+      final summary = find.byKey(const ValueKey('peak-events'));
+      expect(find.byType(JournalEventRow), findsNothing);
+      expect(summary, findsOneWidget);
+      await tester.ensureVisible(summary);
+      await tester.pumpAndSettle();
+      await tester.tap(summary);
+      expect(opened, [meal, sleep], reason: 'most recent entry first');
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(detail(show: false));
       await tester.pumpAndSettle();
+      expect(summary, findsNothing);
       expect(find.byType(JournalEventRow), findsNothing);
     },
   );

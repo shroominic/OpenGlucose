@@ -2519,6 +2519,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bei Schlaf und Bewegung ist dies die Endzeit.';
 
   @override
+  String get peakTitle => 'Spitze';
+
+  @override
   String get peakInspect => 'Spitzen ansehen';
 
   @override
@@ -2549,7 +2552,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get peakPriorEvents => 'Ereignisse in den zwei Stunden davor';
+  String get peakPriorEvents => '2 Std. vor der Spitze';
 
   @override
   String get peakZoomIn => 'Vergrößern';

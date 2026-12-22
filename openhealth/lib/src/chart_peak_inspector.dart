@@ -52,6 +52,7 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
   static const _hours = [1, 3, 6, 12];
   int _zoom = 1;
   int _startZoom = 1;
+  bool _showDetails = false;
 
   void _setZoom(int index) {
     if (index < 0 || index >= _hours.length || index == _zoom) return;
@@ -106,6 +107,15 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
         ? '<${format(prefs.unit == GlucoseUnit.mgdl ? 1 : 0.1)}'
         : '+${context.localizeDecimal(rounded)}';
     final limit = context.localizeDecimal(prefs.targetHighLabel);
+    final multiple = widget.peaks.length > 1;
+    final change = l.peakChange(
+      '$gain $unit',
+      '${format(peak.before.value)} $unit',
+      stamp(before),
+    );
+    final time = DateUtils.isSameDay(at, widget.now.toLocal())
+        ? TimeOfDay.fromDateTime(at).format(context)
+        : stamp(at);
 
     return Center(
       child: ConstrainedBox(
@@ -115,38 +125,72 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  IconButton(
-                    tooltip: l.peakPrevious,
-                    onPressed: widget.index == 0
-                        ? null
-                        : () => widget.onSelect(widget.peaks[widget.index - 1]),
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      liveRegion: true,
-                      child: Text(
-                        l.peakPosition(widget.index + 1, widget.peaks.length),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (multiple)
+                        IconButton(
+                          tooltip: l.peakPrevious,
+                          onPressed: widget.index == 0
+                              ? null
+                              : () => widget.onSelect(
+                                  widget.peaks[widget.index - 1],
+                                ),
+                          icon: const Icon(Icons.chevron_left_rounded),
+                        ),
+                      Flexible(
+                        child: Semantics(
+                          header: true,
+                          liveRegion: true,
+                          child: Text(
+                            multiple
+                                ? l.peakPosition(
+                                    widget.index + 1,
+                                    widget.peaks.length,
+                                  )
+                                : l.peakTitle,
+                            textAlign: multiple
+                                ? TextAlign.center
+                                : TextAlign.start,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
                       ),
-                    ),
+                      if (multiple)
+                        IconButton(
+                          tooltip: l.peakNext,
+                          onPressed: widget.index + 1 == widget.peaks.length
+                              ? null
+                              : () => widget.onSelect(
+                                  widget.peaks[widget.index + 1],
+                                ),
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                    ],
                   ),
-                  IconButton(
-                    tooltip: l.peakNext,
-                    onPressed: widget.index + 1 == widget.peaks.length
-                        ? null
-                        : () => widget.onSelect(widget.peaks[widget.index + 1]),
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
-                  IconButton(
-                    key: const ValueKey('peak-close'),
-                    tooltip: l.glanceReturn,
-                    onPressed: () => widget.onSelect(null),
-                    icon: const Icon(Icons.close_rounded),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: const ValueKey('peak-details'),
+                        tooltip: l.trendsDetails,
+                        isSelected: _showDetails,
+                        onPressed: () =>
+                            setState(() => _showDetails = !_showDetails),
+                        icon: const Icon(Icons.info_outline_rounded),
+                        selectedIcon: const Icon(Icons.info_rounded),
+                      ),
+                      IconButton(
+                        key: const ValueKey('peak-close'),
+                        tooltip: l.glanceReturn,
+                        onPressed: () => widget.onSelect(null),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -156,39 +200,77 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
-                  Text(
-                    '${format(peak.highest.value)} $unit',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.7,
-                    ),
+                  Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          text: format(peak.highest.value),
+                          children: [
+                            TextSpan(
+                              text: ' $unit',
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ],
+                        ),
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.7,
+                        ),
+                      ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            gain,
+                            semanticsLabel: _showDetails
+                                ? '$gain $unit'
+                                : change,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(stamp(at), style: theme.textTheme.titleSmall),
+                  Text(
+                    time,
+                    semanticsLabel: stamp(at),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ],
               ),
-              const SizedBox(height: 5),
-              Text(
-                l.peakChange(
-                  '$gain $unit',
-                  '${format(peak.before.value)} $unit',
-                  stamp(before),
+              if (prefs.adjusted || widget.sync != null)
+                Text(
+                  [
+                    if (prefs.adjusted) l.glanceAdjusted,
+                    if (widget.sync != null) l.glanceSyncing,
+                  ].join(' · '),
+                  style: muted,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  l.peakSince(age),
-                  if (prefs.adjusted) l.glanceAdjusted,
-                  if (widget.sync != null) l.glanceSyncing,
-                ].join(' · '),
-                style: muted,
-              ),
+              if (_showDetails) ...[
+                const SizedBox(height: 8),
+                Text(change),
+                Text(l.peakSince(age), style: muted),
+                const SizedBox(height: 8),
+                Text(
+                  '${l.peakDefinition('$limit $unit')} ${l.mealGlucoseCaveat}',
+                  style: muted,
+                ),
+              ],
               ?widget.feedback,
               const SizedBox(height: 16),
               SizedBox(
-                height: (MediaQuery.sizeOf(context).height * .29).clamp(
-                  202.0,
-                  320.0,
+                height: (MediaQuery.sizeOf(context).height * .43).clamp(
+                  220.0,
+                  460.0,
                 ),
                 child: GestureDetector(
                   onScaleStart: (_) => _startZoom = _zoom,
@@ -253,29 +335,43 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                 ],
               ),
               if (nearby.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                Text(l.peakPriorEvents, style: theme.textTheme.titleSmall),
-                for (final event in nearby.take(3))
-                  JournalEventRow(
-                    event: event,
-                    eventColors: design.eventColors,
-                    showDate: !DateUtils.isSameDay(
-                      at,
-                      event.timestamp.toLocal(),
-                    ),
-                    onTap: () => widget.onEventTap([event]),
+                const Divider(height: 28),
+                ListTile(
+                  key: const ValueKey('peak-events'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    l.peakPriorEvents,
+                    style: theme.textTheme.titleSmall,
                   ),
-                if (nearby.length > 3)
-                  TextButton(
-                    onPressed: () => widget.onEventTap(nearby),
-                    child: Text(l.chartEventGroup(nearby.length)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final event in nearby.take(
+                        nearby.length > 3 ? 2 : 3,
+                      ))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: Icon(
+                            journalEventIcon(event),
+                            size: 20,
+                            semanticLabel: journalEventLabel(context, event),
+                            color: design.eventColors
+                                ? journalEventColor(context, event)
+                                : null,
+                          ),
+                        ),
+                      if (nearby.length > 3)
+                        Text(
+                          '+${nearby.length - 2}',
+                          semanticsLabel: l.chartEventGroup(nearby.length),
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      const Icon(Icons.chevron_right_rounded),
+                    ],
                   ),
+                  onTap: () => widget.onEventTap(nearby),
+                ),
               ],
-              const Divider(height: 30),
-              Text(
-                '${l.peakDefinition('$limit $unit')} ${l.mealGlucoseCaveat}',
-                style: muted,
-              ),
               ?widget.messages,
             ],
           ),

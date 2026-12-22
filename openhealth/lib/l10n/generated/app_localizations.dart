@@ -4135,6 +4135,12 @@ abstract class AppLocalizations {
   /// **'For sleep and exercise, this is the end time.'**
   String get peakIntervalEndHint;
 
+  /// No description provided for @peakTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak'**
+  String get peakTitle;
+
   /// No description provided for @peakInspect.
   ///
   /// In en, this message translates to:
@@ -4186,7 +4192,7 @@ abstract class AppLocalizations {
   /// No description provided for @peakPriorEvents.
   ///
   /// In en, this message translates to:
-  /// **'Events in the preceding two hours'**
+  /// **'2h before peak'**
   String get peakPriorEvents;
 
   /// No description provided for @peakZoomIn.

@@ -105,7 +105,9 @@ below use an iOS layout without the system status bar.
   and matching bars show the part of each activity in the chart window.
 - Tap a peak ring on **Now**, or use **Inspect peaks** beside the time
   ranges. The button opens the selected rise or the latest completed one.
-  The arrows move between peaks in this window. For a longer history,
+  If there is more than one peak, use the arrows to move between them.
+  Tap **ⓘ** for the starting value, elapsed time and peak definition.
+  For a longer history,
   choose **3d** or **7d** when available. Pinch the detail chart or use
   **−** and **+** to zoom. The detail view uses a line so you can inspect
   individual readings even when the main chart groups them into candles.
@@ -117,8 +119,8 @@ below use an iOS layout without the system status bar.
 - **Add context** starts a draft 30 minutes before the peak. Choose the peak
   time or 15, 30 or 60 minutes earlier, then check the exact date and time
   before saving. For exercise and sleep, this sets the end time. Use **Note**
-  for other activities. When events are visible, the detail view lists entries
-  that overlap the preceding two hours. Timing alone cannot establish a cause
+  for other activities. When events are visible, tap **2h before peak** to
+  review entries from that period. Timing alone cannot establish a cause
   or confirm a fast.
 - Tap a chart icon or duration bar for details. When the chart has multiple
   markers, the list button on the right shows the events in this period,

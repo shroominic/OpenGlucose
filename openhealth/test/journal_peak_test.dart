@@ -65,10 +65,20 @@ void main() {
     final local = expected.toLocal();
     final date = MaterialLocalizations.of(context).formatShortDate(local);
     final time = TimeOfDay.fromDateTime(local).format(context);
-    expect(find.text(l.peakEventAt('$date · $time')), findsOneWidget);
+    expect(find.text('$date · $time'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(l.peakEventAt('$date · $time')),
+      findsOneWidget,
+    );
+    expect(find.text(l.sampleBadge), findsOneWidget);
+    expect(find.text(l.journalAddEvent), findsNothing);
     expect(find.byType(ChoiceChip), findsNWidgets(4));
-    final selected = find.widgetWithText(ChoiceChip, l.peakMinutesBefore(30));
+    final selected = find.widgetWithText(
+      ChoiceChip,
+      '−${l.timeframeMinutesShort(30)}',
+    );
     expect(tester.widget<ChoiceChip>(selected).selected, isTrue);
+    expect(find.bySemanticsLabel(l.peakMinutesBefore(30)), findsOneWidget);
     await _tap(tester, find.text(l.journalCoffee));
     expect(controller.events, same(initial));
     expect(find.text(date), findsOneWidget);
@@ -95,8 +105,8 @@ void main() {
         open: () async => InMemoryHealthRepository(),
       );
       final l = await _open(tester, controller, peak);
-      expect(find.text(l.peakIntervalEndHint), findsOneWidget);
-      await _tap(tester, find.text(l.peakMinutesBefore(minutes)));
+      expect(find.text(l.peakIntervalEndHint), findsNothing);
+      await _tap(tester, find.text('−${l.timeframeMinutesShort(minutes)}'));
       final sleep = minutes == 60;
       await _tap(tester, find.text(sleep ? l.journalSleep : l.journalExercise));
       expect(find.byKey(const ValueKey('journalEndTime')), findsOneWidget);

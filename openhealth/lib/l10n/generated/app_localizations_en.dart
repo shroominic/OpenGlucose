@@ -2486,6 +2486,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'For sleep and exercise, this is the end time.';
 
   @override
+  String get peakTitle => 'Peak';
+
+  @override
   String get peakInspect => 'Inspect peaks';
 
   @override
@@ -2516,7 +2519,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get peakPriorEvents => 'Events in the preceding two hours';
+  String get peakPriorEvents => '2h before peak';
 
   @override
   String get peakZoomIn => 'Zoom in';

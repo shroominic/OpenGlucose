@@ -2525,6 +2525,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pour le sommeil et l’exercice, il s’agit de l’heure de fin.';
 
   @override
+  String get peakTitle => 'Pic';
+
+  @override
   String get peakInspect => 'Examiner les pics';
 
   @override
@@ -2555,7 +2558,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get peakPriorEvents => 'Événements des deux heures précédentes';
+  String get peakPriorEvents => '2 h avant le pic';
 
   @override
   String get peakZoomIn => 'Zoom avant';

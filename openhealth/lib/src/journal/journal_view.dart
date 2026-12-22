@@ -200,11 +200,11 @@ Future<HealthEvent?> showJournalQuickAdd(
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SheetHeader(context.l10n.journalAddEvent),
-        if (controller.isSample)
-          Text(context.l10n.journalSample, style: theme.textTheme.bodySmall),
-        if (peakTime != null) ...[
-          const SizedBox(height: 12),
+        if (peakTime == null) ...[
+          _SheetHeader(context.l10n.journalAddEvent),
+          if (controller.isSample)
+            Text(context.l10n.journalSample, style: theme.textTheme.bodySmall),
+        ] else
           StatefulBuilder(
             builder: (context, setOffset) {
               final l = context.l10n;
@@ -215,12 +215,38 @@ Future<HealthEvent?> showJournalQuickAdd(
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      l.peakEventAt('$date · $time'),
-                      style: theme.textTheme.titleMedium,
-                    ),
+                  Row(
+                    children: [
+                      const Icon(Icons.schedule_rounded, size: 21),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          liveRegion: true,
+                          child: Text(
+                            DateUtils.isSameDay(at, peakTime.toLocal())
+                                ? time
+                                : '$date · $time',
+                            semanticsLabel: l.peakEventAt('$date · $time'),
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
+                      ),
+                      if (controller.isSample)
+                        Flexible(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Text(
+                              l.sampleBadge,
+                              semanticsLabel: l.journalSample,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      const CloseButton(),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -231,7 +257,17 @@ Future<HealthEvent?> showJournalQuickAdd(
                           label: Text(
                             minutes == 0
                                 ? l.peakAtSelection
+                                : '−${l.timeframeMinutesShort(minutes)}',
+                            semanticsLabel: minutes == 0
+                                ? l.peakAtSelection
                                 : l.peakMinutesBefore(minutes),
+                          ),
+                          showCheckmark: false,
+                          selectedColor: theme.colorScheme.primary,
+                          labelStyle: theme.textTheme.labelLarge?.copyWith(
+                            color: minutesBefore == minutes
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.onSurface,
                           ),
                           selected: minutesBefore == minutes,
                           onSelected: (_) =>
@@ -239,13 +275,10 @@ Future<HealthEvent?> showJournalQuickAdd(
                         ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(l.peakIntervalEndHint, style: theme.textTheme.bodySmall),
                 ],
               );
             },
           ),
-        ],
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -281,6 +314,10 @@ Future<HealthEvent?> showJournalQuickAdd(
                               const SizedBox(height: 8),
                               Text(
                                 kind.label(context),
+                                semanticsLabel:
+                                    peakTime != null && kind.hasInterval
+                                    ? '${kind.label(context)}. ${context.l10n.peakIntervalEndHint}'
+                                    : null,
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.labelLarge,
                               ),

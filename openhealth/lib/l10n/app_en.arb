@@ -1096,6 +1096,7 @@
     }
   },
   "peakIntervalEndHint": "For sleep and exercise, this is the end time.",
+  "peakTitle": "Peak",
   "peakInspect": "Inspect peaks",
   "peakPosition": "Peak {index} of {count}",
   "@peakPosition": {
@@ -1134,7 +1135,7 @@
       }
     }
   },
-  "peakPriorEvents": "Events in the preceding two hours",
+  "peakPriorEvents": "2h before peak",
   "peakZoomIn": "Zoom in",
   "peakZoomOut": "Zoom out",
   "peakSince": "{elapsed} since this peak",

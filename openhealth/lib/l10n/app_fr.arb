@@ -1096,6 +1096,7 @@
     }
   },
   "peakIntervalEndHint": "Pour le sommeil et l’exercice, il s’agit de l’heure de fin.",
+  "peakTitle": "Pic",
   "peakInspect": "Examiner les pics",
   "peakPosition": "Pic {index} sur {count}",
   "@peakPosition": {
@@ -1134,7 +1135,7 @@
       }
     }
   },
-  "peakPriorEvents": "Événements des deux heures précédentes",
+  "peakPriorEvents": "2 h avant le pic",
   "peakZoomIn": "Zoom avant",
   "peakZoomOut": "Zoom arrière",
   "peakSince": "{elapsed} depuis ce pic",

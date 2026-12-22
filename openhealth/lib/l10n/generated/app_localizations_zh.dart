@@ -2181,6 +2181,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get peakIntervalEndHint => '对于睡眠和运动，此时间为结束时间。';
 
   @override
+  String get peakTitle => '峰值';
+
+  @override
   String get peakInspect => '查看峰值';
 
   @override
@@ -2211,7 +2214,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get peakPriorEvents => '峰值前两小时内的事件';
+  String get peakPriorEvents => '峰值前 2 小时';
 
   @override
   String get peakZoomIn => '放大';
