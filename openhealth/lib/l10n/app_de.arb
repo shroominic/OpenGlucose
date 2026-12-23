@@ -1078,7 +1078,121 @@
       }
     }
   },
-  "peakEventAt": "Zeitpunkt des Ereignisses · {time}",
+  "peakAtSelection": "Bei der Spitze",
+  "peakIntervalEndHint": "Bei Schlaf und Bewegung ist dies die Endzeit.",
+  "peakRise": "{change} in {duration}",
+  "@peakRise": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTimeBefore": "{duration} vor der Spitze",
+  "@peakTimeBefore": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTitle": "Fasten",
+  "fastingEatingWindow": "Essensfenster",
+  "fastingElapsed": "Fasten seit {duration}",
+  "@fastingElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingAbout": "Fasten seit etwa {duration}",
+  "@fastingAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUpTo": "Fasten seit höchstens {duration}",
+  "@fastingUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingOpens": "Essen ab {time}",
+  "@fastingOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingCloses": "Essen bis {time}",
+  "@fastingCloses": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUnknown": "Letzte Mahlzeit eintragen",
+  "fastingLow": "Unter deinem Bereich",
+  "fastingLowDetail": "Fasten-Timer ausgeblendet",
+  "fastingGoal": "Ziel {duration}",
+  "@fastingGoal": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSince": "Zuletzt gegessen {time}",
+  "@fastingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingGuess": "Aus einem Glukoseanstieg geschätzt",
+  "fastingReview": "Kein Essen? Anstieg prüfen",
+  "fastingGap": "Einige Messwerte fehlen. Vielleicht hast du später noch gegessen.",
+  "fastingFat": "Fettverbrennung",
+  "fastingFatLow": "Niedrig",
+  "fastingFatRising": "Steigend",
+  "fastingFatHigher": "Erhöht",
+  "fastingFatNote": "Typisch nach so langer Zeit ohne Essen. Nur nach der Zeit geschätzt, nicht gemessen.",
+  "fastingStarts": "Beginnt um",
+  "fastingDetect": "Ein Anstieg über {limit} zählt als Essen, bis du das Fragezeichen beantwortest. Kaffee beendet das Fasten nicht. Trage Mahlzeiten ohne Anstieg selbst ein.",
+  "@fastingDetect": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSafety": "Fasten kann zu niedrigen Glukosewerten führen. Sprich vorher ärztlich darüber, wenn du Diabetesmedikamente nimmst, schwanger bist oder eine Essstörung hattest.",
+  "fastingOff": "Aus",
+  "peakAsk": "Anstieg auf {value}. Eintragen, was war",
+  "@peakAsk": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peakEarlier": "5 Minuten früher",
+  "peakLater": "5 Minuten später",
+  "peakNotFood": "Ich habe nichts gegessen",
+  "peakNotFoodNote": "Anstieg ohne Essen",
+  "peakUndo": "Rückgängig",
+  "peakEventAt": "Zeitpunkt {time}",
   "@peakEventAt": {
     "placeholders": {
       "time": {
@@ -1086,18 +1200,7 @@
       }
     }
   },
-  "peakAtSelection": "Bei der Spitze",
-  "peakMinutesBefore": "{minutes} Min. vorher",
-  "@peakMinutesBefore": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "peakIntervalEndHint": "Bei Schlaf und Bewegung ist dies die Endzeit.",
   "peakTitle": "Spitze",
-  "peakInspect": "Spitzen ansehen",
   "peakPosition": "Spitze {index} von {count}",
   "@peakPosition": {
     "placeholders": {
@@ -1111,7 +1214,6 @@
   },
   "peakPrevious": "Vorherige Spitze",
   "peakNext": "Nächste Spitze",
-  "peakAddContext": "Kontext hinzufügen",
   "peakEventSaved": "Ereignis im Tagebuch gespeichert.",
   "peakChange": "{change} gegenüber dem Ausgangswert von {start} ({time})",
   "@peakChange": {
@@ -1123,25 +1225,6 @@
         "type": "String"
       },
       "time": {
-        "type": "String"
-      }
-    }
-  },
-  "peakDefinition": "Eine Spitze ist der höchste Messwert eines abgeschlossenen Zeitraums mit Werten über {limit}.",
-  "@peakDefinition": {
-    "placeholders": {
-      "limit": {
-        "type": "String"
-      }
-    }
-  },
-  "peakPriorEvents": "2 Std. vor der Spitze",
-  "peakZoomIn": "Vergrößern",
-  "peakZoomOut": "Verkleinern",
-  "peakSince": "{elapsed} seit dieser Spitze",
-  "@peakSince": {
-    "placeholders": {
-      "elapsed": {
         "type": "String"
       }
     }

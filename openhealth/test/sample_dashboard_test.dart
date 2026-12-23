@@ -47,6 +47,8 @@ void main() {
       await tester.tap(find.text('Explore sample data'));
       await tester.pumpAndSettle();
       expect(find.text('Sample data — not from a sensor'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('glance-trends')));
+      await tester.pumpAndSettle();
       expect(find.text('82–158 mg/dL'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('editReferenceRange')));
       await tester.pumpAndSettle();

@@ -6,12 +6,11 @@ import 'chart_peaks.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
-import 'health_chart_presentation.dart';
-import 'health_chart_reader.dart';
 import 'journal/journal.dart';
 
-/// A historical view of the selected session. Only the chart window changes
-/// when zooming. The peak and the event editor keep the actual sample time.
+/// A rise that has an answer shows its entries. Without one, the chart is the
+/// time picker: move its marker to a moment, then choose what happened. The
+/// chart widens to keep the marker in view. The peak keeps its sample time.
 class ChartPeakInspector extends StatefulWidget {
   const ChartPeakInspector({
     required this.peaks,
@@ -24,7 +23,11 @@ class ChartPeakInspector extends StatefulWidget {
     required this.events,
     required this.onEventTap,
     required this.onSelect,
+    required this.eventAt,
+    required this.onEventAtChanged,
     required this.onAdd,
+    this.answers = const [],
+    this.onNoFood,
     this.feedback,
     this.messages,
     super.key,
@@ -40,7 +43,17 @@ class ChartPeakInspector extends StatefulWidget {
   final List<HealthEvent> events;
   final ValueChanged<List<HealthEvent>> onEventTap;
   final ValueChanged<ChartPeak?> onSelect;
-  final VoidCallback onAdd;
+
+  /// Time for the next event, never later than the selected peak.
+  final DateTime eventAt;
+  final ValueChanged<DateTime> onEventAtChanged;
+  final ValueChanged<JournalKind> onAdd;
+
+  /// Entries that already answer this rise, newest first.
+  final List<HealthEvent> answers;
+
+  /// Offered only while the rise has no answer.
+  final VoidCallback? onNoFood;
   final Widget? feedback;
   final Widget? messages;
 
@@ -49,25 +62,88 @@ class ChartPeakInspector extends StatefulWidget {
 }
 
 class _ChartPeakInspectorState extends State<ChartPeakInspector> {
-  static const _hours = [1, 3, 6, 12];
-  int _zoom = 1;
-  int _startZoom = 1;
-  bool _showDetails = false;
+  static const List<int> _hours = DesignPreferences.windows;
+  int _zoom = 0;
+  bool _addMore = false;
 
-  void _setZoom(int index) {
-    if (index < 0 || index >= _hours.length || index == _zoom) return;
-    setState(() => _zoom = index);
+  bool get _adding => _addMore || widget.answers.isEmpty;
+
+  /// A pinch can widen the chart further, but never hides the marker.
+  int get _shown {
+    if (_held case final held?) return held;
+    if (!_adding) return _zoom;
+    final lead = widget.peaks[widget.index].highest.reading.recordedAt!
+        .difference(widget.eventAt);
+    final fits = _hours.indexWhere(
+      (hours) => lead.inMinutes <= hours * 30 - hours * 2,
+    );
+    final least = fits < 0 ? _hours.length - 1 : fits;
+    return least > _zoom ? least : _zoom;
   }
 
-  List<HealthEvent> _nearbyEvents(DateTime at) {
-    final start = at.subtract(const Duration(hours: 2));
-    return widget.events.where((event) {
-      // An hourly aggregate cannot be attributed to a particular instant.
-      if (event is HealthChartEvent && event.kind.isHourly) return false;
-      if (event.timestamp.isAfter(at)) return false;
-      final end = journalEventEnd(event) ?? event.timestamp;
-      return !end.isBefore(start);
-    }).toList()..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  @override
+  void didUpdateWidget(ChartPeakInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.peaks[oldWidget.index].highest.position !=
+        widget.peaks[widget.index].highest.position) {
+      _addMore = false;
+      _zoom = 0;
+    }
+  }
+
+  final _touches = <int, Offset>{};
+  double _pinchSpan = 0;
+
+  /// The chart keeps its scale under a finger and widens on release.
+  int? _held;
+  int _startZoom = 0;
+
+  void _setZoom(int index) {
+    final zoom = index.clamp(0, _hours.length - 1);
+    if (zoom == _zoom && _held == null) return;
+    setState(() {
+      _zoom = zoom;
+      _held = null;
+    });
+  }
+
+  // Raw pointers leave one-finger drags to the marker and the page. A gesture
+  // recognizer would compete with both for the first finger of a pinch.
+  void _pinch(double scale) {
+    if (scale > 1.25) _setZoom(_startZoom - 1);
+    if (scale < .8) _setZoom(_startZoom + 1);
+  }
+
+  double get _span =>
+      (_touches.values.first - _touches.values.elementAt(1)).distance;
+
+  void _touch(PointerDownEvent event) {
+    if (_touches.isEmpty) _held = _shown;
+    _touches[event.pointer] = event.position;
+    if (_touches.length != 2) return;
+    _startZoom = _shown;
+    _pinchSpan = _span;
+  }
+
+  void _moveTouch(PointerMoveEvent event) {
+    if (!_touches.containsKey(event.pointer)) return;
+    _touches[event.pointer] = event.position;
+    if (_touches.length == 2 && _pinchSpan > 0) _pinch(_span / _pinchSpan);
+  }
+
+  void _release(PointerEvent event) {
+    _touches.remove(event.pointer);
+    if (_touches.isEmpty && _held != null) setState(() => _held = null);
+  }
+
+  String _duration(Duration value) {
+    final l = context.l10n;
+    return [
+      if (value.inDays > 0) l.timeframeDaysShort(value.inDays),
+      if (value.inHours % 24 > 0) l.timeframeHoursShort(value.inHours % 24),
+      if (value.inMinutes % 60 > 0 || value.inHours == 0)
+        l.timeframeMinutesShort(value.inMinutes % 60),
+    ].join(' ');
   }
 
   @override
@@ -80,21 +156,11 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
     final peak = widget.peaks[widget.index];
     final at = peak.highest.reading.recordedAt!.toLocal();
     final before = peak.before.reading.recordedAt!.toLocal();
-    final elapsed = widget.now.difference(at);
     final design = widget.design;
     final prefs = widget.preferences;
     final unit = prefs.unit.label;
-    final nearby = design.showEvents
-        ? _nearbyEvents(at)
-        : const <HealthEvent>[];
-    final age = [
-      if (elapsed.inDays > 0) l.timeframeDaysShort(elapsed.inDays),
-      if (elapsed.inHours % 24 > 0) l.timeframeHoursShort(elapsed.inHours % 24),
-      if (elapsed.inMinutes % 60 > 0 || elapsed.inHours == 0)
-        l.timeframeMinutesShort(elapsed.inMinutes % 60),
-    ].join(' ');
     String stamp(DateTime local) => [
-      if (local == at || !DateUtils.isSameDay(at, local))
+      if (!DateUtils.isSameDay(at, local))
         MaterialLocalizations.of(context).formatShortDate(local),
       TimeOfDay.fromDateTime(local).format(context),
     ].join(' · ');
@@ -106,7 +172,8 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
     final gain = double.parse(rounded) == 0
         ? '<${format(prefs.unit == GlucoseUnit.mgdl ? 1 : 0.1)}'
         : '+${context.localizeDecimal(rounded)}';
-    final limit = context.localizeDecimal(prefs.targetHighLabel);
+    final eventAt = widget.eventAt.toLocal();
+    final lead = at.difference(eventAt);
     final multiple = widget.peaks.length > 1;
     final change = l.peakChange(
       '$gain $unit',
@@ -115,7 +182,10 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
     );
     final time = DateUtils.isSameDay(at, widget.now.toLocal())
         ? TimeOfDay.fromDateTime(at).format(context)
-        : stamp(at);
+        : [
+            MaterialLocalizations.of(context).formatShortDate(at),
+            stamp(at),
+          ].join(' · ');
 
     return Center(
       child: ConstrainedBox(
@@ -176,15 +246,6 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        key: const ValueKey('peak-details'),
-                        tooltip: l.trendsDetails,
-                        isSelected: _showDetails,
-                        onPressed: () =>
-                            setState(() => _showDetails = !_showDetails),
-                        icon: const Icon(Icons.info_outline_rounded),
-                        selectedIcon: const Icon(Icons.info_rounded),
-                      ),
-                      IconButton(
                         key: const ValueKey('peak-close'),
                         tooltip: l.glanceReturn,
                         onPressed: () => widget.onSelect(null),
@@ -194,58 +255,45 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
+                spacing: 14,
+                crossAxisAlignment: WrapCrossAlignment.end,
                 children: [
-                  Wrap(
-                    spacing: 10,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text.rich(
+                  Text.rich(
+                    TextSpan(
+                      children: [
                         TextSpan(
                           text: format(peak.highest.value),
-                          children: [
-                            TextSpan(
-                              text: ' $unit',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.7,
-                        ),
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            gain,
-                            semanticsLabel: _showDetails
-                                ? '$gain $unit'
-                                : change,
-                            style: theme.textTheme.titleMedium,
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -1.2,
                           ),
                         ),
-                      ),
-                    ],
+                        TextSpan(
+                          text: ' $unit',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    time,
-                    semanticsLabel: stamp(at),
-                    style: theme.textTheme.titleMedium,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(
+                      time,
+                      semanticsLabel:
+                          '${MaterialLocalizations.of(context).formatShortDate(at)} · ${stamp(at)}',
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
                 ],
+              ),
+              Text(
+                l.peakRise(gain, _duration(at.difference(before))),
+                semanticsLabel: change,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               if (prefs.adjusted || widget.sync != null)
                 Text(
@@ -255,35 +303,29 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   ].join(' · '),
                   style: muted,
                 ),
-              if (_showDetails) ...[
-                const SizedBox(height: 8),
-                Text(change),
-                Text(l.peakSince(age), style: muted),
-                const SizedBox(height: 8),
-                Text(
-                  '${l.peakDefinition('$limit $unit')} ${l.mealGlucoseCaveat}',
-                  style: muted,
-                ),
-              ],
               ?widget.feedback,
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               SizedBox(
-                height: (MediaQuery.sizeOf(context).height * .43).clamp(
-                  220.0,
-                  460.0,
+                height: (MediaQuery.sizeOf(context).height * .34).clamp(
+                  240.0,
+                  440.0,
                 ),
-                child: GestureDetector(
-                  onScaleStart: (_) => _startZoom = _zoom,
-                  onScaleUpdate: (details) {
-                    if (details.pointerCount < 2) return;
-                    if (details.scale > 1.25) _setZoom(_startZoom - 1);
-                    if (details.scale < .8) _setZoom(_startZoom + 1);
-                  },
+                child: Listener(
+                  onPointerDown: _touch,
+                  onPointerMove: _moveTouch,
+                  onPointerUp: _release,
+                  onPointerCancel: _release,
+                  onPointerPanZoomStart: (_) => _startZoom = _shown,
+                  onPointerPanZoomUpdate: (event) => _pinch(event.scale),
                   child: CgmDashboardChart(
                     compact: true,
                     focusAt: at,
+                    markerAt: _adding ? widget.eventAt : null,
+                    onMarkerMoved: (time) {
+                      if (_touches.length < 2) widget.onEventAtChanged(time);
+                    },
                     now: widget.now,
-                    initialHours: _hours[_zoom],
+                    initialHours: _hours[_shown],
                     readings: widget.readings,
                     preferences: prefs.copyWith(chartStyle: ChartStyle.line),
                     historySync: widget.sync ?? const CgmHistorySyncState(),
@@ -296,81 +338,86 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: l.peakZoomOut,
-                        onPressed: _zoom == _hours.length - 1
-                            ? null
-                            : () => _setZoom(_zoom + 1),
-                        icon: const Icon(Icons.remove_rounded),
-                      ),
-                      Text(
-                        l.timeframeHoursShort(_hours[_zoom]),
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      IconButton(
-                        tooltip: l.peakZoomIn,
-                        onPressed: _zoom == 0
-                            ? null
-                            : () => _setZoom(_zoom - 1),
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
+              const SizedBox(height: 16),
+              if (!_adding) ...[
+                for (final event in widget.answers)
+                  JournalEventRow(
+                    event: event,
+                    eventColors: design.eventColors,
+                    onTap: () => widget.onEventTap([event]),
                   ),
-                  FilledButton.icon(
-                    key: const ValueKey('peak-add-context'),
-                    onPressed: widget.onAdd,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const ValueKey('peak-add-more'),
+                    onPressed: () => setState(() => _addMore = true),
                     icon: const Icon(Icons.add_rounded, size: 19),
-                    label: Text(l.peakAddContext, textAlign: TextAlign.center),
+                    label: Text(l.journalAddEvent),
                   ),
-                ],
-              ),
-              if (nearby.isNotEmpty) ...[
-                const Divider(height: 28),
-                ListTile(
-                  key: const ValueKey('peak-events'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    l.peakPriorEvents,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final event in nearby.take(
-                        nearby.length > 3 ? 2 : 3,
-                      ))
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: Icon(
-                            journalEventIcon(event),
-                            size: 20,
-                            semanticLabel: journalEventLabel(context, event),
-                            color: design.eventColors
-                                ? journalEventColor(context, event)
-                                : null,
+                ),
+              ] else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton.filledTonal(
+                      key: const ValueKey('peak-earlier'),
+                      tooltip: l.peakEarlier,
+                      onPressed: () => widget.onEventAtChanged(
+                        widget.eventAt.subtract(const Duration(minutes: 5)),
+                      ),
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        // The marker already shows the clock time.
+                        child: Text(
+                          [
+                            if (!DateUtils.isSameDay(at, eventAt))
+                              MaterialLocalizations.of(
+                                context,
+                              ).formatShortDate(eventAt),
+                            if (lead == Duration.zero)
+                              l.peakAtSelection
+                            else
+                              l.peakTimeBefore(_duration(lead)),
+                          ].join(' · '),
+                          key: const ValueKey('peak-event-time'),
+                          semanticsLabel: l.peakEventAt(stamp(eventAt)),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      if (nearby.length > 3)
-                        Text(
-                          '+${nearby.length - 2}',
-                          semanticsLabel: l.chartEventGroup(nearby.length),
-                          style: theme.textTheme.labelLarge,
-                        ),
-                      const Icon(Icons.chevron_right_rounded),
-                    ],
-                  ),
-                  onTap: () => widget.onEventTap(nearby),
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      key: const ValueKey('peak-later'),
+                      tooltip: l.peakLater,
+                      onPressed: lead < const Duration(minutes: 5)
+                          ? null
+                          : () => widget.onEventAtChanged(
+                              widget.eventAt.add(const Duration(minutes: 5)),
+                            ),
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 16),
+                JournalKindPicker(
+                  compact: true,
+                  eventColors: design.eventColors,
+                  intervalHint: l.peakIntervalEndHint,
+                  onSelected: widget.onAdd,
+                ),
+                if (widget.onNoFood case final onNoFood?)
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('peak-no-food'),
+                      onPressed: onNoFood,
+                      child: Text(l.peakNotFood),
+                    ),
+                  ),
               ],
               ?widget.messages,
             ],

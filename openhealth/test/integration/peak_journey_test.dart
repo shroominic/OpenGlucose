@@ -61,22 +61,33 @@ void main() {
       bool coffee(HealthEvent event) =>
           JournalKind.of(event) == JournalKind.coffee;
 
-      final inspect = find.byKey(const ValueKey('chart-peaks'));
+      // An answered rise has no question mark. Its ring still opens it.
+      Future<void> inspect() async {
+        final ring = find.semantics.byLabel('Peak, 136 mg/dL');
+        expect(ring, findsOne);
+        tester.semantics.tap(ring);
+        await tester.pumpAndSettle();
+      }
+
+      final more = find.byKey(const ValueKey('peak-add-more'));
       final close = find.byKey(const ValueKey('peak-close'));
-      final add = find.byKey(const ValueKey('peak-add-context'));
+      final add = find.byKey(const ValueKey('journal-kind-coffee'));
       await openSample();
       final initialCount = events().length;
-      await tap(inspect);
+      await inspect();
       expect(find.text('Peak 2 of 2'), findsOneWidget);
       await tap(find.byTooltip('Previous peak'));
       expect(find.text('Peak 1 of 2'), findsOneWidget);
+      // The meal in the log answers this rise. Adding more is optional.
+      expect(add, findsNothing);
+      await tap(more);
       await tap(add);
-      await tap(find.text('Coffee').last);
-      expect(find.byKey(const ValueKey('journalStartTime')), findsOneWidget);
-      await tap(find.text('Save'));
-      expect(find.text('Peak 1 of 2'), findsOneWidget);
+      // Coffee needs no more input. It saves and returns to Now.
       expect(find.text('Event saved to Log.'), findsOneWidget);
-      await tap(close);
+      expect(close, findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Event saved to Log.'), findsNothing);
 
       expect(events(), hasLength(initialCount + 1));
       final added = events().singleWhere(coffee);
@@ -84,9 +95,9 @@ void main() {
       expect(added.timestamp, now.subtract(const Duration(minutes: 90)));
       expect(find.byIcon(Icons.coffee_outlined), findsOneWidget);
 
-      await tap(inspect);
-      await tap(add);
-      await tap(find.text('Coffee').last);
+      await inspect();
+      await tap(more);
+      await tap(find.byKey(const ValueKey('journal-kind-meal')));
       await tap(find.byType(CloseButton).last);
       await tap(close);
       expect(events(), hasLength(initialCount + 1));

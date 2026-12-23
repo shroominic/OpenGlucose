@@ -39,7 +39,11 @@ void _screen(WidgetTester tester, Size size, {Size? display}) {
   addTearDown(tester.view.display.reset);
 }
 
-void _checkSidebar(WidgetTester tester, Size size) {
+void _checkSidebar(
+  WidgetTester tester,
+  Size size, [
+  List<int> hours = const [3, 6, 12, 24],
+]) {
   expect(_bottom, findsNothing);
   final nav = tester.getRect(_sidebar);
   final controls = tester.getRect(_periods);
@@ -47,8 +51,8 @@ void _checkSidebar(WidgetTester tester, Size size) {
   expect(nav.height, size.height);
   expect(controls.left, greaterThan(nav.right));
   expect(controls.bottom, lessThan(size.height));
-  for (final hours in [3, 6, 12, 24]) {
-    expect(find.text('${hours}h').hitTestable(), findsOneWidget);
+  for (final hour in hours) {
+    expect(find.text('${hour}h').hitTestable(), findsOneWidget);
   }
   expect(tester.takeException(), isNull);
 }
@@ -183,6 +187,9 @@ void main() {
   ) async {
     _screen(tester, const Size(800, 680));
     await tester.pumpWidget(_app());
+    // At 24 hours the sample's meal and exercise share a marker.
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('View events in this period'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -330,7 +337,9 @@ void main() {
           ),
         ),
       );
-      _checkSidebar(tester, size);
+      // Five hours of history leave nothing more to show at 12 hours.
+      _checkSidebar(tester, size, const [3, 6]);
+      expect(find.text('12h'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Syncing'), findsOneWidget);
       expect(find.text('No readings in this period'), findsOneWidget);

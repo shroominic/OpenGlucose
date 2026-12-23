@@ -23,9 +23,24 @@ class ChartPeak {
 
 /// Use the original, time-ordered chart samples, independent of how the
 /// chart groups them into candles or thins dots for display.
-List<ChartPeak> chartPeaks(ChartSeries series, DisplayPreferences preferences) {
+List<ChartPeak> chartPeaks(
+  ChartSeries series,
+  DisplayPreferences preferences,
+) => _scan(series, preferences).peaks;
+
+/// A run that is still above the limit at the last reading. Its maximum can
+/// change, so the chart does not mark it. [ChartPeak.after] is that reading.
+ChartPeak? openRise(ChartSeries series, DisplayPreferences preferences) =>
+    _scan(series, preferences).open;
+
+({List<ChartPeak> peaks, ChartPeak? open}) _scan(
+  ChartSeries series,
+  DisplayPreferences preferences,
+) {
   final samples = series.samples;
-  if (!series.usesClock || samples.length < 3) return const [];
+  if (!series.usesClock || samples.length < 2) {
+    return (peaks: const [], open: null);
+  }
 
   final high = preferences.unit.convertFromMgdl(preferences.targetHighMgdl);
   final maxStep = math.min(series.maxStep, 15 * Duration.microsecondsPerMinute);
@@ -58,5 +73,10 @@ List<ChartPeak> chartPeaks(ChartSeries series, DisplayPreferences preferences) {
       highest = sample;
     }
   }
-  return peaks;
+  return (
+    peaks: peaks,
+    open: before == null || highest == null
+        ? null
+        : ChartPeak(before: before, highest: highest, after: samples.last),
+  );
 }

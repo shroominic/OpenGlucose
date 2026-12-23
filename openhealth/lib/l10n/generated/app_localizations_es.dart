@@ -2502,27 +2502,140 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String peakEventAt(String time) {
-    return 'Hora del evento · $time';
-  }
-
-  @override
   String get peakAtSelection => 'En el pico';
-
-  @override
-  String peakMinutesBefore(int minutes) {
-    return '$minutes min antes';
-  }
 
   @override
   String get peakIntervalEndHint =>
       'Para el sueño y el ejercicio, esta es la hora de finalización.';
 
   @override
-  String get peakTitle => 'Pico';
+  String peakRise(String change, String duration) {
+    return '$change en $duration';
+  }
 
   @override
-  String get peakInspect => 'Ver picos';
+  String peakTimeBefore(String duration) {
+    return '$duration antes del pico';
+  }
+
+  @override
+  String get fastingTitle => 'Ayuno';
+
+  @override
+  String get fastingEatingWindow => 'Ventana de comidas';
+
+  @override
+  String fastingElapsed(String duration) {
+    return 'Ayuno: $duration';
+  }
+
+  @override
+  String fastingAbout(String duration) {
+    return 'Ayuno: unas $duration';
+  }
+
+  @override
+  String fastingUpTo(String duration) {
+    return 'Ayuno: hasta $duration';
+  }
+
+  @override
+  String fastingOpens(String time) {
+    return 'Comer desde las $time';
+  }
+
+  @override
+  String fastingCloses(String time) {
+    return 'Comer hasta las $time';
+  }
+
+  @override
+  String get fastingUnknown => 'Registra tu última comida';
+
+  @override
+  String get fastingLow => 'Por debajo de tu rango';
+
+  @override
+  String get fastingLowDetail => 'Temporizador de ayuno oculto';
+
+  @override
+  String fastingGoal(String duration) {
+    return 'Meta $duration';
+  }
+
+  @override
+  String fastingSince(String time) {
+    return 'Última comida $time';
+  }
+
+  @override
+  String get fastingGuess => 'Estimado a partir de una subida de glucosa';
+
+  @override
+  String get fastingReview => '¿No fue comida? Revisa la subida';
+
+  @override
+  String get fastingGap =>
+      'Faltan algunas lecturas. Es posible que hayas comido después.';
+
+  @override
+  String get fastingFat => 'Quema de grasa';
+
+  @override
+  String get fastingFatLow => 'Baja';
+
+  @override
+  String get fastingFatRising => 'En aumento';
+
+  @override
+  String get fastingFatHigher => 'Más alta';
+
+  @override
+  String get fastingFatNote =>
+      'Lo habitual tras este tiempo sin comer. Es una estimación por tiempo, no una medición.';
+
+  @override
+  String get fastingStarts => 'Empieza a las';
+
+  @override
+  String fastingDetect(String limit) {
+    return 'Una subida por encima de $limit cuenta como comida hasta que respondas a su signo de interrogación. El café no rompe el ayuno. Registra las comidas que no causen una subida.';
+  }
+
+  @override
+  String get fastingSafety =>
+      'El ayuno puede causar glucosa baja. Consulta antes a tu médico si tomas medicamentos para la diabetes, estás embarazada o has tenido un trastorno alimentario.';
+
+  @override
+  String get fastingOff => 'Desactivado';
+
+  @override
+  String peakAsk(String value) {
+    return 'Subida a $value. Añade qué pasó';
+  }
+
+  @override
+  String get peakEarlier => '5 minutos antes';
+
+  @override
+  String get peakLater => '5 minutos después';
+
+  @override
+  String get peakNotFood => 'No comí';
+
+  @override
+  String get peakNotFoodNote => 'Subida sin comer';
+
+  @override
+  String get peakUndo => 'Deshacer';
+
+  @override
+  String peakEventAt(String time) {
+    return 'Hora del evento: $time';
+  }
+
+  @override
+  String get peakTitle => 'Pico';
 
   @override
   String peakPosition(int index, int count) {
@@ -2536,33 +2649,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get peakNext => 'Pico siguiente';
 
   @override
-  String get peakAddContext => 'Añadir contexto';
-
-  @override
   String get peakEventSaved => 'Evento guardado en el registro.';
 
   @override
   String peakChange(String change, String start, String time) {
     return '$change respecto a la lectura inicial de $start ($time)';
-  }
-
-  @override
-  String peakDefinition(String limit) {
-    return 'Un pico es la lectura más alta de un período ya terminado con valores superiores a $limit.';
-  }
-
-  @override
-  String get peakPriorEvents => '2 h antes del pico';
-
-  @override
-  String get peakZoomIn => 'Acercar';
-
-  @override
-  String get peakZoomOut => 'Alejar';
-
-  @override
-  String peakSince(String elapsed) {
-    return '$elapsed desde este pico';
   }
 
   @override

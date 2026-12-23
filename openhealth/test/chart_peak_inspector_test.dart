@@ -1,5 +1,6 @@
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/chart_peak_inspector.dart';
@@ -11,7 +12,6 @@ import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
 import 'package:openglucose/src/glance_readout.dart';
 import 'package:openglucose/src/glance_theme.dart';
-import 'package:openglucose/src/health_chart_reader.dart';
 import 'package:openglucose/src/journal/journal.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 
@@ -34,7 +34,7 @@ const _sync = CgmSessionSnapshot(
   sessionInfo: CgmSessionInfo(elapsedMinutes: 300),
   historySync: CgmHistorySyncState(inProgress: true),
 );
-final Finder _open = find.byKey(const ValueKey('chart-peaks'));
+final Finder _ask = find.byIcon(Icons.question_mark_rounded);
 final Finder _plot = find
     .descendant(
       of: find.byType(CgmDashboardChart),
@@ -86,20 +86,32 @@ Offset _circle(WidgetTester tester, double radius) {
   return tester.getTopLeft(_plot) + center;
 }
 
+/// The sample log explains every rise in the last three hours.
+Future<void> _openDay(WidgetTester tester) async {
+  await tester.pumpWidget(
+    _screen(
+      readings: [
+        for (var i = 1440; i >= 0; i -= 5) _sample(i, i == 900 ? 153 : 101),
+      ],
+    ),
+  );
+  await tester.tap(find.text('24h'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   for (final style in ChartStyle.values) {
     testWidgets(
       'a ${style.name} ring opens the actual peak, and back returns to Now',
       (tester) async {
         await tester.pumpWidget(_screen(style: style));
-        expect(find.byTooltip('Inspect peaks'), findsOneWidget);
         await tester.tapAt(_circle(tester, 5));
         await tester.pumpAndSettle();
         expect(find.text('Peak'), findsOneWidget);
         expect(find.byTooltip('Previous peak'), findsNothing);
         expect(find.byTooltip('Next peak'), findsNothing);
         expect(find.text('153 mg/dL'), findsOneWidget);
-        expect(find.text('+52'), findsOneWidget);
+        expect(find.text('+52 in 5m'), findsOneWidget);
         expect(find.textContaining('Syncing'), findsOneWidget);
         final change = find.textContaining('+52 mg/dL from 101 mg/dL');
         expect(change, findsNothing);
@@ -108,17 +120,17 @@ void main() {
           find.bySemanticsLabel(RegExp(r'\+52 mg/dL from 101 mg/dL')),
           findsOneWidget,
         );
-        await tester.tap(find.byTooltip('Details'));
-        await tester.pumpAndSettle();
-        expect(change, findsOneWidget);
-        expect(find.textContaining('A peak is'), findsOneWidget);
-        expect(find.textContaining('1h 30m since this peak'), findsOneWidget);
-        await tester.tap(find.byTooltip('Details'));
-        await tester.pumpAndSettle();
-        expect(change, findsNothing);
+        // The sample's meal answers this rise, so show it and ask nothing.
+        expect(find.byType(JournalEventRow), findsWidgets);
+        expect(find.byType(JournalKindPicker), findsNothing);
+        expect(
+          find.byKey(const ValueKey('glance-add')).hitTestable(),
+          findsNothing,
+        );
         final chart = tester.widget<CgmDashboardChart>(
           find.byType(CgmDashboardChart),
         );
+        expect(chart.markerAt, isNull);
         expect(chart.focusAt!.isAtSameMomentAs(_ago(90)), isTrue);
         expect(chart.preferences.chartStyle, ChartStyle.line);
         await tester.binding.handlePopRoute();
@@ -170,44 +182,49 @@ void main() {
       await tester.pumpAndSettle();
       expect(selected, same(history.last));
       expect(opened, isNull);
-      await tester.tap(_open);
-      expect(opened!.highest.reading, same(history[2]));
     },
   );
 
   testWidgets('zoom and a two-finger pinch keep the same instant in focus', (
     tester,
   ) async {
-    await tester.pumpWidget(_screen());
-    await tester.tap(_open);
+    await _openDay(tester);
+    await tester.tap(_ask);
     await tester.pumpAndSettle();
     CgmDashboardChart chart() =>
         tester.widget<CgmDashboardChart>(find.byType(CgmDashboardChart));
     expect(chart().initialHours, 3);
-    await tester.tap(find.byTooltip('Zoom out'));
-    await tester.pumpAndSettle();
+    // Moving the time past the edge widens the chart to keep it in view.
+    for (var i = 0; i < 13; i++) {
+      await tester.tap(find.byKey(const ValueKey('peak-earlier')));
+      await tester.pump();
+    }
     expect(chart().initialHours, 6);
+    for (var i = 0; i < 13; i++) {
+      await tester.tap(find.byKey(const ValueKey('peak-later')));
+      await tester.pump();
+    }
+    expect(chart().initialHours, 3);
     final center = tester.getCenter(_plot);
-    final a = await tester.startGesture(center - const Offset(30, 0));
-    final b = await tester.startGesture(center + const Offset(30, 0));
+    final a = await tester.startGesture(center - const Offset(100, 0));
+    final b = await tester.startGesture(center + const Offset(100, 0));
     for (var i = 0; i < 5; i++) {
-      await a.moveBy(const Offset(-12, 0));
-      await b.moveBy(const Offset(12, 0));
+      await a.moveBy(const Offset(12, 0));
+      await b.moveBy(const Offset(-12, 0));
       await tester.pump();
     }
     await a.up();
     await b.up();
     await tester.pumpAndSettle();
-    expect(chart().initialHours, 3);
-    await tester.tap(find.byTooltip('Zoom in'));
-    await tester.pumpAndSettle();
-    expect(chart().initialHours, 1);
-    expect(chart().focusAt!.isAtSameMomentAs(_ago(90)), isTrue);
+    expect(chart().initialHours, 6);
+    // The pinch must not also move the event marker.
+    expect(chart().markerAt!.isAtSameMomentAs(_ago(930)), isTrue);
+    expect(chart().focusAt!.isAtSameMomentAs(_ago(900)), isTrue);
     expect(find.text('153 mg/dL'), findsOneWidget);
   });
 
   testWidgets(
-    'narrow split view keeps peak navigation and all earlier events',
+    'narrow split view keeps peak navigation and every event type',
     (
       tester,
     ) async {
@@ -225,12 +242,8 @@ void main() {
         ),
         prefs,
       );
-      final events = [
-        for (final m in [50, 60, 70, 80])
-          JournalKind.coffee.create(start: _ago(m)),
-      ];
       ChartPeak? selected;
-      List<HealthEvent>? opened;
+      JournalKind? added;
       // A 320-point iPad window leaves 256 points after the navigation rail.
       await tester.binding.setSurfaceSize(const Size(256, 768));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -244,10 +257,12 @@ void main() {
             design: const DesignPreferences(),
             now: _now,
             sync: null,
-            events: events,
-            onEventTap: (items) => opened = items,
+            events: const [],
+            onEventTap: (_) {},
             onSelect: (peak) => selected = peak,
-            onAdd: () {},
+            eventAt: _ago(60),
+            onEventAtChanged: (_) {},
+            onAdd: (kind) => added = kind,
           ),
           scale: 1.5,
         ),
@@ -257,16 +272,13 @@ void main() {
       expect(tester.getTopLeft(_plot).dy, lessThan(500));
       await tester.tap(find.byTooltip('Previous peak'));
       expect(selected, same(peaks.first));
-      final row = find.byKey(const ValueKey('peak-events'));
-      await tester.ensureVisible(row);
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: row, matching: find.text('+2')),
-        findsOneWidget,
-      );
-      expect(find.bySemanticsLabel(RegExp('4 events')), findsOneWidget);
-      await tester.tap(row);
-      expect(opened, events);
+      for (final kind in JournalKind.values) {
+        final button = find.byKey(ValueKey('journal-kind-${kind.name}'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        expect(added, kind);
+      }
     },
   );
 
@@ -274,7 +286,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(_screen());
-    await tester.tap(_open);
+    await tester.tapAt(_circle(tester, 5));
     await tester.pumpAndSettle();
     expect(find.byType(ChartPeakInspector), findsOneWidget);
     await tester.pumpWidget(
@@ -282,76 +294,103 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(GlanceReadout), findsOneWidget);
-    expect(_open, findsNothing);
   });
 
-  testWidgets(
-    'only visible point events and overlapping intervals enter the two-hour list',
-    (tester) async {
-      const prefs = DisplayPreferences(
-        unit: GlucoseUnit.mmolL,
-        calibrationOffset: 9,
-      );
-      final peaks = chartPeaks(
-        ChartSeries(
-          readings: _readings,
-          preferences: prefs,
-          minutes: 180,
-          now: _now,
-        ),
-        prefs,
-      );
-      final meal = JournalKind.meal.create(start: _ago(210));
-      final sleep = JournalKind.sleep.create(start: _ago(240), end: _ago(189));
-      final events = [
-        meal,
-        sleep,
-        JournalKind.coffee.create(start: _ago(211)),
-        JournalKind.note.create(start: _ago(85), text: 'Example'),
-        HealthChartEvent(
-          id: 'hour',
-          source: DataSource.healthConnect,
-          kind: HealthChartKind.steps,
-          type: HealthEventType.custom,
-          timestamp: _ago(130),
-          end: _ago(70),
-        ),
-      ];
-      List<HealthEvent>? opened;
-      Widget detail({required bool show}) => _app(
-        ChartPeakInspector(
-          peaks: peaks,
-          index: 0,
-          readings: _readings,
-          preferences: prefs,
-          design: DesignPreferences(showEvents: show),
-          now: _now,
-          sync: null,
-          events: events,
-          onEventTap: (events) => opened = events,
-          onSelect: (_) {},
-          onAdd: () {},
-        ),
-        language: 'de',
-        scale: 1.6,
-      );
-      await tester.binding.setSurfaceSize(const Size(320, 650));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(detail(show: true));
+  testWidgets('the question mark on a rise opens it', (tester) async {
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsOneWidget);
+  });
+
+  testWidgets('a scrub can start on a question mark', (tester) async {
+    await _openDay(tester);
+    await tester.drag(
+      _ask,
+      const Offset(60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsNothing);
+    final chart = tester.widget<CgmDashboardChart>(
+      find.byType(CgmDashboardChart),
+    );
+    expect(chart.selectedReading, isNotNull);
+  });
+
+  testWidgets('one tap answers that a rise was not food, with undo', (
+    tester,
+  ) async {
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    final noFood = find.byKey(const ValueKey('peak-no-food'));
+    await tester.ensureVisible(noFood);
+    await tester.pumpAndSettle();
+    await tester.tap(noFood);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsNothing);
+    expect(_ask, findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+  });
+
+  testWidgets('tap, drag, keys and assistive steps move the event marker', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    DateTime marker() => tester
+        .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+        .markerAt!;
+    int before() => _ago(900).difference(marker()).inMinutes;
+    expect(before(), 30);
+    expect(find.textContaining('30m before peak'), findsOneWidget);
+
+    final box = tester.getRect(_plot);
+    await tester.tapAt(Offset(box.left + 5, box.center.dy));
+    await tester.pumpAndSettle();
+    expect(before(), 90);
+    expect(
+      tester
+          .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+          .initialHours,
+      6,
+      reason: 'widens only after release',
+    );
+    expect(find.textContaining('1h 30m before peak'), findsOneWidget);
+
+    await tester.dragFrom(
+      Offset(box.left + 5, box.center.dy),
+      Offset(box.width - 10, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(before(), 0, reason: 'the marker stops at the peak');
+    expect(find.textContaining('At peak'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(before(), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(before(), 5);
+
+    for (final key in ['peak-later', 'peak-earlier']) {
+      final button = find.byKey(ValueKey(key));
+      await tester.ensureVisible(button);
       await tester.pumpAndSettle();
-      expect(find.text('9,0 mmol/L'), findsOneWidget);
-      final summary = find.byKey(const ValueKey('peak-events'));
-      expect(find.byType(JournalEventRow), findsNothing);
-      expect(summary, findsOneWidget);
-      await tester.ensureVisible(summary);
+      await tester.tap(button);
       await tester.pumpAndSettle();
-      await tester.tap(summary);
-      expect(opened, [meal, sleep], reason: 'most recent entry first');
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(detail(show: false));
-      await tester.pumpAndSettle();
-      expect(summary, findsNothing);
-      expect(find.byType(JournalEventRow), findsNothing);
-    },
-  );
+      expect(before(), key == 'peak-later' ? 0 : 5);
+    }
+
+    final slider = find.byKey(const ValueKey('chart-event-marker'));
+    tester.semantics.decrease(find.semantics.byLabel('Time'));
+    await tester.pumpAndSettle();
+    expect(slider, findsOneWidget);
+    expect(before(), 10);
+    semantics.dispose();
+  });
 }

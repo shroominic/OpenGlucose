@@ -2508,27 +2508,140 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String peakEventAt(String time) {
-    return 'Heure de l’événement · $time';
-  }
-
-  @override
   String get peakAtSelection => 'Au moment du pic';
-
-  @override
-  String peakMinutesBefore(int minutes) {
-    return '$minutes min avant';
-  }
 
   @override
   String get peakIntervalEndHint =>
       'Pour le sommeil et l’exercice, il s’agit de l’heure de fin.';
 
   @override
-  String get peakTitle => 'Pic';
+  String peakRise(String change, String duration) {
+    return '$change en $duration';
+  }
 
   @override
-  String get peakInspect => 'Examiner les pics';
+  String peakTimeBefore(String duration) {
+    return '$duration avant le pic';
+  }
+
+  @override
+  String get fastingTitle => 'Jeûne';
+
+  @override
+  String get fastingEatingWindow => 'Fenêtre de repas';
+
+  @override
+  String fastingElapsed(String duration) {
+    return 'Jeûne : $duration';
+  }
+
+  @override
+  String fastingAbout(String duration) {
+    return 'Jeûne : environ $duration';
+  }
+
+  @override
+  String fastingUpTo(String duration) {
+    return 'Jeûne : jusqu’à $duration';
+  }
+
+  @override
+  String fastingOpens(String time) {
+    return 'Manger à partir de $time';
+  }
+
+  @override
+  String fastingCloses(String time) {
+    return 'Manger jusqu’à $time';
+  }
+
+  @override
+  String get fastingUnknown => 'Notez votre dernier repas';
+
+  @override
+  String get fastingLow => 'Sous votre plage';
+
+  @override
+  String get fastingLowDetail => 'Minuteur de jeûne masqué';
+
+  @override
+  String fastingGoal(String duration) {
+    return 'Objectif $duration';
+  }
+
+  @override
+  String fastingSince(String time) {
+    return 'Dernier repas $time';
+  }
+
+  @override
+  String get fastingGuess => 'Estimé d’après une hausse du glucose';
+
+  @override
+  String get fastingReview => 'Pas un repas ? Vérifier la hausse';
+
+  @override
+  String get fastingGap =>
+      'Certaines mesures manquent. Vous avez peut-être mangé plus récemment.';
+
+  @override
+  String get fastingFat => 'Combustion des graisses';
+
+  @override
+  String get fastingFatLow => 'Faible';
+
+  @override
+  String get fastingFatRising => 'En hausse';
+
+  @override
+  String get fastingFatHigher => 'Plus élevée';
+
+  @override
+  String get fastingFatNote =>
+      'Habituel après cette durée sans manger. Estimation selon le temps, pas une mesure.';
+
+  @override
+  String get fastingStarts => 'Commence à';
+
+  @override
+  String fastingDetect(String limit) {
+    return 'Une hausse au-dessus de $limit compte comme un repas tant que vous n’avez pas répondu au point d’interrogation. Le café n’interrompt pas le jeûne. Notez les repas sans hausse.';
+  }
+
+  @override
+  String get fastingSafety =>
+      'Le jeûne peut provoquer une baisse du glucose. Parlez-en d’abord à votre médecin si vous prenez un traitement contre le diabète, êtes enceinte ou avez eu un trouble alimentaire.';
+
+  @override
+  String get fastingOff => 'Désactivé';
+
+  @override
+  String peakAsk(String value) {
+    return 'Hausse à $value. Ajouter ce qui s’est passé';
+  }
+
+  @override
+  String get peakEarlier => '5 minutes plus tôt';
+
+  @override
+  String get peakLater => '5 minutes plus tard';
+
+  @override
+  String get peakNotFood => 'Je n’ai pas mangé';
+
+  @override
+  String get peakNotFoodNote => 'Hausse sans repas';
+
+  @override
+  String get peakUndo => 'Annuler';
+
+  @override
+  String peakEventAt(String time) {
+    return 'Heure de l’événement : $time';
+  }
+
+  @override
+  String get peakTitle => 'Pic';
 
   @override
   String peakPosition(int index, int count) {
@@ -2542,33 +2655,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get peakNext => 'Pic suivant';
 
   @override
-  String get peakAddContext => 'Ajouter du contexte';
-
-  @override
   String get peakEventSaved => 'Événement enregistré dans le journal.';
 
   @override
   String peakChange(String change, String start, String time) {
     return '$change par rapport à la mesure initiale de $start ($time)';
-  }
-
-  @override
-  String peakDefinition(String limit) {
-    return 'Un pic est la mesure la plus élevée d’une période terminée au-dessus de $limit.';
-  }
-
-  @override
-  String get peakPriorEvents => '2 h avant le pic';
-
-  @override
-  String get peakZoomIn => 'Zoom avant';
-
-  @override
-  String get peakZoomOut => 'Zoom arrière';
-
-  @override
-  String peakSince(String elapsed) {
-    return '$elapsed depuis ce pic';
   }
 
   @override

@@ -12,8 +12,15 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Added
 
-- Inspect completed glucose peaks on Now, zoom in on the trace and review
-  nearby events. Add an editable Log entry at the peak or earlier.
+- Tap the question mark on a glucose rise to log what happened. The time
+  starts 30 minutes before the peak and can be adjusted.
+- Set an eating window to see it on the chart, with the time since your last
+  food and an estimated fat-burning level. Off by default.
+
+### Changed
+
+- Show controls on Now and in Log only when they are useful. Edit the
+  reference range in Trends or Settings.
 
 ## [0.2.0] - In development
 

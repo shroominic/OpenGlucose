@@ -1078,7 +1078,121 @@
       }
     }
   },
-  "peakEventAt": "Heure de l’événement · {time}",
+  "peakAtSelection": "Au moment du pic",
+  "peakIntervalEndHint": "Pour le sommeil et l’exercice, il s’agit de l’heure de fin.",
+  "peakRise": "{change} en {duration}",
+  "@peakRise": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTimeBefore": "{duration} avant le pic",
+  "@peakTimeBefore": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTitle": "Jeûne",
+  "fastingEatingWindow": "Fenêtre de repas",
+  "fastingElapsed": "Jeûne : {duration}",
+  "@fastingElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingAbout": "Jeûne : environ {duration}",
+  "@fastingAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUpTo": "Jeûne : jusqu’à {duration}",
+  "@fastingUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingOpens": "Manger à partir de {time}",
+  "@fastingOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingCloses": "Manger jusqu’à {time}",
+  "@fastingCloses": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUnknown": "Notez votre dernier repas",
+  "fastingLow": "Sous votre plage",
+  "fastingLowDetail": "Minuteur de jeûne masqué",
+  "fastingGoal": "Objectif {duration}",
+  "@fastingGoal": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSince": "Dernier repas {time}",
+  "@fastingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingGuess": "Estimé d’après une hausse du glucose",
+  "fastingReview": "Pas un repas ? Vérifier la hausse",
+  "fastingGap": "Certaines mesures manquent. Vous avez peut-être mangé plus récemment.",
+  "fastingFat": "Combustion des graisses",
+  "fastingFatLow": "Faible",
+  "fastingFatRising": "En hausse",
+  "fastingFatHigher": "Plus élevée",
+  "fastingFatNote": "Habituel après cette durée sans manger. Estimation selon le temps, pas une mesure.",
+  "fastingStarts": "Commence à",
+  "fastingDetect": "Une hausse au-dessus de {limit} compte comme un repas tant que vous n’avez pas répondu au point d’interrogation. Le café n’interrompt pas le jeûne. Notez les repas sans hausse.",
+  "@fastingDetect": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSafety": "Le jeûne peut provoquer une baisse du glucose. Parlez-en d’abord à votre médecin si vous prenez un traitement contre le diabète, êtes enceinte ou avez eu un trouble alimentaire.",
+  "fastingOff": "Désactivé",
+  "peakAsk": "Hausse à {value}. Ajouter ce qui s’est passé",
+  "@peakAsk": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peakEarlier": "5 minutes plus tôt",
+  "peakLater": "5 minutes plus tard",
+  "peakNotFood": "Je n’ai pas mangé",
+  "peakNotFoodNote": "Hausse sans repas",
+  "peakUndo": "Annuler",
+  "peakEventAt": "Heure de l’événement : {time}",
   "@peakEventAt": {
     "placeholders": {
       "time": {
@@ -1086,18 +1200,7 @@
       }
     }
   },
-  "peakAtSelection": "Au moment du pic",
-  "peakMinutesBefore": "{minutes} min avant",
-  "@peakMinutesBefore": {
-    "placeholders": {
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
-  "peakIntervalEndHint": "Pour le sommeil et l’exercice, il s’agit de l’heure de fin.",
   "peakTitle": "Pic",
-  "peakInspect": "Examiner les pics",
   "peakPosition": "Pic {index} sur {count}",
   "@peakPosition": {
     "placeholders": {
@@ -1111,7 +1214,6 @@
   },
   "peakPrevious": "Pic précédent",
   "peakNext": "Pic suivant",
-  "peakAddContext": "Ajouter du contexte",
   "peakEventSaved": "Événement enregistré dans le journal.",
   "peakChange": "{change} par rapport à la mesure initiale de {start} ({time})",
   "@peakChange": {
@@ -1123,25 +1225,6 @@
         "type": "String"
       },
       "time": {
-        "type": "String"
-      }
-    }
-  },
-  "peakDefinition": "Un pic est la mesure la plus élevée d’une période terminée au-dessus de {limit}.",
-  "@peakDefinition": {
-    "placeholders": {
-      "limit": {
-        "type": "String"
-      }
-    }
-  },
-  "peakPriorEvents": "2 h avant le pic",
-  "peakZoomIn": "Zoom avant",
-  "peakZoomOut": "Zoom arrière",
-  "peakSince": "{elapsed} depuis ce pic",
-  "@peakSince": {
-    "placeholders": {
-      "elapsed": {
         "type": "String"
       }
     }

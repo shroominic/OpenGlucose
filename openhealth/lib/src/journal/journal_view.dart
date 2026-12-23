@@ -184,180 +184,180 @@ class _SheetHeader extends StatelessWidget {
   }
 }
 
+/// The six event types as large touch targets. A [compact] picker uses a
+/// single row when the labels fit, so it can sit below a chart.
+class JournalKindPicker extends StatelessWidget {
+  const JournalKindPicker({
+    super.key,
+    required this.onSelected,
+    this.eventColors = true,
+    this.compact = false,
+    this.intervalHint,
+  });
+
+  final ValueChanged<JournalKind> onSelected;
+  final bool eventColors;
+  final bool compact;
+
+  /// Read after types that have a start and an end.
+  final String? intervalHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final style = compact
+        ? theme.textTheme.labelMedium!
+        : theme.textTheme.labelLarge!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        var columns = (width / (scaler.scale(14) * 6.3)).floor().clamp(1, 3);
+        var gap = 10.0;
+        if (compact) {
+          final labels = TextPainter(
+            text: TextSpan(
+              text: [
+                for (final kind in JournalKind.values) kind.label(context),
+              ].join('\n'),
+              style: style,
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+          )..layout();
+          final count = JournalKind.values.length;
+          if (width / count >= labels.width.ceil() + 4) {
+            columns = count;
+            gap = 0;
+          }
+          labels.dispose();
+        }
+        return Wrap(
+          spacing: gap,
+          runSpacing: 10,
+          children: [
+            for (final kind in JournalKind.values)
+              SizedBox(
+                // Rounding down keeps the last column on its row.
+                width:
+                    ((width - gap * (columns - 1)) / columns * 100)
+                        .floorToDouble() /
+                    100,
+                child: compact
+                    ? _compact(context, kind, style)
+                    : _tile(context, kind, style),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _icon(BuildContext context, JournalKind kind) =>
+      Icon(kind.icon, color: eventColors ? kind.color(context) : null);
+
+  Widget _label(BuildContext context, JournalKind kind, TextStyle style) =>
+      Text(
+        kind.label(context),
+        semanticsLabel: intervalHint != null && kind.hasInterval
+            ? '${kind.label(context)}. $intervalHint'
+            : null,
+        textAlign: TextAlign.center,
+        style: style,
+      );
+
+  Widget _compact(BuildContext context, JournalKind kind, TextStyle style) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('journal-kind-${kind.name}'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => onSelected(kind),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            children: [
+              Ink(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color:
+                      (eventColors ? kind.color(context) : null)?.withValues(
+                        alpha: .12,
+                      ) ??
+                      colors.surfaceContainerHigh,
+                ),
+                child: _icon(context, kind),
+              ),
+              const SizedBox(height: 6),
+              _label(context, kind, style),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(BuildContext context, JournalKind kind, TextStyle style) =>
+      Material(
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => onSelected(kind),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 4),
+            child: Column(
+              children: [
+                _icon(context, kind),
+                const SizedBox(height: 8),
+                _label(context, kind, style),
+              ],
+            ),
+          ),
+        ),
+      );
+}
+
 Future<HealthEvent?> showJournalQuickAdd(
   BuildContext context,
   JournalController controller, {
   DateTime? timestamp,
-  DateTime? peakTime,
   bool eventColors = true,
 }) async {
-  var minutesBefore = 30;
-  DateTime eventTime(DateTime peak) =>
-      peak.toUtc().subtract(Duration(minutes: minutesBefore)).toLocal();
-
-  final kind = await _sheet<JournalKind>(context, (context) {
-    final theme = Theme.of(context);
-    return Column(
+  final kind = await _sheet<JournalKind>(
+    context,
+    (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (peakTime == null) ...[
-          _SheetHeader(context.l10n.journalAddEvent),
-          if (controller.isSample)
-            Text(context.l10n.journalSample, style: theme.textTheme.bodySmall),
-        ] else
-          StatefulBuilder(
-            builder: (context, setOffset) {
-              final l = context.l10n;
-              final at = eventTime(peakTime);
-              final locale = MaterialLocalizations.of(context);
-              final date = locale.formatShortDate(at);
-              final time = TimeOfDay.fromDateTime(at).format(context);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.schedule_rounded, size: 21),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          liveRegion: true,
-                          child: Text(
-                            DateUtils.isSameDay(at, peakTime.toLocal())
-                                ? time
-                                : '$date · $time',
-                            semanticsLabel: l.peakEventAt('$date · $time'),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                      ),
-                      if (controller.isSample)
-                        Flexible(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Text(
-                              l.sampleBadge,
-                              semanticsLabel: l.journalSample,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ),
-                      const CloseButton(),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final minutes in const [0, 15, 30, 60])
-                        ChoiceChip(
-                          label: Text(
-                            minutes == 0
-                                ? l.peakAtSelection
-                                : '−${l.timeframeMinutesShort(minutes)}',
-                            semanticsLabel: minutes == 0
-                                ? l.peakAtSelection
-                                : l.peakMinutesBefore(minutes),
-                          ),
-                          showCheckmark: false,
-                          selectedColor: theme.colorScheme.primary,
-                          labelStyle: theme.textTheme.labelLarge?.copyWith(
-                            color: minutesBefore == minutes
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurface,
-                          ),
-                          selected: minutesBefore == minutes,
-                          onSelected: (_) =>
-                              setOffset(() => minutesBefore = minutes),
-                        ),
-                    ],
-                  ),
-                ],
-              );
-            },
+        _SheetHeader(context.l10n.journalAddEvent),
+        if (controller.isSample)
+          Text(
+            context.l10n.journalSample,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final textSize = MediaQuery.textScalerOf(context).scale(14);
-            final columns = (constraints.maxWidth / (textSize * 6.3))
-                .floor()
-                .clamp(1, 3);
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final kind in JournalKind.values)
-                  SizedBox(
-                    width:
-                        (constraints.maxWidth - 10 * (columns - 1)) / columns,
-                    child: Material(
-                      color: theme.colorScheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(18),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () => Navigator.pop(context, kind),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 16,
-                            horizontal: 4,
-                          ),
-                          child: Column(
-                            children: [
-                              Icon(
-                                kind.icon,
-                                color: eventColors ? kind.color(context) : null,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                kind.label(context),
-                                semanticsLabel:
-                                    peakTime != null && kind.hasInterval
-                                    ? '${kind.label(context)}. ${context.l10n.peakIntervalEndHint}'
-                                    : null,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelLarge,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+        JournalKindPicker(
+          eventColors: eventColors,
+          onSelected: (kind) => Navigator.pop(context, kind),
         ),
       ],
-    );
-  });
+    ),
+  );
   if (!context.mounted || kind == null) return null;
-  final anchor = peakTime == null
-      ? (timestamp ?? DateTime.now()).toLocal()
-      : eventTime(peakTime);
-  if (kind == JournalKind.meal) {
-    return showJournalMealEditor(
-      context,
-      controller,
-      anchor: anchor,
-      eventColors: eventColors,
-    );
-  }
-  if (peakTime != null ||
+  final anchor = (timestamp ?? DateTime.now()).toLocal();
+  if (kind == JournalKind.meal ||
       kind.hasInterval ||
       kind.hasText ||
       anchor.isAfter(DateTime.now())) {
-    return _sheet<HealthEvent>(
+    return showJournalEditor(
       context,
-      (_) => _Editor(
-        controller: controller,
-        kind: kind,
-        anchor: anchor,
-        eventColors: eventColors,
-      ),
+      controller,
+      kind,
+      anchor: anchor,
+      eventColors: eventColors,
     );
   }
   final event = kind.create(start: anchor);
@@ -369,6 +369,24 @@ Future<HealthEvent?> showJournalQuickAdd(
   }
   return null;
 }
+
+/// Review a new event before saving. [anchor] is the time of a point event
+/// and the end of an interval.
+Future<HealthEvent?> showJournalEditor(
+  BuildContext context,
+  JournalController controller,
+  JournalKind kind, {
+  required DateTime anchor,
+  bool eventColors = true,
+}) => _sheet<HealthEvent>(
+  context,
+  (_) => _Editor(
+    controller: controller,
+    kind: kind,
+    anchor: anchor.toLocal(),
+    eventColors: eventColors,
+  ),
+);
 
 Future<HealthEvent?> showJournalMealEditor(
   BuildContext context,

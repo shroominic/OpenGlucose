@@ -4111,23 +4111,11 @@ abstract class AppLocalizations {
   /// **'{count} events'**
   String chartEventGroup(int count);
 
-  /// No description provided for @peakEventAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Event time · {time}'**
-  String peakEventAt(String time);
-
   /// No description provided for @peakAtSelection.
   ///
   /// In en, this message translates to:
   /// **'At peak'**
   String get peakAtSelection;
-
-  /// No description provided for @peakMinutesBefore.
-  ///
-  /// In en, this message translates to:
-  /// **'{minutes} min before'**
-  String peakMinutesBefore(int minutes);
 
   /// No description provided for @peakIntervalEndHint.
   ///
@@ -4135,17 +4123,209 @@ abstract class AppLocalizations {
   /// **'For sleep and exercise, this is the end time.'**
   String get peakIntervalEndHint;
 
+  /// No description provided for @peakRise.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} in {duration}'**
+  String peakRise(String change, String duration);
+
+  /// No description provided for @peakTimeBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} before peak'**
+  String peakTimeBefore(String duration);
+
+  /// No description provided for @fastingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get fastingTitle;
+
+  /// No description provided for @fastingEatingWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Eating window'**
+  String get fastingEatingWindow;
+
+  /// No description provided for @fastingElapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting {duration}'**
+  String fastingElapsed(String duration);
+
+  /// No description provided for @fastingAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting about {duration}'**
+  String fastingAbout(String duration);
+
+  /// No description provided for @fastingUpTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting up to {duration}'**
+  String fastingUpTo(String duration);
+
+  /// No description provided for @fastingOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Eat from {time}'**
+  String fastingOpens(String time);
+
+  /// No description provided for @fastingCloses.
+  ///
+  /// In en, this message translates to:
+  /// **'Eat until {time}'**
+  String fastingCloses(String time);
+
+  /// No description provided for @fastingUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Log your last meal'**
+  String get fastingUnknown;
+
+  /// No description provided for @fastingLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Below your range'**
+  String get fastingLow;
+
+  /// No description provided for @fastingLowDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting timer hidden'**
+  String get fastingLowDetail;
+
+  /// No description provided for @fastingGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal {duration}'**
+  String fastingGoal(String duration);
+
+  /// No description provided for @fastingSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Last food {time}'**
+  String fastingSince(String time);
+
+  /// No description provided for @fastingGuess.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated from a glucose rise'**
+  String get fastingGuess;
+
+  /// No description provided for @fastingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Not food? Review the rise'**
+  String get fastingReview;
+
+  /// No description provided for @fastingGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Some readings are missing, so you may have eaten more recently.'**
+  String get fastingGap;
+
+  /// No description provided for @fastingFat.
+  ///
+  /// In en, this message translates to:
+  /// **'Fat burning'**
+  String get fastingFat;
+
+  /// No description provided for @fastingFatLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get fastingFatLow;
+
+  /// No description provided for @fastingFatRising.
+  ///
+  /// In en, this message translates to:
+  /// **'Rising'**
+  String get fastingFatRising;
+
+  /// No description provided for @fastingFatHigher.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher'**
+  String get fastingFatHigher;
+
+  /// No description provided for @fastingFatNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Typical for this long without food. An estimate from time, not a measurement.'**
+  String get fastingFatNote;
+
+  /// No description provided for @fastingStarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens at'**
+  String get fastingStarts;
+
+  /// No description provided for @fastingDetect.
+  ///
+  /// In en, this message translates to:
+  /// **'A rise above {limit} counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.'**
+  String fastingDetect(String limit);
+
+  /// No description provided for @fastingSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting can cause low glucose. Talk to your clinician first if you take diabetes medicine, are pregnant or have had an eating disorder.'**
+  String get fastingSafety;
+
+  /// No description provided for @fastingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get fastingOff;
+
+  /// No description provided for @peakAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Rise to {value}. Add what happened'**
+  String peakAsk(String value);
+
+  /// No description provided for @peakEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes earlier'**
+  String get peakEarlier;
+
+  /// No description provided for @peakLater.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes later'**
+  String get peakLater;
+
+  /// No description provided for @peakNotFood.
+  ///
+  /// In en, this message translates to:
+  /// **'I didn’t eat'**
+  String get peakNotFood;
+
+  /// No description provided for @peakNotFoodNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Rise without food'**
+  String get peakNotFoodNote;
+
+  /// No description provided for @peakUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get peakUndo;
+
+  /// No description provided for @peakEventAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Event time {time}'**
+  String peakEventAt(String time);
+
   /// No description provided for @peakTitle.
   ///
   /// In en, this message translates to:
   /// **'Peak'**
   String get peakTitle;
-
-  /// No description provided for @peakInspect.
-  ///
-  /// In en, this message translates to:
-  /// **'Inspect peaks'**
-  String get peakInspect;
 
   /// No description provided for @peakPosition.
   ///
@@ -4165,12 +4345,6 @@ abstract class AppLocalizations {
   /// **'Next peak'**
   String get peakNext;
 
-  /// No description provided for @peakAddContext.
-  ///
-  /// In en, this message translates to:
-  /// **'Add context'**
-  String get peakAddContext;
-
   /// No description provided for @peakEventSaved.
   ///
   /// In en, this message translates to:
@@ -4182,36 +4356,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{change} from {start} at {time}'**
   String peakChange(String change, String start, String time);
-
-  /// No description provided for @peakDefinition.
-  ///
-  /// In en, this message translates to:
-  /// **'A peak is the highest reading in a completed rise above {limit}.'**
-  String peakDefinition(String limit);
-
-  /// No description provided for @peakPriorEvents.
-  ///
-  /// In en, this message translates to:
-  /// **'2h before peak'**
-  String get peakPriorEvents;
-
-  /// No description provided for @peakZoomIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom in'**
-  String get peakZoomIn;
-
-  /// No description provided for @peakZoomOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Zoom out'**
-  String get peakZoomOut;
-
-  /// No description provided for @peakSince.
-  ///
-  /// In en, this message translates to:
-  /// **'{elapsed} since this peak'**
-  String peakSince(String elapsed);
 
   /// No description provided for @journalAddEvent.
   ///

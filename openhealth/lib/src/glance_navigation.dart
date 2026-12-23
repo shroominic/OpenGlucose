@@ -59,7 +59,9 @@ class GlanceNavigation extends StatelessWidget {
   final GlanceLayout layout;
   final GlanceTab current;
   final ValueChanged<GlanceTab> onSelect;
-  final VoidCallback onAdd;
+
+  /// Null hides the button without moving the tabs.
+  final VoidCallback? onAdd;
   final VoidCallback? onSettings;
 
   @override
@@ -132,7 +134,7 @@ class GlanceNavigation extends StatelessWidget {
           : item;
     }
 
-    final add = expanded
+    final button = expanded
         ? FilledButton.icon(
             key: const ValueKey('glance-add'),
             onPressed: onAdd,
@@ -152,6 +154,14 @@ class GlanceNavigation extends StatelessWidget {
             icon: const Icon(Icons.add_rounded, size: 27),
             onPressed: onAdd,
           );
+    // Keeps the layout still, but hides the button from touch and screen readers.
+    final add = Visibility(
+      visible: onAdd != null,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: button,
+    );
     if (phone) {
       return Padding(
         key: const ValueKey('glance-bottom-navigation'),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -14,6 +15,7 @@ import 'dashboard_chart_scale.dart';
 import 'dashboard_chart_series.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'fasting/fasting.dart';
 import 'glance_theme.dart';
 
 class CgmDashboardChart extends StatefulWidget {
@@ -25,7 +27,11 @@ class CgmDashboardChart extends StatefulWidget {
     this.events = const [],
     this.onEventTap,
     this.onInspectPeaks,
+    this.askAbout,
+    this.fasting,
     this.focusAt,
+    this.markerAt,
+    this.onMarkerMoved,
     this.onReadingSelected,
     this.selectedReading,
     this.selectedGap,
@@ -48,8 +54,19 @@ class CgmDashboardChart extends StatefulWidget {
   final ValueChanged<List<HealthEvent>>? onEventTap;
   final ValueChanged<ChartPeak>? onInspectPeaks;
 
+  /// Peaks without an answer in the log get a question mark.
+  final bool Function(ChartPeak peak)? askAbout;
+
+  /// Shade the eating windows of an active plan.
+  final FastingPlan? fasting;
+
   /// A historical detail plot has a fixed center and external zoom controls.
   final DateTime? focusAt;
+
+  /// The time a new event would get. Tapping or dragging the detail plot moves
+  /// it, up to [focusAt]. Only used together with [focusAt].
+  final DateTime? markerAt;
+  final ValueChanged<DateTime>? onMarkerMoved;
 
   /// With a callback, selection is owned by the dashboard's numeric readout.
   /// Without one the standalone chart displays a tooltip during the gesture.
@@ -131,98 +148,61 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               ? const Center(child: CircularProgressIndicator.adaptive())
               : _plot(series, peaks),
         ),
-        const SizedBox(height: 14),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: peaks.isEmpty
-              ? _controls(series)
-              : _controlsWithPeaks(series, peaks),
-        ),
+        ?_controls(series),
       ],
     );
   }
 
-  Widget _controlsWithPeaks(ChartSeries series, List<ChartPeak> peaks) {
-    void open() {
-      final at = _selection?.recordedAt?.microsecondsSinceEpoch;
-      final peak = at == null
-          ? null
-          : peaks
-                .where((p) => p.before.position < at && at < p.after.position)
-                .firstOrNull;
-      widget.onInspectPeaks!(peak ?? peaks.last);
-    }
-
-    const key = ValueKey('chart-peaks');
-    final label = context.l10n.peakInspect;
-    const icon = Icon(Icons.show_chart_rounded);
-    return LayoutBuilder(
-      builder: (context, box) {
-        // Preserve four short periods and the overflow menu in Split View.
-        if (box.maxWidth < 280) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _controls(series),
-              TextButton.icon(
-                key: key,
-                onPressed: open,
-                icon: icon,
-                label: Text(label),
-              ),
-            ],
-          );
-        }
-        return Row(
-          children: [
-            Expanded(child: _controls(series)),
-            const SizedBox(width: 6),
-            IconButton.filledTonal(
-              key: key,
-              tooltip: label,
-              icon: icon,
-              onPressed: open,
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _controls(ChartSeries series) {
+  /// Only offer a longer period when it would reveal more readings.
+  Widget? _controls(ChartSeries series) {
     final l10n = context.l10n;
     const day = Duration.minutesPerDay;
     final periods = {
-      for (final hour in DesignPreferences.windows)
-        hour * 60: hour == 24 && !widget.compact
-            ? l10n.timeframeDaysShort(1)
-            : l10n.timeframeHoursShort(hour),
+      for (final (index, hour) in DesignPreferences.windows.indexed)
+        if (index == 0 ||
+            _minutes == hour * 60 ||
+            series.historyMinutes > DesignPreferences.windows[index - 1] * 60)
+          hour * 60: hour == 24 && !widget.compact
+              ? l10n.timeframeDaysShort(1)
+              : l10n.timeframeHoursShort(hour),
       for (final days in [3, 7])
         if (series.historyMinutes >= days * day || _minutes == days * day)
           days * day: l10n.timeframeDaysShort(days),
       if (!widget.compact || series.historyMinutes > day || _minutes == 0)
         0: l10n.timeframeAll,
     };
+    if (periods.length < 2) return null;
+    Widget framed(Widget child) => Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: child,
+      ),
+    );
     if (!widget.compact) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: GlanceSegments<int>(
-          values: periods,
-          selected: _minutes,
-          onChanged: _setWindow,
+      return framed(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: GlanceSegments<int>(
+            values: periods,
+            selected: _minutes,
+            onChanged: _setWindow,
+          ),
         ),
       );
     }
-    return GlanceSegments<int>(
-      values: periods,
-      selected: _minutes,
-      onChanged: _setWindow,
-      overflowLabel: l10n.chartMorePeriods,
-      describe: (minutes) => switch (minutes) {
-        0 => l10n.timeframeAll,
-        > day => l10n.durationDays('${minutes ~/ day}'),
-        _ => l10n.durationHours(minutes ~/ 60),
-      },
+    return framed(
+      GlanceSegments<int>(
+        values: periods,
+        selected: _minutes,
+        onChanged: _setWindow,
+        overflowLabel: l10n.chartMorePeriods,
+        describe: (minutes) => switch (minutes) {
+          0 => l10n.timeframeAll,
+          > day => l10n.durationDays('${minutes ~/ day}'),
+          _ => l10n.durationHours(minutes ~/ 60),
+        },
+      ),
     );
   }
 
@@ -315,11 +295,19 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           timeLabelHeight,
           math.max<double>(1, (available - 3) / 2),
         );
+        // The marker's time sits in its own strip, clear of the trace.
+        final markerAt = widget.focusAt == null ? null : widget.markerAt;
+        final markerHeight = markerAt == null ? 0.0 : timeLabelHeight + 14;
+        // Short windows need a little headroom for the question mark above a peak.
+        final head = markerHeight + (peaks.isEmpty ? 0 : 16);
         final plot = Rect.fromLTWH(
           5,
-          labelHeight / 2,
+          labelHeight / 2 + head,
           math.max(1, size.width - right - 5),
-          math.max(1, available - (showEvents ? labelHeight / 2 : labelHeight)),
+          math.max(
+            1,
+            available - head - (showEvents ? labelHeight / 2 : labelHeight),
+          ),
         );
         final layout = showEvents
             ? ChartEventLayout(
@@ -346,6 +334,15 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                 (s) => s.position == focus.microsecondsSinceEpoch,
               );
         final selectedPoint = selectedMark < 0 ? null : sample(selectedMark);
+        // Zooming can leave the marker outside the window. Pin it to the edge;
+        // its label still states the actual time.
+        final markerX = markerAt == null || series.start == series.end
+            ? null
+            : plot.left +
+                  plot.width *
+                      ((markerAt.microsecondsSinceEpoch - series.start) /
+                              (series.end - series.start))
+                          .clamp(0.0, 1.0);
         if (index >= 0 &&
             selectedPoint?.reading != selected &&
             (selectedMark < 0 || marks.sampleFor(selectedMark) != index)) {
@@ -360,8 +357,37 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
             }
           });
         }
+        final plan = widget.fasting;
+        final windows = <Rect>[
+          if (plan != null && plan.enabled && series.usesClock)
+            for (final window in plan.windowsBetween(
+              DateTime.fromMicrosecondsSinceEpoch(series.start),
+              DateTime.fromMicrosecondsSinceEpoch(series.end),
+            ))
+              Rect.fromLTRB(
+                plot.left +
+                    plot.width *
+                        math.max(
+                          0,
+                          series.fraction(window.start.microsecondsSinceEpoch),
+                        ),
+                plot.top,
+                plot.left +
+                    plot.width *
+                        math.min(
+                          1,
+                          series.fraction(window.end.microsecondsSinceEpoch),
+                        ),
+                plot.bottom,
+              ),
+        ];
         final paints = _ChartPainter(
+          windows: windows,
+          windowColor: widget.showRangeColors
+              ? GlanceColors.good(context)
+              : scheme.onSurfaceVariant,
           peaks: anchors.values,
+          markerX: markerX,
           bands:
               layout?.bands(context, plot, colors: widget.eventColors) ??
               const [],
@@ -380,8 +406,38 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               : scheme.onSurface,
         );
 
+        void moveMarker(DateTime at) {
+          final latest = widget.focusAt!;
+          // Whole five-minute steps back from the peak feel steady under a
+          // finger and never suggest more precision than a memory has.
+          final steps = math.max(
+            0,
+            (latest.difference(at).inSeconds / 300).round(),
+          );
+          final next = latest.subtract(Duration(minutes: steps * 5));
+          if (next.isAtSameMomentAs(markerAt!)) return;
+          widget.onMarkerMoved?.call(next);
+          unawaited(HapticFeedback.selectionClick());
+        }
+
+        void stepMarker(int minutes) =>
+            moveMarker(markerAt!.add(Duration(minutes: minutes)));
+
         void inspect(Offset position, {bool tap = false}) {
           _chartFocus.requestFocus();
+          if (markerAt != null) {
+            final fraction = ((position.dx - plot.left) / plot.width).clamp(
+              0.0,
+              1.0,
+            );
+            moveMarker(
+              DateTime.fromMicrosecondsSinceEpoch(
+                series.positionAt(fraction),
+                isUtc: true,
+              ),
+            );
+            return;
+          }
           if (tap &&
               anchors.isNotEmpty &&
               (position - marks.anchor(marks.length - 1)).distance >
@@ -431,37 +487,65 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final previousMark = gap == null ? current - 1 : nextMark - 1;
         final next = nextMark < marks.length ? sample(nextMark) : null;
         final previous = previousMark >= 0 ? sample(previousMark) : null;
-        final slider = Semantics(
-          label: l10n.glucoseHistory,
-          hint:
-              '${l10n.referenceRange} ${context.localizeDecimal(preferences.targetLabel)} ${unit.label}',
-          slider: next != null || previous != null,
-          value: widget.selectedGap != null
-              ? l10n.chartMissingReading
-              : current < 0
-              ? null
-              : description(sample(current)),
-          increasedValue: next == null ? null : description(next),
-          decreasedValue: previous == null ? null : description(previous),
-          onIncrease: next == null ? null : () => _choose(next.reading),
-          onDecrease: previous == null ? null : () => _choose(previous.reading),
-          child: widget.onReadingSelected == null
-              ? Listener(
+        String clock(DateTime at) =>
+            TimeOfDay.fromDateTime(at.toLocal()).format(context);
+        final canMoveLater =
+            markerAt != null && markerAt.isBefore(widget.focusAt!);
+        final slider = markerAt != null
+            ? Semantics(
+                key: const ValueKey('chart-event-marker'),
+                label: l10n.journalTime,
+                slider: true,
+                value: clock(markerAt),
+                decreasedValue: clock(
+                  markerAt.subtract(const Duration(minutes: 5)),
+                ),
+                increasedValue: canMoveLater
+                    ? clock(markerAt.add(const Duration(minutes: 5)))
+                    : null,
+                onDecrease: () => stepMarker(-5),
+                onIncrease: canMoveLater ? () => stepMarker(5) : null,
+                child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onPointerDown: (e) => inspect(e.localPosition),
-                  onPointerMove: (e) => inspect(e.localPosition),
-                  onPointerUp: (_) => _choose(null),
-                  onPointerCancel: (_) => _choose(null),
-                  child: painting,
-                )
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) => inspect(d.localPosition, tap: true),
-                  onHorizontalDragStart: (d) => inspect(d.localPosition),
+                  excludeFromSemantics: true,
+                  onTapUp: (d) => inspect(d.localPosition),
                   onHorizontalDragUpdate: (d) => inspect(d.localPosition),
                   child: painting,
                 ),
-        );
+              )
+            : Semantics(
+                label: l10n.glucoseHistory,
+                hint:
+                    '${l10n.referenceRange} ${context.localizeDecimal(preferences.targetLabel)} ${unit.label}',
+                slider: next != null || previous != null,
+                value: widget.selectedGap != null
+                    ? l10n.chartMissingReading
+                    : current < 0
+                    ? null
+                    : description(sample(current)),
+                increasedValue: next == null ? null : description(next),
+                decreasedValue: previous == null ? null : description(previous),
+                onIncrease: next == null ? null : () => _choose(next.reading),
+                onDecrease: previous == null
+                    ? null
+                    : () => _choose(previous.reading),
+                child: widget.onReadingSelected == null
+                    ? Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerDown: (e) => inspect(e.localPosition),
+                        onPointerMove: (e) => inspect(e.localPosition),
+                        onPointerUp: (_) => _choose(null),
+                        onPointerCancel: (_) => _choose(null),
+                        child: painting,
+                      )
+                    : GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) => inspect(d.localPosition, tap: true),
+                        onHorizontalDragStart: (d) => inspect(d.localPosition),
+                        onHorizontalDragUpdate: (d) => inspect(d.localPosition),
+                        child: painting,
+                      ),
+              );
 
         return Stack(
           children: [
@@ -485,6 +569,16 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                       onKeyEvent: (_, event) {
                         if (event is KeyUpEvent) return KeyEventResult.ignored;
                         final key = event.logicalKey;
+                        if (markerAt != null) {
+                          if (key == LogicalKeyboardKey.arrowLeft) {
+                            stepMarker(-5);
+                          } else if (key == LogicalKeyboardKey.arrowRight) {
+                            stepMarker(5);
+                          } else {
+                            return KeyEventResult.ignored;
+                          }
+                          return KeyEventResult.handled;
+                        }
                         if (key == LogicalKeyboardKey.arrowLeft) {
                           if (previous != null) _choose(previous.reading);
                         } else if (key == LogicalKeyboardKey.arrowRight) {
@@ -499,6 +593,22 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                       },
                       child: slider,
                     ),
+            ),
+            if (markerX != null)
+              _markerLabel(
+                markerX,
+                clock(markerAt!),
+                height: markerHeight - 6,
+                bounds: size.width,
+              ),
+            ..._windowLabels(windows, textStyle, labelHeight),
+            ..._peakTags(
+              anchors,
+              peaks,
+              endpoint: marks.length == 0
+                  ? null
+                  : marks.anchor(marks.length - 1),
+              bounds: size.width,
             ),
             if (points.isNotEmpty)
               for (final tick in scale.ticks)
@@ -576,6 +686,168 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     );
   }
 
+  /// A grip with the exact time. The chevrons show that it moves.
+  Widget _markerLabel(
+    double x,
+    String time, {
+    required double height,
+    required double bounds,
+  }) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onPrimary;
+    final style = theme.textTheme.labelLarge!.copyWith(
+      color: color,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final width = _textWidth(time, style) + 44;
+    return Positioned(
+      left: (x - width / 2).clamp(0.0, math.max(0, bounds - width)),
+      top: 0,
+      width: width,
+      height: height,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.primary,
+              shape: const StadiumBorder(),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.chevron_left_rounded, size: 16, color: color),
+                Text(time, style: style, maxLines: 1),
+                Icon(Icons.chevron_right_rounded, size: 16, color: color),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _textWidth(String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
+
+  List<Widget> _windowLabels(
+    List<Rect> windows,
+    TextStyle style,
+    double height,
+  ) {
+    if (windows.isEmpty) return const [];
+    final text = context.l10n.fastingEatingWindow;
+    final width = _textWidth(text, style) + 12;
+    return [
+      for (final window in windows)
+        if (window.width >= width)
+          Positioned(
+            left: window.left + 6,
+            top: window.bottom - height - 1,
+            width: width,
+            height: height,
+            child: IgnorePointer(
+              child: Text(text, style: style, maxLines: 1),
+            ),
+          ),
+    ];
+  }
+
+  /// A question mark on each rise that has no answer yet, newest first. A
+  /// crowded one keeps only its ring until the user zooms in.
+  List<Widget> _peakTags(
+    Map<int, Offset> anchors,
+    List<ChartPeak> peaks, {
+    required Offset? endpoint,
+    required double bounds,
+  }) {
+    final ask = widget.askAbout;
+    if (ask == null) return const [];
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const radius = 12.0;
+    const target = 44.0;
+    final placed = <Rect>[];
+    final tags = <Widget>[];
+    for (final entry in anchors.entries.toList().reversed) {
+      final peak = peaks[entry.key];
+      final ring = entry.value;
+      final value = context.localizeDecimal(
+        widget.preferences.formatDisplayValue(peak.highest.value),
+      );
+      final label = '$value ${widget.preferences.unit.label}';
+      if (!ask(peak)) {
+        // The painted ring handles touch. This adds its accessible action.
+        tags.add(
+          Positioned.fromRect(
+            rect: Rect.fromCircle(center: ring, radius: 14),
+            child: Semantics(
+              button: true,
+              label: '${context.l10n.peakTitle}, $label',
+              onTap: () => widget.onInspectPeaks!(peak),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        continue;
+      }
+      final center = Offset(
+        ring.dx.clamp(radius, math.max(radius, bounds - radius)),
+        math.max(radius, ring.dy - 9 - radius),
+      );
+      final visible = Rect.fromCircle(center: center, radius: radius);
+      if ((endpoint != null && visible.inflate(10).contains(endpoint)) ||
+          placed.any((other) => other.inflate(3).overlaps(visible))) {
+        continue;
+      }
+      placed.add(visible);
+      tags.add(
+        Positioned(
+          left: center.dx - target / 2,
+          top: center.dy - target / 2,
+          width: target,
+          height: target,
+          child: Semantics(
+            button: true,
+            label: context.l10n.peakAsk(label),
+            child: GestureDetector(
+              key: ValueKey('chart-peak-ask-${entry.key}'),
+              // Let a drag that starts here still scrub the chart below.
+              behavior: HitTestBehavior.translucent,
+              onTap: () => widget.onInspectPeaks!(peak),
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  child: Center(
+                    child: CircleAvatar(
+                      radius: radius,
+                      backgroundColor: widget.showRangeColors
+                          ? GlanceColors.high(context)
+                          : scheme.onSurface,
+                      child: Icon(
+                        Icons.question_mark_rounded,
+                        size: 15,
+                        color: scheme.surface,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return tags;
+  }
+
   Widget _axis(
     ChartSeries series,
     TextStyle style,
@@ -645,7 +917,10 @@ Map<int, Offset> _peakAnchors(ChartMarks marks, List<ChartPeak> peaks) {
 
 class _ChartPainter extends CustomPainter {
   const _ChartPainter({
+    required this.windows,
+    required this.windowColor,
     required this.peaks,
+    required this.markerX,
     required this.bands,
     required this.marks,
     required this.scheme,
@@ -660,6 +935,9 @@ class _ChartPainter extends CustomPainter {
   final List<ChartEventBand> bands;
   final ChartMarks marks;
   final Iterable<Offset> peaks;
+  final double? markerX;
+  final List<Rect> windows;
+  final Color windowColor;
   ChartSeries get series => marks.series;
   final ColorScheme scheme;
   final int selectedMark;
@@ -673,10 +951,25 @@ class _ChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final samples = series.samples;
     final plot = scale.plot;
+    for (final window in windows) {
+      canvas.drawRect(
+        window,
+        Paint()..color = windowColor.withValues(alpha: .09),
+      );
+    }
     for (final band in bands) {
       canvas.drawRect(
         band.rect,
         Paint()..color = band.color.withValues(alpha: .075),
+      );
+    }
+    if (markerX case final x?) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, plot.bottom),
+        Paint()
+          ..color = scheme.primary
+          ..strokeWidth = 2,
       );
     }
     if (samples.isEmpty) return;
@@ -832,8 +1125,15 @@ class _ChartPainter extends CustomPainter {
       paint
         ..color = scheme.onSurfaceVariant
         ..strokeWidth = 1;
-      for (var dy = plot.top; dy < plot.bottom; dy += 6) {
-        canvas.drawLine(Offset(point.dx, dy), Offset(point.dx, dy + 2), paint);
+      // The marker is the only vertical line while choosing an event time.
+      if (markerX == null) {
+        for (var dy = plot.top; dy < plot.bottom; dy += 6) {
+          canvas.drawLine(
+            Offset(point.dx, dy),
+            Offset(point.dx, dy + 2),
+            paint,
+          );
+        }
       }
       canvas.drawCircle(
         point,
@@ -888,6 +1188,9 @@ class _ChartPainter extends CustomPainter {
   bool shouldRepaint(_ChartPainter oldDelegate) =>
       oldDelegate.series != series ||
       oldDelegate.bands != bands ||
+      oldDelegate.markerX != markerX ||
+      !listEquals(oldDelegate.windows, windows) ||
+      oldDelegate.windowColor != windowColor ||
       oldDelegate.scale != scale ||
       oldDelegate.selectedMark != selectedMark ||
       oldDelegate.scheme != scheme ||

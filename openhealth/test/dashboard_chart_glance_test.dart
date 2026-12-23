@@ -101,8 +101,16 @@ void main() {
         recent,
         JournalKind.coffee.create(start: ago(-1)),
       ];
+      // Two entries at nearly the same time share a marker.
+      final crowd = [
+        for (final minute in [90, 89])
+          JournalKind.note.create(start: ago(minute), text: 'x'),
+      ];
       List<HealthEvent>? opened;
       final list = find.byKey(const ValueKey('chart-window-events'));
+      await tester.pumpWidget(_app(events: events, onEventTap: (_) {}));
+      expect(list, findsNothing, reason: 'each icon opens its own event');
+      events.addAll(crowd);
       await tester.pumpWidget(
         _app(events: events, onEventTap: (items) => opened = items),
       );
@@ -113,7 +121,7 @@ void main() {
         isFalse,
       );
       await tester.tap(list);
-      expect(opened, unorderedEquals([sleep, recent]));
+      expect(opened, unorderedEquals([sleep, recent, ...crowd]));
       await tester.pumpWidget(
         _app(events: events, showEvents: false, onEventTap: (_) {}),
       );
@@ -204,6 +212,10 @@ void main() {
         onSelect: (reading) => result = reading,
       );
       await tester.pumpWidget(app());
+      // Three hours of history make every longer period look the same.
+      expect(find.byType(GlanceSegments<int>), findsNothing);
+      readings.insert(0, _sample(1440));
+      await tester.pumpWidget(app());
       for (final hours in [3, 6, 12, 24]) {
         expect(find.text('${hours}h'), findsOneWidget);
       }
@@ -211,7 +223,7 @@ void main() {
       final chartRect = tester.getRect(find.byType(CgmDashboardChart));
       await tester.tapAt(chartRect.topLeft + const Offset(145, 90));
       await tester.pumpWidget(app());
-      expect(result, same(readings[18]));
+      expect(result, same(readings[19]));
       await tester.tap(find.text('6h'));
       await tester.pumpAndSettle();
       expect(result, isNull);
@@ -478,7 +490,10 @@ void main() {
   testWidgets('resizing regroups a pinned candle and refreshes its readout', (
     tester,
   ) async {
-    final readings = [for (var i = 180; i >= 0; i--) _sample(i)];
+    final readings = [
+      _sample(400),
+      for (var i = 180; i >= 0; i--) _sample(i),
+    ];
     CgmReading? selected;
     Widget chart(double width) => StatefulBuilder(
       builder: (context, update) => _app(
@@ -492,10 +507,10 @@ void main() {
     await tester.pumpWidget(chart(760));
     await tester.tapAt(tester.getTopLeft(_trace) + const Offset(125, 90));
     await tester.pumpAndSettle();
-    expect(selected, same(readings[32]));
+    expect(selected, same(readings[33]));
     await tester.pumpWidget(chart(320));
     await tester.pumpAndSettle();
-    expect(selected, same(readings[39]));
+    expect(selected, same(readings[40]));
     expect(_trace, paints..something(_ring(5 + 280 * 35.5 / 180)));
     await tester.tap(find.text('6h'));
     await tester.pumpAndSettle();
@@ -1063,10 +1078,9 @@ void main() {
       await tester.pumpWidget(_app(readings: [_sample(0)], width: 480));
       expect(find.text('7d'), findsOneWidget);
       expect(find.text('3d'), findsNothing);
-      await tester.tap(find.text('6h'));
+      await tester.tap(find.text('3h'));
       await tester.pumpAndSettle();
-      expect(find.text('7d'), findsNothing);
-      expect(find.text('All'), findsNothing);
+      expect(controls, findsNothing, reason: 'one choice needs no control');
     },
   );
 

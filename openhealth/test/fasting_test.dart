@@ -1,0 +1,394 @@
+import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/l10n/generated/app_localizations.dart';
+import 'package:openglucose/src/chart_peak_inspector.dart';
+import 'package:openglucose/src/chart_peaks.dart';
+import 'package:openglucose/src/dashboard_chart.dart';
+import 'package:openglucose/src/display_preferences.dart';
+import 'package:openglucose/src/fasting/fasting.dart';
+import 'package:openglucose/src/fasting/fasting_controller.dart';
+import 'package:openglucose/src/fasting/fasting_view.dart';
+import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/health_chart_reader.dart';
+import 'package:openglucose/src/journal/journal_event.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _now = DateTime(2026, 1, 6, 11);
+DateTime _ago(int minutes) => _now.subtract(Duration(minutes: minutes));
+const _plan = FastingPlan(enabled: true);
+
+/// Two days at 95, with a rise that peaks at each of [peaks].
+List<CgmReading> _readings(
+  List<int> peaks, {
+  int from = 0,
+  int until = 0,
+  double latest = 95,
+}) => [
+  for (var ago = 2880; ago >= 0; ago -= 5)
+    if (ago > from || ago <= until)
+      CgmReading(
+        recordedAt: _ago(ago),
+        source: CgmRecordSource.vendor,
+        valueMgdl: ago == 0
+            ? latest
+            : peaks.any((p) => (p - ago).abs() <= 10)
+            ? 150 -
+                  peaks
+                      .map((p) => (p - ago).abs())
+                      .reduce((a, b) => a < b ? a : b)
+                      .toDouble()
+            : 95,
+      ),
+];
+
+FastingStatus _status(
+  List<CgmReading> readings, [
+  List<HealthEvent> events = const [],
+]) => FastingStatus.from(
+  plan: _plan,
+  readings: readings,
+  events: events,
+  preferences: const DisplayPreferences(),
+  now: _now,
+);
+
+void main() {
+  group('last food', () {
+    test('an unanswered rise restarts the fast as an estimate', () {
+      final status = _status(_readings([900, 120]));
+      expect(status.foodAt!.isAtSameMomentAs(_ago(135)), isTrue);
+      expect(status.estimated, isTrue);
+      expect(
+        status.rise!.highest.reading.recordedAt!.isAtSameMomentAs(_ago(120)),
+        isTrue,
+      );
+    });
+
+    test('an answer that is not food restores the earlier start', () {
+      for (final event in [
+        JournalKind.note.create(start: _ago(120), text: 'No food'),
+        JournalKind.coffee.create(start: _ago(150)),
+        JournalKind.exercise.create(start: _ago(200), end: _ago(150)),
+        JournalKind.sleep.create(start: _ago(600), end: _ago(150)),
+      ]) {
+        final status = _status(_readings([900, 120]), [event]);
+        expect(status.foodAt!.isAtSameMomentAs(_ago(915)), isTrue);
+      }
+    });
+
+    test('waking before breakfast does not explain breakfast', () {
+      final sleep = JournalKind.sleep.create(start: _ago(700), end: _ago(200));
+      expect(
+        _status(_readings([120]), [sleep]).foodAt!.isAtSameMomentAs(_ago(135)),
+        isTrue,
+      );
+    });
+
+    test('a logged meal is exact and explains its own rise', () {
+      final meal = JournalKind.meal.create(start: _ago(150));
+      final status = _status(_readings([120]), [
+        meal,
+        JournalKind.meal.create(start: _now.add(const Duration(hours: 1))),
+        JournalKind.coffee.create(start: _ago(10)),
+      ]);
+      expect(status.foodAt!.isAtSameMomentAs(_ago(150)), isTrue);
+      expect(status.estimated, isFalse);
+    });
+
+    test('imported food counts and imported steps do not', () {
+      HealthChartEvent record(HealthChartKind kind, int ago) =>
+          HealthChartEvent(
+            id: kind.name,
+            source: DataSource.healthConnect,
+            kind: kind,
+            type: HealthEventType.custom,
+            timestamp: _ago(ago),
+            end: _ago(ago),
+          );
+      final status = _status(_readings([]), [
+        record(HealthChartKind.nutrition, 300),
+        record(HealthChartKind.steps, 60),
+      ]);
+      expect(status.foodAt!.isAtSameMomentAs(_ago(300)), isTrue);
+    });
+
+    test('a rise that has not finished already ends the fast', () {
+      final readings = [
+        for (final r in _readings([900]))
+          if (r.recordedAt!.isAfter(_ago(30)))
+            CgmReading(
+              recordedAt: r.recordedAt,
+              source: r.source,
+              valueMgdl: 150,
+            )
+          else
+            r,
+      ];
+      final status = _status(readings);
+      expect(status.foodAt!.isAtSameMomentAs(_ago(30)), isTrue);
+      expect(status.rise, isNull, reason: 'its maximum can still change');
+    });
+
+    test('missing readings withhold the goal and the estimate', () {
+      final complete = _status(_readings([1100]));
+      expect(complete.fatBurning, FatBurning.higher);
+      expect(complete.reachedGoal, isTrue);
+      final sparse = _status(_readings([1100], from: 400, until: 300));
+      expect(sparse.missingReadings, isTrue);
+      expect(sparse.fatBurning, isNull);
+      expect(sparse.reachedGoal, isFalse);
+    });
+
+    test('nothing known gives no duration', () {
+      final status = _status(_readings([]));
+      expect(status.elapsed, isNull);
+      expect(status.fatBurning, isNull);
+      expect(status.progress, 0);
+    });
+  });
+
+  test('a small step over the limit asks nothing', () {
+    final readings = [
+      for (final r in _readings([]))
+        r.recordedAt!.isAtSameMomentAs(_ago(120))
+            ? CgmReading(
+                recordedAt: r.recordedAt,
+                source: r.source,
+                valueMgdl: 124,
+              )
+            : r,
+    ];
+    expect(_status(readings).foodAt, isNull);
+  });
+
+  test('the timer shows only while it helps', () {
+    FastingStatus at(int hour, {int? food, bool low = false}) => FastingStatus(
+      now: DateTime(2026, 1, 6, hour),
+      plan: _plan,
+      foodAt: food == null ? null : DateTime(2026, 1, 6, food),
+      belowRange: low,
+    );
+    expect(at(11, food: 1).relevant, isTrue, reason: 'fasting');
+    expect(at(14, food: 13).relevant, isFalse, reason: 'free to eat');
+    expect(at(19, food: 13).relevant, isTrue, reason: 'closing soon');
+    expect(at(14, food: 1).relevant, isTrue, reason: 'fast not broken yet');
+    expect(at(22).relevant, isTrue, reason: 'needs a start');
+    expect(at(14).relevant, isFalse);
+    expect(at(11, food: 1, low: true).relevant, isFalse);
+  });
+
+  test('fat burning levels follow time alone', () {
+    expect(FatBurning.after(const Duration(minutes: 239)), FatBurning.low);
+    expect(FatBurning.after(const Duration(hours: 4)), FatBurning.rising);
+    expect(FatBurning.after(const Duration(minutes: 719)), FatBurning.rising);
+    expect(FatBurning.after(const Duration(hours: 12)), FatBurning.higher);
+  });
+
+  test('windows cross midnight and keep their clock time', () {
+    const late = FastingPlan(enabled: true, opens: 20 * 60);
+    FastingStatus at(DateTime now) => FastingStatus(now: now, plan: late);
+    final night = at(DateTime(2026, 1, 6, 1));
+    expect(night.openWindow!.start, DateTime(2026, 1, 5, 20));
+    final morning = at(DateTime(2026, 1, 6, 4));
+    expect(morning.openWindow, isNull);
+    expect(morning.nextWindow.start, DateTime(2026, 1, 6, 20));
+    // Holds on daylight-saving dates when run in New York, too.
+    for (final day in [DateTime(2026, 3, 8), DateTime(2026, 11, 1)]) {
+      final window = _plan.windowOn(day);
+      expect((window.start.hour, window.end.hour), (12, 20));
+    }
+    expect(
+      _plan.windowsBetween(DateTime(2026, 1, 5, 21), DateTime(2026, 1, 7)),
+      hasLength(1),
+    );
+  });
+
+  test('the plan survives a restart and bad data turns it off', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await SharedPreferences.getInstance();
+    final controller = FastingController(store);
+    addTearDown(controller.dispose);
+    expect(controller.value.enabled, isFalse);
+    const plan = FastingPlan(enabled: true, opens: 600, hours: 6);
+    expect(await controller.save(plan), isTrue);
+    final restarted = FastingController(store);
+    addTearDown(restarted.dispose);
+    expect(restarted.value, plan);
+    for (final bad in [
+      '{',
+      '[]',
+      '{"enabled":true,"opens":1440,"hours":8}',
+      '{"enabled":true,"opens":600,"hours":1}',
+      7,
+    ]) {
+      expect(FastingPlan.decode(bad), const FastingPlan());
+    }
+  });
+
+  testWidgets('the estimate says that it is not a measurement', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      FastingController.storageKey: _plan.encode(),
+    });
+    final controller = FastingController(await SharedPreferences.getInstance());
+    addTearDown(controller.dispose);
+    ChartPeak? reviewed;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showFastingSheet(
+              context,
+              controller: controller,
+              status: (_) => _status(_readings([840])),
+              limit: '120 mg/dL',
+              onReview: (rise) => reviewed = rise,
+              onLogMeal: () {},
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('~14h 15m'), findsOneWidget);
+    expect(find.text('Higher'), findsOneWidget);
+    expect(find.textContaining('not a measurement'), findsOneWidget);
+    final review = find.byKey(const ValueKey('fasting-review'));
+    await tester.ensureVisible(review);
+    await tester.pumpAndSettle();
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    expect(reviewed, isNotNull);
+  });
+
+  group('on Now', () {
+    late FastingController controller;
+
+    Future<void> open(
+      WidgetTester tester,
+      List<CgmReading> readings, {
+      FastingPlan plan = _plan,
+      String language = 'en',
+      double scale = 1,
+    }) async {
+      SharedPreferences.setMockInitialValues({
+        FastingController.storageKey: plan.encode(),
+      });
+      controller = FastingController(await SharedPreferences.getInstance());
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        FastingScope(
+          controller: controller,
+          child: MaterialApp(
+            theme: glanceTheme(Brightness.light),
+            locale: Locale(language),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: GlanceDashboard(
+                sample: true,
+                clock: _now,
+                preferences: const DisplayPreferences(),
+                readings: readings,
+                latest: readings.last,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final pill = find.byType(FastingPill);
+
+    testWidgets('fasting stays hidden until the user turns it on', (
+      tester,
+    ) async {
+      await open(tester, _readings([]), plan: const FastingPlan());
+      expect(pill, findsNothing);
+      expect(find.text('Eating window'), findsNothing);
+    });
+
+    testWidgets('a low reading replaces the timer and the estimate', (
+      tester,
+    ) async {
+      await open(tester, _readings([], latest: 65));
+      expect(find.byKey(const ValueKey('fasting-pill')), findsNothing);
+      expect(find.textContaining('Fasting'), findsNothing);
+    });
+
+    testWidgets('details explain the estimate and change the plan', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await open(tester, _readings([]));
+      expect(find.text('Fasting 2h 10m'), findsOneWidget);
+      expect(find.text('Eat from 12:00 PM'), findsOneWidget);
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      // Nothing useful to say about fat burning two hours after a meal.
+      expect(find.byKey(const ValueKey('fat-burning')), findsNothing);
+      expect(find.byType(FastingPlanEditor), findsNothing);
+      final edit = find.byKey(const ValueKey('fasting-edit'));
+      await tester.ensureVisible(edit);
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('18:6'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('18:6'));
+      await tester.pumpAndSettle();
+      expect(controller.value.hours, 6);
+      expect(find.text('Goal 18h'), findsOneWidget);
+    });
+
+    testWidgets('a review opens a rise from before the chart window', (
+      tester,
+    ) async {
+      final readings = _readings([1200]);
+      await open(tester, readings);
+      final rise = _status(readings).rise!;
+      final chart = tester.widget<CgmDashboardChart>(
+        find.byType(CgmDashboardChart),
+      );
+      chart.onInspectPeaks!(rise);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChartPeakInspector), findsOneWidget);
+    });
+
+    for (final language in ['en', 'de', 'es', 'fr', 'zh']) {
+      testWidgets('large text fits a small phone in $language', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(320, 568));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await open(tester, _readings([600]), language: language, scale: 2);
+        await tester.ensureVisible(pill);
+        await tester.pumpAndSettle();
+        await tester.tap(pill);
+        await tester.pumpAndSettle();
+        final edit = find.byKey(const ValueKey('fasting-edit'));
+        await tester.ensureVisible(edit);
+        await tester.pumpAndSettle();
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        expect(find.byType(FastingPlanEditor), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}
