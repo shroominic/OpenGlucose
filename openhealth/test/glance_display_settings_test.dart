@@ -19,6 +19,15 @@ final Finder _low = find.byKey(const ValueKey('referenceLow'));
 final Finder _high = find.byKey(const ValueKey('referenceHigh'));
 final Finder _editRange = find.byKey(const ValueKey('editReferenceRange'));
 
+/// The range lives in Trends and Settings. Now labels it on the chart.
+Future<void> _openRange(WidgetTester tester) async {
+  await _tap(tester, find.byKey(const ValueKey('glance-trends')));
+  await _tap(tester, _editRange);
+}
+
+Future<void> _toNow(WidgetTester tester) =>
+    _tap(tester, find.byKey(const ValueKey('glance-now')));
+
 Future<SharedPreferences> _preferences(DisplayPreferences initial) {
   SharedPreferences.setMockInitialValues({
     'openHealth.onboarding.completed': true,
@@ -101,8 +110,8 @@ void main() {
     );
     final prefs = await _preferences(initial);
     final controller = await _pumpDashboard(tester, prefs);
-    expect(find.text('70–180 mg/dL'), findsOneWidget);
-    await _tap(tester, _editRange);
+    expect(_editRange, findsNothing);
+    await _openRange(tester);
     await _tap(tester, find.text('Use default'));
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -118,7 +127,8 @@ void main() {
     expect(find.text('3.9–6.7 mmol/L'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('3.9–6.7 mmol/L'), findsOneWidget);
+    await _toNow(tester);
+    expect(_chartPreferences(tester).targetHighMgdl, 120);
     await _tap(tester, find.byKey(const ValueKey('glance-trends')));
     expect(find.text('3.9–6.7 mmol/L'), findsOneWidget);
     await _tap(tester, _editRange);
@@ -154,13 +164,14 @@ void main() {
       ('Dots', ChartStyle.dots),
       ('Candles', ChartStyle.candles),
     ]) {
-      await _tap(tester, _editRange);
+      await _openRange(tester);
       await _tap(tester, find.text(label));
       expect(
         tester.getSemantics(find.text(label)),
         isSemantics(isSelected: true, isButton: true),
       );
       await _tap(tester, find.text('Save settings'));
+      await _toNow(tester);
       final expected = initial.copyWith(chartStyle: style).toJson();
       expect(_chartPreferences(tester).toJson(), expected);
       expect(
@@ -171,10 +182,11 @@ void main() {
       expect(DisplayPreferencesStore(prefs).load().toJson(), expected);
     }
 
-    await _tap(tester, _editRange);
+    await _openRange(tester);
     await _tap(tester, find.text('Line'));
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await _toNow(tester);
     expect(_chartPreferences(tester).chartStyle, ChartStyle.candles);
     await tester.pumpWidget(const SizedBox.shrink());
     await prefs.reload();
@@ -200,9 +212,10 @@ void main() {
       ),
     );
     expect(_chartPreferences(tester).chartStyle, ChartStyle.dots);
-    await _tap(tester, _editRange);
+    await _openRange(tester);
     await _tap(tester, find.text('Candles'));
     await _tap(tester, find.text('Save settings'));
+    await _toNow(tester);
     expect(_chartPreferences(tester).chartStyle, ChartStyle.candles);
     await prefs.reload();
     expect(DisplayPreferencesStore(prefs).load().toJson(), initial.toJson());

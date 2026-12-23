@@ -161,6 +161,9 @@ Older builds ignore both stores. Neither store contains migrated sensor
 readings. Preserve the app container when reverting and roll forward to
 regain access to journal entries.
 
+The separate `openHealth.fasting.v1` preference holds an optional eating
+window. Missing or invalid data leaves the feature off. Older builds ignore it.
+
 ### Local health repository
 
 The local health SQLite repository schema two adds nullable source-platform and

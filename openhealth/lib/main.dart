@@ -24,6 +24,8 @@ import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
+import 'package:openglucose/src/fasting/fasting_controller.dart';
+import 'package:openglucose/src/fasting/fasting_view.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
 import 'package:openglucose/src/glance_display_settings.dart';
 import 'package:openglucose/src/glance_settings.dart';
@@ -430,6 +432,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
   late final _design = DesignController(widget.preferences);
+  late final FastingController _fasting = FastingController(widget.preferences);
   // The Mac menu bar outlives the window. A temporary key belongs to this
   // app session, never to a route, static variable or preferences file.
   late final _aiStore =
@@ -465,6 +468,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
     _aiStore.dispose();
     _healthChart.dispose();
     _design.dispose();
+    _fasting.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
       _languageController.dispose();
@@ -474,56 +478,61 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
 
   @override
   Widget build(BuildContext context) {
-    return DesignScope(
-      controller: _design,
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_languageController, _design]),
-        builder: (context, _) => AppLanguageScope(
-          controller: _languageController,
-          child: _ArchivedSensorShareScope(
-            share: widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
-            child: HealthExportScope(
-              controller: widget.healthExport,
-              child: MaterialApp(
-                title: 'OpenGlucose',
-                locale: _languageController.resolvedLocale,
-                supportedLocales: AppLocalizations.supportedLocales,
-                localizationsDelegates: AppLocalizations.localizationsDelegates,
-                debugShowCheckedModeBanner: false,
-                theme: glanceTheme(Brightness.light),
-                darkTheme: glanceTheme(Brightness.dark),
-                themeMode: _design.value.mode,
-                builder: (context, child) {
-                  final media = MediaQuery.of(context);
-                  return MediaQuery(
-                    data: media.copyWith(
-                      textScaler: DesignTextScaler(
-                        media.textScaler,
-                        _design.value.size,
+    return FastingScope(
+      controller: _fasting,
+      child: DesignScope(
+        controller: _design,
+        child: AnimatedBuilder(
+          animation: Listenable.merge([_languageController, _design]),
+          builder: (context, _) => AppLanguageScope(
+            controller: _languageController,
+            child: _ArchivedSensorShareScope(
+              share:
+                  widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
+              child: HealthExportScope(
+                controller: widget.healthExport,
+                child: MaterialApp(
+                  title: 'OpenGlucose',
+                  locale: _languageController.resolvedLocale,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  debugShowCheckedModeBanner: false,
+                  theme: glanceTheme(Brightness.light),
+                  darkTheme: glanceTheme(Brightness.dark),
+                  themeMode: _design.value.mode,
+                  builder: (context, child) {
+                    final media = MediaQuery.of(context);
+                    return MediaQuery(
+                      data: media.copyWith(
+                        textScaler: DesignTextScaler(
+                          media.textScaler,
+                          _design.value.size,
+                        ),
                       ),
-                    ),
-                    child: HealthChartScope(
-                      controller: _healthChart,
-                      child: child!,
-                    ),
-                  );
-                },
-                // --- TASK-007 onboarding gate ---
-                // First-run only: show the skippable onboarding flow, then hand
-                // off to the existing scan/connect home. Persisted via
-                // OnboardingStore; once completed/skipped the gate falls straight
-                // through on later launches.
-                home: _OnboardingGate(
-                  store: OnboardingStore(widget.preferences),
-                  controller: widget.controller,
-                  unit: widget.controller.displayPreferences.unit,
-                  home: CgmHomePage(
+                      child: HealthChartScope(
+                        controller: _healthChart,
+                        child: child!,
+                      ),
+                    );
+                  },
+                  // --- TASK-007 onboarding gate ---
+                  // First-run only: show the skippable onboarding flow, then hand
+                  // off to the existing scan/connect home. Persisted via
+                  // OnboardingStore; once completed/skipped the gate falls straight
+                  // through on later launches.
+                  home: _OnboardingGate(
+                    store: OnboardingStore(widget.preferences),
                     controller: widget.controller,
-                    aiStore: _aiStore,
-                    messageController: widget.messageController,
+                    unit: widget.controller.displayPreferences.unit,
+                    home: CgmHomePage(
+                      controller: widget.controller,
+                      aiStore: _aiStore,
+                      messageController: widget.messageController,
+                    ),
                   ),
+                  // --- end TASK-007 onboarding gate ---
                 ),
-                // --- end TASK-007 onboarding gate ---
               ),
             ),
           ),
@@ -1807,6 +1816,11 @@ class _SettingsOverview extends StatelessWidget {
                 DesignTextSize.larger => l10n.glanceLarger,
               }} · ${l10n.timeframeHoursShort(design.hours)}',
           builder: (_) => const DesignPane(),
+        ),
+        fastingSettingsRow(
+          context,
+          limit:
+              '${context.localizeDecimal(prefs.targetHighLabel)} ${prefs.unit.label}',
         ),
         _SettingsDestination(
           icon: Icons.language_rounded,

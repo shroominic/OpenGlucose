@@ -5,10 +5,16 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
+import 'chart_peak_inspector.dart';
+import 'chart_peaks.dart';
+import 'dashboard_chart_series.dart';
 import 'health_chart_scope.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'fasting/fasting.dart';
+import 'fasting/fasting_controller.dart';
+import 'fasting/fasting_view.dart';
 import 'glance_navigation.dart';
 import 'glance_readout.dart';
 import 'journal/journal.dart';
@@ -68,12 +74,31 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   GlanceTab _tab = GlanceTab.now;
   CgmReading? _selected;
   DateTime? _gap;
+  DateTime? _peakAt;
+
+  /// Where the marker sits on the peak chart. New events get this time.
+  DateTime? _eventAt;
+
+  void _inspect(ChartPeak? peak) => setState(() {
+    _select(null);
+    _peakAt = peak?.highest.reading.recordedAt;
+    _eventAt = _peakAt?.subtract(const Duration(minutes: 30));
+  });
+
   void _select(CgmReading? reading, {DateTime? gap}) {
     _selected = reading;
     _gap = gap;
   }
 
   Timer? _timer;
+
+  /// Tells an open fasting sheet that the time or the data changed.
+  final ValueNotifier<int> _updates = ValueNotifier(0);
+
+  void _notifySheet() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _updates.value++;
+  });
+
   int? _initialHours;
   int? _nowHours;
   AnalyticsTimeframe _trendPeriod = AnalyticsTimeframe.last14d;
@@ -112,6 +137,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     }
     _timer = Timer(after, () {
       setState(() {});
+      _notifySheet();
       _scheduleTick();
     });
   }
@@ -120,6 +146,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       setState(() {});
+      _notifySheet();
       _scheduleTick();
     } else {
       _timer?.cancel();
@@ -129,8 +156,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _notifySheet();
     final hours = DesignScope.of(context).hours;
     if (_initialHours != hours) {
+      _peakAt = null;
       _select(null);
       _nowHours = null;
     }
@@ -140,11 +169,17 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didUpdateWidget(GlanceDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _notifySheet();
     final oldSensor = oldWidget.snapshot?.sensor;
     final sensor = widget.snapshot?.sensor;
     final sourceChanged =
         oldSensor?.driverId != sensor?.driverId ||
         oldSensor?.storageKey != sensor?.storageKey;
+    if (sourceChanged ||
+        oldWidget.preferences != widget.preferences ||
+        widget.scan != null) {
+      _peakAt = null;
+    }
     if ((_selected != null && !widget.readings.contains(_selected)) ||
         (_gap != null && !identical(oldWidget.readings, widget.readings)) ||
         sourceChanged ||
@@ -169,6 +204,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _journal.dispose();
+    _updates.dispose();
     super.dispose();
   }
 
@@ -195,7 +231,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       layout: layout,
       current: _tab,
       onSelect: _showTab,
-      onAdd: () => _addEvent(design),
+      onAdd: _tab == GlanceTab.now && _peakAt != null
+          ? null
+          : () => _addEvent(design),
       onSettings: widget.onSettings == null ? null : _openSettings,
     );
     final maxWidth = phone
@@ -259,6 +297,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void _showTab(GlanceTab tab) {
     setState(() {
       _tab = tab;
+      _peakAt = null;
       _select(null);
     });
   }
@@ -283,6 +322,116 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     if (mounted && event != null) _showTab(GlanceTab.log);
   }
 
+  /// Return to Now, where the question mark has turned into the new entry.
+  void _confirmPeakEvent(HealthEvent event) {
+    _inspect(null);
+    final l = context.l10n;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l.peakEventSaved),
+        persist: false,
+        action: SnackBarAction(
+          label: l.peakUndo,
+          onPressed: () {
+            if (mounted) unawaited(_undo(event));
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undo(HealthEvent event) async {
+    if (await _journal.delete(event) || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.journalDeleteError)),
+    );
+  }
+
+  /// The peak screen already asks what happened and when. Save an entry that
+  /// has nothing else to fill in, and review the others.
+  Future<void> _addPeakEvent(DesignPreferences design, JournalKind kind) async {
+    final at = _eventAt;
+    if (!_journal.ready || at == null) {
+      _showTab(GlanceTab.log);
+      return;
+    }
+    if (kind == JournalKind.coffee) {
+      return _savePeakEvent(kind.create(start: at));
+    }
+    final event = await showJournalEditor(
+      context,
+      _journal,
+      kind,
+      anchor: at,
+      eventColors: design.eventColors,
+    );
+    if (mounted && event != null) _confirmPeakEvent(event);
+  }
+
+  Future<void> _savePeakEvent(HealthEvent event) async {
+    if (!_journal.ready) {
+      _showTab(GlanceTab.log);
+      return;
+    }
+    final saved = await _journal.save(event);
+    if (!mounted) return;
+    if (saved) {
+      _confirmPeakEvent(event);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.journalSaveError)),
+      );
+    }
+  }
+
+  /// Ask while the answer is easy to remember. Older rings still open.
+  bool _asks(ChartPeak peak, List<HealthEvent> events, DateTime now) =>
+      // Without the log, an answered rise would look open.
+      _journal.ready &&
+      now.difference(peak.highest.reading.recordedAt!) <=
+          const Duration(hours: 24) &&
+      needsAnswer(peak, events, widget.preferences);
+
+  FastingStatus _fastingStatus(
+    FastingPlan plan,
+    List<HealthEvent> events,
+    DateTime now,
+  ) {
+    // A lost connection clears [latest]. A low reading must outlast that,
+    // so use the newest one until a later reading is back in range.
+    CgmReading? newest;
+    for (final reading in [...widget.readings, ?widget.latest]) {
+      final at = reading.recordedAt;
+      if (at == null || at.isAfter(now)) continue;
+      if (newest == null || !at.isBefore(newest.recordedAt!)) newest = reading;
+    }
+    return FastingStatus.from(
+      plan: plan,
+      readings: widget.readings,
+      events: events,
+      preferences: widget.preferences,
+      now: now,
+      belowRange:
+          newest != null &&
+          widget.preferences.calibrate(newest.valueMgdl) <
+              widget.preferences.targetLowMgdl,
+    );
+  }
+
+  Future<void> _logMeal(DesignPreferences design, DateTime now) async {
+    if (!_journal.ready) {
+      _showTab(GlanceTab.log);
+      return;
+    }
+    await showJournalEditor(
+      context,
+      _journal,
+      JournalKind.meal,
+      anchor: now,
+      eventColors: design.eventColors,
+    );
+  }
+
   Widget _header(
     BuildContext context,
     DateTime now,
@@ -296,41 +445,6 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final preview = widget.clock != null;
     final phone = layout == GlanceLayout.phone;
     final showTitle = layout == GlanceLayout.sidebar;
-    final showRange =
-        tab == GlanceTab.now &&
-        widget.readings.isNotEmpty &&
-        widget.onEditRange != null;
-    final range =
-        '${context.localizeDecimal(widget.preferences.targetLabel)} ${widget.preferences.unit.label}';
-    final color = colors.onSurfaceVariant;
-    final rangeButton = Tooltip(
-      message: l.referenceRange,
-      child: TextButton(
-        key: const ValueKey('editReferenceRange'),
-        onPressed: widget.onEditRange,
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          minimumSize: const Size(44, 44),
-          foregroundColor: colors.onSurface,
-          textStyle: theme.textTheme.labelMedium,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.expand_rounded, size: 16, color: color),
-            const SizedBox(width: 4),
-            Flexible(child: Text(range)),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 16,
-              color: colors.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
     return Padding(
       padding: phone
           ? const EdgeInsets.fromLTRB(20, 6, 16, 4)
@@ -346,13 +460,6 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 style: theme.textTheme.titleLarge,
               ),
             ),
-          if (showRange && showTitle) ...[
-            const SizedBox(width: 14),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 190),
-              child: rangeButton,
-            ),
-          ],
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -399,7 +506,6 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       color: colors.onSurfaceVariant,
                     ),
                   ),
-                if (showRange && !showTitle) rangeButton,
               ],
             ),
           ),
@@ -424,6 +530,98 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final snapshot = widget.snapshot;
     final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
     final showChart = !warmup && widget.readings.isNotEmpty;
+    final hours = _nowHours ?? design.hours;
+    List<HealthEvent> events() => [
+      ..._journal.events,
+      if (design.showEvents && chart != null) ...chart.events,
+    ];
+    // The schedule needs recorded food even while its chart icon is hidden.
+    List<HealthEvent> logged() => [..._journal.events, ...?chart?.events];
+    final fastingController = FastingScope.maybeOf(context);
+    final fasting = fastingController?.value ?? const FastingPlan();
+    void openEvents(List<HealthEvent> events) => showJournalEvents(
+      context,
+      _journal,
+      events,
+      eventColors: design.eventColors,
+      mealGlucose: _mealGlucose(now),
+    );
+
+    // Keep only the selected instant between updates. Backfill can change
+    // the maximum, split a run, or disqualify it altogether.
+    final peakAt = _peakAt;
+    if (peakAt != null) {
+      List<ChartPeak> within(int minutes) => showChart
+          ? chartPeaks(
+              ChartSeries(
+                readings: widget.readings,
+                preferences: widget.preferences,
+                minutes: minutes,
+                now: now,
+              ),
+              widget.preferences,
+            )
+          : const [];
+      int find(List<ChartPeak> peaks) => peaks.indexWhere(
+        (p) => p.highest.position == peakAt.microsecondsSinceEpoch,
+      );
+      var peaks = within(hours * 60);
+      var index = find(peaks);
+      if (index < 0) {
+        // The fasting details can open a rise from before the chart window.
+        peaks = within(FastingStatus.lookback.inMinutes);
+        index = find(peaks);
+      }
+      if (index >= 0) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (popped, _) {
+            if (!popped) _inspect(null);
+          },
+          child: ListenableBuilder(
+            listenable: _journal,
+            builder: (context, _) => ChartPeakInspector(
+              peaks: peaks,
+              index: index,
+              readings: widget.readings,
+              preferences: widget.preferences,
+              design: design,
+              now: now,
+              sync: activeDashboardSync(snapshot, now),
+              events: events(),
+              onEventTap: openEvents,
+              onSelect: _inspect,
+              eventAt: _eventAt!,
+              onEventAtChanged: (at) => setState(() {
+                // An earlier entry would not answer this rise.
+                final first = answersFrom(peaks[index]);
+                _eventAt = at.isBefore(first) ? first : at;
+              }),
+              onAdd: (kind) => _addPeakEvent(design, kind),
+              answers: answersFor(peaks[index], logged()),
+              onNoFood:
+                  needsAnswer(
+                    peaks[index],
+                    logged(),
+                    widget.preferences,
+                  )
+                  ? () => _savePeakEvent(
+                      JournalKind.note.create(
+                        start: peakAt,
+                        text: context.l10n.peakNotFoodNote,
+                      ),
+                    )
+                  : null,
+              feedback: widget.feedback,
+              messages: widget.messages,
+            ),
+          ),
+        );
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _peakAt == peakAt) _inspect(null);
+      });
+    }
     final view = LayoutBuilder(
       builder: (context, box) {
         // Reserve the complete time selector and bottom inset. If text or
@@ -445,18 +643,59 @@ class _GlanceDashboardState extends State<GlanceDashboard>
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: readoutHeight),
-                child: Center(
-                  child: GlanceReadout(
-                    readings: widget.readings,
-                    latest: widget.latest,
-                    selected: _selected,
-                    gap: _gap,
-                    preferences: widget.preferences,
-                    snapshot: snapshot,
-                    now: now,
-                    onReturn: () => setState(() => _select(null)),
-                    showRangeColors: design.showRangeColors,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    GlanceReadout(
+                      readings: widget.readings,
+                      latest: widget.latest,
+                      selected: _selected,
+                      gap: _gap,
+                      preferences: widget.preferences,
+                      snapshot: snapshot,
+                      now: now,
+                      onReturn: () => setState(() => _select(null)),
+                      showRangeColors: design.showRangeColors,
+                    ),
+                    if (fasting.enabled &&
+                        !warmup &&
+                        _selected == null &&
+                        _gap == null)
+                      ListenableBuilder(
+                        listenable: _journal,
+                        builder: (context, _) {
+                          // Logged meals are unknown until the log opens.
+                          if (!_journal.ready) return const SizedBox.shrink();
+                          var status = _fastingStatus(fasting, logged(), now);
+                          if (!status.relevant) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: FastingPill(
+                              status: status,
+                              onTap: () => showFastingSheet(
+                                context,
+                                controller: fastingController!,
+                                updates: Listenable.merge([_updates, _journal]),
+                                status: (plan) => mounted
+                                    ? status = _fastingStatus(
+                                        plan,
+                                        logged(),
+                                        widget.clock ?? DateTime.now(),
+                                      )
+                                    : status,
+                                limit:
+                                    '${context.localizeDecimal(widget.preferences.targetHighLabel)} ${widget.preferences.unit.label}',
+                                onReview: _inspect,
+                                onLogMeal: () => _logMeal(
+                                  design,
+                                  widget.clock ?? DateTime.now(),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
                 ),
               ),
               if (widget.feedback != null) widget.feedback!,
@@ -483,30 +722,24 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       historySync:
                           snapshot?.historySync ?? const CgmHistorySyncState(),
                       now: now,
-                      initialHours: _nowHours ?? design.hours,
+                      initialHours: hours,
+                      onInspectPeaks: _inspect,
+                      askAbout: (peak) => _asks(peak, logged(), now),
+                      fasting: fasting,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),
                       showRangeBand: design.showRangeBand,
                       showRangeColors: design.showRangeColors,
                       showEvents: design.showEvents,
                       eventColors: design.eventColors,
-                      events: [
-                        ..._journal.events,
-                        if (design.showEvents && chart != null) ...chart.events,
-                      ],
+                      events: events(),
                       selectedReading: _selected,
                       selectedGap: _gap,
                       onGapSelected: (gap) =>
                           setState(() => _select(null, gap: gap)),
                       onReadingSelected: (reading) =>
                           setState(() => _select(reading)),
-                      onEventTap: (events) => showJournalEvents(
-                        context,
-                        _journal,
-                        events,
-                        eventColors: design.eventColors,
-                        mealGlucose: _mealGlucose(now),
-                      ),
+                      onEventTap: openEvents,
                     ),
                   ),
                 ),

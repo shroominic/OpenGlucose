@@ -1,0 +1,430 @@
+import 'dart:math' as math;
+
+import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/l10n/generated/app_localizations.dart';
+import 'package:openglucose/src/chart_peak_inspector.dart';
+import 'package:openglucose/src/chart_peaks.dart';
+import 'package:openglucose/src/dashboard_chart.dart';
+import 'package:openglucose/src/dashboard_chart_series.dart';
+import 'package:openglucose/src/design_preferences.dart';
+import 'package:openglucose/src/display_preferences.dart';
+import 'package:openglucose/src/glance_dashboard.dart';
+import 'package:openglucose/src/glance_readout.dart';
+import 'package:openglucose/src/glance_theme.dart';
+import 'package:openglucose/src/journal/journal.dart';
+import 'package:openglucose/src/mock_scenarios.dart';
+
+final _now = DateTime.utc(2026, 1, 6, 12);
+DateTime _ago(int minutes) => _now.subtract(Duration(minutes: minutes));
+
+CgmReading _sample(int ago, double value) => CgmReading(
+  recordedAt: _ago(ago),
+  valueMgdl: value,
+  source: CgmRecordSource.vendor,
+);
+final List<CgmReading> _readings = [
+  for (var i = 180; i >= 0; i -= 5) _sample(i, i == 90 ? 153 : 101),
+];
+const _sync = CgmSessionSnapshot(
+  stage: CgmSyncStage.ready,
+  statusText: '',
+  sensor: MockScenarioCatalog.sensor,
+  capabilities: CgmCapabilities(supportsHistory: true),
+  sessionInfo: CgmSessionInfo(elapsedMinutes: 300),
+  historySync: CgmHistorySyncState(inProgress: true),
+);
+final Finder _ask = find.byIcon(Icons.question_mark_rounded);
+final Finder _plot = find
+    .descendant(
+      of: find.byType(CgmDashboardChart),
+      matching: find.byType(CustomPaint),
+    )
+    .first;
+
+Widget _app(Widget child, {String language = 'en', double scale = 1}) =>
+    MaterialApp(
+      theme: glanceTheme(Brightness.dark),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: Locale(language),
+      home: Scaffold(
+        body: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(390, 844),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: child,
+        ),
+      ),
+    );
+
+Widget _screen({
+  List<CgmReading>? readings,
+  ChartStyle style = ChartStyle.line,
+  SignalCleanup cleanup = SignalCleanup.off,
+}) => _app(
+  GlanceDashboard(
+    sample: true,
+    clock: _now,
+    snapshot: _sync,
+    preferences: DisplayPreferences(chartStyle: style, signalCleanup: cleanup),
+    readings: readings ?? _readings,
+    latest: _readings.last,
+  ),
+);
+
+Offset _circle(WidgetTester tester, double radius) {
+  late Offset center;
+  expect(
+    _plot,
+    paints..something((method, args) {
+      if (method != #drawCircle || args[1] != radius) return false;
+      center = args.first as Offset;
+      return true;
+    }),
+  );
+  return tester.getTopLeft(_plot) + center;
+}
+
+/// The sample log explains every rise in the last three hours.
+Future<void> _openDay(WidgetTester tester) async {
+  await tester.pumpWidget(
+    _screen(
+      readings: [
+        for (var i = 1440; i >= 0; i -= 5) _sample(i, i == 900 ? 153 : 101),
+      ],
+    ),
+  );
+  await tester.tap(find.text('24h'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final style in ChartStyle.values) {
+    testWidgets(
+      'a ${style.name} ring opens the actual peak, and back returns to Now',
+      (tester) async {
+        await tester.pumpWidget(_screen(style: style));
+        await tester.tapAt(_circle(tester, 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Peak'), findsOneWidget);
+        expect(find.byTooltip('Previous peak'), findsNothing);
+        expect(find.byTooltip('Next peak'), findsNothing);
+        expect(find.text('153 mg/dL'), findsOneWidget);
+        expect(find.text('+52 in 5m'), findsOneWidget);
+        expect(find.textContaining('Syncing'), findsOneWidget);
+        final change = find.textContaining('+52 mg/dL from 101 mg/dL');
+        expect(change, findsNothing);
+        expect(find.textContaining('A peak is'), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(r'\+52 mg/dL from 101 mg/dL')),
+          findsOneWidget,
+        );
+        // The sample's meal answers this rise, so show it and ask nothing.
+        expect(find.byType(JournalEventRow), findsWidgets);
+        expect(find.byType(JournalKindPicker), findsNothing);
+        expect(
+          find.byKey(const ValueKey('glance-add')).hitTestable(),
+          findsNothing,
+        );
+        final chart = tester.widget<CgmDashboardChart>(
+          find.byType(CgmDashboardChart),
+        );
+        expect(chart.markerAt, isNull);
+        expect(chart.focusAt!.isAtSameMomentAs(_ago(90)), isTrue);
+        expect(chart.preferences.chartStyle, ChartStyle.line);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(ChartPeakInspector), findsNothing);
+        expect(
+          tester
+              .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+              .preferences
+              .chartStyle,
+          style,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'a dense endpoint still selects the latest reading, even over a peak',
+    (tester) async {
+      final history = [
+        _sample(10080, 90),
+        _sample(10, 118),
+        _sample(5, 121),
+        _sample(0, 120),
+      ];
+      CgmReading? selected;
+      ChartPeak? opened;
+      await tester.pumpWidget(
+        _app(
+          Center(
+            child: SizedBox(
+              width: 330,
+              height: 290,
+              child: CgmDashboardChart(
+                initialHours: 168,
+                compact: true,
+                now: _now,
+                preferences: const DisplayPreferences(),
+                readings: history,
+                historySync: const CgmHistorySyncState(),
+                onReadingSelected: (reading) => selected = reading,
+                onInspectPeaks: (peak) => opened = peak,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tapAt(_circle(tester, 4.5));
+      await tester.pumpAndSettle();
+      expect(selected, same(history.last));
+      expect(opened, isNull);
+    },
+  );
+
+  testWidgets('zoom and a two-finger pinch keep the same instant in focus', (
+    tester,
+  ) async {
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    CgmDashboardChart chart() =>
+        tester.widget<CgmDashboardChart>(find.byType(CgmDashboardChart));
+    expect(chart().initialHours, 3);
+    // Moving the time past the edge widens the chart to keep it in view.
+    for (var i = 0; i < 13; i++) {
+      await tester.tap(find.byKey(const ValueKey('peak-earlier')));
+      await tester.pump();
+    }
+    expect(chart().initialHours, 6);
+    for (var i = 0; i < 13; i++) {
+      await tester.tap(find.byKey(const ValueKey('peak-later')));
+      await tester.pump();
+    }
+    expect(chart().initialHours, 3);
+    final center = tester.getCenter(_plot);
+    final a = await tester.startGesture(center - const Offset(100, 0));
+    final b = await tester.startGesture(center + const Offset(100, 0));
+    for (var i = 0; i < 5; i++) {
+      await a.moveBy(const Offset(12, 0));
+      await b.moveBy(const Offset(-12, 0));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(chart().initialHours, 6);
+    // The pinch must not also move the event marker.
+    expect(chart().markerAt!.isAtSameMomentAs(_ago(930)), isTrue);
+    expect(chart().focusAt!.isAtSameMomentAs(_ago(900)), isTrue);
+    expect(find.text('153 mg/dL'), findsOneWidget);
+  });
+
+  testWidgets(
+    'narrow split view keeps peak navigation and every event type',
+    (
+      tester,
+    ) async {
+      const prefs = DisplayPreferences();
+      final readings = [
+        for (final sample in _readings)
+          if (sample.recordedAt == _ago(30)) _sample(30, 145) else sample,
+      ];
+      final peaks = chartPeaks(
+        ChartSeries(
+          readings: readings,
+          preferences: prefs,
+          minutes: 180,
+          now: _now,
+        ),
+        prefs,
+      );
+      ChartPeak? selected;
+      JournalKind? added;
+      // A 320-point iPad window leaves 256 points after the navigation rail.
+      await tester.binding.setSurfaceSize(const Size(256, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _app(
+          ChartPeakInspector(
+            peaks: peaks,
+            index: 1,
+            readings: readings,
+            preferences: prefs,
+            design: const DesignPreferences(),
+            now: _now,
+            sync: null,
+            events: const [],
+            onEventTap: (_) {},
+            onSelect: (peak) => selected = peak,
+            eventAt: _ago(60),
+            onEventAtChanged: (_) {},
+            onAdd: (kind) => added = kind,
+          ),
+          scale: 1.5,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(_plot).dy, lessThan(500));
+      await tester.tap(find.byTooltip('Previous peak'));
+      expect(selected, same(peaks.first));
+      for (final kind in JournalKind.values) {
+        final button = find.byKey(ValueKey('journal-kind-${kind.name}'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        expect(added, kind);
+      }
+    },
+  );
+
+  testWidgets('a backfill that invalidates the maximum exits detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_screen());
+    await tester.tapAt(_circle(tester, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsOneWidget);
+    await tester.pumpWidget(
+      _screen(readings: [..._readings, _sample(90, 102)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GlanceReadout), findsOneWidget);
+  });
+
+  testWidgets('the question mark on a rise opens it', (tester) async {
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsOneWidget);
+  });
+
+  testWidgets('a scrub can start on a question mark', (tester) async {
+    await _openDay(tester);
+    await tester.drag(
+      _ask,
+      const Offset(60, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsNothing);
+    final chart = tester.widget<CgmDashboardChart>(
+      find.byType(CgmDashboardChart),
+    );
+    expect(chart.selectedReading, isNotNull);
+  });
+
+  testWidgets('one tap answers that a rise was not food, with undo', (
+    tester,
+  ) async {
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    final noFood = find.byKey(const ValueKey('peak-no-food'));
+    await tester.ensureVisible(noFood);
+    await tester.pumpAndSettle();
+    await tester.tap(noFood);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsNothing);
+    expect(_ask, findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+  });
+
+  testWidgets('tap, drag, keys and assistive steps move the event marker', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _openDay(tester);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    DateTime marker() => tester
+        .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+        .markerAt!;
+    int before() => _ago(900).difference(marker()).inMinutes;
+    expect(before(), 30);
+    expect(find.textContaining('30m before peak'), findsOneWidget);
+
+    final box = tester.getRect(_plot);
+    await tester.tapAt(Offset(box.left + 5, box.center.dy));
+    await tester.pumpAndSettle();
+    expect(before(), 90);
+    expect(
+      tester
+          .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+          .initialHours,
+      6,
+      reason: 'widens only after release',
+    );
+    expect(find.textContaining('1h 30m before peak'), findsOneWidget);
+
+    await tester.dragFrom(
+      Offset(box.left + 5, box.center.dy),
+      Offset(box.width - 10, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(before(), 0, reason: 'the marker stops at the peak');
+    expect(find.textContaining('At peak'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(before(), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(before(), 5);
+
+    for (final key in ['peak-later', 'peak-earlier']) {
+      final button = find.byKey(ValueKey(key));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(before(), key == 'peak-later' ? 0 : 5);
+    }
+
+    final slider = find.byKey(const ValueKey('chart-event-marker'));
+    tester.semantics.decrease(find.semantics.byLabel('Time'));
+    await tester.pumpAndSettle();
+    expect(slider, findsOneWidget);
+    expect(before(), 10);
+    semantics.dispose();
+  });
+
+  testWidgets('a cleaned line marks only the rises that it draws', (
+    tester,
+  ) async {
+    // One odd sample at 900 minutes, and a rise of several samples at 1200.
+    final readings = [
+      for (var i = 1440; i >= 0; i -= 5)
+        _sample(i, i == 900 ? 153 : 101.0 + math.max(0, 60 - (i - 1200).abs())),
+    ];
+    await tester.pumpWidget(_screen(readings: readings));
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsNWidgets(2));
+    await tester.pumpWidget(
+      _screen(readings: readings, cleanup: SignalCleanup.spikes),
+    );
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    // The detail shows the readings themselves.
+    expect(find.text('161 mg/dL'), findsOneWidget);
+    expect(
+      tester
+          .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+          .preferences
+          .signalCleanup,
+      SignalCleanup.off,
+    );
+  });
+}

@@ -1093,6 +1093,157 @@
       }
     }
   },
+  "peakAtSelection": "At peak",
+  "peakIntervalEndHint": "For sleep and exercise, this is the end time.",
+  "peakRise": "{change} in {duration}",
+  "@peakRise": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTimeBefore": "{duration} before peak",
+  "@peakTimeBefore": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTitle": "Fasting",
+  "fastingEatingWindow": "Eating window",
+  "fastingElapsed": "Fasting {duration}",
+  "@fastingElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingAbout": "Fasting about {duration}",
+  "@fastingAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUpTo": "Fasting up to {duration}",
+  "@fastingUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingOpens": "Eat from {time}",
+  "@fastingOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingCloses": "Eat until {time}",
+  "@fastingCloses": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUnknown": "Log your last meal",
+  "fastingLow": "Below your range",
+  "fastingLowDetail": "Fasting timer hidden",
+  "fastingGoal": "Goal {duration}",
+  "@fastingGoal": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSince": "Last food {time}",
+  "@fastingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingGuess": "Estimated from a glucose rise",
+  "fastingReview": "Not food? Review the rise",
+  "fastingGap": "Some readings are missing, so you may have eaten more recently.",
+  "fastingFat": "Fat burning",
+  "fastingFatLow": "Low",
+  "fastingFatRising": "Rising",
+  "fastingFatHigher": "Higher",
+  "fastingFatNote": "Typical for this long without food. An estimate from time, not a measurement.",
+  "fastingStarts": "Opens at",
+  "fastingDetect": "A rise above {limit} counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.",
+  "@fastingDetect": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSafety": "Fasting can cause low glucose. Talk to your clinician first if you take diabetes medicine, are pregnant or have had an eating disorder.",
+  "fastingOff": "Off",
+  "peakAsk": "Rise to {value}. Add what happened",
+  "@peakAsk": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peakEarlier": "5 minutes earlier",
+  "peakLater": "5 minutes later",
+  "peakNotFood": "I didn’t eat",
+  "peakNotFoodNote": "Rise without food",
+  "peakUndo": "Undo",
+  "peakEventAt": "Event time {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTitle": "Peak",
+  "peakPosition": "Peak {index} of {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Previous peak",
+  "peakNext": "Next peak",
+  "peakEventSaved": "Event saved to Log.",
+  "peakChange": "{change} from {start} at {time}",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Add event",
   "mealName": "Meal name",
   "mealCarbs": "Carbs",

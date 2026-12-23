@@ -80,7 +80,12 @@ class ChartEventLayout {
         _groups.values.last.add(span);
       }
     }
-    _showList = _groups.length > 1 && showList;
+    // Separate icons already open their own event. The list helps only once
+    // some of them share a marker.
+    _showList =
+        _groups.length > 1 &&
+        showList &&
+        _groups.values.any((group) => group.length > 1);
   }
 
   static const target = 44.0;

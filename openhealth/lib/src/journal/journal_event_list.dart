@@ -14,6 +14,10 @@ class JournalEventList extends StatefulWidget {
   });
 
   final List<HealthEvent> entries;
+
+  /// A shorter log is quicker to read than to filter.
+  @visibleForTesting
+  static int filterFrom = 8;
   final Widget Function(HealthEvent event) row;
 
   @override
@@ -70,7 +74,9 @@ class _JournalEventListState extends State<JournalEventList> {
     if (_all.isEmpty) return Center(child: Text(l.journalEmpty));
     final events = _groups[_selected] ?? _all;
     final today = DateTime.now();
-    final canFilter = _groups.values.any((group) => group.length < _all.length);
+    final canFilter =
+        (_selected != null || _all.length >= JournalEventList.filterFrom) &&
+        _groups.values.any((group) => group.length < _all.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

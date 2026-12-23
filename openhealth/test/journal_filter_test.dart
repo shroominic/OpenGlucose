@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/journal/journal.dart';
+import 'package:openglucose/src/journal/journal_event_list.dart';
 
 final _anchor = DateTime(2025, 2, 4, 17);
 final Finder _filter = find.byKey(const ValueKey('journal-filter'));
@@ -32,6 +33,17 @@ JournalController _sample() {
 }
 
 void main() {
+  // Most cases need the filter with only a few entries.
+  final usual = JournalEventList.filterFrom;
+  setUp(() => JournalEventList.filterFrom = 2);
+  tearDown(() => JournalEventList.filterFrom = usual);
+
+  testWidgets('a short log needs no filter', (tester) async {
+    JournalEventList.filterFrom = usual;
+    await tester.pumpWidget(_app(_sample()));
+    expect(_filter, findsNothing);
+  });
+
   testWidgets('only present categories appear, and All restores the same log', (
     tester,
   ) async {

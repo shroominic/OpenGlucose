@@ -1093,6 +1093,157 @@
       }
     }
   },
+  "peakAtSelection": "峰值时",
+  "peakIntervalEndHint": "对于睡眠和运动，此时间为结束时间。",
+  "peakRise": "{duration}内 {change}",
+  "@peakRise": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTimeBefore": "峰值前 {duration}",
+  "@peakTimeBefore": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTitle": "禁食",
+  "fastingEatingWindow": "进食窗口",
+  "fastingElapsed": "已禁食 {duration}",
+  "@fastingElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingAbout": "已禁食约 {duration}",
+  "@fastingAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUpTo": "最多已禁食 {duration}",
+  "@fastingUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingOpens": "{time} 起可进食",
+  "@fastingOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingCloses": "可进食至 {time}",
+  "@fastingCloses": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUnknown": "记录上一餐",
+  "fastingLow": "低于您的范围",
+  "fastingLowDetail": "禁食计时已隐藏",
+  "fastingGoal": "目标 {duration}",
+  "@fastingGoal": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSince": "上次进食 {time}",
+  "@fastingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingGuess": "根据葡萄糖上升估算",
+  "fastingReview": "不是进食？查看这次上升",
+  "fastingGap": "部分读数缺失，您之后可能还吃过东西。",
+  "fastingFat": "脂肪燃烧",
+  "fastingFatLow": "低",
+  "fastingFatRising": "上升中",
+  "fastingFatHigher": "较高",
+  "fastingFatNote": "这是禁食这么久后的典型情况。仅按时间估算，并非测量结果。",
+  "fastingStarts": "开始时间",
+  "fastingDetect": "高于 {limit} 的上升会算作进食，直到您回答对应的问号。咖啡不会中断禁食。未引起上升的餐食请手动记录。",
+  "@fastingDetect": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSafety": "禁食可能导致低血糖。如果您正在使用糖尿病药物、已怀孕或曾患进食障碍，请先咨询医生。",
+  "fastingOff": "关闭",
+  "peakAsk": "上升至 {value}。添加发生了什么",
+  "@peakAsk": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peakEarlier": "提前 5 分钟",
+  "peakLater": "延后 5 分钟",
+  "peakNotFood": "我没有进食",
+  "peakNotFoodNote": "未进食时上升",
+  "peakUndo": "撤销",
+  "peakEventAt": "事件时间 {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTitle": "峰值",
+  "peakPosition": "第 {index} 个峰值，共 {count} 个",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "上一个峰值",
+  "peakNext": "下一个峰值",
+  "peakEventSaved": "事件已保存到日志。",
+  "peakChange": "与 {time} 的 {start} 相比，变化为 {change}",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "添加事件",
   "mealName": "餐食名称",
   "mealCarbs": "碳水化合物",

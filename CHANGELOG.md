@@ -10,6 +10,13 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+- Tap the question mark on a glucose rise to log what happened. The time
+  starts 30 minutes before the peak and can be adjusted.
+- Set an eating window to see it on the chart, with the time since your last
+  food and an estimated fat-burning level. Off by default.
+- Show controls on Now and in Log only when they are useful. Edit the
+  reference range in Trends or Settings.
+
 - Choose **Remove spikes** or **Smooth** under **Settings → Glucose & display →
   Signal cleanup**. Cleanup is off by default and changes only the drawn line or
   dots. Selected readings, statistics and exports keep the original values, and

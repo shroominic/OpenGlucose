@@ -1093,6 +1093,157 @@
       }
     }
   },
+  "peakAtSelection": "En el pico",
+  "peakIntervalEndHint": "Para el sueño y el ejercicio, esta es la hora de finalización.",
+  "peakRise": "{change} en {duration}",
+  "@peakRise": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTimeBefore": "{duration} antes del pico",
+  "@peakTimeBefore": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingTitle": "Ayuno",
+  "fastingEatingWindow": "Ventana de comidas",
+  "fastingElapsed": "Ayuno: {duration}",
+  "@fastingElapsed": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingAbout": "Ayuno: unas {duration}",
+  "@fastingAbout": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUpTo": "Ayuno: hasta {duration}",
+  "@fastingUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingOpens": "Comer desde las {time}",
+  "@fastingOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingCloses": "Comer hasta las {time}",
+  "@fastingCloses": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingUnknown": "Registra tu última comida",
+  "fastingLow": "Por debajo de tu rango",
+  "fastingLowDetail": "Temporizador de ayuno oculto",
+  "fastingGoal": "Meta {duration}",
+  "@fastingGoal": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSince": "Última comida {time}",
+  "@fastingSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingGuess": "Estimado a partir de una subida de glucosa",
+  "fastingReview": "¿No fue comida? Revisa la subida",
+  "fastingGap": "Faltan algunas lecturas. Es posible que hayas comido después.",
+  "fastingFat": "Quema de grasa",
+  "fastingFatLow": "Baja",
+  "fastingFatRising": "En aumento",
+  "fastingFatHigher": "Más alta",
+  "fastingFatNote": "Lo habitual tras este tiempo sin comer. Es una estimación por tiempo, no una medición.",
+  "fastingStarts": "Empieza a las",
+  "fastingDetect": "Una subida por encima de {limit} cuenta como comida hasta que respondas a su signo de interrogación. El café no rompe el ayuno. Registra las comidas que no causen una subida.",
+  "@fastingDetect": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "fastingSafety": "El ayuno puede causar glucosa baja. Consulta antes a tu médico si tomas medicamentos para la diabetes, estás embarazada o has tenido un trastorno alimentario.",
+  "fastingOff": "Desactivado",
+  "peakAsk": "Subida a {value}. Añade qué pasó",
+  "@peakAsk": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "peakEarlier": "5 minutos antes",
+  "peakLater": "5 minutos después",
+  "peakNotFood": "No comí",
+  "peakNotFoodNote": "Subida sin comer",
+  "peakUndo": "Deshacer",
+  "peakEventAt": "Hora del evento: {time}",
+  "@peakEventAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "peakTitle": "Pico",
+  "peakPosition": "Pico {index} de {count}",
+  "@peakPosition": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "peakPrevious": "Pico anterior",
+  "peakNext": "Pico siguiente",
+  "peakEventSaved": "Evento guardado en el registro.",
+  "peakChange": "{change} respecto a la lectura inicial de {start} ({time})",
+  "@peakChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "start": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "journalAddEvent": "Añadir evento",
   "mealName": "Nombre de la comida",
   "mealCarbs": "Carbohidratos",

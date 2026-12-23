@@ -2522,6 +2522,161 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get peakAtSelection => 'At peak';
+
+  @override
+  String get peakIntervalEndHint =>
+      'For sleep and exercise, this is the end time.';
+
+  @override
+  String peakRise(String change, String duration) {
+    return '$change in $duration';
+  }
+
+  @override
+  String peakTimeBefore(String duration) {
+    return '$duration before peak';
+  }
+
+  @override
+  String get fastingTitle => 'Fasting';
+
+  @override
+  String get fastingEatingWindow => 'Eating window';
+
+  @override
+  String fastingElapsed(String duration) {
+    return 'Fasting $duration';
+  }
+
+  @override
+  String fastingAbout(String duration) {
+    return 'Fasting about $duration';
+  }
+
+  @override
+  String fastingUpTo(String duration) {
+    return 'Fasting up to $duration';
+  }
+
+  @override
+  String fastingOpens(String time) {
+    return 'Eat from $time';
+  }
+
+  @override
+  String fastingCloses(String time) {
+    return 'Eat until $time';
+  }
+
+  @override
+  String get fastingUnknown => 'Log your last meal';
+
+  @override
+  String get fastingLow => 'Below your range';
+
+  @override
+  String get fastingLowDetail => 'Fasting timer hidden';
+
+  @override
+  String fastingGoal(String duration) {
+    return 'Goal $duration';
+  }
+
+  @override
+  String fastingSince(String time) {
+    return 'Last food $time';
+  }
+
+  @override
+  String get fastingGuess => 'Estimated from a glucose rise';
+
+  @override
+  String get fastingReview => 'Not food? Review the rise';
+
+  @override
+  String get fastingGap =>
+      'Some readings are missing, so you may have eaten more recently.';
+
+  @override
+  String get fastingFat => 'Fat burning';
+
+  @override
+  String get fastingFatLow => 'Low';
+
+  @override
+  String get fastingFatRising => 'Rising';
+
+  @override
+  String get fastingFatHigher => 'Higher';
+
+  @override
+  String get fastingFatNote =>
+      'Typical for this long without food. An estimate from time, not a measurement.';
+
+  @override
+  String get fastingStarts => 'Opens at';
+
+  @override
+  String fastingDetect(String limit) {
+    return 'A rise above $limit counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.';
+  }
+
+  @override
+  String get fastingSafety =>
+      'Fasting can cause low glucose. Talk to your clinician first if you take diabetes medicine, are pregnant or have had an eating disorder.';
+
+  @override
+  String get fastingOff => 'Off';
+
+  @override
+  String peakAsk(String value) {
+    return 'Rise to $value. Add what happened';
+  }
+
+  @override
+  String get peakEarlier => '5 minutes earlier';
+
+  @override
+  String get peakLater => '5 minutes later';
+
+  @override
+  String get peakNotFood => 'I didn’t eat';
+
+  @override
+  String get peakNotFoodNote => 'Rise without food';
+
+  @override
+  String get peakUndo => 'Undo';
+
+  @override
+  String peakEventAt(String time) {
+    return 'Event time $time';
+  }
+
+  @override
+  String get peakTitle => 'Peak';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Peak $index of $count';
+  }
+
+  @override
+  String get peakPrevious => 'Previous peak';
+
+  @override
+  String get peakNext => 'Next peak';
+
+  @override
+  String get peakEventSaved => 'Event saved to Log.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change from $start at $time';
+  }
+
+  @override
   String get journalAddEvent => 'Add event';
 
   @override

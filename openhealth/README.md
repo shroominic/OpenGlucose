@@ -71,18 +71,22 @@ below use an iOS layout without the system status bar.
 | --- | --- | --- |
 | ![Meal name, calories, macros and favorite](../docs/images/glance-meal-editor.png) | ![Search favorites and recent meals](../docs/images/glance-meal-copy.png) | ![Cursor on a candle with its closing reading](../docs/images/glance-selection.png) |
 
+| Rises to answer | Choose what happened | Eating window and fasting |
+| --- | --- | --- |
+| ![Question marks on two rises and a shaded eating window](../docs/images/glance-peak.png) | ![Adjustable time with six event types](../docs/images/glance-peak-event.png) | ![Time since the last food, goal and eating window](../docs/images/glance-fasting.png) |
+
 - Tap or drag across **Now** to inspect a reading. **Back to latest** clears
   the selection. Gaps remain blank. The current value disappears during
   connection faults, after sensor expiry, and when more than ten minutes
   old. A hollow dot indicates a muted or provisional endpoint.
-- Choose a time range below the chart. Longer ranges appear as history
-  becomes available. If the row is full, select **…** for more ranges.
+- Choose a time range below the chart. A longer range appears
+  only when it would show more readings. If the row is full, select **…** for more ranges.
   The last button shows your selection. Tap it again to change the range.
   Now and Trends remember their periods separately while you switch tabs.
   Changing sensors resets both. Changing the default window resets Now.
 - The chart and Trends start with a **70–120 mg/dL** reference range
   (3.9–6.7 mmol/L). Updates keep your saved limits. Tap the range on
-  **Now** or **Trends** to edit it, or open **Settings → Glucose & display**.
+  **Trends** to edit it, or open **Settings → Glucose & display**.
   **Use default** resets only the limits. Tap **Save settings** to apply them.
 - Choose **Line**, **Dots** or **Candles** and tap **Save settings**. On
   Now and in the archive, each dot is an observed reading. The chart skips
@@ -99,11 +103,34 @@ below use an iOS layout without the system status bar.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
-- Tap a chart icon or duration bar for details. When the chart has multiple
-  markers, the list button on the right shows the events in this period,
-  newest first. Tap a grouped marker to choose between nearby events.
-- Open **Log** to filter your entries by type, edit one or confirm deletion.
-  The filter changes only the list. Open a saved meal to compare the average
+- Tap the **?** above a rise on **Now** to log what happened. It appears for
+  rises in the last 24 hours that go at least 10 mg/dL (0.6 mmol/L) over your
+  limit and have no entry from about two hours before the peak. Tap the ring of
+  any other peak to see its entries or add one. If there is more than one
+  peak, use the arrows to move between them. The peak chart always uses a
+  line. It widens to keep the event time in view, and you can pinch to zoom.
+- A peak is the highest confirmed reading in a continuous rise above your
+  upper reference limit. The chart needs readings at or below the limit on
+  both sides within the selected window. The change starts at the last such
+  reading before the rise. A gap, provisional reading or duplicate time
+  interrupts the calculation. As history syncs, peaks can change or disappear.
+- The time starts 30 minutes before the peak. Use **−** and **+**, or drag the
+  marker on the chart, to change it in five-minute steps up to the peak. Then
+  choose what happened. **Coffee** and **I didn’t eat** save at once, with
+  **Undo**. Other types open for review first. For exercise and sleep, the
+  time sets the end. Timing alone cannot establish a cause or confirm a fast.
+- Open **Settings → Fasting** to set an eating window. The chart then
+  shades the window. **Now** shows the time since your last food while you
+  fast, and the time left in the last hour of the window. Tap the timer for
+  details. After four hours they include an estimated fat-burning level. That
+  level comes from time alone. It is not a measurement. An unanswered rise counts as food until you
+  answer its **?**. The timer hides while glucose is below your range.
+  [How this works](../docs/architecture/fasting-evidence.md).
+- Tap a chart icon or duration bar for details. When events share a
+  marker, tap it to choose between them. The list button on the right then
+  also shows all events in this period, newest first.
+- Open **Log** to edit an entry or confirm deletion. From eight entries, you
+  can filter them by type. The filter changes only the list. Open a saved meal to compare the average
   over the preceding 30 minutes with the highest reading over the next two
   hours. The app uses confirmed readings from the current sensor and withholds
   results if coverage is insufficient. [How this works](../docs/architecture/meal-response-evidence.md).

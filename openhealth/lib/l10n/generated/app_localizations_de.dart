@@ -2553,6 +2553,161 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get peakAtSelection => 'Bei der Spitze';
+
+  @override
+  String get peakIntervalEndHint =>
+      'Bei Schlaf und Bewegung ist dies die Endzeit.';
+
+  @override
+  String peakRise(String change, String duration) {
+    return '$change in $duration';
+  }
+
+  @override
+  String peakTimeBefore(String duration) {
+    return '$duration vor der Spitze';
+  }
+
+  @override
+  String get fastingTitle => 'Fasten';
+
+  @override
+  String get fastingEatingWindow => 'Essensfenster';
+
+  @override
+  String fastingElapsed(String duration) {
+    return 'Fasten seit $duration';
+  }
+
+  @override
+  String fastingAbout(String duration) {
+    return 'Fasten seit etwa $duration';
+  }
+
+  @override
+  String fastingUpTo(String duration) {
+    return 'Fasten seit höchstens $duration';
+  }
+
+  @override
+  String fastingOpens(String time) {
+    return 'Essen ab $time';
+  }
+
+  @override
+  String fastingCloses(String time) {
+    return 'Essen bis $time';
+  }
+
+  @override
+  String get fastingUnknown => 'Letzte Mahlzeit eintragen';
+
+  @override
+  String get fastingLow => 'Unter deinem Bereich';
+
+  @override
+  String get fastingLowDetail => 'Fasten-Timer ausgeblendet';
+
+  @override
+  String fastingGoal(String duration) {
+    return 'Ziel $duration';
+  }
+
+  @override
+  String fastingSince(String time) {
+    return 'Zuletzt gegessen $time';
+  }
+
+  @override
+  String get fastingGuess => 'Aus einem Glukoseanstieg geschätzt';
+
+  @override
+  String get fastingReview => 'Kein Essen? Anstieg prüfen';
+
+  @override
+  String get fastingGap =>
+      'Einige Messwerte fehlen. Vielleicht hast du später noch gegessen.';
+
+  @override
+  String get fastingFat => 'Fettverbrennung';
+
+  @override
+  String get fastingFatLow => 'Niedrig';
+
+  @override
+  String get fastingFatRising => 'Steigend';
+
+  @override
+  String get fastingFatHigher => 'Erhöht';
+
+  @override
+  String get fastingFatNote =>
+      'Typisch nach so langer Zeit ohne Essen. Nur nach der Zeit geschätzt, nicht gemessen.';
+
+  @override
+  String get fastingStarts => 'Beginnt um';
+
+  @override
+  String fastingDetect(String limit) {
+    return 'Ein Anstieg über $limit zählt als Essen, bis du das Fragezeichen beantwortest. Kaffee beendet das Fasten nicht. Trage Mahlzeiten ohne Anstieg selbst ein.';
+  }
+
+  @override
+  String get fastingSafety =>
+      'Fasten kann zu niedrigen Glukosewerten führen. Sprich vorher ärztlich darüber, wenn du Diabetesmedikamente nimmst, schwanger bist oder eine Essstörung hattest.';
+
+  @override
+  String get fastingOff => 'Aus';
+
+  @override
+  String peakAsk(String value) {
+    return 'Anstieg auf $value. Eintragen, was war';
+  }
+
+  @override
+  String get peakEarlier => '5 Minuten früher';
+
+  @override
+  String get peakLater => '5 Minuten später';
+
+  @override
+  String get peakNotFood => 'Ich habe nichts gegessen';
+
+  @override
+  String get peakNotFoodNote => 'Anstieg ohne Essen';
+
+  @override
+  String get peakUndo => 'Rückgängig';
+
+  @override
+  String peakEventAt(String time) {
+    return 'Zeitpunkt $time';
+  }
+
+  @override
+  String get peakTitle => 'Spitze';
+
+  @override
+  String peakPosition(int index, int count) {
+    return 'Spitze $index von $count';
+  }
+
+  @override
+  String get peakPrevious => 'Vorherige Spitze';
+
+  @override
+  String get peakNext => 'Nächste Spitze';
+
+  @override
+  String get peakEventSaved => 'Ereignis im Tagebuch gespeichert.';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '$change gegenüber dem Ausgangswert von $start ($time)';
+  }
+
+  @override
   String get journalAddEvent => 'Ereignis hinzufügen';
 
   @override

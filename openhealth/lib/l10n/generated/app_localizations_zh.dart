@@ -2213,6 +2213,157 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get peakAtSelection => '峰值时';
+
+  @override
+  String get peakIntervalEndHint => '对于睡眠和运动，此时间为结束时间。';
+
+  @override
+  String peakRise(String change, String duration) {
+    return '$duration内 $change';
+  }
+
+  @override
+  String peakTimeBefore(String duration) {
+    return '峰值前 $duration';
+  }
+
+  @override
+  String get fastingTitle => '禁食';
+
+  @override
+  String get fastingEatingWindow => '进食窗口';
+
+  @override
+  String fastingElapsed(String duration) {
+    return '已禁食 $duration';
+  }
+
+  @override
+  String fastingAbout(String duration) {
+    return '已禁食约 $duration';
+  }
+
+  @override
+  String fastingUpTo(String duration) {
+    return '最多已禁食 $duration';
+  }
+
+  @override
+  String fastingOpens(String time) {
+    return '$time 起可进食';
+  }
+
+  @override
+  String fastingCloses(String time) {
+    return '可进食至 $time';
+  }
+
+  @override
+  String get fastingUnknown => '记录上一餐';
+
+  @override
+  String get fastingLow => '低于您的范围';
+
+  @override
+  String get fastingLowDetail => '禁食计时已隐藏';
+
+  @override
+  String fastingGoal(String duration) {
+    return '目标 $duration';
+  }
+
+  @override
+  String fastingSince(String time) {
+    return '上次进食 $time';
+  }
+
+  @override
+  String get fastingGuess => '根据葡萄糖上升估算';
+
+  @override
+  String get fastingReview => '不是进食？查看这次上升';
+
+  @override
+  String get fastingGap => '部分读数缺失，您之后可能还吃过东西。';
+
+  @override
+  String get fastingFat => '脂肪燃烧';
+
+  @override
+  String get fastingFatLow => '低';
+
+  @override
+  String get fastingFatRising => '上升中';
+
+  @override
+  String get fastingFatHigher => '较高';
+
+  @override
+  String get fastingFatNote => '这是禁食这么久后的典型情况。仅按时间估算，并非测量结果。';
+
+  @override
+  String get fastingStarts => '开始时间';
+
+  @override
+  String fastingDetect(String limit) {
+    return '高于 $limit 的上升会算作进食，直到您回答对应的问号。咖啡不会中断禁食。未引起上升的餐食请手动记录。';
+  }
+
+  @override
+  String get fastingSafety => '禁食可能导致低血糖。如果您正在使用糖尿病药物、已怀孕或曾患进食障碍，请先咨询医生。';
+
+  @override
+  String get fastingOff => '关闭';
+
+  @override
+  String peakAsk(String value) {
+    return '上升至 $value。添加发生了什么';
+  }
+
+  @override
+  String get peakEarlier => '提前 5 分钟';
+
+  @override
+  String get peakLater => '延后 5 分钟';
+
+  @override
+  String get peakNotFood => '我没有进食';
+
+  @override
+  String get peakNotFoodNote => '未进食时上升';
+
+  @override
+  String get peakUndo => '撤销';
+
+  @override
+  String peakEventAt(String time) {
+    return '事件时间 $time';
+  }
+
+  @override
+  String get peakTitle => '峰值';
+
+  @override
+  String peakPosition(int index, int count) {
+    return '第 $index 个峰值，共 $count 个';
+  }
+
+  @override
+  String get peakPrevious => '上一个峰值';
+
+  @override
+  String get peakNext => '下一个峰值';
+
+  @override
+  String get peakEventSaved => '事件已保存到日志。';
+
+  @override
+  String peakChange(String change, String start, String time) {
+    return '与 $time 的 $start 相比，变化为 $change';
+  }
+
+  @override
   String get journalAddEvent => '添加事件';
 
   @override

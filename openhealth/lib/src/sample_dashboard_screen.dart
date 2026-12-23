@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'app_localizations_extension.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'fasting/fasting_controller.dart';
+import 'fasting/fasting_view.dart';
 import 'glance_dashboard.dart';
 import 'glance_display_settings.dart';
 import 'glance_settings.dart';
@@ -66,6 +68,12 @@ class _SampleDashboardScreenState extends State<SampleDashboardScreen> {
                               title: context.l10n.glucoseAndDisplay,
                               onTap: _editRange,
                             ),
+                            if (FastingScope.maybeOf(context) != null)
+                              fastingSettingsRow(
+                                context,
+                                limit:
+                                    '${context.localizeDecimal(_preferences.targetHighLabel)} ${_preferences.unit.label}',
+                              ),
                           ],
                         ),
                       ),
