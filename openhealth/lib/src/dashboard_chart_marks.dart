@@ -25,7 +25,7 @@ class ChartMarks {
     for (final sample in series.samples)
       Offset(
         scale.plot.left + series.fraction(sample.position) * scale.plot.width,
-        scale.y(sample.value),
+        scale.y(sample.trace),
       ),
   ];
 
@@ -183,7 +183,7 @@ Iterable<int> chartDots(
     nearby.removeWhere((i) => points[first].dx - points[i].dx >= spacing);
     bool add(int index) {
       final p = points[index];
-      final value = samples[index].value;
+      final value = samples[index].trace;
       if (index != last && points.last.dx - p.dx < spacing) {
         final distance = (p - points.last).distanceSquared;
         if (distance <= occluded * occluded ||
@@ -195,16 +195,16 @@ Iterable<int> chartDots(
         if ((points[i] - p).distanceSquared >= spacing * spacing) continue;
         // A dot just over a limit must remain visible even if an in-range
         // neighbour would normally occupy that space.
-        if (value > high && samples[i].value <= high) continue;
-        if (value < low && samples[i].value >= low) continue;
+        if (value > high && samples[i].trace <= high) continue;
+        if (value < low && samples[i].trace >= low) continue;
         return false;
       }
       nearby.add(index);
       return true;
     }
 
-    if (samples[group.low].value < low && add(group.low)) yield group.low;
-    if (samples[group.high].value > high && add(group.high)) yield group.high;
+    if (samples[group.low].trace < low && add(group.low)) yield group.low;
+    if (samples[group.high].trace > high && add(group.high)) yield group.high;
     for (var i = first; i <= group.last; i++) {
       if (add(i)) yield i;
     }

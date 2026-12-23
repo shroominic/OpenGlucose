@@ -147,6 +147,17 @@ class FastingStatus {
           rise = identical(peak, open) ? null : peak;
         }
       }
+      // The start of a broken run is unknown. Its maximum is the latest time
+      // that food can have caused it, so the fast is never overstated.
+      for (final run in brokenRises(series, preferences)) {
+        final at = run.highest.reading.recordedAt!;
+        if (needsAnswer(run, events, preferences) &&
+            (food == null || at.isAfter(food))) {
+          food = at;
+          estimated = true;
+          rise = null;
+        }
+      }
     }
     return FastingStatus(
       now: now,
@@ -175,7 +186,7 @@ class FastingStatus {
   /// More than an hour without a reading. Food could have gone unnoticed.
   final bool missingReadings;
 
-  /// A current reading below the user's range. Show no goal or timer.
+  /// The newest reading is below the user's range. Show no goal or timer.
   final bool belowRange;
 
   Duration? get elapsed => foodAt == null ? null : now.difference(foodAt!);
@@ -236,7 +247,7 @@ class FastingStatus {
     var last = from;
     for (final sample in series.samples) {
       final at = sample.reading.recordedAt!;
-      if (at.isBefore(from)) continue;
+      if (at.isBefore(from) || sample.reading.isDisplayProvisional) continue;
       if (at.difference(last) > _gap) return true;
       last = at;
     }
@@ -260,16 +271,28 @@ bool needsAnswer(
       answersFor(peak, events).isEmpty;
 }
 
-/// Entries that answer a rise: any manual entry or recorded food in the two
-/// hours before the peak, or sleep that covers its start. This is bookkeeping.
-/// It never claims that an entry caused the rise.
+/// The earliest time an entry can have and still answer a rise: two hours
+/// before the peak, or one hour before the start of a slow rise.
+DateTime answersFrom(ChartPeak peak) {
+  final usual = peak.highest.reading.recordedAt!.subtract(
+    const Duration(hours: 2),
+  );
+  final slow = peak.before.reading.recordedAt!.subtract(
+    const Duration(hours: 1),
+  );
+  return slow.isBefore(usual) ? slow : usual;
+}
+
+/// Entries that answer a rise: any manual entry or recorded food between
+/// [answersFrom] and the peak, or sleep that covers the start of the rise.
+/// This is bookkeeping. It never claims that an entry caused the rise.
 List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
   final at = peak.highest.reading.recordedAt;
   final start = peak.before.reading.recordedAt;
   if (at == null || start == null) return const [];
   final usual = at.subtract(const Duration(minutes: 30));
   final onset = start.isBefore(usual) ? start : usual;
-  final earliest = at.subtract(const Duration(hours: 2));
+  final earliest = answersFrom(peak);
   bool answers(HealthEvent event) {
     if (event.timestamp.isAfter(at)) return false;
     final end = journalEventEnd(event) ?? event.timestamp;
@@ -277,9 +300,19 @@ List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
         ? event.kind == HealthChartKind.sleep
         : JournalKind.of(event) == JournalKind.sleep;
     // Waking up shortly before breakfast must not explain breakfast.
-    if (asleep) return !end.isBefore(onset);
+    if (asleep) {
+      return !event.timestamp.isAfter(start) && !end.isBefore(onset);
+    }
     if (event is HealthChartEvent && !FastingStatus.isFood(event)) return false;
-    return !end.isBefore(earliest);
+    if (end.isBefore(earliest)) return false;
+    if (FastingStatus.isFood(event)) return true;
+    // "I didn't eat" is saved at a peak. It answers that peak only.
+    for (var p = peak.previous; p != null; p = p.previous) {
+      final other = p.highest.reading.recordedAt!;
+      if (other.isBefore(earliest)) break;
+      if (other.isAtSameMomentAs(event.timestamp)) return false;
+    }
+    return true;
   }
 
   return events.where(answers).toList()

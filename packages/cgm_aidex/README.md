@@ -51,6 +51,35 @@ unclassified status text, device names, or identifiers.
 Protocol-specific parsing helpers are public only when exported from
 `lib/cgm_aidex.dart`; other `lib/src/` details may change.
 
+### Unpairing
+
+Use `CgmBondTransferSession.inspectBondTransfer()` on a ready, authenticated
+link. Show the exact scope to the user, including whether all LE pairings
+will be removed. Record an uncertain outcome durably before calling
+`executeBondTransfer` after confirmation. Persist acceptance in the callback.
+Never repeat an uncertain or accepted request. The driver uses only the
+advertised Bluetooth Bond Management Service procedure for this operation.
+It does not invoke vendor administration or reset the session.
+
+On hosts without local bond controls, the transport must explicitly opt in.
+The driver checks the full advertised serial against the selection and a
+fresh Device Information read. When `requiresManualCleanup` is true, success
+means the sensor accepted the request and the app disconnected. The caller
+must retain the pending state until the user checks the system pairing.
+Physical verification is still required for each sensor and platform.
+
+### Firmware-specific decoding
+
+The default `AidexSensorDriver` uses the existing AiDEX/LinX decoder.
+When distinct firmware needs a different implementation, pass
+`firmwareRouter: CgmFirmwareRouter<AidexReadingDecoder>(profiles)`.
+The driver reads Device Information on each GATT link before enabling
+vendor notifications with a configured table. It rejects a missing or
+ambiguous match. A single selected decoder handles measurements, broadcast
+polling and history. Keep decoders stateless. They cannot grant additional
+permissions or authorize a transfer. See the [driver guide](../../docs/architecture/sensor-drivers.md#select-a-revision-specific-implementation)
+for compatibility and rollout requirements.
+
 ## Development
 
 From the repository root, run `make check`. To exercise this package alone:

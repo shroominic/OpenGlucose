@@ -1,7 +1,7 @@
 name: openglucose
 description: Your Open-source health and wellness app focused on local data and privacy.
 publish_to: none
-version: 0.2.0+38
+version: 0.2.0+39
 
 environment:
   sdk: ^3.11.4
@@ -24,6 +24,8 @@ dependencies:
     path: ../packages/cgm_core
   cgm_discovery:
     path: ../packages/cgm_discovery
+  cgm_signal:
+    path: ../packages/cgm_signal
   # Kept aligned with the Flutter SDK's flutter_localizations pin.
   intl: ^0.20.2
   path_provider: ^2.1.5

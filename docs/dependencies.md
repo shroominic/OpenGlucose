@@ -118,6 +118,33 @@ upgrade. Remove the adapter, read permissions, rationale activity and direct
 pins together to revert the Android integration. No Health Connect records
 need migration.
 
+## Signal processing
+
+`cgm_signal` 0.0.1 is a local MIT package without runtime dependencies. It adds
+no external package, native component, permission or network destination. To
+withdraw it, remove the display setting, the chart trace, the path dependency,
+the lockfile entry and the notice entry together. An unknown saved setting falls
+back to the original trace.
+
+## Package code scanning
+
+The optional package scan and NFC model check add these Android artifacts.
+Apple platforms use the system AVFoundation and Vision frameworks.
+
+| Artifact | Version | Use | License |
+| --- | --- | --- | --- |
+| AndroidX CameraX camera2, lifecycle and view | 1.4.2 | Foreground preview and frames | Apache 2.0 |
+| ZXing core | 3.5.4 | Local QR and Data Matrix decoding | Apache 2.0 |
+
+CameraX publishes to Google Maven and ZXing to Maven Central. Neither uses
+Google Play services, a downloaded model or a network destination. The app adds
+the Android `CAMERA` and `NFC` permissions with both hardware features
+optional, an Apple camera purpose string and the Mac camera entitlement. The
+camera prompt appears only when the user starts a package scan. To withdraw the
+feature, remove the two native channels, the setup buttons, these pins,
+permissions, purpose strings and the entitlement together. No stored data needs
+conversion.
+
 ## Automated updates and advisories
 
 Automated dependency pull requests are review prompts, not automatic approval.

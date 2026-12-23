@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,12 +65,13 @@ Widget _app(Widget child, {String language = 'en', double scale = 1}) =>
 Widget _screen({
   List<CgmReading>? readings,
   ChartStyle style = ChartStyle.line,
+  SignalCleanup cleanup = SignalCleanup.off,
 }) => _app(
   GlanceDashboard(
     sample: true,
     clock: _now,
     snapshot: _sync,
-    preferences: DisplayPreferences(chartStyle: style),
+    preferences: DisplayPreferences(chartStyle: style, signalCleanup: cleanup),
     readings: readings ?? _readings,
     latest: _readings.last,
   ),
@@ -392,5 +396,35 @@ void main() {
     expect(slider, findsOneWidget);
     expect(before(), 10);
     semantics.dispose();
+  });
+
+  testWidgets('a cleaned line marks only the rises that it draws', (
+    tester,
+  ) async {
+    // One odd sample at 900 minutes, and a rise of several samples at 1200.
+    final readings = [
+      for (var i = 1440; i >= 0; i -= 5)
+        _sample(i, i == 900 ? 153 : 101.0 + math.max(0, 60 - (i - 1200).abs())),
+    ];
+    await tester.pumpWidget(_screen(readings: readings));
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsNWidgets(2));
+    await tester.pumpWidget(
+      _screen(readings: readings, cleanup: SignalCleanup.spikes),
+    );
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    // The detail shows the readings themselves.
+    expect(find.text('161 mg/dL'), findsOneWidget);
+    expect(
+      tester
+          .widget<CgmDashboardChart>(find.byType(CgmDashboardChart))
+          .preferences
+          .signalCleanup,
+      SignalCleanup.off,
+    );
   });
 }

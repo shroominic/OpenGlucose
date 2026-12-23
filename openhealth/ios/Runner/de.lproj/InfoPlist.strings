@@ -1,3 +1,4 @@
+"NSCameraUsageDescription" = "OpenGlucose scannt mit der Kamera den QR-Code auf deiner Sensorpackung. Bilder bleiben auf diesem Gerät und werden nicht gespeichert.";
 "NSBluetoothAlwaysUsageDescription" = "OpenGlucose verbindet sich über Bluetooth direkt mit Glukosesensoren in der Nähe.";
 "NSBluetoothPeripheralUsageDescription" = "OpenGlucose verbindet sich über Bluetooth direkt mit Glukosesensoren in der Nähe.";
 "NSHealthShareUsageDescription" = "OpenGlucose liest nur die Kategorien, die du für dein Glukosediagramm auswählst. Du kannst Schlaf, Training und Aktivität, Achtsamkeit, Nährwerte und Lebensmittelnamen, Wasser, Koffein, Herz- und Atemwerte, Blutsauerstoff, Gewicht und Körperfett anzeigen.";

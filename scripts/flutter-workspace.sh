@@ -12,6 +12,7 @@ packages/cgm_ble_flutter
 packages/cgm_aidex
 packages/cgm_cbio
 packages/cgm_discovery
+packages/cgm_signal
 openhealth
 "
 
@@ -367,6 +368,7 @@ case "$command_name" in
       android/app/src/test/java/com/aidex/aidex_flutter/LiveReadingPolicyTest.java
     java -cp "$classes" com.aidex.aidex_flutter.LiveReadingPolicyTest
     flutter build apk --debug --no-pub
+    (cd android && ./gradlew :app:testDebugUnitTest)
     ;;
   build-web)
     verify_runtime

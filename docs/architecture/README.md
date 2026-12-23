@@ -10,6 +10,7 @@ sensor vendor and isolates native Bluetooth code from protocol logic.
 openhealth (Flutter app, demo driver, platform lifecycle and presentation)
     ├── cgm_core
     ├── cgm_discovery ── cgm_cbio (classification only)
+    ├── cgm_signal (calibration and display cleanup, no dependencies)
     ├── cgm_aidex ───────────────┐
     │       ├── cgm_core         │
     │       └── cgm_ble          │
@@ -52,6 +53,12 @@ inside this package.
 The [offline GS1 package](../../packages/cgm_cbio/README.md) uses only
 `cgm_core` and `cgm_ble`. Its synthetic tests cover candidate matching and
 frame parsing. It has no transport.
+
+### `packages/cgm_signal`
+
+Calibrates raw signals from user-entered meter checks and cleans a trace for
+display. It knows no sensor, stores nothing and has no dependencies. The app
+uses only the display cleanup.
 
 ### `packages/cgm_discovery`
 

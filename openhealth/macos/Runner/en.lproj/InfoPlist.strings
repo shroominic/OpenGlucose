@@ -1,1 +1,2 @@
+"NSCameraUsageDescription" = "OpenGlucose uses the camera to scan the QR code on your sensor package. Images stay on this device and are not saved.";
 "NSBluetoothAlwaysUsageDescription" = "OpenGlucose uses Bluetooth to find and communicate with a sensor you choose.";

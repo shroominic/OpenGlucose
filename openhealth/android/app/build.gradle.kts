@@ -88,6 +88,11 @@ flutter {
 }
 
 dependencies {
+    // Local QR capture. No Google Play services or downloadable model required.
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("com.google.zxing:core:3.5.4")
     // Match the existing health 13.3.1 graph. Direct queries keep provider
     // identifiers, record metadata and plugin diagnostic logs off the chart.
     implementation("androidx.health.connect:connect-client:1.2.0-alpha02")

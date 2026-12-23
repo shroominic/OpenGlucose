@@ -43,6 +43,12 @@ release scans/subscriptions on cancellation, normalize UUIDs consistently, and
 avoid logging payloads or device identifiers by default. Platform permission
 prompts belong to the application layer.
 
+Only hosts that can inspect and remove a system pairing report
+`supportsBondLifecycle`. A host without this support can implement
+`BleSensorBondRelease` and set `supportsSensorBondRelease` to true if it can
+confirm a write response and subsequent disconnection. This capability says
+nothing about the sensor's own support or the system's pairing state.
+
 ## Development
 
 From the repository root, run `make check`. To exercise this package alone:

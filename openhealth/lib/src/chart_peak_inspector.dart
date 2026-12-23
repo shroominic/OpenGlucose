@@ -1,4 +1,5 @@
 import 'package:cgm_core/cgm_core.dart';
+import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
@@ -6,6 +7,7 @@ import 'chart_peaks.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'fasting/fasting.dart';
 import 'journal/journal.dart';
 
 /// A rise that has an answer shows its entries. Without one, the chart is the
@@ -327,7 +329,11 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                     now: widget.now,
                     initialHours: _hours[_shown],
                     readings: widget.readings,
-                    preferences: prefs.copyWith(chartStyle: ChartStyle.line),
+                    // Show the readings behind the peak, not a cleaned line.
+                    preferences: prefs.copyWith(
+                      chartStyle: ChartStyle.line,
+                      signalCleanup: SignalCleanup.off,
+                    ),
                     historySync: widget.sync ?? const CgmHistorySyncState(),
                     events: widget.events,
                     onEventTap: widget.onEventTap,
@@ -362,9 +368,13 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                     IconButton.filledTonal(
                       key: const ValueKey('peak-earlier'),
                       tooltip: l.peakEarlier,
-                      onPressed: () => widget.onEventAtChanged(
-                        widget.eventAt.subtract(const Duration(minutes: 5)),
-                      ),
+                      onPressed: widget.eventAt.isAfter(answersFrom(peak))
+                          ? () => widget.onEventAtChanged(
+                              widget.eventAt.subtract(
+                                const Duration(minutes: 5),
+                              ),
+                            )
+                          : null,
                       icon: const Icon(Icons.remove_rounded),
                     ),
                     Flexible(

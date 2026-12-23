@@ -141,6 +141,54 @@ void main() {
       expect(sparse.reachedGoal, isFalse);
     });
 
+    test('a missed reading during a rise still ends the fast', () {
+      for (final lost in [125, 115]) {
+        final readings = [
+          for (final r in _readings([1100, 120]))
+            if (!r.recordedAt!.isAtSameMomentAs(_ago(lost))) r,
+        ];
+        final status = _status(readings);
+        expect(status.elapsed!.inMinutes, inInclusiveRange(110, 135));
+        expect(status.reachedGoal, isFalse);
+      }
+    });
+
+    test('provisional readings do not count as coverage', () {
+      final readings = [
+        for (final r in _readings([1100]))
+          CgmReading(
+            recordedAt: r.recordedAt,
+            source: r.source,
+            valueMgdl: r.valueMgdl,
+            isDisplayProvisional:
+                r.recordedAt!.isAfter(_ago(400)) &&
+                r.recordedAt!.isBefore(_ago(300)),
+          ),
+      ];
+      expect(_status(readings).missingReadings, isTrue);
+    });
+
+    test('sleep that starts during a rise does not explain it', () {
+      final sleep = JournalKind.sleep.create(start: _ago(125), end: _ago(60));
+      expect(
+        _status(_readings([900, 120]), [
+          sleep,
+        ]).foodAt!.isAtSameMomentAs(_ago(135)),
+        isTrue,
+      );
+    });
+
+    test('no food at one peak does not answer the next', () {
+      final note = JournalKind.note.create(start: _ago(210), text: 'x');
+      final status = _status(_readings([210, 120]), [note]);
+      expect(status.foodAt!.isAtSameMomentAs(_ago(135)), isTrue);
+      expect(
+        _status(_readings([210]), [note]).foodAt,
+        isNull,
+        reason: 'it still answers its own peak',
+      );
+    });
+
     test('nothing known gives no duration', () {
       final status = _status(_readings([]));
       expect(status.elapsed, isNull);
@@ -236,6 +284,9 @@ void main() {
     final controller = FastingController(await SharedPreferences.getInstance());
     addTearDown(controller.dispose);
     ChartPeak? reviewed;
+    final updates = ValueNotifier(0);
+    addTearDown(updates.dispose);
+    var status = _status(_readings([840]));
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -245,8 +296,9 @@ void main() {
             onPressed: () => showFastingSheet(
               context,
               controller: controller,
-              status: (_) => _status(_readings([840])),
+              status: (_) => status,
               limit: '120 mg/dL',
+              updates: updates,
               onReview: (rise) => reviewed = rise,
               onLogMeal: () {},
             ),
@@ -260,6 +312,16 @@ void main() {
     expect(find.text('~14h 15m'), findsOneWidget);
     expect(find.text('Higher'), findsOneWidget);
     expect(find.textContaining('not a measurement'), findsOneWidget);
+    // The open sheet follows new data.
+    final current = status;
+    status = FastingStatus(now: _now, plan: _plan, belowRange: true);
+    updates.value++;
+    await tester.pumpAndSettle();
+    expect(find.text('~14h 15m'), findsNothing);
+    expect(find.text('Below your range'), findsOneWidget);
+    status = current;
+    updates.value++;
+    await tester.pumpAndSettle();
     final review = find.byKey(const ValueKey('fasting-review'));
     await tester.ensureVisible(review);
     await tester.pumpAndSettle();
@@ -277,6 +339,7 @@ void main() {
       FastingPlan plan = _plan,
       String language = 'en',
       double scale = 1,
+      bool connected = true,
     }) async {
       SharedPreferences.setMockInitialValues({
         FastingController.storageKey: plan.encode(),
@@ -303,7 +366,7 @@ void main() {
                 clock: _now,
                 preferences: const DisplayPreferences(),
                 readings: readings,
-                latest: readings.last,
+                latest: connected ? readings.last : null,
               ),
             ),
           ),
@@ -325,9 +388,11 @@ void main() {
     testWidgets('a low reading replaces the timer and the estimate', (
       tester,
     ) async {
-      await open(tester, _readings([], latest: 65));
-      expect(find.byKey(const ValueKey('fasting-pill')), findsNothing);
-      expect(find.textContaining('Fasting'), findsNothing);
+      for (final connected in [true, false]) {
+        await open(tester, _readings([], latest: 65), connected: connected);
+        expect(find.byKey(const ValueKey('fasting-pill')), findsNothing);
+        expect(find.textContaining('Fasting'), findsNothing);
+      }
     });
 
     testWidgets('details explain the estimate and change the plan', (

@@ -41,8 +41,10 @@ class DashboardChartScale {
     var min = low;
     var max = high;
     for (final sample in samples) {
-      min = math.min(min, sample.value);
-      max = math.max(max, sample.value);
+      // Include the originals, so optional cleanup never moves the axis for
+      // a removed spike and a selected value stays within the scale.
+      min = math.min(min, math.min(sample.value, sample.trace));
+      max = math.max(max, math.max(sample.value, sample.trace));
     }
     below = min < low;
     above = max > high;

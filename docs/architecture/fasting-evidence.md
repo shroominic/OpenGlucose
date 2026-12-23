@@ -12,27 +12,32 @@ The start of a fast is the latest of these instants before now:
 - a manual meal, or a nutrition record from an enabled health connection;
 - the last in-range reading before an unanswered rise to at least 10 mg/dL
   above the user's upper reference limit, found in the last 48 hours of the
-  selected sensor.
+  selected sensor. If a gap or a provisional reading cuts the rise off, its
+  highest reading counts instead.
 
 A rise is an estimate, and the app labels it. Coffee does not end a fast. A
 rise has an answer when the log holds a manual entry or recorded food in the
-two hours before the peak, or sleep that covers the start of the rise. An
+two hours before the peak, or from one hour before the start of a slower
+rise. Sleep that covers the start of the rise also answers it. One entry can
+answer two close rises, so a snack soon after a logged meal can go unnoticed. An
 answer is bookkeeping. It does not claim a cause. **I didn’t eat** saves an
-ordinary note at the peak, with an undo action.
+ordinary note at the peak, with an undo action. It answers that peak only.
 
 The 10 mg/dL margin is a product choice that keeps small steps over the limit
 from raising questions. The chart asks about rises in the last 24 hours only.
 
-Meals that stay below that level are not detected. A higher limit detects
+Meals that stay below that level are not detected. Food eaten while glucose is
+already above the limit is not detected as a separate meal. A higher limit detects
 fewer meals. The settings state the limit and ask the user to log such meals.
 
 ## Withheld results
 
 | Condition | Result |
 | --- | --- |
+| Log not loaded | Hides timer and questions |
 | No food found | Asks for the last meal, shows no duration |
-| More than one hour without a reading since the last food | Shows “up to”, no reached goal, no fat-burning level |
-| Current reading below the lower reference limit | Hides timer, goal and level |
+| More than one hour without a confirmed reading since the last food | Shows “up to”, no reached goal, no fat-burning level |
+| Newest reading below the lower reference limit, even after the connection drops | Hides timer, goal and level |
 
 ## When the timer appears
 

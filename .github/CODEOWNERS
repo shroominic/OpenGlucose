@@ -10,6 +10,7 @@
 /packages/cgm_aidex/ @shroominic
 /packages/cgm_cbio/ @shroominic
 /packages/cgm_discovery/ @shroominic
+/packages/cgm_signal/ @shroominic
 /.github/ @shroominic
 /docs/ @shroominic
 /SECURITY.md @shroominic

@@ -69,8 +69,139 @@ enum BetaSensorFamily {
 
   /// Inspect a supplied GATT table without accessing any characteristic value.
   /// A matching layout does not establish pairing or glucose support.
-  bool matchesServices(List<BleService> services) =>
-      _layout?.matches(services) ?? false;
+  bool matchesServices(List<BleService> services) {
+    final layout = _layout;
+    if (layout == null || !layout.matches(services)) return false;
+    // A device can advertise one service then expose a different combination
+    // after connecting. Do not resolve competing families by priority.
+    return !services.any((service) {
+      final id = _canonical(service.uuid);
+      return id == _libreService ||
+          values.any((other) => other != this && other._layout?.service == id);
+    });
+  }
+
+  /// Identify an optional set of standard, readable Device Information
+  /// characteristics on the same link. Never return serial or system IDs.
+  ///
+  /// The caller owns the connection. Ambiguous attributes, or a missing model
+  /// number, leave the check at service-layout evidence only.
+  BetaDeviceInformation? deviceInformation(List<BleService> services) {
+    if (!matchesServices(services)) return null;
+    final service = services
+        .where((s) => _canonical(s.uuid) == _dis)
+        .singleOrNull;
+    if (service == null) return null;
+    BleCharacteristicRef? model, manufacturer, firmware;
+    for (final ref in service.characteristics) {
+      final id = _canonical(ref.characteristicUuid);
+      if (id != _model &&
+          id != _manufacturer &&
+          !(this == anytime && id == _firmware)) {
+        continue;
+      }
+      if (_canonical(ref.serviceUuid) != _dis || !ref.properties.read) {
+        return null;
+      }
+      if (id == _model) {
+        if (model != null) return null;
+        model = ref;
+      } else if (id == _manufacturer) {
+        if (manufacturer != null) return null;
+        manufacturer = ref;
+      } else {
+        if (firmware != null) return null;
+        firmware = ref;
+      }
+    }
+    if (model == null) return null;
+    return BetaDeviceInformation._(this, model, manufacturer, firmware);
+  }
+}
+
+const _dis = '0000180a-0000-1000-8000-00805f9b34fb';
+const _model = '00002a24-0000-1000-8000-00805f9b34fb';
+const _manufacturer = '00002a29-0000-1000-8000-00805f9b34fb';
+const _firmware = '00002a26-0000-1000-8000-00805f9b34fb';
+
+/// Fixed, self-reported labels, never authentication or decoder selection.
+enum BetaSensorModel {
+  sibionicsGs1('SIBIONICS GS1'),
+  sibionicsGs3('SIBIONICS GS3'),
+  anytime5p('Yuwell Anytime 5P'),
+  anytime5pV1140('Yuwell Anytime 5P · V1140'),
+  anytime5pV1150('Yuwell Anytime 5P · V1150');
+
+  const BetaSensorModel(this.label);
+  final String label;
+}
+
+/// Read plan and pure parser for optional Bluetooth Device Information.
+/// No attribute values are retained. Only exact, public labels can escape.
+final class BetaDeviceInformation {
+  const BetaDeviceInformation._(
+    this._family,
+    this.model,
+    this.manufacturer,
+    this.firmware,
+  );
+
+  final BetaSensorFamily _family;
+  final BleCharacteristicRef model;
+  final BleCharacteristicRef? manufacturer;
+  final BleCharacteristicRef? firmware;
+
+  /// Only classify a model on its own service layout. If the peripheral
+  /// reports a manufacturer it must agree. CT5 alone cannot identify a 5P.
+  /// A software revision is never treated as firmware.
+  BetaSensorModel? classify({
+    required List<int> modelBytes,
+    List<int>? manufacturerBytes,
+    List<int>? firmwareBytes,
+  }) {
+    if ((manufacturer == null) != (manufacturerBytes == null)) return null;
+    final maker = _label(manufacturerBytes);
+    final name = _label(modelBytes);
+    switch (_family) {
+      case BetaSensorFamily.sibionics:
+        if (manufacturer != null &&
+            maker != 'SIBIONICS' &&
+            maker != 'Sibionics') {
+          return null;
+        }
+        return switch (name) {
+          'GS1' || 'SIBIONICS GS1' => BetaSensorModel.sibionicsGs1,
+          'GS3' || 'SIBIONICS GS3' => BetaSensorModel.sibionicsGs3,
+          _ => null,
+        };
+      case BetaSensorFamily.anytime:
+        if (manufacturer != null && maker != 'YUWELL' && maker != 'Yuwell') {
+          return null;
+        }
+        if (name != '5P' &&
+            name != 'Anytime 5P' &&
+            name != 'Yuwell Anytime 5P') {
+          return null;
+        }
+        return switch (firmware == null ? null : _label(firmwareBytes)) {
+          'V1140' => BetaSensorModel.anytime5pV1140,
+          'V1150' => BetaSensorModel.anytime5pV1150,
+          _ => BetaSensorModel.anytime5p,
+        };
+      case BetaSensorFamily.libre:
+        return null;
+    }
+  }
+
+  static String? _label(List<int>? bytes) {
+    if (bytes == null ||
+        bytes.isEmpty ||
+        bytes.length > 32 ||
+        bytes.any((byte) => byte < 0x20 || byte > 0x7e)) {
+      return null;
+    }
+    return String.fromCharCodes(bytes);
+  }
 }
 
 String _canonical(String uuid) {

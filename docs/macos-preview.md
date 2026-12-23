@@ -16,7 +16,8 @@ history, you can move the old app bundle to the Trash. Keep the app data.
 
 - Flutter builds one Apple-silicon `arm64` application bundle. Every bundled
   Mach-O must contain an `arm64` slice before the Mac package is created.
-- The release sandbox permits Bluetooth and outgoing connections for
+- The release sandbox permits the camera for the optional package scan,
+  Bluetooth and outgoing connections for
   optional cloud AI. It has no network server entitlement.
 - Release startup sets `flutter_blue_plus` logging to `none` before storage or
   BLE work and stops startup if that setting fails.
@@ -45,14 +46,23 @@ verification still needs to cover the following cases.
 - discovery with a named Mac model, macOS version, sensor model, and firmware;
 - first pairing and the system authorization prompt;
 - encrypted vendor handshake, live notifications, and history sync;
+- confirmed unpairing, Bluetooth cleanup and history sync on a second device;
 - disconnect, app restart, reconnect, stale-data, and out-of-range recovery;
 - sleep, wake, display lock, and long-running session behavior; and
 - local-state recovery and deletion on a real Mac user account.
 
-The Darwin plugin does not expose bond state, explicit bond creation, or bond
-removal. OpenGlucose therefore hides **Move sensor** on macOS. When transferring a sensor from Android, use
-**Move sensor to another phone** in the current Android OpenGlucose app. Ordinary disconnect does not transfer the bond. Do not
-reset an active sensor as a generic recovery step.
+In **Settings → Current sensor**, **Disconnect** stops live updates and
+automatic reconnection. Your pairing and saved history stay on this Mac.
+[**Unpair sensor**](images/sensor-unpair-actions.png) is experimental.
+It sends one confirmed request to a supported sensor and disconnects.
+Check which pairings the sensor will remove before you confirm.
+The Darwin plugin does not expose bond state or removal for the Mac itself.
+
+After the sensor accepts and disconnects, open **System Settings → Bluetooth**.
+If the sensor is still paired, forget it there. On the new device, select
+**Find my sensor**, check the package label and select **Connect**. The new
+device syncs readings still on the sensor. If the response is unknown, do
+not retry or forget the pairing. Follow the recovery message in OpenGlucose.
 
 ## Data and platform limits
 

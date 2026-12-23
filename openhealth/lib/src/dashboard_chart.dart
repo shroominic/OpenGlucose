@@ -148,6 +148,17 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               ? const Center(child: CircularProgressIndicator.adaptive())
               : _plot(series, peaks),
         ),
+        if (series.isCleaned)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              context.l10n.signalCleanupActive,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         ?_controls(series),
       ],
     );
@@ -326,7 +337,11 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final marks = ChartMarks(series, scale, preferences.chartStyle);
         ChartSample sample(int mark) => points[marks.sampleFor(mark)];
         final selectedMark = index < 0 ? -1 : marks.markFor(index) ?? -1;
-        final anchors = _peakAnchors(marks, peaks);
+        final anchors = _peakAnchors(
+          marks,
+          peaks,
+          unit.convertFromMgdl(preferences.targetHighMgdl),
+        );
         final focus = widget.focusAt;
         final focusIndex = focus == null
             ? -1
@@ -784,19 +799,18 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         widget.preferences.formatDisplayValue(peak.highest.value),
       );
       final label = '$value ${widget.preferences.unit.label}';
+      // The painted ring handles touch. This adds its accessible action.
+      Widget ringOnly(String label) => Positioned.fromRect(
+        rect: Rect.fromCircle(center: ring, radius: 14),
+        child: Semantics(
+          button: true,
+          label: label,
+          onTap: () => widget.onInspectPeaks!(peak),
+          child: const SizedBox.expand(),
+        ),
+      );
       if (!ask(peak)) {
-        // The painted ring handles touch. This adds its accessible action.
-        tags.add(
-          Positioned.fromRect(
-            rect: Rect.fromCircle(center: ring, radius: 14),
-            child: Semantics(
-              button: true,
-              label: '${context.l10n.peakTitle}, $label',
-              onTap: () => widget.onInspectPeaks!(peak),
-              child: const SizedBox.expand(),
-            ),
-          ),
-        );
+        tags.add(ringOnly('${context.l10n.peakTitle}, $label'));
         continue;
       }
       final center = Offset(
@@ -806,6 +820,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       final visible = Rect.fromCircle(center: center, radius: radius);
       if ((endpoint != null && visible.inflate(10).contains(endpoint)) ||
           placed.any((other) => other.inflate(3).overlaps(visible))) {
+        tags.add(ringOnly(context.l10n.peakAsk(label)));
         continue;
       }
       placed.add(visible);
@@ -894,7 +909,14 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 
 /// Preserve the time and height of a real maximum. A candle represents
 /// several readings, so only its actual wick high can carry a marker.
-Map<int, Offset> _peakAnchors(ChartMarks marks, List<ChartPeak> peaks) {
+///
+/// Optional cleanup can draw a brief spike inside the range. A marker there
+/// would have nothing to point at.
+Map<int, Offset> _peakAnchors(
+  ChartMarks marks,
+  List<ChartPeak> peaks,
+  double high,
+) {
   final result = <int, Offset>{};
   if (peaks.isEmpty) return result;
   final endpoint = marks.anchor(marks.length - 1);
@@ -905,7 +927,7 @@ Map<int, Offset> _peakAnchors(ChartMarks marks, List<ChartPeak> peaks) {
     while (peaks[next].highest.position < point.position) {
       if (++next == peaks.length) return result;
     }
-    if (point == peaks[next].highest) {
+    if (point == peaks[next].highest && point.trace > high) {
       final anchor = Offset(marks.anchor(mark).dx, marks.points[index].dy);
       if ((anchor - endpoint).distance > chartEndpointHaloRadius + 5) {
         result[next] = anchor;
@@ -987,9 +1009,9 @@ class _ChartPainter extends CustomPainter {
     final points = marks.points;
     Color color(int i) => muted || samples[i].reading.isDisplayProvisional
         ? scheme.onSurfaceVariant
-        : samples[i].value > high
+        : samples[i].trace > high
         ? highColor
-        : samples[i].value < low
+        : samples[i].trace < low
         ? lowColor
         : scheme.onSurface;
     bool joined(int i) =>

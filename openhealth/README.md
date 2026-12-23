@@ -105,7 +105,7 @@ below use an iOS layout without the system status bar.
   and matching bars show the part of each activity in the chart window.
 - Tap the **?** above a rise on **Now** to log what happened. It appears for
   rises in the last 24 hours that go at least 10 mg/dL (0.6 mmol/L) over your
-  limit and have no entry from the two hours before the peak. Tap the ring of
+  limit and have no entry from about two hours before the peak. Tap the ring of
   any other peak to see its entries or add one. If there is more than one
   peak, use the arrows to move between them. The peak chart always uses a
   line. It widens to keep the event time in view, and you can pinch to zoom.

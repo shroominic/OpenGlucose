@@ -38,9 +38,22 @@ preserves local state on upgrade. Intel Macs are excluded because a locked
 native dependency does not produce a verified `x86_64` asset. One physical
 setup demonstrated reconnect, history recovery and live updates. Other
 hardware and firmware combinations remain unverified. The Darwin BLE plugin
-does not expose bond-state or bond-removal operations on macOS, so the app
-does not offer sensor transfer there. See the
+does not expose system bond inspection or removal. On macOS and iOS the
+experimental sensor-side unpair operation requires an authenticated link
+and a full AiDEX or LinX transmitter name. The ten-character serial must
+match both the saved selection and a fresh Device Information read. A
+nameless advertisement cannot bypass a pending cleanup for the same
+peripheral. Users check local Bluetooth settings separately. See the
 [macOS limitations](macos-preview.md).
+
+The optional `BleSensorBondRelease` capability permits a sensor-side request
+without claiming local bond management. Existing transports retain their old
+behavior. A `CgmBondTransferPlan` includes scope and the optional
+`requiresManualCleanup` flag (default false). Changing either invalidates
+confirmation. The existing `sensor-accepted` marker survives manual cleanup
+deferral, even after archiving the session. No storage migration is required.
+If this capability is withdrawn, keep the marker and recovery UI. Never replay
+the request or discard archived readings during rollback.
 
 Changes to a platform floor require a user-impact assessment, updated manifests
 and docs, affected platform builds, and an entry in the root changelog.
@@ -66,6 +79,7 @@ The public API of a package is the surface exported from its top-level library:
 - `package:cgm_aidex/cgm_aidex.dart`
 - `package:cgm_cbio/cgm_cbio.dart` (unpublished, offline only)
 - `package:cgm_discovery/cgm_discovery.dart` (unpublished, classification only)
+- `package:cgm_signal/cgm_signal.dart` (unpublished)
 - `package:cgm_ble_flutter/cgm_ble_flutter.dart`
 
 Declarations below `lib/src/`, unexported helpers, test fixtures, and diagnostic
@@ -288,6 +302,14 @@ and descriptive variant data. Older rows stay readable. AiDEX falls back
 to 15 days of wear and a 60-minute warm-up. An unknown wear duration for
 another driver does not trigger expiry. The AiDEX software revision still
 populates the older `firmware` display field for compatibility.
+
+Device Information observations can include an optional manufacturer,
+hardware revision (2A27) and firmware revision (2A26). Software revision
+(2A28) remains separate. These are descriptive, restricted fields. Existing
+archives without them remain readable and never select a decoder. No storage
+key, wear session, permission or transfer marker changes. Withdrawing a
+revision-specific decoder requires a forward update to its driver's profile
+table. Leave existing readings and transfer markers intact.
 
 New drivers use `openHealth.history.v2.<identity>` and
 `openHealth.bondTransfer.v2.<identity>`. Identity is unpadded base64url

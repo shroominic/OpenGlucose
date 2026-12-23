@@ -150,10 +150,12 @@ class _Ring extends StatelessWidget {
   }
 }
 
-/// [status] is recalculated when the plan changes while the sheet is open.
+/// [status] is recalculated when the plan or [updates] change, so an open
+/// sheet never shows an old duration or hides a low reading.
 Future<void> showFastingSheet(
   BuildContext context, {
   required FastingController controller,
+  required Listenable updates,
   required FastingStatus Function(FastingPlan plan) status,
   required String limit,
   required ValueChanged<ChartPeak> onReview,
@@ -163,50 +165,53 @@ Future<void> showFastingSheet(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (context) => ValueListenableBuilder(
-    valueListenable: controller,
-    builder: (context, plan, _) => SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      context.l10n.fastingTitle,
-                      style: Theme.of(context).textTheme.titleLarge,
+  builder: (context) => ListenableBuilder(
+    listenable: Listenable.merge([controller, updates]),
+    builder: (context, _) {
+      final plan = controller.value;
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        context.l10n.fastingTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     ),
                   ),
-                ),
-                const CloseButton(),
-              ],
-            ),
-            if (plan.enabled)
-              _Details(
-                status: status(plan),
-                onReview: (peak) {
-                  Navigator.pop(context);
-                  onReview(peak);
-                },
-                onLogMeal: () {
-                  Navigator.pop(context);
-                  onLogMeal();
-                },
+                  const CloseButton(),
+                ],
               ),
-            _PlanSection(
-              plan: plan,
-              limit: limit,
-              onChanged: (next) => saveFastingPlan(context, controller, next),
-            ),
-          ],
+              if (plan.enabled)
+                _Details(
+                  status: status(plan),
+                  onReview: (peak) {
+                    Navigator.pop(context);
+                    onReview(peak);
+                  },
+                  onLogMeal: () {
+                    Navigator.pop(context);
+                    onLogMeal();
+                  },
+                ),
+              _PlanSection(
+                plan: plan,
+                limit: limit,
+                onChanged: (next) => saveFastingPlan(context, controller, next),
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   ),
 );
 

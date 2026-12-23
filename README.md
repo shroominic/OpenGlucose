@@ -22,6 +22,7 @@ an AiDEX/LinX protocol driver.
 | [`packages/cgm_aidex/`](packages/cgm_aidex/)             | AiDEX/LinX protocol, session, history, calibration, and diagnostics     | Dart    |
 | [`packages/cgm_cbio/`](packages/cgm_cbio/)               | Offline GS1 discovery and frame tests with synthetic inputs            | Dart    |
 | [`packages/cgm_discovery/`](packages/cgm_discovery/)     | Beta sensor family and Bluetooth service checks                        | Dart    |
+| [`packages/cgm_signal/`](packages/cgm_signal/)           | Calibration from meter checks and optional chart cleanup               | Dart    |
 | [`packages/cgm_ble_flutter/`](packages/cgm_ble_flutter/) | `flutter_blue_plus` adapter for the BLE contracts                       | Flutter |
 
 The package dependency direction and extension rules are documented in the

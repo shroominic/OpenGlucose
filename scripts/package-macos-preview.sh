@@ -96,11 +96,13 @@ bundle_identifier=$(plist_read CFBundleIdentifier)
 bundle_version=$(plist_read CFBundleShortVersionString)
 bundle_build=$(plist_read CFBundleVersion)
 bluetooth_purpose=$(plist_read NSBluetoothAlwaysUsageDescription)
+camera_purpose=$(plist_read NSCameraUsageDescription)
 [ "$bundle_identifier" = 'com.openglucose.app.macos.preview' ] ||
   die "unexpected bundle identifier: $bundle_identifier"
 [ "$bundle_version+$bundle_build" = "$version_record" ] ||
   die "bundle version $bundle_version+$bundle_build does not match $version_record"
 [ -n "$bluetooth_purpose" ] || die 'Bluetooth usage description is empty'
+[ -n "$camera_purpose" ] || die 'Camera usage description is empty'
 
 archs=$(lipo -archs "$executable")
 [ "$archs" = arm64 ] ||
@@ -183,6 +185,8 @@ entitlement_read() {
   die 'app sandbox entitlement is missing'
 [ "$(entitlement_read com.apple.security.device.bluetooth)" = true ] ||
   die 'Bluetooth entitlement is missing'
+[ "$(entitlement_read com.apple.security.device.camera)" = true ] ||
+  die 'Camera entitlement is missing for package QR scanning'
 [ "$(entitlement_read com.apple.security.network.client)" = true ] ||
   die 'outgoing-network entitlement is missing for optional cloud AI'
 for forbidden in com.apple.security.network.server com.apple.security.cs.allow-jit \
@@ -212,7 +216,7 @@ cp "$repo_root/NOTICE.md" "$stage/NOTICE.md"
 cp "$supplement" "$stage/THIRD-PARTY-NOTICES.txt"
 cp "$repo_root/docs/macos-preview.md" "$stage/README-macOS.md"
 mkdir "$stage/images"
-guide_images='images/macos-welcome.png images/glance-ai-session.png'
+guide_images='images/macos-welcome.png images/glance-ai-session.png images/glance-menu.png images/sensor-unpair-actions.png'
 for image in $guide_images; do
   cp "$repo_root/docs/$image" "$stage/images/"
 done

@@ -63,6 +63,8 @@ class _BetaSensorCardState extends State<BetaSensorCard>
               Text(l10n.betaCheckWarning),
               const SizedBox(height: 12),
               Text(l10n.betaCheckScope),
+              const SizedBox(height: 12),
+              Text(l10n.betaModelScope),
             ],
           ),
           actionsOverflowButtonSpacing: 8,
@@ -121,6 +123,7 @@ class _BetaSensorCardState extends State<BetaSensorCard>
             BetaCheckResult.failed => l10n.betaCheckFailed,
             BetaCheckResult.unavailable => l10n.betaCheckUnavailable,
             BetaCheckResult.cancelled || null => null,
+            final result => l10n.betaModelReported(result.modelLabel!),
           };
     return NearbySensorCard(
       title: l10n.betaPossibleSensor(family.displayName),

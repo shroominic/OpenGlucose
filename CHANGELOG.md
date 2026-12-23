@@ -10,17 +10,37 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
-### Added
-
 - Tap the question mark on a glucose rise to log what happened. The time
   starts 30 minutes before the peak and can be adjusted.
 - Set an eating window to see it on the chart, with the time since your last
   food and an estimated fat-burning level. Off by default.
-
-### Changed
-
 - Show controls on Now and in Log only when they are useful. Edit the
   reference range in Trends or Settings.
+
+- Choose **Remove spikes** or **Smooth** under **Settings → Glucose & display →
+  Signal cleanup**. Cleanup is off by default and changes only the drawn line or
+  dots. Selected readings, statistics and exports keep the original values, and
+  low values are never changed.
+- Add an independent MIT-licensed calibration engine for raw sensor signals. It
+  uses the user's own meter checks. No sensor uses it yet.
+
+- Scan the QR or Data Matrix code on a sensor package to find the exact
+  matching AiDEX or LinX sensor nearby. Nothing connects until you confirm.
+  Camera images stay in memory on the device. Manual selection still works
+  without a camera.
+- Check a FreeStyle Libre sensor model with NFC on Android. The check reads
+  the model only and does not start or change the sensor.
+- Show the model and firmware label that a SIBIONICS or Yuwell Anytime sensor
+  reports during a beta connection check.
+
+- Separate **Disconnect** from **Unpair sensor**. Show which pairings will
+  be removed. Keep readings in the local archive and explain how the next
+  device syncs from the sensor. Apple support is experimental and requires
+  a separate check of the old device's Bluetooth settings.
+- Read separate device firmware, hardware and software fields when available.
+  Add exact, manufacturer-specific decoder selection for drivers with
+  reviewed revision tables. Existing AiDEX/LinX sessions retain their shared
+  decoder. This change adds no new sensor compatibility claims.
 
 ## [0.2.0] - In development
 

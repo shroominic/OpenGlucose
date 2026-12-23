@@ -454,7 +454,7 @@ Future<T> disconnectWithPluginTimeout<T>(
   return disconnect(_flutterBluePlusTimeoutSeconds(timeout));
 }
 
-class _FlutterBluePlusConnection implements BleConnection {
+class _FlutterBluePlusConnection implements BleSensorBondRelease {
   _FlutterBluePlusConnection(
     this._device, {
     required this.operationTimeout,
@@ -472,6 +472,10 @@ class _FlutterBluePlusConnection implements BleConnection {
 
   @override
   bool get supportsBondLifecycle => !kIsWeb && Platform.isAndroid;
+
+  @override
+  bool get supportsSensorBondRelease =>
+      !kIsWeb && (Platform.isIOS || Platform.isMacOS);
 
   @override
   Stream<BleConnectionState> get connectionStates => _device.connectionState
@@ -520,7 +524,7 @@ class _FlutterBluePlusConnection implements BleConnection {
   Future<BleBondState> currentBondState() async {
     return _runBleOperation<BleBondState>(BleOperation.bond, () async {
       if (kIsWeb || !Platform.isAndroid) {
-        return BleBondState.bonded;
+        return BleBondState.unknown;
       }
       final bondState = await _device.bondState.first.timeout(operationTimeout);
       return _mapBondState(bondState);
@@ -552,11 +556,15 @@ class _FlutterBluePlusConnection implements BleConnection {
         );
         _cacheServices(services);
         return services
-            .where((service) => service.isPrimary)
+            .where(
+              (service) =>
+                  service.isPrimary && service.remoteId == _device.remoteId,
+            )
             .map(
               (service) => BleService(
                 uuid: _normalizeUuid(service.uuid.toString()),
                 characteristics: service.characteristics
+                    .where((ref) => _belongsToService(service, ref))
                     .map(
                       (characteristic) => BleCharacteristicRef(
                         serviceUuid: _normalizeUuid(service.uuid.toString()),
@@ -665,6 +673,16 @@ class _FlutterBluePlusConnection implements BleConnection {
           (timeoutSeconds) => _device.disconnect(timeout: timeoutSeconds),
           timeout: operationTimeout,
         );
+        // A native "already disconnected" result can complete without a
+        // corresponding disconnect event. Never mistake a stale live link
+        // for completion of an accepted sensor-side request.
+        if (_device.isConnected) {
+          throw BleFailure(
+            kind: BleFailureKind.unexpected,
+            operation: BleOperation.disconnect,
+            diagnosticCode: 'fbp.disconnect.unconfirmed',
+          );
+        }
       }
     });
   }
@@ -713,14 +731,27 @@ class _FlutterBluePlusConnection implements BleConnection {
     return resolved;
   }
 
+  // The plugin resolves writes through the characteristic's own peer and
+  // service fields. Reject a mismatched handle instead of relabelling it.
+  bool _belongsToService(
+    fbp.BluetoothService service,
+    fbp.BluetoothCharacteristic ref,
+  ) =>
+      service.remoteId == _device.remoteId &&
+      ref.remoteId == _device.remoteId &&
+      ref.serviceUuid == service.uuid &&
+      ref.primaryServiceUuid == service.primaryServiceUuid;
+
   void _cacheServices(List<fbp.BluetoothService> services) {
     // Discovery after establishing a bond can return new native
     // characteristic objects. Never retain pre-bond handles that are absent
     // from the refreshed service table.
     final refreshedCharacteristics = <String, fbp.BluetoothCharacteristic>{};
     for (final service in services) {
+      if (!service.isPrimary) continue;
       final serviceUuid = _normalizeUuid(service.uuid.toString());
       for (final characteristic in service.characteristics) {
+        if (!_belongsToService(service, characteristic)) continue;
         refreshedCharacteristics[_characteristicKey(
               serviceUuid,
               _normalizeUuid(characteristic.uuid.toString()),

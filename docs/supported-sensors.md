@@ -11,7 +11,7 @@ installed app and its data. See the [upgrade guide](release-notes/v0.2.0.md#keep
 | --- | --- | --- |
 | Android 8 or later | AiDEX/LinX live readings and history over Bluetooth | The Android setup change for already paired sensors still needs [checks on affected phones](release-notes/v0.1.8.md). |
 | iPhone and iPad on iOS or iPadOS 14 or later | The same AiDEX/LinX driver | Simulator tests cannot verify pairing, reconnection or background delivery. |
-| Apple Silicon Mac with macOS 11 or later | AiDEX/LinX live readings, history and a menu-bar display | [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover every revision or this release build. Sensor transfer is unavailable on Mac. |
+| Apple Silicon Mac with macOS 11 or later | AiDEX/LinX live readings, history and a menu-bar display | [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover unpairing, every revision or this release build. |
 | Apple Watch | [Smart Stack display](apple-watch.md) from a paired iPhone on iOS 18 or later, with watchOS 11 or later | The iPhone manages the connection. Paired-device verification remains open. |
 | Web and sample mode | Simulated readings | These views cannot connect to a physical sensor. |
 
@@ -42,10 +42,45 @@ advertisements conflict, move away from other sensors and search again.
 A new search invalidates the previous results.
 Automatic reconnects use the saved sensor.
 
+To let the app compare the full serial for you, select **Scan package
+code** and point the camera at one QR or Data Matrix code on the package.
+The app then runs a new Bluetooth search and offers **Connect** only for one
+sensor with exactly the same serial. It never connects by itself. The offer
+expires after one minute or when you leave the app. Some packages carry a
+product or activation code without a serial. In that case, compare the label
+yourself. Real packages from each market still need to be checked.
+
 If a search fails or setup stops, open **Connection diagnostics**. Check
 the step and follow the guidance. Review the [support summary](images/glance-diagnostics.png)
 before using **Copy summary**. Nothing is sent automatically. Keep readings,
 serial numbers, screenshots of personal data and Bluetooth addresses private.
+
+## Move a sensor
+
+Open **Settings → Current sensor** on the device that has the connection.
+
+- [**Disconnect**](images/sensor-disconnect-ios.png) stops readings and automatic reconnection here. OpenGlucose
+  keeps the Bluetooth pairing and archives the readings on this device.
+- [**Unpair sensor**](images/sensor-move-mac.png) asks a connected, supported
+  sensor to remove the pairing and then disconnects. The sensor session
+  continues. Some sensors can only [remove **all** pairings](images/sensor-move-android.png).
+  Review the warning and cancel if you want to keep those pairings.
+
+Wait for the [confirmation](images/sensor-move-complete.png). Android checks
+that it removed the local pairing. On Mac, iPhone and iPad, unpairing is
+experimental. After the sensor accepts and disconnects, [check Bluetooth](images/sensor-unpair-apple.png)
+settings on the old device. If the sensor is still paired, forget it there.
+Select **I checked Bluetooth**, or select **Later** to leave the reminder
+in place if you try to reconnect on this device.
+
+On the new device, open **Find my sensor**, check the package label and
+select **Connect**. OpenGlucose syncs the readings still stored on the
+sensor. Older readings in the original device's archive stay there.
+An Apple Watch uses the paired iPhone's connection.
+
+If the result is unknown, follow the recovery message. Do not retry, reset
+the sensor or forget the pairing. Forgetting a Bluetooth entry alone cannot
+confirm the sensor removed its pairing.
 
 ## Beta discovery
 
@@ -57,9 +92,15 @@ other sensors and scan again.
 For SIBIONICS or Yuwell Anytime, **Check connection** asks for confirmation
 each time. A brief connection can interrupt another receiver. Only check
 your own sensor. The app inspects Bluetooth service and characteristic
-properties and disconnects. A match does not confirm the model, enable
+properties. If the sensor offers the standard Device Information service, the
+app also reads the model, manufacturer and Anytime 5P firmware label and shows
+a known model. Then it disconnects. A match does not confirm the model, enable
 glucose readings or add a sensor to your history. Cancel leaves the sensor
 alone. See the [implementation and tests](../packages/cgm_discovery/README.md).
+
+On Android phones with NFC, **Check Libre sensor** reads the model of a
+sensor you tap. It recognizes three known Libre 2 Gen1 signatures. It does not
+start the sensor, pair it, read its memory or show glucose.
 
 | Family | What this build can do | Evidence from earlier work |
 | --- | --- | --- |

@@ -11,6 +11,7 @@ as regular contributors demonstrate sustained responsibility for a component.
 | `packages/cgm_ble/` and `packages/cgm_ble_flutter/` | `@shroominic`                                  | BLE lifecycle, permissions, identifiers, native compatibility         |
 | `packages/cgm_aidex/`                               | `@shroominic`                                  | Protocol correctness, destructive operations, vendor interoperability |
 | `packages/cgm_discovery/` and `packages/cgm_cbio/`    | `@shroominic`                                  | Sensor classification, ambiguous signals and evidence limits         |
+| `packages/cgm_signal/`                              | `@shroominic`                                  | Calibration limits, protected lows, independent provenance            |
 | CI, release, security, and dependencies             | `@shroominic`                                  | Least privilege, provenance, supply chain, recovery                   |
 
 ## Maintainer responsibilities

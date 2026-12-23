@@ -45,6 +45,64 @@ class AppLocalizationsEs extends AppLocalizations {
   String get disconnect => 'Desconectar';
 
   @override
+  String get disconnectSummary =>
+      'Detén las lecturas en directo y conserva el enlace Bluetooth.';
+
+  @override
+  String get disconnectSensorQuestion => '¿Desconectar este sensor?';
+
+  @override
+  String get disconnectSensorDescription =>
+      'OpenGlucose dejará de recibir lecturas y no volverá a conectarse automáticamente. El enlace Bluetooth y las lecturas guardadas se conservarán en este dispositivo.';
+
+  @override
+  String get sensorMoveGuide => 'Cambiar de dispositivo';
+
+  @override
+  String get sensorMoveBusy => 'Comprobando el sensor. Mantenlo cerca.';
+
+  @override
+  String get moveSensorSummary =>
+      'Desvincula y desconecta el sensor para configurarlo en otro dispositivo.';
+
+  @override
+  String get moveDeviceUnsupported =>
+      'OpenGlucose no puede eliminar el enlace en este dispositivo. El sensor seguirá enlazado si lo desconectas.';
+
+  @override
+  String get sensorSessionChanged =>
+      'La conexión ha cambiado. Revisa el sensor actual y vuelve a intentarlo.';
+
+  @override
+  String get moveHistoryLocal =>
+      'Las lecturas guardadas se conservan en este dispositivo. El nuevo dispositivo sincroniza las lecturas que aún guarda el sensor.';
+
+  @override
+  String get removeAllSensorPairings => 'Eliminar todos los enlaces';
+
+  @override
+  String get unpairAppleCleanup =>
+      'Si el sensor sigue vinculado en los ajustes de Bluetooth de este dispositivo, selecciona «Omitir dispositivo».';
+
+  @override
+  String get unpairAppleDescription =>
+      'El sensor se desvinculará solo de este dispositivo y se desconectará. La sesión del sensor continuará. Mantén el sensor cerca. Si aparece un error, no vuelvas a intentarlo.';
+
+  @override
+  String get unpairAccepted => 'Sensor desconectado';
+
+  @override
+  String get unpairCleanupLater => 'Más tarde';
+
+  @override
+  String get moveDestination =>
+      'En el nuevo dispositivo, abre OpenGlucose y selecciona «Buscar mi sensor».';
+
+  @override
+  String get moveMatchSensor =>
+      'Comprueba que el sensor coincida con la etiqueta del envase y selecciona «Conectar».';
+
+  @override
   String get tryAgain => 'Reintentar';
 
   @override
@@ -116,6 +174,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sensorCompatibility => 'Compatibilidad de sensores';
 
   @override
+  String get sensorRevisionUnsupported =>
+      'OpenGlucose no ha podido verificar esta versión del sensor. Consulta Compatibilidad de sensores antes de volver a conectarte.';
+
+  @override
   String get sensorGuideSearch => 'Buscar por marca o modelo';
 
   @override
@@ -148,7 +210,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior. La transferencia de sensores no está disponible en Mac.';
+      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior.';
 
   @override
   String get sensorGuideVariants =>
@@ -356,13 +418,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get chooseAnotherSensor => 'Elegir otro sensor';
 
   @override
-  String get reviewMove => 'Revisar la transferencia';
+  String get reviewMove => 'Revisar la desvinculación';
 
   @override
-  String get moveNeedsSupport => 'Se necesita ayuda para la transferencia';
+  String get moveNeedsSupport => 'Se necesita ayuda para desvincular';
 
   @override
-  String get moveSensorToAnotherPhone => 'Transferir el sensor a otro teléfono';
+  String get moveSensorToAnotherPhone => 'Desvincular sensor';
 
   @override
   String get sensorDetails => 'Detalles del sensor';
@@ -667,11 +729,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorMoveCheckFailed =>
-      'No se pudo comprobar de forma segura la transferencia del sensor. Revisa los ajustes de Bluetooth antes de volver a intentarlo.';
+      'No se pudo comprobar si es posible desvincular el sensor. Revisa los ajustes de Bluetooth antes de volver a intentarlo.';
 
   @override
   String get sensorMoveStopped =>
-      'Se detuvo la transferencia del sensor. No vuelvas a intentarlo hasta que revises los ajustes de Bluetooth.';
+      'Se detuvo la desvinculación. No vuelvas a intentarlo. Revisa el estado del sensor en Ajustes.';
 
   @override
   String get sessionCleanupFailed =>
@@ -687,7 +749,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get clearSensorMoveFailed =>
-      'No se pudo borrar el estado de la transferencia del sensor. Revisa los ajustes y vuelve a intentarlo.';
+      'No se pudo borrar el estado de la desvinculación. Revisa los ajustes antes de continuar.';
 
   @override
   String get lockPrivacyFailed =>
@@ -715,11 +777,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get moveAndroidOnly =>
-      'Solo se puede transferir un sensor desde Android.';
+      'OpenGlucose no puede desvincular sensores en este dispositivo.';
 
   @override
-  String get moveConnectFirst =>
-      'Conecta este teléfono al sensor antes de transferirlo.';
+  String get moveConnectFirst => 'Conecta el sensor antes de desvincularlo.';
 
   @override
   String get moveUnauthenticated =>
@@ -727,15 +788,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get moveNoLocalBond =>
-      'El enlace activo del sensor no corresponde a este teléfono.';
+      'El enlace activo del sensor no corresponde a este dispositivo.';
 
   @override
   String get moveBondUnconfirmed =>
       'Android no pudo confirmar el enlace con el sensor.';
 
   @override
-  String get moveUnsupported =>
-      'Este sensor no indica ningún método seguro para transferirlo a otro teléfono.';
+  String get moveUnsupported => 'OpenGlucose no puede desvincular este sensor.';
 
   @override
   String get moveCodeRequired =>
@@ -743,19 +803,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get moveFeatureChanged =>
-      'La función de transferencia del sensor ha cambiado. Vuelve a abrir Ajustes e inténtalo de nuevo.';
+      'Las opciones para desvincular el sensor han cambiado. Vuelve a abrir Ajustes y revísalas.';
 
   @override
   String get moveSaveFailed =>
-      'La app no pudo guardar el estado de la transferencia de forma segura. No vuelvas a intentarlo.';
-
-  @override
-  String get moveUnknownResponse =>
-      'Se desconoce la respuesta del sensor. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth.';
+      'La app no pudo guardar el estado de la desvinculación. No vuelvas a intentarlo.';
 
   @override
   String get moveRejected =>
-      'El sensor no aceptó la solicitud de transferencia.';
+      'El sensor no aceptó la solicitud de desvinculación.';
 
   @override
   String get moveDisconnectUnconfirmed =>
@@ -767,15 +823,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get interruptedMoveUnknown =>
-      'Se desconoce la respuesta del sensor a la transferencia. No vuelvas a conectarlo, no elimines el enlace de Android, no lo desconectes ni vuelvas a intentarlo. Contacta con soporte para que revisen cómo recuperarlo.';
+      'Se desconoce la respuesta del sensor. No vuelvas a conectarlo, no lo olvides en los ajustes de Bluetooth, no lo desconectes ni vuelvas a intentarlo. Contacta con el servicio de asistencia.';
 
   @override
   String get interruptedMoveAccepted =>
-      'El sensor aceptó la transferencia, pero se interrumpió la limpieza de la app. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth de Android y elimina el enlace anterior si aún aparece. Después, revisa la transferencia en Ajustes.';
+      'El sensor aceptó la solicitud de desvinculación. No vuelvas a intentarlo. Revisa los ajustes de Bluetooth y termina la desvinculación en OpenGlucose.';
 
   @override
   String get interruptedMoveReview =>
-      'Hay que revisar la transferencia del sensor. No vuelvas a intentarlo hasta que compruebes los ajustes de Bluetooth de Android.';
+      'Comprueba el estado del enlace en los ajustes de Bluetooth. No vuelvas a intentarlo.';
 
   @override
   String timeframeMinutesShort(int minutes) {
@@ -966,27 +1022,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get demoTransport => 'Transporte de demostración';
 
   @override
-  String get unknownSensorResponse =>
-      'Se desconoce la respuesta del sensor. No vuelvas a conectarlo ni elimines el enlace en Android. Contacta con el equipo de soporte para que revise el caso y te ayude con la recuperación.';
-
-  @override
-  String get reviewInterruptedSensorMove =>
-      'Revisar transferencia interrumpida del sensor';
+  String get reviewInterruptedSensorMove => 'Completar la desvinculación';
 
   @override
   String get interruptedSensorMoveReview =>
-      'Antes de continuar, abre los ajustes de Bluetooth de Android. Comprueba que el sensor no aparezca como vinculado. Si aparece, selecciona primero Olvidar. Esta acción solo borra la marca de seguridad de la aplicación. No se comunica con el sensor ni modifica los enlaces Bluetooth.';
+      'En los ajustes de Bluetooth, espera a que el sensor se desconecte. Si sigue vinculado, elimínalo de la lista. Continúa solo cuando ya no esté vinculado. OpenGlucose quitará el aviso sin comunicarse con el sensor.';
 
   @override
   String get interruptedSelectedSensorMoveReview =>
-      'Abre los ajustes de Bluetooth de Android. Comprueba que el sensor no aparezca como vinculado. Si aparece, selecciona primero Olvidar. Al continuar, se borra la marca de seguridad de la aplicación y se archiva esta selección. No se establece contacto con el sensor ni se modifican los enlaces Bluetooth.';
+      'En los ajustes de Bluetooth, espera a que el sensor se desconecte. Si sigue vinculado, elimínalo de la lista. Continúa solo cuando ya no esté vinculado. OpenGlucose archivará esta sesión y quitará el aviso sin comunicarse con el sensor.';
 
   @override
   String get checkedBluetooth => 'Ya comprobé Bluetooth';
 
   @override
   String get interruptedSensorMoveCouldNotClear =>
-      'No se pudo borrar la transferencia interrumpida del sensor.';
+      'No se pudo completar la desvinculación en OpenGlucose.';
 
   @override
   String get sensorNoLongerActive => 'Este sensor ya no está activo';
@@ -1183,39 +1234,37 @@ class AppLocalizationsEs extends AppLocalizations {
   String get targetHighMgdl => 'Límite superior (mg/dL)';
 
   @override
-  String get reviewSelectedInterruptedMove =>
-      'Revisar transferencia interrumpida';
+  String get reviewSelectedInterruptedMove => 'Revisar la desvinculación';
 
   @override
   String get removeAllSensorPhoneBonds =>
-      '¿Eliminar todos los enlaces del sensor con teléfonos?';
+      '¿Eliminar todos los enlaces del sensor?';
 
   @override
-  String get moveSensorToAnotherPhoneQuestion =>
-      '¿Transferir el sensor a otro teléfono?';
+  String get moveSensorToAnotherPhoneQuestion => '¿Desvincular el sensor?';
 
   @override
   String get removeAllSensorPhoneBondsDescription =>
-      'Este sensor solo permite eliminar a la vez todos los enlaces con teléfonos guardados en el transmisor. Se desconectará de este teléfono y de todos los demás. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
+      'Este sensor solo puede eliminar todos los enlaces Bluetooth LE a la vez. Se desvinculará de este dispositivo y de todos los demás dispositivos vinculados y luego se desconectará. La sesión del sensor continuará. Mantén el sensor cerca. Si aparece un error, no vuelvas a intentarlo.';
 
   @override
   String get moveSensorToAnotherPhoneDescription =>
-      'Se eliminará el enlace de este teléfono tanto del sensor como de Android y se cerrará la conexión. La sesión del sensor no se reiniciará. Mantén el sensor cerca y no vuelvas a intentarlo si aparece un error.';
+      'Se eliminará el enlace del sensor y de este dispositivo Android y se desconectará el sensor. La sesión del sensor continuará. Mantén el sensor cerca. Si aparece un error, no vuelvas a intentarlo.';
 
   @override
-  String get moveSensor => 'Transferir sensor';
+  String get moveSensor => 'Desvincular sensor';
 
   @override
   String get sensorReadyToPairAnotherPhone =>
-      'El sensor está listo para enlazarse con otro teléfono.';
+      'Listo para enlazar en el nuevo dispositivo';
 
   @override
   String get sensorCannotMoveSafely =>
-      'No se puede transferir el sensor de forma segura.';
+      'OpenGlucose no puede desvincular este sensor de forma segura.';
 
   @override
   String get sensorTransferStopped =>
-      'La transferencia del sensor se detuvo. No vuelvas a intentarlo automáticamente.';
+      'Se detuvo la desvinculación. No vuelvas a intentarlo.';
 
   @override
   String get developer => 'Desarrollo';
@@ -2283,7 +2332,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get macosTransportPreviewDescription =>
-      'Solo se ha probado un Mac con un sensor. No se han verificado otras configuraciones. Esta aplicación no puede eliminar enlaces Bluetooth del sistema ni transferir sensores. En Android, usa Transferir sensor si está disponible.';
+      'La sincronización se ha probado con un Mac y un sensor. No se han verificado otras configuraciones. «Desvincular sensor» es una función experimental. OpenGlucose no puede eliminar el enlace Bluetooth del sistema en el Mac.';
 
   @override
   String get messageWarmupTitle => 'En calentamiento';
@@ -2927,4 +2976,103 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get betaMultipleNearby =>
       'Hay varios dispositivos que coinciden. Aléjate de otros sensores y repite la búsqueda.';
+
+  @override
+  String get sensorQrScan => 'Escanear código del envase';
+
+  @override
+  String get sensorQrHint =>
+      'Centra en la cámara un solo código del envase del sensor.';
+
+  @override
+  String get sensorQrUnsupported =>
+      'Este código no contiene un número de serie que OpenGlucose pueda usar. Compara los últimos cuatro caracteres de la etiqueta.';
+
+  @override
+  String get sensorQrDenied =>
+      'El acceso a la cámara está desactivado. Permítelo en los ajustes del sistema o compara la etiqueta tú mismo.';
+
+  @override
+  String get sensorQrFailed =>
+      'No se pudo escanear el código. Inténtalo de nuevo o compara la etiqueta tú mismo.';
+
+  @override
+  String get sensorQrMissing => 'Sensor no encontrado';
+
+  @override
+  String get sensorQrMatched => 'Sensor encontrado';
+
+  @override
+  String get sensorQrNoMatch =>
+      'Ningún sensor cercano coincide con este envase. Mantén el sensor cerca y comprueba que ninguna otra app esté conectada a él.';
+
+  @override
+  String get sensorQrConfirm =>
+      'El número de serie completo coincide con el envase. ¿Conectar con este sensor?';
+
+  @override
+  String get libreNfcAction => 'Comprobar sensor Libre';
+
+  @override
+  String get libreNfcHold =>
+      'Acerca la parte superior del teléfono al sensor y no lo muevas.';
+
+  @override
+  String get libreNfcFound =>
+      'Es un sensor FreeStyle Libre 2 (Gen1). OpenGlucose todavía no puede leer su glucosa.';
+
+  @override
+  String get libreNfcOff =>
+      'El NFC está desactivado. Actívalo en los ajustes del sistema e inténtalo de nuevo.';
+
+  @override
+  String get libreNfcUnsupported =>
+      'Este sensor o teléfono no admite la comprobación.';
+
+  @override
+  String get libreNfcFailed =>
+      'No se pudo leer el sensor. Mantén el teléfono quieto e inténtalo de nuevo.';
+
+  @override
+  String get libreNfcScope =>
+      'Esta comprobación beta solo lee el modelo del sensor. No inicia el sensor, no cambia su conexión ni lee la glucosa.';
+
+  @override
+  String get betaModelScope =>
+      'Si el sensor comunica el nombre del modelo y la versión de firmware, la comprobación los muestra.';
+
+  @override
+  String betaModelReported(String model) {
+    return 'El sensor indica $model. Esto no activa las lecturas de glucosa.';
+  }
+
+  @override
+  String get signalCleanupTitle => 'Limpieza de señal';
+
+  @override
+  String get signalCleanupOff => 'Desactivada';
+
+  @override
+  String get signalCleanupSpikes => 'Quitar picos';
+
+  @override
+  String get signalCleanupSmooth => 'Suavizar';
+
+  @override
+  String get signalCleanupOffHint => 'Muestra cada lectura sin limpieza.';
+
+  @override
+  String get signalCleanupSpikesHint =>
+      'Une la línea por encima de lecturas aisladas que se alejan de sus vecinas. Los valores por debajo de tu intervalo de referencia nunca cambian.';
+
+  @override
+  String get signalCleanupSmoothHint =>
+      'Quita picos aislados y reduce el ruido de la línea. Los valores por debajo de tu intervalo de referencia nunca cambian.';
+
+  @override
+  String get signalCleanupCandles =>
+      'Las velas siempre muestran las lecturas originales.';
+
+  @override
+  String get signalCleanupActive => 'Línea procesada. Las lecturas no cambian.';
 }

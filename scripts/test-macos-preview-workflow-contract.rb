@@ -120,6 +120,7 @@ assert(packager.include?("Signature=adhoc"), "packager must record ad-hoc signin
 required_entitlements = %w[
   com.apple.security.app-sandbox
   com.apple.security.device.bluetooth
+  com.apple.security.device.camera
   com.apple.security.network.client
 ]
 required_entitlements.each do |key|
@@ -166,7 +167,8 @@ assert(
 )
 assert(packager.include?("forbidden_files"), "credential file types must fail packaging")
 guide = File.read(File.join(root, "docs/macos-preview.md"))
-images = guide.scan(/!\[[^\]]*\]\((images\/[^)]+)\)/).flatten
+# Both inline images and links to screenshots must work off-line.
+images = guide.scan(/\[[^\]]*\]\((images\/[^)]+)\)/).flatten.uniq
 assert(
   images.sort == packager[/^guide_images='([^']+)'$/, 1].to_s.split.sort &&
     images.all? { |image| File.file?(File.join(root, "docs", image)) },
@@ -176,7 +178,7 @@ assert(
 assert(
   release_entitlements.scan(%r{<key>([^<]*)</key>}).flatten.sort == required_entitlements.sort &&
     release_entitlements.scan(%r{<key>([^<]*)</key>\s*<true\s*/>}).flatten.sort == required_entitlements.sort,
-  "release entitlements must enable only the sandbox, Bluetooth and outgoing connections"
+  "release entitlements must enable only the sandbox, Bluetooth, camera and outgoing connections"
 )
 assert(
   release_config.match?(/^ARCHS = arm64$/),

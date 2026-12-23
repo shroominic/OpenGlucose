@@ -89,7 +89,8 @@ void main() {
     expect(find.text(l.sensorGuideSample), findsNothing);
     expect(find.text(l.sensorGuideLive), findsOneWidget);
     expect(find.text(l.sensorGuideVariants), findsOneWidget);
-    expect(find.textContaining('unavailable on Mac'), findsOneWidget);
+    expect(find.text(l.sensorGuideRequirements), findsOneWidget);
+    expect(find.textContaining('unavailable on Mac'), findsNothing);
 
     for (final (query, family) in [
       ('   sibionics  GS3 ', BetaSensorFamily.sibionics),

@@ -91,6 +91,14 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }
 
   Timer? _timer;
+
+  /// Tells an open fasting sheet that the time or the data changed.
+  final ValueNotifier<int> _updates = ValueNotifier(0);
+
+  void _notifySheet() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _updates.value++;
+  });
+
   int? _initialHours;
   int? _nowHours;
   AnalyticsTimeframe _trendPeriod = AnalyticsTimeframe.last14d;
@@ -129,6 +137,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     }
     _timer = Timer(after, () {
       setState(() {});
+      _notifySheet();
       _scheduleTick();
     });
   }
@@ -137,6 +146,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       setState(() {});
+      _notifySheet();
       _scheduleTick();
     } else {
       _timer?.cancel();
@@ -146,6 +156,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _notifySheet();
     final hours = DesignScope.of(context).hours;
     if (_initialHours != hours) {
       _peakAt = null;
@@ -158,6 +169,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didUpdateWidget(GlanceDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _notifySheet();
     final oldSensor = oldWidget.snapshot?.sensor;
     final sensor = widget.snapshot?.sensor;
     final sourceChanged =
@@ -165,7 +177,6 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         oldSensor?.storageKey != sensor?.storageKey;
     if (sourceChanged ||
         oldWidget.preferences != widget.preferences ||
-        oldWidget.snapshot?.stage != widget.snapshot?.stage ||
         widget.scan != null) {
       _peakAt = null;
     }
@@ -193,6 +204,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _journal.dispose();
+    _updates.dispose();
     super.dispose();
   }
 
@@ -321,10 +333,17 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         action: SnackBarAction(
           label: l.peakUndo,
           onPressed: () {
-            if (mounted) unawaited(_journal.delete(event));
+            if (mounted) unawaited(_undo(event));
           },
         ),
       ),
+    );
+  }
+
+  Future<void> _undo(HealthEvent event) async {
+    if (await _journal.delete(event) || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.journalDeleteError)),
     );
   }
 
@@ -367,6 +386,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
 
   /// Ask while the answer is easy to remember. Older rings still open.
   bool _asks(ChartPeak peak, List<HealthEvent> events, DateTime now) =>
+      // Without the log, an answered rise would look open.
+      _journal.ready &&
       now.difference(peak.highest.reading.recordedAt!) <=
           const Duration(hours: 24) &&
       needsAnswer(peak, events, widget.preferences);
@@ -376,8 +397,14 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     List<HealthEvent> events,
     DateTime now,
   ) {
-    final latest = widget.latest;
-    final at = latest?.recordedAt;
+    // A lost connection clears [latest]. A low reading must outlast that,
+    // so use the newest one until a later reading is back in range.
+    CgmReading? newest;
+    for (final reading in [...widget.readings, ?widget.latest]) {
+      final at = reading.recordedAt;
+      if (at == null || at.isAfter(now)) continue;
+      if (newest == null || !at.isBefore(newest.recordedAt!)) newest = reading;
+    }
     return FastingStatus.from(
       plan: plan,
       readings: widget.readings,
@@ -385,11 +412,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       preferences: widget.preferences,
       now: now,
       belowRange:
-          latest != null &&
-          at != null &&
-          !at.isAfter(now) &&
-          now.difference(at) < liveReadingFreshness &&
-          widget.preferences.calibrate(latest.valueMgdl) <
+          newest != null &&
+          widget.preferences.calibrate(newest.valueMgdl) <
               widget.preferences.targetLowMgdl,
     );
   }
@@ -568,7 +592,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               onEventTap: openEvents,
               onSelect: _inspect,
               eventAt: _eventAt!,
-              onEventAtChanged: (at) => setState(() => _eventAt = at),
+              onEventAtChanged: (at) => setState(() {
+                // An earlier entry would not answer this rise.
+                final first = answersFrom(peaks[index]);
+                _eventAt = at.isBefore(first) ? first : at;
+              }),
               onAdd: (kind) => _addPeakEvent(design, kind),
               answers: answersFor(peaks[index], logged()),
               onNoFood:
@@ -636,7 +664,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       ListenableBuilder(
                         listenable: _journal,
                         builder: (context, _) {
-                          final status = _fastingStatus(fasting, logged(), now);
+                          // Logged meals are unknown until the log opens.
+                          if (!_journal.ready) return const SizedBox.shrink();
+                          var status = _fastingStatus(fasting, logged(), now);
                           if (!status.relevant) return const SizedBox.shrink();
                           return Padding(
                             padding: const EdgeInsets.only(top: 16),
@@ -645,12 +675,21 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                               onTap: () => showFastingSheet(
                                 context,
                                 controller: fastingController!,
-                                status: (plan) =>
-                                    _fastingStatus(plan, logged(), now),
+                                updates: Listenable.merge([_updates, _journal]),
+                                status: (plan) => mounted
+                                    ? status = _fastingStatus(
+                                        plan,
+                                        logged(),
+                                        widget.clock ?? DateTime.now(),
+                                      )
+                                    : status,
                                 limit:
                                     '${context.localizeDecimal(widget.preferences.targetHighLabel)} ${widget.preferences.unit.label}',
                                 onReview: _inspect,
-                                onLogMeal: () => _logMeal(design, now),
+                                onLogMeal: () => _logMeal(
+                                  design,
+                                  widget.clock ?? DateTime.now(),
+                                ),
                               ),
                             ),
                           );
