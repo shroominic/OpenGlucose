@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>OpenGlucose privacy policy</title>
+    <link rel="stylesheet" href="../site.css">
+  </head>
+  <body id="top">
+    <a href="#main" class="skip">Skip to content</a>
+    <header>
+      <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>OpenGlucose</a>
+      <nav aria-label="Main">
+        <a href="../support/">Support</a>
+        <a href="../privacy/" aria-current="page">Privacy</a>
+      </nav>
+    </header>
+    <main id="main">
+      <p class="kicker">iPhone and iPad · Version 0.2.0 · Updated 26 December 2026</p>
+      <h1>OpenGlucose privacy policy</h1>
+      <div class="layout">
+        <nav class="contents" aria-label="On this page">
+          <strong>On this page</strong>
+          <a href="#sensor-and-camera-access">Sensor and camera access</a>
+          <a href="#journal-and-preferences">Journal and preferences</a>
+          <a href="#apple-health">Apple Health</a>
+          <a href="#cloud-ai">Cloud AI</a>
+          <a href="#other-ways-information-can-be-visible">Other ways information can be visible</a>
+          <a href="#storage-and-deletion">Storage and deletion</a>
+          <a href="#visits-to-this-website">Visits to this website</a>
+          <a href="#privacy-questions-and-requests">Privacy questions and requests</a>
+        </nav>
+        <div class="article">
+          <p>This interim policy describes OpenGlucose 0.2.0 for iPhone and iPad. The publisher’s identity and private contact details are pending confirmation.</p>
+          <p>You can use OpenGlucose without an account. The app stores your glucose history and journal on your device. The OpenGlucose project does not run a cloud service that receives these records. The app has no advertising or cross-app tracking. You decide whether to use Apple Health, share an archive file or send a summary to a cloud AI provider.</p>
+          <h2 id="sensor-and-camera-access">Sensor and camera access</h2>
+          <p>Bluetooth lets the app find nearby sensors, connect to the one you choose and receive readings, including in the background. A search checks nearby Bluetooth signals and ignores unrelated devices. If you confirm an optional compatibility check, the app can also read the model, manufacturer and firmware details that the device provides. This check does not add a session to your archive.</p>
+          <p><strong>Scan package code</strong> uses the camera to match a label to a nearby sensor. The app processes images on your device, in memory. It does not save or upload the images or package code. You can compare the label yourself.</p>
+          <p>To reconnect and show history, the app saves the selected sensor's identifiers, model and version details, session times, readings, timestamps and quality information. It uses these records to draw charts and calculate trends. <strong>Settings → Current sensor → Disconnect</strong> stops automatic reconnection and keeps your pairing and saved history. You can revoke Bluetooth and camera access in system settings.</p>
+          <h2 id="journal-and-preferences">Journal and preferences</h2>
+          <p>The app stores the entries you save in <strong>Log</strong>, including event times, durations, meals, nutrition, favorites, exercise, sleep, coffee, moods and notes. It uses these entries to show events alongside readings and compare readings around meals. Sample journal entries last only for the sample session.</p>
+          <p>The app remembers choices such as language, units, reference limits and chart style. If you set an eating window, it saves that schedule. It uses your entries, sensor history and any enabled food and sleep records to estimate the time since you ate. The estimate stays in memory.</p>
+          <h2 id="apple-health">Apple Health</h2>
+          <p>In <strong>Settings → Apple Health</strong>, each category starts off. Where HealthKit is available, you can let the app read selected records from the last 24 hours to show alongside glucose. The choices cover these records and their times.</p>
+          <ul>
+          <li>Sleep, workouts and mindfulness sessions</li>
+          <li>Food names, calories, carbohydrates, protein, fat, sugar, fiber, water and caffeine</li>
+          <li>Active and resting energy, steps, walking and running distance, exercise minutes and flights climbed</li>
+          <li>Heart rate, resting heart rate, heart rate variability, breathing rate, blood oxygen, weight and body fat</li>
+          </ul>
+          <p>The app saves your switch choices. It keeps these records in memory and clears them when you turn off a category, leave the app or open the sample dashboard. It does not read glucose from Health or include Health records in the journal, cloud AI requests or archive files.</p>
+          <p><strong>Export to Apple Health</strong> requires separate permission. Only <strong>Sync now</strong> writes eligible sensor glucose values and timestamps to Health. The app stores sync progress and may keep timestamps for readings awaiting confirmation. Turning export off clears the retry list and keeps the last sync time and position to reduce duplicate writes.</p>
+          <p>To withdraw access or delete records already in Health, use the Health app. Apple's <a href="https://support.apple.com/en-us/108779">guide to managing Health data</a> explains permissions, deletion and sync across devices.</p>
+          <h2 id="cloud-ai">Cloud AI</h2>
+          <p>Cloud AI is off by default. If you set it up in <strong>Settings → AI &amp; models → Custom cloud provider</strong>, the app saves your provider address, model and authentication settings. It stores your API key in the device's Keychain. Saving settings sends nothing to the provider.</p>
+          <p>When you select <strong>Test with aggregates</strong>, review the destination, model and reference limits. If you confirm <strong>Send summary</strong>, the app sends an HTTPS request directly to the provider you chose. The initial address is OpenAI's API. You can change it. The provider receives the following data.</p>
+          <ul>
+          <li>Your API key for authentication and the selected model. The provider can associate the request with your account and see your network address.</li>
+          <li>A 24-hour summary with the reading count, unit, average, minimum, maximum, standard deviation, reference limits and percentages below, within and above those limits.</li>
+          <li>Counts of meals, workouts and notes, plus a carbohydrate total if available, from the separate AI database. The app does not use <strong>Log</strong> entries for these totals.</li>
+          </ul>
+          <p>The request excludes individual readings, sensor identifiers, note text and Apple Health records. The statistics are still sensitive. The provider selects which statistics to highlight. OpenGlucose calculates the values and saves the summary, model, limits and time window on your device.</p>
+          <p>Check the provider's data use and retention terms before sending. To stop using the feature, turn off <strong>Enable cloud AI</strong> and tap <strong>Save provider</strong>. Use <strong>Remove key</strong> to delete the local key. This leaves saved summaries in place. Contact the provider to revoke the key or request deletion of information already sent.</p>
+          <h2 id="other-ways-information-can-be-visible">Other ways information can be visible</h2>
+          <ul>
+          <li><strong>Live Activities.</strong> On supported iPhones, glucose is hidden by default. If you enable <strong>Show glucose in live notification</strong> in <strong>Settings → Current sensor</strong>, anyone who can see your Lock Screen or a paired watch may see values, trends and update times. Turn the switch off to hide them again.</li>
+          <li><strong>Archive files.</strong> When you share a session, the file includes glucose values, times, units, source and quality fields, raw sensor fields, session timing and the reason for archiving. It omits sensor identifiers. Review the preview and choose the destination carefully. The app tries to delete temporary files after sharing and on its next launch. A recipient or another app may keep a copy.</li>
+          <li><strong>Support.</strong> Connection diagnostics show your app version, platform, setup step and status. <strong>Copy summary</strong> puts that text on the system clipboard, where other apps may be able to read it. Nothing goes to support automatically. If you open a GitHub issue, the project uses the report to investigate the problem or consider your suggestion. The report and your GitHub account name are public and can remain visible after the issue closes. Keep private information out of reports.</li>
+          </ul>
+          <h2 id="storage-and-deletion">Storage and deletion</h2>
+          <p>OpenGlucose relies on the device's security protections. It requests backup exclusion for sensor history and local health databases. The app does not add its own layer of encryption to those files.</p>
+          <p>Sensor archives, journal entries and saved summaries have no automatic expiration. The 14-day Trends view only limits what you see. To delete a journal entry, open it in <strong>Log</strong>, tap <strong>Delete</strong> and confirm. There is no single in-app control to erase all records.</p>
+          <p>If you intend to discard your local history, first remove any saved API key. Deleting the app and its data can permanently remove your local records. OpenGlucose cannot restore them from a server. Manage copies in Health, shared files and provider records separately. Ask the recipient to delete any copies they hold.</p>
+          <h2 id="visits-to-this-website">Visits to this website</h2>
+          <p>GitHub Pages hosts the online support and privacy pages. GitHub logs visitors’ IP addresses for security, even when they are signed out. These pages contain no analytics code, contact forms or advertising. See <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">GitHub Pages data collection</a> and the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</p>
+          <h2 id="privacy-questions-and-requests">Privacy questions and requests</h2>
+          <p>A private contact for questions and deletion requests is pending confirmation. Keep your request private until a verified contact is listed here. Do not post it in a public issue or use the security reporting form for routine privacy requests. See <a href="../support/">OpenGlucose support</a> for general help.</p>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <a href="https://github.com/shroominic/OpenGlucose">OpenGlucose on GitHub</a>
+      <a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>
