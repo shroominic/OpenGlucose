@@ -217,7 +217,8 @@ final class ExportSharePresentationSession:
 
   func prepareForNewRequest() throws {
     dispatchPrecondition(condition: .onQueue(.main))
-    recoverStrandedPresentationIfNeeded()
+    // A second request can arrive before UIKit attaches the first sheet.
+    // Only the transition timeout or an actual interruption can release it.
     guard !isBusy else {
       throw ExportShareError.busy
     }
@@ -250,19 +251,6 @@ final class ExportSharePresentationSession:
       return
     }
     presentationIsVisible = true
-  }
-
-  private func recoverStrandedPresentationIfNeeded() {
-    guard
-      !presentationIsVisible,
-      let activity = pendingActivity,
-      !activity.isBeingPresented,
-      activity.viewIfLoaded?.window == nil
-    else {
-      return
-    }
-    activity.dismiss(animated: false)
-    finish(error: ExportShareError.presentationRefused.flutterError)
   }
 
   func presentationControllerDidDismiss(
@@ -369,32 +357,18 @@ final class ExportShareChannel: NSObject {
     activity: UIActivityViewController,
     completion: @escaping (Bool) -> Void
   ) -> Bool {
-    presenter.present(activity, animated: true)
-    let accepted = activity.presentingViewController != nil ||
-      presenter.presentedViewController === activity
-    guard accepted else {
+    guard
+      presenter.viewIfLoaded?.window != nil,
+      !presenter.isBeingDismissed,
+      presenter.presentedViewController == nil
+    else {
       return false
     }
-    guard
-      let coordinator = activity.transitionCoordinator ??
-        presenter.transitionCoordinator
-    else {
-      DispatchQueue.main.async {
-        completion(activity.viewIfLoaded?.window != nil)
-      }
-      return true
-    }
-    let registered = coordinator.animate(
-      alongsideTransition: nil
-    ) { context in
-      completion(
-        !context.isCancelled && activity.viewIfLoaded?.window != nil
-      )
-    }
-    if !registered {
-      DispatchQueue.main.async {
-        completion(activity.viewIfLoaded?.window != nil)
-      }
+    // On iOS 26 UIKit can defer attaching a file share sheet until after
+    // present returns. Its completion signals presentation only. The
+    // activity result still owns the file until the user finishes sharing.
+    presenter.present(activity, animated: true) {
+      completion(true)
     }
     return true
   }

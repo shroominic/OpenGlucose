@@ -2000,17 +2000,11 @@ abstract class AppLocalizations {
   /// **'Finishing export…'**
   String get archivedSensorExportFinishing;
 
-  /// No description provided for @archivedSensorExportFailed.
+  /// No description provided for @sensorExportFailed.
   ///
   /// In en, this message translates to:
-  /// **'The archived sensor data could not be exported.'**
-  String get archivedSensorExportFailed;
-
-  /// No description provided for @currentSensorExportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The current sensor data could not be exported.'**
-  String get currentSensorExportFailed;
+  /// **'Export failed.'**
+  String get sensorExportFailed;
 
   /// No description provided for @archiveReasonExpired.
   ///

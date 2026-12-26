@@ -517,6 +517,60 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
     )
   }
 
+  @MainActor
+  func testExportPresentsARealFileOnIPhone() throws {
+    guard UIDevice.current.userInterfaceIdiom == .phone else {
+      throw XCTSkip("This test covers the iPhone activity sheet.")
+    }
+    let scene = try XCTUnwrap(
+      UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .first { $0.activationState == .foregroundActive }
+    )
+    let previous = scene.windows.first(where: { $0.isKeyWindow })
+    let window = UIWindow(windowScene: scene)
+    let presenter = UIViewController()
+    window.rootViewController = presenter
+    window.makeKeyAndVisible()
+    defer {
+      window.isHidden = true
+      previous?.makeKey()
+    }
+    let file = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString).appendingPathExtension("csv")
+    try Data("column\nsample\n".utf8).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+
+    let session = ExportSharePresentationSession()
+    let activity = UIActivityViewController(
+      activityItems: [file],
+      applicationActivities: nil
+    )
+    let presented = expectation(description: "UIKit presented the export")
+    var results: [Any?] = []
+    try session.present(
+      activity,
+      from: presenter,
+      result: { results.append($0) },
+      performPresentation: { presenter, activity, complete in
+        let accepted = ExportShareChannel.presentActivity(
+          presenter: presenter, activity: activity
+        ) { visible in
+          complete(visible)
+          XCTAssertTrue(visible)
+          presented.fulfill()
+        }
+        XCTAssertTrue(accepted, "UIKit may attach the activity asynchronously")
+        if !accepted { presented.fulfill() }
+        return accepted
+      }
+    )
+    wait(for: [presented], timeout: 8)
+    XCTAssertTrue(session.isBusy)
+    XCTAssertTrue(results.isEmpty)
+    XCTAssertNotNil(presenter.presentedViewController?.viewIfLoaded?.window)
+    presenter.dismiss(animated: false)
+  }
+
   func testRejectedPresentationResolvesAndAllowsImmediateRetry() throws {
     let session = ExportSharePresentationSession()
     let presenter = UIViewController()
@@ -542,36 +596,39 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
     }
   }
 
-  func testLostTransitionSignalStillRecoversOnNextRequest() throws {
+  func testSecondRequestCannotDiscardAPendingPresentation() throws {
     let session = ExportSharePresentationSession()
     let presenter = UIViewController()
-    var firstResult: Any?
-    var secondResult: Any?
+    var results: [Any?] = []
+    var presented: ((Bool) -> Void)?
+    let activity = activityController()
+    let finished = expectation(description: "original activity finished")
 
     try session.present(
-      activityController(),
+      activity,
       from: presenter,
-      result: { firstResult = $0 },
-      performPresentation: { _, _, _ in true }
+      result: {
+        results.append($0)
+        finished.fulfill()
+      },
+      performPresentation: { _, _, complete in
+        presented = complete
+        return true
+      }
     )
+
+    XCTAssertThrowsError(try session.prepareForNewRequest()) { error in
+      XCTAssertEqual((error as? ExportShareError)?.flutterError.code, "export_share_state_busy")
+    }
+    XCTAssertTrue(results.isEmpty)
+    presented?(true)
     XCTAssertTrue(session.isBusy)
-
-    try session.present(
-      activityController(),
-      from: presenter,
-      result: { secondResult = $0 },
-      performPresentation: { _, _, _ in false }
-    )
-
-    XCTAssertEqual(
-      (firstResult as? FlutterError)?.code,
-      "export_share_presentation_refused"
-    )
-    XCTAssertEqual(
-      (secondResult as? FlutterError)?.code,
-      "export_share_presentation_refused"
-    )
+    activity.completionWithItemsHandler?(nil, false, nil, nil)
+    wait(for: [finished], timeout: 1)
+    XCTAssertEqual(results.count, 1)
+    XCTAssertEqual(results.first as? String, "dismissed")
     XCTAssertFalse(session.isBusy)
+    XCTAssertNoThrow(try session.prepareForNewRequest())
   }
 
   func testLostTransitionSignalReleasesGuardWithoutAnotherRequest() throws {

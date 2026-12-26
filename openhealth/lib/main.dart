@@ -2403,6 +2403,8 @@ class _SensorExportButton extends StatefulWidget {
 
 class _SensorExportButtonState extends State<_SensorExportButton> {
   ArchivedSensorExportStage? _stage;
+  String? _failureCode;
+  bool _copied = false;
 
   Future<void> _chooseAndExport() async {
     // Keep both the preview and its authorization tied to this tap. A new
@@ -2419,6 +2421,12 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
     }
 
     if (_stage != null || !checkSession()) return;
+    if (_failureCode != null) {
+      setState(() {
+        _failureCode = null;
+        _copied = false;
+      });
+    }
     final data = widget.capture();
     final format = await _chooseSensorExportFormat(
       context,
@@ -2429,8 +2437,9 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
       return;
     }
     setState(() => _stage = ArchivedSensorExportStage.preparing);
+    String? failure;
     try {
-      await _exportSensorData(
+      failure = await _exportSensorData(
         context,
         format: format,
         data: data,
@@ -2440,7 +2449,12 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
         },
       );
     } finally {
-      if (mounted) setState(() => _stage = null);
+      if (mounted) {
+        setState(() {
+          _stage = null;
+          _failureCode = failure;
+        });
+      }
     }
   }
 
@@ -2448,6 +2462,47 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
   Widget build(BuildContext context) {
     final active = widget.stillCurrent != null;
     final l10n = context.l10n;
+    // Keep failure feedback on the originating page. Retry opens a fresh
+    // preview so the user still chooses what to share.
+    if (_failureCode case final code?) {
+      final theme = Theme.of(context);
+      return Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.sensorExportFailed,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: TextButton(
+              onPressed: _chooseAndExport,
+              child: Text(l10n.tryAgain, textAlign: TextAlign.center),
+            ),
+          ),
+          IconButton(
+            tooltip: _copied ? l10n.supportCodeCopied : l10n.copySupportCode,
+            icon: Icon(
+              _copied ? Icons.check_rounded : Icons.copy_rounded,
+              size: 18,
+            ),
+            color: theme.colorScheme.onSurfaceVariant,
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (mounted && _failureCode == code) {
+                setState(() => _copied = true);
+              }
+            },
+          ),
+        ],
+      );
+    }
     final label = switch (_stage) {
       ArchivedSensorExportStage.preparing ||
       ArchivedSensorExportStage.storing => l10n.archivedSensorExportPreparing,
@@ -2667,7 +2722,7 @@ Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
   );
 }
 
-Future<void> _exportSensorData(
+Future<String?> _exportSensorData(
   BuildContext context, {
   required ArchivedSensorExportFormat format,
   required SensorExportSnapshot data,
@@ -2686,7 +2741,7 @@ Future<void> _exportSensorData(
         ? null
         : renderBox.localToGlobal(Offset.zero) & renderBox.size;
     final bytes = await compute(data.encode, format);
-    if (!checkSession() || !context.mounted) return;
+    if (!checkSession() || !context.mounted) return null;
     stage = ArchivedSensorExportStage.storing;
     onStageChanged(stage);
     // Android's sharing plugin uses a common directory for all attachments.
@@ -2704,7 +2759,7 @@ Future<void> _exportSensorData(
     if (!checkSession() ||
         !context.mounted ||
         ModalRoute.of(context)?.isCurrent != true) {
-      return;
+      return null;
     }
     stage = ArchivedSensorExportStage.sharing;
     onStageChanged(stage);
@@ -2722,22 +2777,7 @@ Future<void> _exportSensorData(
       error: error,
     );
     debugPrint(supportCode);
-    if (!context.mounted) {
-      return;
-    }
-    final failure = data.isActive
-        ? context.l10n.currentSensorExportFailed
-        : context.l10n.archivedSensorExportFailed;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$failure\n$supportCode'),
-        action: SnackBarAction(
-          label: context.l10n.copySupportCode,
-          onPressed: () =>
-              unawaited(Clipboard.setData(ClipboardData(text: supportCode))),
-        ),
-      ),
-    );
+    return supportCode;
   } finally {
     try {
       onStageChanged(ArchivedSensorExportStage.cleanup);
@@ -2751,6 +2791,7 @@ Future<void> _exportSensorData(
       );
     }
   }
+  return null;
 }
 
 String _archiveReasonLabel(BuildContext context, SensorArchiveReason reason) =>

@@ -131,6 +131,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- Wait for iOS to open the share sheet when exporting readings from an
+  active or archived sensor. A second tap keeps the first export open.
+- Keep export errors beside the retry button. Use the copy icon to get a
+  support code without showing technical details over the chart.
 - Declare approximate location alongside fine location on Android.
   The app makes no additional location request.
 - Show one progress indicator during sensor sync and keep the chart
