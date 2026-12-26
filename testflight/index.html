@@ -3,7 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OpenGlucose for iPhone</title>
+    <meta name="referrer" content="no-referrer">
+    <title>OpenGlucose for iPhone and iPad</title>
     <style>
       :root {
         color-scheme: light;
@@ -28,16 +29,17 @@
   </head>
   <body>
     <main>
-      <h1>OpenGlucose for iPhone</h1>
-      <p id="status" role="status">Checking for a TestFlight invite…</p>
+      <h1>OpenGlucose for iPhone and iPad</h1>
+      <p id="status" role="status"></p>
       <a id="join" hidden>Open TestFlight invite</a>
-      <noscript><p>Enable JavaScript to check for an OpenGlucose TestFlight invite.</p></noscript>
+      <noscript><p>Copy the <a href="./invite.txt">TestFlight invitation URL</a> and open it on your iPhone or iPad.</p></noscript>
     </main>
     <script>
       const statusMessage = document.getElementById("status");
       const join = document.getElementById("join");
 
       async function openInvite() {
+        statusMessage.textContent = "Checking for a TestFlight invite…";
         // A maintainer can publish an invite by putting its public TestFlight URL
         // on the first line of invite.txt on the gh-pages branch.
         let invite;

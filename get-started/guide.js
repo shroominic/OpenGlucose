@@ -48,7 +48,7 @@ async function checkInvite() {
     if (/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(invite)) {
       link.href = invite;
       link.hidden = false;
-      message.textContent = "Open the public invitation on your device. Follow the steps in TestFlight to install OpenGlucose.";
+      message.textContent = "Open the invitation on your iPhone or iPad. If prompted, install Apple’s TestFlight app first. Then accept the invitation and tap Install.";
     } else {
       message.textContent = "There is no public TestFlight invite yet. If you have a private invitation, open it on your device and follow the steps in TestFlight.";
     }
