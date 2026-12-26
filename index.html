@@ -4,30 +4,142 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <title>OpenGlucose help and privacy</title>
-    <link rel="stylesheet" href="./site.css">
+    <meta name="description" content="See glucose readings alongside meals, sleep and movement. OpenGlucose is free and open source. No account required.">
+    <title>OpenGlucose · Your glucose, in context</title>
+    <link rel="stylesheet" href="./home.css">
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+    <script defer src="./models.js"></script>
+    <script defer src="./tour.js"></script>
   </head>
-  <body id="top">
-    <a href="#main" class="skip">Skip to content</a>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header>
-      <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>OpenGlucose</a>
-      <nav aria-label="Main">
-        <a href="./support/">Support</a>
-        <a href="./privacy/">Privacy</a>
-      </nav>
+      <div class="wrap bar">
+        <a class="wordmark" href="./"><img src="./assets/mark.svg" width="34" height="34" alt="">OpenGlucose</a>
+        <nav aria-label="Main">
+          <a href="#connect">How it works</a>
+          <a href="#journal">App tour</a>
+          <a href="./support/">Support</a>
+          <a href="./privacy/">Privacy</a>
+        </nav>
+        <a class="button compact" href="./get-started/">Get started <span aria-hidden="true">↗</span></a>
+      </div>
     </header>
+
     <main id="main">
-      <p class="kicker">OpenGlucose for iPhone and iPad</p>
-      <h1>Help and privacy</h1>
-      <p class="lead">OpenGlucose lets you explore glucose readings alongside meals, sleep and exercise. Learn how to get started and choose what you share.</p>
-      <nav class="cards" aria-label="OpenGlucose guides">
-        <a href="./support/"><strong>Support <span aria-hidden="true">→</span></strong>Try sample data, check a sensor connection, find past readings or report a problem.</a>
-        <a href="./privacy/"><strong>Privacy policy <span aria-hidden="true">→</span></strong>See what stays on your device, how optional sharing works and how to delete records.</a>
-      </nav>
+      <div id="story">
+        <div class="studio" aria-hidden="true">
+          <div class="light"></div>
+          <svg id="ribbons" viewBox="0 0 1440 860" preserveAspectRatio="none"></svg>
+        </div>
+        <div id="stage" aria-hidden="true">
+          <div class="model">
+            <div class="shadow"></div>
+            <div class="rings"><i></i><i></i><i></i></div>
+            <canvas></canvas>
+          </div>
+        </div>
+
+        <section class="wrap chapter hero" id="hello">
+          <div class="copy">
+            <a class="source" href="https://github.com/shroominic/OpenGlucose">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 7 2 12l5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
+              Free and open source
+            </a>
+            <h1>Your glucose,<br><em>in context.</em></h1>
+            <p>See how your glucose changes throughout the day, alongside meals, sleep and movement.</p>
+            <div class="actions">
+              <a class="button" href="./get-started/">Get started <span aria-hidden="true">→</span></a>
+              <a class="text-link" href="#connect">How it works <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+          <figure class="view">
+            <div class="still"><img src="./assets/now.png" alt="The Now screen shows an example reading and a graph with meal, sleep and exercise markers."><i></i></div>
+          </figure>
+        </section>
+
+        <section class="wrap chapter reverse" id="connect">
+          <div class="copy">
+            <p class="eyebrow">01 <span></span> Connect</p>
+            <h2>From sensor<br>to screen.</h2>
+            <p>Connect a compatible AiDEX or LinX sensor over Bluetooth. Open <strong>Now</strong> to see the latest reading, its age and the direction it’s moving.</p>
+            <p class="detail">Support depends on your model, region and firmware. You can try the app without a sensor.</p>
+            <a class="text-link" href="./get-started/#devices">Choose your device <span aria-hidden="true">→</span></a>
+          </div>
+          <figure class="view">
+            <div class="still"><img src="./assets/now.png" alt="Sample Now screen beside an illustration of a glucose sensor."><i></i></div>
+          </figure>
+        </section>
+
+        <section class="wrap chapter" id="journal">
+          <div class="copy">
+            <p class="eyebrow">02 <span></span> Your journal</p>
+            <h2>What happened<br>before the peak?</h2>
+            <p>Pick a point on the curve. Look back at breakfast, a walk or a night’s sleep. Add a meal to compare the readings before and after it.</p>
+            <p class="detail">Timing alone can’t tell you what caused a change.</p>
+            <div class="options" role="group" aria-label="Journal preview" hidden>
+              <button data-screen="peak" aria-pressed="true">See the peak</button>
+              <button data-screen="meal" aria-pressed="false">View the meal</button>
+            </div>
+          </div>
+          <figure class="view">
+            <div class="still"><img src="./assets/peak.png" alt="The sample chart marks a peak and a point 30 minutes earlier."></div>
+          </figure>
+        </section>
+
+        <section class="wrap chapter reverse" id="patterns">
+          <div class="copy">
+            <p class="eyebrow">03 <span></span> Trends</p>
+            <h2>Step back.<br>See the week.</h2>
+            <p>One reading is a moment. Compare up to 14 days in <strong>Trends</strong>, or open a weekly recap to see time in range and how much of the week your sensor recorded.</p>
+            <div class="options" role="group" aria-label="Trends preview" hidden>
+              <button data-screen="trends" aria-pressed="true">14 days</button>
+              <button data-screen="recap" aria-pressed="false">Weekly recap</button>
+            </div>
+          </div>
+          <figure class="view">
+            <div class="still"><img src="./assets/trends.png" alt="A sample daily profile and the percentage of readings in range over 14 days."></div>
+          </figure>
+        </section>
+
+        <div class="motion" hidden>
+          <button aria-label="Pause motion" title="Pause motion">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <section class="wrap ownership">
+        <div>
+          <p class="eyebrow">04 <span></span> Privacy</p>
+          <h2>It’s your journal.</h2>
+        </div>
+        <div>
+          <p>Your readings and journal stay on your device by default. You don’t need an account. You choose whether to share a session or use optional cloud features.</p>
+          <a class="text-link" href="./privacy/">Read the privacy policy <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="finish">
+        <h2>Try OpenGlucose.</h2>
+        <p>Choose your device and we’ll walk you through setup.</p>
+        <div class="actions">
+          <a class="button" href="./get-started/">Get started <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="./get-started/#sample">Try without a sensor <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
     </main>
-    <footer>
-      <a href="https://github.com/shroominic/OpenGlucose">OpenGlucose on GitHub</a>
-      <a href="#top">Back to top ↑</a>
+    <footer class="wrap">
+      <div class="bar">
+        <a class="wordmark" href="./"><img src="./assets/mark.svg" width="30" height="30" alt="">OpenGlucose</a>
+        <nav aria-label="Footer">
+          <a href="./get-started/">Get started</a>
+          <a href="./support/">Support</a>
+          <a href="./privacy/">Privacy</a>
+          <a href="https://github.com/shroominic/OpenGlucose">GitHub ↗</a>
+        </nav>
+      </div>
+      <p>OpenGlucose is for wellness and reference only. Do not use it for diagnosis, dosing, treatment decisions or emergency monitoring. Check important readings with the manufacturer’s supported product.</p>
     </footer>
   </body>
 </html>

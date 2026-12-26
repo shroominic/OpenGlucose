@@ -60,14 +60,9 @@ li + li { margin-top: .65rem; }
 .contents a { display: flex; line-height: 1.35; padding-block: .45rem; }
 .article > p:first-child, .lead { font-size: 1.16rem; letter-spacing: -.015em; }
 .lead { margin: 1.3rem 0 2.4rem; max-width: 39rem; }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.cards a { background: var(--tint); padding: 1.8rem; color: var(--ink); border-radius: 1.1rem; text-decoration: none; }
-.cards a:last-child { background: var(--surface); border: 1px solid var(--line); }
-.cards strong { display: block; font-size: 1.65rem; letter-spacing: -.045em; margin-bottom: .6rem; }
-.cards a:hover strong { text-decoration: underline; }
 footer { color: var(--muted); font-size: .9rem; padding: 1.4rem 0 2.6rem; margin-top: 3.6rem; border-top: 1px solid var(--line); }
 @media (max-width: 54rem) {
-  .layout, .cards { grid-template-columns: 100%; gap: 1.35rem; }
+  .layout { grid-template-columns: 100%; gap: 1.35rem; }
   .layout { margin-top: 1.4rem; }
   .contents { padding: 1rem 1.2rem; }
   .contents a { min-height: 2.5rem; }
