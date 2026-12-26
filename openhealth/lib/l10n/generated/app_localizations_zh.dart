@@ -961,26 +961,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportData => '导出数据';
 
   @override
-  String get exportArchivedSensorData => '导出已归档传感器数据';
+  String get exportRawReadings => '导出原始读数';
+
+  @override
+  String get exportCurrentSensorData => '当前传感器读数';
+
+  @override
+  String get currentSensorExportPreview => '原始数值，未应用显示校正或平滑处理。';
+
+  @override
+  String get exportArchivedSensorData => '已归档读数';
 
   @override
   String storedGlucoseReadings(int count) {
-    return '已存储 $count 条葡萄糖读数';
+    return '$count 条葡萄糖读数';
   }
 
   @override
   String hiddenWarmupDisclosure(int count) {
-    return '完整导出包含 $count 条预热期间的读数。这些读数仍不会显示在图表、回顾和 Apple 健康中。';
+    return '其中 $count 条来自预热期';
   }
 
   @override
   String get dateRangeUnavailable => '日期范围不可用';
 
   @override
-  String get fileFormat => '文件格式';
-
-  @override
-  String get includedInFile => '文件包含内容';
+  String get includedInFile => '文件详情';
 
   @override
   String get exportIncludesGlucose => '• 以 mg/dL 和 mmol/L 表示的葡萄糖数值';
@@ -995,21 +1001,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportIncludesArchive => '• 归档原因和会话时间';
 
   @override
-  String get exportExcludesIdentity => '不包含传感器序列号、设备 ID 和存储标识符。';
+  String get exportIncludesSession => '• 会话开始时间和最近一次读数的时间';
+
+  @override
+  String get exportExcludesIdentity => '不含传感器或设备 ID';
 
   @override
   String shareFormat(String format) {
     return '分享 $format';
   }
-
-  @override
-  String get csvExportDescription => '最适合导入大多数电子表格和分析应用。';
-
-  @override
-  String get txtExportDescription => '制表符分隔的纯文本文件，任何地方都可轻松查看。';
-
-  @override
-  String get xlsxExportDescription => '真正的 Excel 工作簿，葡萄糖数值以数字形式存储。';
 
   @override
   String get archivedSensorExportPreparing => '正在准备导出…';
@@ -1022,6 +1022,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get archivedSensorExportFailed => '无法导出已归档传感器数据。';
+
+  @override
+  String get currentSensorExportFailed => '无法导出当前传感器数据。';
 
   @override
   String get archiveReasonExpired => '已到期';

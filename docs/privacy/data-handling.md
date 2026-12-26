@@ -285,16 +285,31 @@ interrupted sync can still write duplicates on retry because the HealthKit
 write and the local progress update are separate operations. The UI
 discloses this risk.
 
-Archived sensor details provide an explicit single-file export through the
-platform share sheet. A confirmation preview displays the sensor-session date
-range, reading count, every exported category, and a mutually exclusive choice
-of CSV, tab-delimited plain text, or an Excel workbook before the share sheet
-opens. Every format contains glucose values/times, units, record source,
-sensor-relative minute, raw/qualifier fields, provisional state, archive reason,
-and session timing. XLSX exports are genuine Office Open XML workbooks with
-numeric measurement cells; they are not renamed CSV files.
+### Sensor files
+
+**Settings → Export raw readings** opens a preview for your current sensor.
+For an earlier session, use **Sensor archive → Export data**. The preview
+shows the dates, how many readings the file contains, how many come from
+warmup (if any) and which identifiers are excluded. Expand **File details**
+to review the fields. Tap **Share CSV**, **Share TXT** (tab-delimited) or
+**Share Excel** (XLSX) to open the platform share sheet.
+
+Every format contains glucose values/times, units, record source,
+sensor-relative minute, available raw values and qualifiers, provisional
+state and session timing. Only an archived session has an archive reason
+and an end time. XLSX files use numeric measurement cells.
+
+The app copies the current sensor's retained history in memory when you
+open the preview. This includes warmup and provisional readings before
+any chart filtering or display adjustments. A sync can add or correct
+readings after the preview opens. Start a new export to include those changes.
+If the session ends or reconnects before sharing, review a new preview.
+Export sends no sensor commands. It excludes Bluetooth packets, diagnostic
+logs, journal entries and records from other sessions.
+
 Stable session IDs, storage keys, serials, device IDs, display names, model,
-firmware, and driver IDs are omitted. The filename is neutral. Native exports
+firmware, and driver IDs are omitted. The filename is neutral. On Android
+each share receives a new random filename suffix. Native exports
 use one scoped temporary directory, delete their source file after the share
 sheet completes, and remove stale OpenGlucose/share-plugin cache copies at the
 next launch. The app-owned iOS activity-sheet bridge accepts only readable

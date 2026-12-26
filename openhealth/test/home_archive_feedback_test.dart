@@ -52,18 +52,23 @@ void main() {
 
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('exportCurrentSensorShortcut')),
+        findsNothing,
+      );
       await tester.tap(find.text('Current sensor'));
       await tester.pumpAndSettle();
 
       expect(find.byType(SensorLifecycleCard), findsOneWidget);
       expect(find.text('Sensor lifecycle'), findsOneWidget);
+      expect(find.text('Export raw readings'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },
   );
 
-  testWidgets('archive export offers CSV TXT and XLSX choices', (tester) async {
+  testWidgets('archive preview offers one-tap sharing', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'openHealth.onboarding.completed': true,
     });
@@ -92,6 +97,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('exportCurrentSensorShortcut')),
+      findsNothing,
+    );
     await tester.tap(find.text('Sensor archive'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(fixture.session.serial));
@@ -111,45 +120,50 @@ void main() {
     await tester.tap(exportLabel);
     await tester.pumpAndSettle();
 
-    expect(find.text('Export archived sensor data'), findsOneWidget);
-    expect(find.text('1 stored glucose reading'), findsOneWidget);
+    expect(find.text('Archived readings'), findsOneWidget);
+    expect(find.text('1 glucose reading'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('archivedExportWarmupDisclosure')),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('1 warmup reading is included for a complete export'),
-      findsOneWidget,
-    );
+    expect(find.text('1 from warmup'), findsOneWidget);
+    expect(find.text('No sensor or device IDs'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('archivedSensorExportFormatPicker')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(
-      find.byKey(const ValueKey<String>('exportFormatCsv')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('exportFormatTxt')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey<String>('exportFormatXlsx')),
-      findsOneWidget,
-    );
-    expect(find.text('Included in the file'), findsOneWidget);
-    expect(find.textContaining('Sensor serials, device IDs'), findsOneWidget);
     for (final format in const <({String key, String shareLabel})>[
-      (key: 'exportFormatCsv', shareLabel: 'Share CSV'),
+      (key: 'confirmArchivedSensorExport', shareLabel: 'Share CSV'),
       (key: 'exportFormatTxt', shareLabel: 'Share TXT'),
-      (key: 'exportFormatXlsx', shareLabel: 'Share XLSX'),
+      (key: 'exportFormatXlsx', shareLabel: 'Share Excel'),
     ]) {
-      await tester.tap(find.byKey(ValueKey<String>(format.key)));
-      await tester.pumpAndSettle();
-      expect(find.text(format.shareLabel), findsOneWidget);
+      expect(find.byKey(ValueKey(format.key)).hitTestable(), findsOneWidget);
+      expect(find.text(format.shareLabel).hitTestable(), findsOneWidget);
     }
-    await tester.tap(find.text('Cancel'));
+    final fields = [
+      'Glucose values in mg/dL and mmol/L',
+      'Reading times, source, and sensor minute',
+      'Raw quality fields and provisional state',
+      'Archive reason and session timing',
+    ].map(find.textContaining);
+    for (final field in fields) {
+      expect(field, findsNothing);
+    }
+    await tester.tap(find.text('File details'));
     await tester.pumpAndSettle();
+    for (final field in fields) {
+      expect(field, findsOneWidget);
+    }
+    expect(find.textContaining('Session start and last reading'), findsNothing);
+    await tester.tap(find.text('File details'));
+    await tester.pumpAndSettle();
+    for (final field in fields) {
+      expect(field, findsNothing);
+    }
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Archived readings'), findsNothing);
+    expect(exportButton.hitTestable(), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     controller.dispose();
@@ -227,7 +241,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      await _confirmCsvArchiveExport(tester);
+      await _confirmArchiveExport(tester);
 
       expect(find.text('Preparing export…'), findsOneWidget);
       await _pumpUntil(
@@ -250,8 +264,10 @@ void main() {
       final shareArguments = Map<String, Object?>.from(
         shareCall?.arguments as Map<Object?, Object?>,
       );
+      expect(shareArguments['subject'], 'Archived readings');
       final filePath = shareArguments['filePath']! as String;
       final file = File(filePath);
+      expect(file.path, endsWith('openglucose-glucose-data.csv'));
       expect(file.existsSync(), isTrue);
       final contents = file.readAsStringSync();
       expect(contents.split('\r\n'), hasLength(5002));
@@ -292,6 +308,7 @@ void main() {
       );
       const shareChannel = MethodChannel(IosExportShare.channelName);
       final sharedFilePaths = <String>[];
+      late List<String> retryLines;
       var shareInvocationCount = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathProviderChannel, (call) async {
@@ -311,6 +328,7 @@ void main() {
                 message: 'Private path: ${sharedFilePaths.single}',
               );
             }
+            retryLines = File(sharedFilePaths.last).readAsLinesSync();
             return 'dismissed';
           });
       addTearDown(() {
@@ -354,7 +372,7 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      await _confirmCsvArchiveExport(tester);
+      await _confirmArchiveExport(tester);
       await _pumpUntil(
         tester,
         () =>
@@ -375,7 +393,7 @@ void main() {
       await tester.fling(find.byType(SnackBar), const Offset(0, 300), 1000);
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsNothing);
-      await _confirmCsvArchiveExport(tester);
+      await _confirmArchiveExport(tester, action: 'exportFormatTxt');
       await _pumpUntil(
         tester,
         () => shareInvocationCount == 2,
@@ -389,6 +407,20 @@ void main() {
 
       expect(shareInvocationCount, 2);
       expect(sharedFilePaths, hasLength(2));
+      expect(sharedFilePaths.last, endsWith('openglucose-glucose-data.txt'));
+      expect(retryLines, hasLength(3));
+      expect(
+        retryLines.first,
+        startsWith('archive_reason\tsession_started_at_utc\t'),
+      );
+      for (final id in [
+        fixture.session.serial,
+        fixture.session.deviceId,
+        fixture.session.storageKey,
+        fixture.session.displayName,
+      ]) {
+        expect(retryLines.join(), isNot(contains(id)));
+      }
       expect(File(sharedFilePaths.last).existsSync(), isFalse);
 
       debugDefaultTargetPlatformOverride = null;
@@ -504,7 +536,10 @@ Future<void> _pumpUntil(
   expect(condition(), isTrue, reason: reason);
 }
 
-Future<void> _confirmCsvArchiveExport(WidgetTester tester) async {
+Future<void> _confirmArchiveExport(
+  WidgetTester tester, {
+  String action = 'confirmArchivedSensorExport',
+}) async {
   // A failure snackbar changes the scrollable viewport while it animates.
   // Wait for the new layout before scrolling and tapping the retry button.
   await tester.pumpAndSettle();
@@ -514,9 +549,7 @@ Future<void> _confirmCsvArchiveExport(WidgetTester tester) async {
   expect(export.hitTestable(), findsOneWidget);
   await tester.tap(export);
   await tester.pumpAndSettle();
-  final confirm = find.byKey(
-    const ValueKey<String>('confirmArchivedSensorExport'),
-  );
+  final confirm = find.byKey(ValueKey(action));
   expect(confirm.hitTestable(), findsOneWidget);
   await tester.tap(confirm);
   await tester.pump();

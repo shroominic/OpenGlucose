@@ -1088,39 +1088,39 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exportData => 'Exporter les données';
 
   @override
-  String get exportArchivedSensorData =>
-      'Exporter les données du capteur archivé';
+  String get exportRawReadings => 'Exporter les mesures brutes';
+
+  @override
+  String get exportCurrentSensorData => 'Mesures du capteur actuel';
+
+  @override
+  String get currentSensorExportPreview =>
+      'Valeurs d’origine, sans ajustement d’affichage ni lissage.';
+
+  @override
+  String get exportArchivedSensorData => 'Mesures archivées';
 
   @override
   String storedGlucoseReadings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'mesures de glucose enregistrées',
-      one: 'mesure de glucose enregistrée',
+      other: 'mesures de glucose',
+      one: 'mesure de glucose',
     );
     return '$count $_temp0';
   }
 
   @override
   String hiddenWarmupDisclosure(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'mesures de préchauffage',
-      one: 'mesure de préchauffage',
-    );
-    return 'Pour que l’export soit complet, il comprend $count $_temp0. Ces données restent masquées dans les graphiques, les bilans et Santé d’Apple.';
+    return '$count pendant le préchauffage';
   }
 
   @override
   String get dateRangeUnavailable => 'Période indisponible';
 
   @override
-  String get fileFormat => 'Format du fichier';
-
-  @override
-  String get includedInFile => 'Contenu du fichier';
+  String get includedInFile => 'Détails du fichier';
 
   @override
   String get exportIncludesGlucose =>
@@ -1139,25 +1139,17 @@ class AppLocalizationsFr extends AppLocalizations {
       '• Motif d’archivage et horaires de la session';
 
   @override
+  String get exportIncludesSession =>
+      '• Début de la session et heure de la dernière mesure';
+
+  @override
   String get exportExcludesIdentity =>
-      'Les numéros de série des capteurs, les identifiants des appareils et ceux du stockage sont exclus.';
+      'Sans identifiant du capteur ni de l’appareil';
 
   @override
   String shareFormat(String format) {
     return 'Partager au format $format';
   }
-
-  @override
-  String get csvExportDescription =>
-      'Adapté à l’importation dans la plupart des tableurs et outils d’analyse.';
-
-  @override
-  String get txtExportDescription =>
-      'Fichier texte brut avec séparateurs de tabulation, facile à consulter partout.';
-
-  @override
-  String get xlsxExportDescription =>
-      'Classeur Excel contenant les mesures de glucose sous forme de valeurs numériques.';
 
   @override
   String get archivedSensorExportPreparing => 'Préparation de l’export…';
@@ -1171,6 +1163,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get archivedSensorExportFailed =>
       'Impossible d’exporter les données du capteur archivé.';
+
+  @override
+  String get currentSensorExportFailed =>
+      'Impossible d’exporter les données du capteur actuel.';
 
   @override
   String get archiveReasonExpired => 'Expiré';

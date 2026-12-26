@@ -1072,7 +1072,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportData => 'Export data';
 
   @override
-  String get exportArchivedSensorData => 'Export archived sensor data';
+  String get exportRawReadings => 'Export raw readings';
+
+  @override
+  String get exportCurrentSensorData => 'Current sensor readings';
+
+  @override
+  String get currentSensorExportPreview =>
+      'Original values, without display adjustments or smoothing.';
+
+  @override
+  String get exportArchivedSensorData => 'Archived readings';
 
   @override
   String storedGlucoseReadings(int count) {
@@ -1082,28 +1092,19 @@ class AppLocalizationsEn extends AppLocalizations {
       other: 'readings',
       one: 'reading',
     );
-    return '$count stored glucose $_temp0';
+    return '$count glucose $_temp0';
   }
 
   @override
   String hiddenWarmupDisclosure(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'readings are',
-      one: 'reading is',
-    );
-    return '$count warmup $_temp0 included for a complete export. These remain hidden from charts, recaps, and Apple Health.';
+    return '$count from warmup';
   }
 
   @override
   String get dateRangeUnavailable => 'Date range unavailable';
 
   @override
-  String get fileFormat => 'File format';
-
-  @override
-  String get includedInFile => 'Included in the file';
+  String get includedInFile => 'File details';
 
   @override
   String get exportIncludesGlucose => '• Glucose values in mg/dL and mmol/L';
@@ -1120,25 +1121,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportIncludesArchive => '• Archive reason and session timing';
 
   @override
-  String get exportExcludesIdentity =>
-      'Sensor serials, device IDs, and storage identifiers are not included.';
+  String get exportIncludesSession => '• Session start and last reading time';
+
+  @override
+  String get exportExcludesIdentity => 'No sensor or device IDs';
 
   @override
   String shareFormat(String format) {
     return 'Share $format';
   }
-
-  @override
-  String get csvExportDescription =>
-      'Best for importing into most spreadsheet and analysis apps.';
-
-  @override
-  String get txtExportDescription =>
-      'A tab-separated plain-text file that is easy to inspect anywhere.';
-
-  @override
-  String get xlsxExportDescription =>
-      'A real Excel workbook with glucose measurements stored as numbers.';
 
   @override
   String get archivedSensorExportPreparing => 'Preparing export…';
@@ -1152,6 +1143,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get archivedSensorExportFailed =>
       'The archived sensor data could not be exported.';
+
+  @override
+  String get currentSensorExportFailed =>
+      'The current sensor data could not be exported.';
 
   @override
   String get archiveReasonExpired => 'Expired';

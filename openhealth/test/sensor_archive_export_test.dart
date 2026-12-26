@@ -32,6 +32,119 @@ void main() {
     lastReadingAt: DateTime.utc(2026, 8, 16, 0, 57),
   );
 
+  test('active CSV and TXT keep the exact readings shown in the preview', () {
+    final history = [
+      CgmReading(
+        valueMgdl: 103.5,
+        source: CgmRecordSource.raw,
+        sensorMinute: 22,
+        recordedAt: DateTime.parse('2026-08-01T08:22:00.123456+07:00'),
+        rawValue: 982,
+        qualifier: 7,
+        isDisplayProvisional: true,
+      ),
+      const CgmReading(valueMgdl: 72, source: CgmRecordSource.broadcast),
+      CgmReading(
+        valueMgdl: 90,
+        source: CgmRecordSource.vendor,
+        sensorMinute: 17,
+        recordedAt: DateTime.utc(2026, 8, 1, 1, 17),
+      ),
+    ];
+    final snapshot = SensorExportSnapshot.active(
+      startedAt: DateTime.parse('2026-08-01T08:00:00+07:00'),
+      readings: history,
+    );
+    history.clear();
+    expect(snapshot.readings, hasLength(3));
+    expect(snapshot.readings.clear, throwsUnsupportedError);
+    expect(snapshot.isActive, isTrue);
+    expect(snapshot.endedAt, isNull);
+    expect(
+      snapshot.lastReadingAt,
+      DateTime.utc(2026, 8, 1, 1, 22, 0, 123, 456),
+    );
+
+    const csv =
+        'session_status,session_started_at_utc,session_ended_at_utc,'
+        'last_reading_at_utc,reading_count,recorded_at_utc,glucose_mg_dl,'
+        'glucose_mmol_l,source,sensor_minute,raw_value,qualifier,provisional\r\n'
+        'active,2026-08-01T01:00:00.000Z,,2026-08-01T01:22:00.123456Z,3,'
+        '2026-08-01T01:17:00.000Z,90,5.000,vendor,17,,,false\r\n'
+        'active,2026-08-01T01:00:00.000Z,,2026-08-01T01:22:00.123456Z,3,'
+        '2026-08-01T01:22:00.123456Z,103.5,5.750,raw,22,982,7,true\r\n'
+        'active,2026-08-01T01:00:00.000Z,,2026-08-01T01:22:00.123456Z,3,'
+        ',72,4.000,broadcast,,,,false\r\n';
+    expect(utf8.decode(snapshot.encode(ArchivedSensorExportFormat.csv)), csv);
+    expect(
+      utf8.decode(snapshot.encode(ArchivedSensorExportFormat.txt)),
+      csv.replaceAll(',', '\t'),
+    );
+  });
+
+  test('active XLSX leaves unknown times empty and keeps raw fields', () {
+    final snapshot = SensorExportSnapshot.active(
+      startedAt: null,
+      readings: const [
+        CgmReading(
+          valueMgdl: 103.5,
+          source: CgmRecordSource.raw,
+          sensorMinute: 22,
+          rawValue: 982,
+          qualifier: 7,
+          isDisplayProvisional: true,
+        ),
+      ],
+    );
+    final workbook = ZipDecoder().decodeBytes(
+      snapshot.encode(ArchivedSensorExportFormat.xlsx),
+    );
+    final sheet = _archiveText(workbook, 'xl/worksheets/sheet1.xml');
+    expect(sheet, contains('>session_status</t>'));
+    expect(sheet, contains('>reading_count</t>'));
+    expect(sheet, contains('>active</t>'));
+    expect(sheet, isNot(contains('archive')));
+    for (final column in ['B', 'C', 'D', 'F']) {
+      expect(sheet, isNot(contains('<c r="${column}2"')));
+    }
+    expect(sheet, contains('<c r="E2" s="2"><v>1</v></c>'));
+    expect(sheet, contains('<c r="G2" s="3"><v>103.5</v></c>'));
+    expect(sheet, contains('<c r="K2" s="2"><v>982</v></c>'));
+    expect(sheet, contains('<c r="L2" s="2"><v>7</v></c>'));
+    expect(sheet, contains('>true</t>'));
+  });
+
+  test('archive snapshot keeps the original manifest and omits identity', () {
+    final snapshot = SensorExportSnapshot.archived(
+      session: session,
+      readings: const [],
+    );
+    expect(snapshot.isActive, isFalse);
+    final csv = utf8.decode(snapshot.encode(ArchivedSensorExportFormat.csv));
+    expect(
+      csv,
+      'archive_reason,session_started_at_utc,session_ended_at_utc,'
+      'last_reading_at_utc,archived_reading_count,recorded_at_utc,glucose_mg_dl,'
+      'glucose_mmol_l,source,sensor_minute,raw_value,qualifier,provisional\r\n'
+      'expired,2026-08-01T01:02:03.000Z,2026-08-16T01:02:03.000Z,'
+      '2026-08-16T00:57:00.000Z,2,,,,,,,,\r\n',
+    );
+    expect(
+      utf8.decode(snapshot.encode(ArchivedSensorExportFormat.txt)),
+      csv.replaceAll(',', '\t'),
+    );
+    final workbook = ZipDecoder().decodeBytes(
+      snapshot.encode(ArchivedSensorExportFormat.xlsx),
+    );
+    final sheet = _archiveText(workbook, 'xl/worksheets/sheet1.xml');
+    expect(sheet, contains('>archive_reason</t>'));
+    expect(sheet, contains('>expired</t>'));
+    expect(sheet, contains('>archived_reading_count</t>'));
+    expect(sheet, contains('<c r="E2" s="2"><v>2</v></c>'));
+    expect(sheet, isNot(contains(session.historyKey)));
+    expect(sheet, isNot(contains(session.serial)));
+  });
+
   test('exports minimized session context and readings as RFC 4180 CSV', () {
     final csv = buildArchivedSensorCsv(
       session: session,
@@ -109,6 +222,34 @@ void main() {
       archivedSensorExportFilename(ArchivedSensorExportFormat.xlsx),
       'openglucose-glucose-data.xlsx',
     );
+  });
+
+  test('Android attachments have distinct neutral names on disk', () async {
+    final root = Directory.systemTemp.createTempSync('og-attachment-test-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    for (final format in ArchivedSensorExportFormat.values) {
+      final names = <String>{};
+      for (final data in [
+        SensorExportSnapshot.active(startedAt: null, readings: const []),
+        SensorExportSnapshot.archived(session: session, readings: const []),
+      ]) {
+        final filename = archivedSensorExportFilename(format, unique: true);
+        final path = await prepareArchivedSensorShareFileBytes(
+          filename: filename,
+          bytes: data.encode(format),
+          temporaryDirectoryPath: root.path,
+        );
+        final name = File(path!).uri.pathSegments.last;
+        expect(
+          name,
+          matches(
+            '^openglucose-glucose-data-[A-Za-z0-9_-]{16}\\.${format.extension}\$',
+          ),
+        );
+        expect(names.add(name), isTrue);
+        await disposeArchivedSensorShareFile(path);
+      }
+    }
   });
 
   test('formats expose UI-ready labels, extensions, and MIME types', () {

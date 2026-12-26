@@ -416,8 +416,11 @@
   "ended": "Ended",
   "recapThisSensor": "Recap this sensor",
   "exportData": "Export data",
-  "exportArchivedSensorData": "Export archived sensor data",
-  "storedGlucoseReadings": "{count} stored glucose {count, plural, one{reading} other{readings}}",
+  "exportRawReadings": "Export raw readings",
+  "exportCurrentSensorData": "Current sensor readings",
+  "currentSensorExportPreview": "Original values, without display adjustments or smoothing.",
+  "exportArchivedSensorData": "Archived readings",
+  "storedGlucoseReadings": "{count} glucose {count, plural, one{reading} other{readings}}",
   "@storedGlucoseReadings": {
     "placeholders": {
       "count": {
@@ -425,7 +428,7 @@
       }
     }
   },
-  "hiddenWarmupDisclosure": "{count} warmup {count, plural, one{reading is} other{readings are}} included for a complete export. These remain hidden from charts, recaps, and Apple Health.",
+  "hiddenWarmupDisclosure": "{count} from warmup",
   "@hiddenWarmupDisclosure": {
     "placeholders": {
       "count": {
@@ -434,13 +437,13 @@
     }
   },
   "dateRangeUnavailable": "Date range unavailable",
-  "fileFormat": "File format",
-  "includedInFile": "Included in the file",
+  "includedInFile": "File details",
   "exportIncludesGlucose": "• Glucose values in mg/dL and mmol/L",
   "exportIncludesTiming": "• Reading times, source, and sensor minute",
   "exportIncludesQuality": "• Raw quality fields and provisional state",
   "exportIncludesArchive": "• Archive reason and session timing",
-  "exportExcludesIdentity": "Sensor serials, device IDs, and storage identifiers are not included.",
+  "exportIncludesSession": "• Session start and last reading time",
+  "exportExcludesIdentity": "No sensor or device IDs",
   "shareFormat": "Share {format}",
   "@shareFormat": {
     "placeholders": {
@@ -449,13 +452,11 @@
       }
     }
   },
-  "csvExportDescription": "Best for importing into most spreadsheet and analysis apps.",
-  "txtExportDescription": "A tab-separated plain-text file that is easy to inspect anywhere.",
-  "xlsxExportDescription": "A real Excel workbook with glucose measurements stored as numbers.",
   "archivedSensorExportPreparing": "Preparing export…",
   "archivedSensorExportSharing": "Sharing export…",
   "archivedSensorExportFinishing": "Finishing export…",
   "archivedSensorExportFailed": "The archived sensor data could not be exported.",
+  "currentSensorExportFailed": "The current sensor data could not be exported.",
   "archiveReasonExpired": "Expired",
   "archiveReasonReplaced": "Replaced",
   "archiveReasonDisconnected": "Disconnected",

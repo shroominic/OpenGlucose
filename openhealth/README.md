@@ -19,6 +19,31 @@ Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
 chart limit does not delete older history.
 
+## Export raw readings
+
+1. Open **Settings → Export raw readings**. This option appears when the
+   app has readings from your current sensor. You can stay connected.
+2. Check the dates and tap **Share CSV**, **Share Excel** (XLSX) or
+   **Share TXT**. On iPhone, choose **Save to Files** to keep a copy.
+
+Tap **File details** to see which fields the file contains before you share it.
+
+The file includes the original readings available when you opened the
+preview, including warmup and provisional readings. Chart filters and
+display adjustments have no effect. To include readings that arrive later,
+open a new preview. If a sync is in progress, wait for it to finish for
+the most complete file.
+
+For a previous sensor, open **Settings → Sensor archive**, select a session
+and tap **Export data**. Both exports contain private glucose data.
+See [which fields are included](../docs/privacy/data-handling.md#sensor-files).
+
+| Settings | File preview |
+| --- | --- |
+| ![Export raw readings in Settings](../docs/images/current-sensor-export.png) | ![Export preview with synthetic session dates](../docs/images/current-sensor-preview.png) |
+
+See the [wide screen preview](../docs/images/current-sensor-preview-wide.png).
+
 ## Choose a language
 
 Open **Settings → Language** and choose **English**, **简体中文**, **Español**,
@@ -306,7 +331,7 @@ automatically.
 
 Unlock the iPhone to let OpenGlucose open protected storage. If startup
 fails, use **Try again** after unlocking. Keep your app data.
-When sharing an archive, keep the app open until the system share sheet
+When exporting readings, keep the app open until the system share sheet
 appears. Cancel the sheet before you start a different export.
 
 ## Verify changes

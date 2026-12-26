@@ -416,8 +416,11 @@
   "ended": "Fin",
   "recapThisSensor": "Bilan de ce capteur",
   "exportData": "Exporter les données",
-  "exportArchivedSensorData": "Exporter les données du capteur archivé",
-  "storedGlucoseReadings": "{count} {count, plural, one{mesure de glucose enregistrée} other{mesures de glucose enregistrées}}",
+  "exportRawReadings": "Exporter les mesures brutes",
+  "exportCurrentSensorData": "Mesures du capteur actuel",
+  "currentSensorExportPreview": "Valeurs d’origine, sans ajustement d’affichage ni lissage.",
+  "exportArchivedSensorData": "Mesures archivées",
+  "storedGlucoseReadings": "{count} {count, plural, one{mesure de glucose} other{mesures de glucose}}",
   "@storedGlucoseReadings": {
     "placeholders": {
       "count": {
@@ -425,7 +428,7 @@
       }
     }
   },
-  "hiddenWarmupDisclosure": "Pour que l’export soit complet, il comprend {count} {count, plural, one{mesure de préchauffage} other{mesures de préchauffage}}. Ces données restent masquées dans les graphiques, les bilans et Santé d’Apple.",
+  "hiddenWarmupDisclosure": "{count} pendant le préchauffage",
   "@hiddenWarmupDisclosure": {
     "placeholders": {
       "count": {
@@ -434,13 +437,13 @@
     }
   },
   "dateRangeUnavailable": "Période indisponible",
-  "fileFormat": "Format du fichier",
-  "includedInFile": "Contenu du fichier",
+  "includedInFile": "Détails du fichier",
   "exportIncludesGlucose": "• Valeurs de glucose en mg/dL et en mmol/L",
   "exportIncludesTiming": "• Heure de la mesure, source et minute du capteur",
   "exportIncludesQuality": "• Données brutes de qualité et statut provisoire",
   "exportIncludesArchive": "• Motif d’archivage et horaires de la session",
-  "exportExcludesIdentity": "Les numéros de série des capteurs, les identifiants des appareils et ceux du stockage sont exclus.",
+  "exportIncludesSession": "• Début de la session et heure de la dernière mesure",
+  "exportExcludesIdentity": "Sans identifiant du capteur ni de l’appareil",
   "shareFormat": "Partager au format {format}",
   "@shareFormat": {
     "placeholders": {
@@ -449,13 +452,11 @@
       }
     }
   },
-  "csvExportDescription": "Adapté à l’importation dans la plupart des tableurs et outils d’analyse.",
-  "txtExportDescription": "Fichier texte brut avec séparateurs de tabulation, facile à consulter partout.",
-  "xlsxExportDescription": "Classeur Excel contenant les mesures de glucose sous forme de valeurs numériques.",
   "archivedSensorExportPreparing": "Préparation de l’export…",
   "archivedSensorExportSharing": "Partage de l’export…",
   "archivedSensorExportFinishing": "Finalisation de l’export…",
   "archivedSensorExportFailed": "Impossible d’exporter les données du capteur archivé.",
+  "currentSensorExportFailed": "Impossible d’exporter les données du capteur actuel.",
   "archiveReasonExpired": "Expiré",
   "archiveReasonReplaced": "Remplacé",
   "archiveReasonDisconnected": "Déconnecté",

@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Privacy-safe stages for one archived-sensor export attempt.
+/// Privacy-safe stages for one sensor export attempt.
 enum ArchivedSensorExportStage {
   preparing('P01'),
   storing('P02'),

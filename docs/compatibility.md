@@ -230,6 +230,27 @@ sources differently. A badge for an hourly value has no duration bar or
 guide to a single reading. See
 [privacy and data handling](privacy/data-handling.md#health-records-on-the-chart).
 
+### Current sensor files in 0.2.0
+
+CSV, tab-separated TXT and XLSX use the same columns in each format.
+The [current sensor export](privacy/data-handling.md#sensor-files) uses
+`session_status` with value `active` and `reading_count` in place of the
+archive's `archive_reason` and `archived_reading_count`. The count is the
+number of readings in the preview. The status identifies the current
+session even if its Bluetooth link is temporarily unavailable.
+`session_ended_at_utc` is empty. `session_started_at_utc` and
+`last_reading_at_utc` are populated when known.
+
+Each row contains `recorded_at_utc`, `glucose_mg_dl`, `glucose_mmol_l`,
+`source`, `sensor_minute`, `raw_value`, `qualifier` and `provisional`.
+Timestamps use ISO 8601 UTC. Rows without a timestamp follow dated rows.
+Missing fields stay empty. The mmol/L column uses mg/dL divided by 18
+and rounded to three decimal places.
+
+Archive files and saved history are unchanged. To withdraw current sensor
+export, remove its button and leave the history and archive in place.
+Copies already saved outside the app remain with the chosen destination.
+
 ### Apple Health glucose export progress from 0.1.8
 
 The iPhone app reads the existing millisecond export position on upgrade.

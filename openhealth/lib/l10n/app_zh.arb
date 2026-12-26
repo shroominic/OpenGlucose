@@ -416,8 +416,11 @@
   "ended": "结束时间",
   "recapThisSensor": "查看此传感器的回顾",
   "exportData": "导出数据",
-  "exportArchivedSensorData": "导出已归档传感器数据",
-  "storedGlucoseReadings": "已存储 {count} 条葡萄糖读数",
+  "exportRawReadings": "导出原始读数",
+  "exportCurrentSensorData": "当前传感器读数",
+  "currentSensorExportPreview": "原始数值，未应用显示校正或平滑处理。",
+  "exportArchivedSensorData": "已归档读数",
+  "storedGlucoseReadings": "{count} 条葡萄糖读数",
   "@storedGlucoseReadings": {
     "placeholders": {
       "count": {
@@ -425,7 +428,7 @@
       }
     }
   },
-  "hiddenWarmupDisclosure": "完整导出包含 {count} 条预热期间的读数。这些读数仍不会显示在图表、回顾和 Apple 健康中。",
+  "hiddenWarmupDisclosure": "其中 {count} 条来自预热期",
   "@hiddenWarmupDisclosure": {
     "placeholders": {
       "count": {
@@ -434,13 +437,13 @@
     }
   },
   "dateRangeUnavailable": "日期范围不可用",
-  "fileFormat": "文件格式",
-  "includedInFile": "文件包含内容",
+  "includedInFile": "文件详情",
   "exportIncludesGlucose": "• 以 mg/dL 和 mmol/L 表示的葡萄糖数值",
   "exportIncludesTiming": "• 读数时间、来源和传感器分钟数",
   "exportIncludesQuality": "• 原始质量字段和暂定状态",
   "exportIncludesArchive": "• 归档原因和会话时间",
-  "exportExcludesIdentity": "不包含传感器序列号、设备 ID 和存储标识符。",
+  "exportIncludesSession": "• 会话开始时间和最近一次读数的时间",
+  "exportExcludesIdentity": "不含传感器或设备 ID",
   "shareFormat": "分享 {format}",
   "@shareFormat": {
     "placeholders": {
@@ -449,13 +452,11 @@
       }
     }
   },
-  "csvExportDescription": "最适合导入大多数电子表格和分析应用。",
-  "txtExportDescription": "制表符分隔的纯文本文件，任何地方都可轻松查看。",
-  "xlsxExportDescription": "真正的 Excel 工作簿，葡萄糖数值以数字形式存储。",
   "archivedSensorExportPreparing": "正在准备导出…",
   "archivedSensorExportSharing": "正在分享导出文件…",
   "archivedSensorExportFinishing": "正在完成导出…",
   "archivedSensorExportFailed": "无法导出已归档传感器数据。",
+  "currentSensorExportFailed": "无法导出当前传感器数据。",
   "archiveReasonExpired": "已到期",
   "archiveReasonReplaced": "已更换",
   "archiveReasonDisconnected": "已断开连接",

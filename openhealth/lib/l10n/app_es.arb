@@ -416,8 +416,11 @@
   "ended": "Fin",
   "recapThisSensor": "Ver resumen del sensor",
   "exportData": "Exportar datos",
-  "exportArchivedSensorData": "Exportar datos del sensor archivado",
-  "storedGlucoseReadings": "{count} {count, plural, one{lectura de glucosa guardada} other{lecturas de glucosa guardadas}}",
+  "exportRawReadings": "Exportar lecturas sin procesar",
+  "exportCurrentSensorData": "Lecturas del sensor actual",
+  "currentSensorExportPreview": "Valores originales, sin ajustes de visualización ni suavizado.",
+  "exportArchivedSensorData": "Lecturas archivadas",
+  "storedGlucoseReadings": "{count} {count, plural, one{lectura de glucosa} other{lecturas de glucosa}}",
   "@storedGlucoseReadings": {
     "placeholders": {
       "count": {
@@ -425,7 +428,7 @@
       }
     }
   },
-  "hiddenWarmupDisclosure": "La exportación completa incluye {count} {count, plural, one{lectura} other{lecturas}} del calentamiento. Estos datos no se muestran en los gráficos, los resúmenes ni en Salud de Apple.",
+  "hiddenWarmupDisclosure": "{count} del calentamiento",
   "@hiddenWarmupDisclosure": {
     "placeholders": {
       "count": {
@@ -434,13 +437,13 @@
     }
   },
   "dateRangeUnavailable": "Intervalo de fechas no disponible",
-  "fileFormat": "Formato del archivo",
-  "includedInFile": "Contenido del archivo",
+  "includedInFile": "Detalles del archivo",
   "exportIncludesGlucose": "• Valores de glucosa en mg/dL y mmol/L",
   "exportIncludesTiming": "• Horas de las lecturas, origen y minuto del sensor",
   "exportIncludesQuality": "• Campos de calidad sin procesar y estado provisional",
   "exportIncludesArchive": "• Motivo del archivo y horas de inicio y fin de la sesión",
-  "exportExcludesIdentity": "No se incluyen los números de serie de los sensores ni los identificadores de dispositivos o de almacenamiento.",
+  "exportIncludesSession": "• Inicio de la sesión y hora de la última lectura",
+  "exportExcludesIdentity": "Sin identificadores del sensor ni del dispositivo",
   "shareFormat": "Compartir {format}",
   "@shareFormat": {
     "placeholders": {
@@ -449,13 +452,11 @@
       }
     }
   },
-  "csvExportDescription": "Ideal para importar los datos en la mayoría de las aplicaciones de hojas de cálculo y análisis.",
-  "txtExportDescription": "Un archivo de texto sin formato con datos separados por tabulaciones, fácil de revisar en cualquier dispositivo.",
-  "xlsxExportDescription": "Un libro de Excel con las mediciones de glucosa guardadas como números.",
   "archivedSensorExportPreparing": "Preparando la exportación…",
   "archivedSensorExportSharing": "Compartiendo la exportación…",
   "archivedSensorExportFinishing": "Finalizando la exportación…",
   "archivedSensorExportFailed": "No se pudieron exportar los datos del sensor archivado.",
+  "currentSensorExportFailed": "No se pudieron exportar los datos del sensor actual.",
   "archiveReasonExpired": "Caducado",
   "archiveReasonReplaced": "Reemplazado",
   "archiveReasonDisconnected": "Desconectado",
