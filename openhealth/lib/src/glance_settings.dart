@@ -108,7 +108,7 @@ class GlanceSettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +127,7 @@ class GlanceSettingsRow extends StatelessWidget {
     return MergeSemantics(
       child: Semantics(
         button: true,
+        enabled: onTap != null,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,

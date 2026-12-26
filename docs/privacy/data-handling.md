@@ -287,11 +287,14 @@ discloses this risk.
 
 ### Sensor files
 
-**Current sensor** and **Sensor archive** each let you share one session
-through the platform share sheet. A confirmation preview displays the date
-range, reading count, every exported category, and a mutually exclusive choice
-of CSV, tab-delimited plain text, or an Excel workbook before the share sheet
-opens. Every format contains glucose values/times, units, record source,
+**Settings → Export raw readings** opens a preview for your current sensor.
+For an earlier session, use **Sensor archive → Export data**. The preview
+shows the dates, how many readings the file contains, how many come from
+warmup (if any) and which identifiers are excluded. Expand **File details**
+to review the fields. Tap **Share CSV**, **Share TXT** (tab-delimited) or
+**Share Excel** (XLSX) to open the platform share sheet.
+
+Every format contains glucose values/times, units, record source,
 sensor-relative minute, available raw values and qualifiers, provisional
 state and session timing. Only an archived session has an archive reason
 and an end time. XLSX files use numeric measurement cells.

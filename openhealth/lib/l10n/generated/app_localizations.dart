@@ -1901,31 +1901,31 @@ abstract class AppLocalizations {
   /// No description provided for @exportCurrentSensorData.
   ///
   /// In en, this message translates to:
-  /// **'Export current sensor data'**
+  /// **'Current sensor readings'**
   String get exportCurrentSensorData;
 
   /// No description provided for @currentSensorExportPreview.
   ///
   /// In en, this message translates to:
-  /// **'This file includes the original readings on this device so far. Display adjustments and smoothing do not apply. Exporting does not disconnect your sensor.'**
+  /// **'Original values, without display adjustments or smoothing.'**
   String get currentSensorExportPreview;
 
   /// No description provided for @exportArchivedSensorData.
   ///
   /// In en, this message translates to:
-  /// **'Export archived sensor data'**
+  /// **'Archived readings'**
   String get exportArchivedSensorData;
 
   /// No description provided for @storedGlucoseReadings.
   ///
   /// In en, this message translates to:
-  /// **'{count} stored glucose {count, plural, one{reading} other{readings}}'**
+  /// **'{count} glucose {count, plural, one{reading} other{readings}}'**
   String storedGlucoseReadings(int count);
 
   /// No description provided for @hiddenWarmupDisclosure.
   ///
   /// In en, this message translates to:
-  /// **'{count} warmup {count, plural, one{reading is} other{readings are}} included for a complete export. These remain hidden from charts, recaps, and Apple Health.'**
+  /// **'{count} from warmup'**
   String hiddenWarmupDisclosure(int count);
 
   /// No description provided for @dateRangeUnavailable.
@@ -1934,16 +1934,10 @@ abstract class AppLocalizations {
   /// **'Date range unavailable'**
   String get dateRangeUnavailable;
 
-  /// No description provided for @fileFormat.
-  ///
-  /// In en, this message translates to:
-  /// **'File format'**
-  String get fileFormat;
-
   /// No description provided for @includedInFile.
   ///
   /// In en, this message translates to:
-  /// **'Included in the file'**
+  /// **'File details'**
   String get includedInFile;
 
   /// No description provided for @exportIncludesGlucose.
@@ -1979,7 +1973,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportExcludesIdentity.
   ///
   /// In en, this message translates to:
-  /// **'Sensor serials, device IDs, and storage identifiers are not included.'**
+  /// **'No sensor or device IDs'**
   String get exportExcludesIdentity;
 
   /// No description provided for @shareFormat.
@@ -1987,24 +1981,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share {format}'**
   String shareFormat(String format);
-
-  /// No description provided for @csvExportDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Best for importing into most spreadsheet and analysis apps.'**
-  String get csvExportDescription;
-
-  /// No description provided for @txtExportDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'A tab-separated plain-text file that is easy to inspect anywhere.'**
-  String get txtExportDescription;
-
-  /// No description provided for @xlsxExportDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'A real Excel workbook with glucose measurements stored as numbers.'**
-  String get xlsxExportDescription;
 
   /// No description provided for @archivedSensorExportPreparing.
   ///

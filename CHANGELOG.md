@@ -47,7 +47,7 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 ### Added
 
 - Export the current sensor's original readings as CSV, TXT or XLSX from
-  **Settings → Current sensor → Export raw readings**. You can keep using
+  **Settings → Export raw readings**. You can keep using
   the sensor while you save the file.
 - See nearby sensors with signal bars that update during a search.
   Sensors with glucose support appear above beta devices.

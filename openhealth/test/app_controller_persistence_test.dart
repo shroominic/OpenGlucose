@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:cgm_aidex/cgm_aidex.dart';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_core/cgm_core.dart';
@@ -1449,9 +1450,13 @@ void main() {
       recordedAt: start.add(Duration(minutes: minute)),
     );
     final export = find.byKey(const ValueKey('exportCurrentSensorData'));
+    final shortcut = find.byKey(const ValueKey('exportCurrentSensorShortcut'));
     final confirm = find.byKey(const ValueKey('confirmCurrentSensorExport'));
 
-    Future<void> openSensor(WidgetTester tester, List<CgmReading> rows) async {
+    Future<void> openSettings(
+      WidgetTester tester,
+      List<CgmReading> rows,
+    ) async {
       SharedPreferences.setMockInitialValues({
         'openHealth.onboarding.completed': true,
       });
@@ -1489,22 +1494,28 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+    }
+
+    Future<void> openSensor(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Current sensor'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Current sensor'));
       await tester.pumpAndSettle();
     }
 
-    Future<void> preview(WidgetTester tester) async {
-      await tester.ensureVisible(export);
+    Future<void> preview(WidgetTester tester, Finder trigger) async {
+      await tester.ensureVisible(trigger);
       await tester.pumpAndSettle();
-      await tester.tap(export);
+      await tester.tap(trigger);
       await tester.pumpAndSettle();
-      expect(find.text('Export current sensor data'), findsOneWidget);
+      expect(find.text('Current sensor readings'), findsOneWidget);
+      expect(find.text('No sensor or device IDs'), findsOneWidget);
+      expect(find.text('Share CSV'), findsOneWidget);
       expect(confirm.hitTestable(), findsOneWidget);
     }
 
-    testWidgets('iOS shares the reviewed rows while new data arrives', (
-      tester,
-    ) async {
+    ({Directory temp, List<MethodCall> calls, Completer<String> finish})
+    mockIosShare(WidgetTester tester) {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final temp = Directory.systemTemp.createTempSync('og-current-export-');
@@ -1525,49 +1536,124 @@ void main() {
         messenger.setMockMethodCallHandler(paths, null);
         messenger.setMockMethodCallHandler(share, null);
       });
-      await openSensor(tester, [
+      return (temp: temp, calls: calls, finish: finish);
+    }
+
+    Future<void> waitFor(WidgetTester tester, bool Function() ready) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      while (!ready() && DateTime.now().isBefore(deadline)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(ready(), isTrue);
+    }
+
+    testWidgets('Settings shares an Excel workbook in one tap from preview', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      await openSettings(tester, [reading(31)]);
+      await preview(tester, shortcut);
+      expect(find.text('1 glucose reading'), findsOneWidget);
+      // Changing Settings from two columns to one must preserve the preview.
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('archivedExportWarmupDisclosure')),
+        findsNothing,
+      );
+      await tester.tap(find.text('Share Excel'));
+      await tester.pump();
+      expect(find.text('Preparing export…'), findsOneWidget);
+      await waitFor(tester, () => share.calls.isNotEmpty);
+      final call = share.calls.single;
+      expect(call.method, 'shareFile');
+      final arguments = call.arguments as Map<Object?, Object?>;
+      final file = File(arguments['filePath']! as String);
+      expect(file.path, endsWith('openglucose-glucose-data.xlsx'));
+      final workbook = ZipDecoder().decodeBytes(file.readAsBytesSync());
+      final sheet = utf8.decode(
+        workbook.findFile('xl/worksheets/sheet1.xml')!.content,
+      );
+      expect(sheet, contains('>session_status</t>'));
+      expect(sheet, contains('>active</t>'));
+      for (final id in [
+        sensor.deviceId,
+        sensor.storageKey,
+        sensor.displayName,
+        ...sensor.metadata.values,
+      ]) {
+        expect(sheet, isNot(contains(id)));
+      }
+      share.finish.complete('dismissed');
+      await waitFor(
+        tester,
+        () => find.text('Export raw readings').evaluate().isNotEmpty,
+      );
+      expect(file.parent.existsSync(), isFalse);
+      expect(share.calls, hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    testWidgets('iOS shares the reviewed rows while new data arrives', (
+      tester,
+    ) async {
+      final (:temp, :calls, :finish) = mockIosShare(tester);
+      await openSettings(tester, [
         reading(29).copyWith(rawValue: 123, qualifier: 2),
         reading(30).copyWith(isDisplayProvisional: true),
         reading(31),
       ]);
       expect(controller.visibleHistory, hasLength(1));
-      await preview(tester);
-      expect(find.text('3 stored glucose readings'), findsOneWidget);
-      expect(
-        find.textContaining('1 warmup reading is included'),
-        findsOneWidget,
+      expect(find.text('Export raw readings').hitTestable(), findsOneWidget);
+      await preview(tester, shortcut);
+      expect(find.text('3 glucose readings'), findsOneWidget);
+      expect(find.text('1 from warmup'), findsOneWidget);
+      final explanation = find.text(
+        'Original values, without display adjustments or smoothing.',
       );
-      expect(find.textContaining('Archive reason'), findsNothing);
-      expect(find.textContaining('Sensor serials, device IDs'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      final sessionFields = find.textContaining(
+        'Session start and last reading',
+      );
+      expect(explanation, findsNothing);
+      expect(sessionFields, findsNothing);
+      await tester.tap(find.text('File details'));
       await tester.pumpAndSettle();
+      expect(explanation, findsOneWidget);
+      expect(sessionFields, findsOneWidget);
+      expect(find.textContaining('Archive reason'), findsNothing);
+      await tester.tap(find.text('File details'));
+      await tester.pumpAndSettle();
+      expect(explanation, findsNothing);
+      expect(sessionFields, findsNothing);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(shortcut.hitTestable(), findsOneWidget);
       expect(calls, isEmpty);
       expect(temp.listSync(), isEmpty);
 
-      await preview(tester);
+      await openSensor(tester);
+      await preview(tester, export);
       session.emit(session.currentSnapshot.copyWith(history: [reading(32)]));
       await tester.pumpAndSettle();
       expect(controller.snapshot!.history, hasLength(4));
-      expect(find.text('3 stored glucose readings'), findsOneWidget);
+      expect(find.text('3 glucose readings'), findsOneWidget);
       await tester.tap(confirm);
       await tester.pump();
 
-      Future<void> waitFor(bool Function() ready) async {
-        final deadline = DateTime.now().add(const Duration(seconds: 15));
-        while (!ready() && DateTime.now().isBefore(deadline)) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 10)),
-          );
-          await tester.pump(const Duration(milliseconds: 10));
-        }
-        expect(ready(), isTrue);
-      }
-
-      await waitFor(() => calls.isNotEmpty);
+      await waitFor(tester, () => calls.isNotEmpty);
       final call = calls.single;
       expect(call.method, 'shareFile');
       final arguments = call.arguments as Map<Object?, Object?>;
-      expect(arguments['subject'], 'Export current sensor data');
+      expect(arguments['subject'], 'Current sensor readings');
       final file = File(arguments['filePath']! as String);
       expect(file.path, endsWith('openglucose-glucose-data.csv'));
       final lines = file.readAsLinesSync();
@@ -1581,12 +1667,14 @@ void main() {
         sensor.deviceId,
         sensor.storageKey,
         sensor.displayName,
+        ...sensor.metadata.values,
       ]) {
         expect(lines.join(), isNot(contains(id)));
       }
       expect(tester.widget<OutlinedButton>(export).onPressed, isNull);
       finish.complete('dismissed');
       await waitFor(
+        tester,
         () => tester.widget<OutlinedButton>(export).onPressed != null,
       );
       expect(file.existsSync(), isFalse);
@@ -1604,8 +1692,8 @@ void main() {
     testWidgets('preview scrolls at large text sizes in landscape', (
       tester,
     ) async {
-      await openSensor(tester, [reading(29)]);
-      await preview(tester);
+      await openSettings(tester, [reading(29)]);
+      await preview(tester, shortcut);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(650, 320);
       tester.platformDispatcher.textScaleFactorTestValue = 1.8;
@@ -1613,14 +1701,19 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('XLSX'));
+      await tester.ensureVisible(find.text('File details'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('XLSX'));
+      await tester.tap(find.text('File details'));
       await tester.pumpAndSettle();
-      expect(find.text('Share XLSX').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text('Share Excel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Share Excel').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Cancel'));
+      await tester.ensureVisible(find.byType(CloseButton));
       await tester.pumpAndSettle();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(confirm, findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
       await session.close();
@@ -1629,22 +1722,22 @@ void main() {
     testWidgets('empty and ended sessions cannot authorize a share', (
       tester,
     ) async {
-      await openSensor(tester, []);
+      await openSettings(tester, []);
+      expect(shortcut, findsNothing);
+      await openSensor(tester);
       expect(export, findsNothing);
       session.emit(session.currentSnapshot.copyWith(history: [reading(29)]));
       await tester.pumpAndSettle();
-      await preview(tester);
+      await preview(tester, export);
       final ending = controller.disconnect();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       expect(controller.snapshot, isNull);
       await ending;
-      // Changing format still works after the source button is disposed.
-      await tester.ensureVisible(find.text('TXT'));
-      await tester.tap(find.text('TXT'));
+      // The one-tap actions must recheck the session even if the source is gone.
+      await tester.ensureVisible(find.text('Share TXT'));
       await tester.pumpAndSettle();
-      expect(find.text('Share TXT'), findsOneWidget);
-      await tester.tap(confirm);
+      await tester.tap(find.text('Share TXT'));
       await tester.pumpAndSettle();
       expect(find.textContaining('The connection changed.'), findsOneWidget);
       expect(find.text('Preparing export…'), findsNothing);

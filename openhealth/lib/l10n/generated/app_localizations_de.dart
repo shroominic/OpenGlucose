@@ -1085,46 +1085,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exportRawReadings => 'Rohwerte exportieren';
 
   @override
-  String get exportCurrentSensorData =>
-      'Daten des aktuellen Sensors exportieren';
+  String get exportCurrentSensorData => 'Messwerte des aktuellen Sensors';
 
   @override
   String get currentSensorExportPreview =>
-      'Die Datei enthält die bisherigen Originalmesswerte auf diesem Gerät. Anzeigeanpassungen und Glättung werden nicht angewendet. Der Export trennt die Verbindung zum Sensor nicht.';
+      'Originalwerte ohne Anzeigeanpassungen oder Glättung.';
 
   @override
-  String get exportArchivedSensorData => 'Archivierte Sensordaten exportieren';
+  String get exportArchivedSensorData => 'Archivierte Messwerte';
 
   @override
   String storedGlucoseReadings(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'gespeicherte Glukosewerte',
-      one: 'gespeicherter Glukosewert',
+      other: 'Glukosewerte',
+      one: 'Glukosewert',
     );
     return '$count $_temp0';
   }
 
   @override
   String hiddenWarmupDisclosure(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Messwerte',
-      one: 'Messwert',
-    );
-    return 'Für einen vollständigen Export werden auch Werte aus der Aufwärmphase einbezogen: $count $_temp0. In Diagrammen, Rückblicken und Apple Health bleiben diese Werte ausgeblendet.';
+    return '$count aus der Aufwärmphase';
   }
 
   @override
   String get dateRangeUnavailable => 'Zeitraum nicht verfügbar';
 
   @override
-  String get fileFormat => 'Dateiformat';
-
-  @override
-  String get includedInFile => 'In der Datei enthalten';
+  String get includedInFile => 'Dateidetails';
 
   @override
   String get exportIncludesGlucose => '• Glukosewerte in mg/dL und mmol/L';
@@ -1145,25 +1135,12 @@ class AppLocalizationsDe extends AppLocalizations {
       '• Sitzungsbeginn und Zeitpunkt der letzten Messung';
 
   @override
-  String get exportExcludesIdentity =>
-      'Seriennummern der Sensoren, Geräte-IDs und Speicherkennungen sind nicht enthalten.';
+  String get exportExcludesIdentity => 'Keine Sensor- oder Geräte-IDs';
 
   @override
   String shareFormat(String format) {
     return '$format teilen';
   }
-
-  @override
-  String get csvExportDescription =>
-      'Gut geeignet für den Import in die meisten Tabellenkalkulations- und Analyseprogramme.';
-
-  @override
-  String get txtExportDescription =>
-      'Eine tabulatorgetrennte Textdatei, die du überall leicht einsehen kannst.';
-
-  @override
-  String get xlsxExportDescription =>
-      'Eine Excel-Arbeitsmappe, die Glukosewerte als Zahlen speichert.';
 
   @override
   String get archivedSensorExportPreparing => 'Export wird vorbereitet…';

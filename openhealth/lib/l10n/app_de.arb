@@ -417,10 +417,10 @@
   "recapThisSensor": "Rückblick für diesen Sensor",
   "exportData": "Daten exportieren",
   "exportRawReadings": "Rohwerte exportieren",
-  "exportCurrentSensorData": "Daten des aktuellen Sensors exportieren",
-  "currentSensorExportPreview": "Die Datei enthält die bisherigen Originalmesswerte auf diesem Gerät. Anzeigeanpassungen und Glättung werden nicht angewendet. Der Export trennt die Verbindung zum Sensor nicht.",
-  "exportArchivedSensorData": "Archivierte Sensordaten exportieren",
-  "storedGlucoseReadings": "{count} {count, plural, one{gespeicherter Glukosewert} other{gespeicherte Glukosewerte}}",
+  "exportCurrentSensorData": "Messwerte des aktuellen Sensors",
+  "currentSensorExportPreview": "Originalwerte ohne Anzeigeanpassungen oder Glättung.",
+  "exportArchivedSensorData": "Archivierte Messwerte",
+  "storedGlucoseReadings": "{count} {count, plural, one{Glukosewert} other{Glukosewerte}}",
   "@storedGlucoseReadings": {
     "placeholders": {
       "count": {
@@ -428,7 +428,7 @@
       }
     }
   },
-  "hiddenWarmupDisclosure": "Für einen vollständigen Export werden auch Werte aus der Aufwärmphase einbezogen: {count} {count, plural, one{Messwert} other{Messwerte}}. In Diagrammen, Rückblicken und Apple Health bleiben diese Werte ausgeblendet.",
+  "hiddenWarmupDisclosure": "{count} aus der Aufwärmphase",
   "@hiddenWarmupDisclosure": {
     "placeholders": {
       "count": {
@@ -437,14 +437,13 @@
     }
   },
   "dateRangeUnavailable": "Zeitraum nicht verfügbar",
-  "fileFormat": "Dateiformat",
-  "includedInFile": "In der Datei enthalten",
+  "includedInFile": "Dateidetails",
   "exportIncludesGlucose": "• Glukosewerte in mg/dL und mmol/L",
   "exportIncludesTiming": "• Messzeitpunkte, Quelle und Sensorminute",
   "exportIncludesQuality": "• Rohdaten zur Qualität und Kennzeichnung vorläufiger Werte",
   "exportIncludesArchive": "• Archivierungsgrund und Sitzungszeiten",
   "exportIncludesSession": "• Sitzungsbeginn und Zeitpunkt der letzten Messung",
-  "exportExcludesIdentity": "Seriennummern der Sensoren, Geräte-IDs und Speicherkennungen sind nicht enthalten.",
+  "exportExcludesIdentity": "Keine Sensor- oder Geräte-IDs",
   "shareFormat": "{format} teilen",
   "@shareFormat": {
     "placeholders": {
@@ -453,9 +452,6 @@
       }
     }
   },
-  "csvExportDescription": "Gut geeignet für den Import in die meisten Tabellenkalkulations- und Analyseprogramme.",
-  "txtExportDescription": "Eine tabulatorgetrennte Textdatei, die du überall leicht einsehen kannst.",
-  "xlsxExportDescription": "Eine Excel-Arbeitsmappe, die Glukosewerte als Zahlen speichert.",
   "archivedSensorExportPreparing": "Export wird vorbereitet…",
   "archivedSensorExportSharing": "Export wird geteilt…",
   "archivedSensorExportFinishing": "Export wird abgeschlossen…",
