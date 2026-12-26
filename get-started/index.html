@@ -73,7 +73,7 @@
               <rect x="2" y="11" width="12" height="19" rx="2"/>
               <path d="M9 8V5a2 2 0 0 1 2-2h17a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H17M6 27h4M18 24h4"/>
             </svg>
-            <span><strong>iPhone or iPad</strong>Check availability and setup</span>
+            <span><strong>iPhone or iPad</strong>Install with TestFlight</span>
           </a>
         </section>
 
@@ -94,10 +94,10 @@
             <p>Apple has not notarized this build. If Gatekeeper blocks it, keep security enabled. You can <a href="#preview">explore the app here</a>.</p>
           </div>
           <div id="ios" data-platform="ios">
-            <h2 tabindex="-1">iPhone and iPad</h2>
-            <p>OpenGlucose has no confirmed App Store link yet.</p>
-            <p id="availability" role="status">If you have an invitation, open it on your device. Follow the steps in TestFlight to install OpenGlucose.</p>
-            <a class="download" id="invite" hidden>Open TestFlight invite ↗</a>
+            <h2 tabindex="-1">Install on iPhone or iPad</h2>
+            <p id="availability" role="status">Open the invitation on your iPhone or iPad to install the OpenGlucose beta.</p>
+            <a class="download" id="invite" hidden>Join the beta on TestFlight <span aria-hidden="true">↗</span></a>
+            <noscript><p>Copy the <a href="../testflight/invite.txt">TestFlight invitation URL</a> and open it on your device.</p></noscript>
             <p>You can also <a href="#preview">explore the app here</a> or read the <a href="../support/">iPhone and iPad guide</a>.</p>
           </div>
           <div data-mode="connect">
@@ -126,7 +126,7 @@
               <li>Use the back arrow to leave the dashboard. <a href="#devices">Set up a sensor</a> when you have one.</li>
             </ol>
           </div>
-          <p class="restart"><a href="#start">Start over</a> · <a href="https://github.com/shroominic/OpenGlucose/releases/tag/v0.1.8">Release notes</a></p>
+          <p class="restart"><a href="#start">Start over</a><span data-platform="android mac"> · <a href="https://github.com/shroominic/OpenGlucose/releases/tag/v0.1.8">Release notes</a></span></p>
         </section>
       </div>
 
