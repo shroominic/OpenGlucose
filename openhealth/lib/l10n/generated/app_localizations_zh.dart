@@ -961,6 +961,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportData => '导出数据';
 
   @override
+  String get exportRawReadings => '导出原始读数';
+
+  @override
+  String get exportCurrentSensorData => '导出当前传感器数据';
+
+  @override
+  String get currentSensorExportPreview =>
+      '文件包含此设备截至目前记录的原始读数，未应用显示校正或平滑处理。导出不会断开与传感器的连接。';
+
+  @override
   String get exportArchivedSensorData => '导出已归档传感器数据';
 
   @override
@@ -995,6 +1005,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportIncludesArchive => '• 归档原因和会话时间';
 
   @override
+  String get exportIncludesSession => '• 会话开始时间和最近一次读数的时间';
+
+  @override
   String get exportExcludesIdentity => '不包含传感器序列号、设备 ID 和存储标识符。';
 
   @override
@@ -1022,6 +1035,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get archivedSensorExportFailed => '无法导出已归档传感器数据。';
+
+  @override
+  String get currentSensorExportFailed => '无法导出当前传感器数据。';
 
   @override
   String get archiveReasonExpired => '已到期';

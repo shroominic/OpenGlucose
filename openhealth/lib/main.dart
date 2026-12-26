@@ -322,24 +322,10 @@ class HealthExportScope extends InheritedNotifier<HealthExportController> {
   }
 }
 
-/// Shares one prepared archived-sensor file through the platform share sheet.
+/// Shares one prepared sensor file through the platform share sheet.
 ///
 /// The callback is injectable so tests can verify the exact native payload.
 typedef ArchivedSensorShareAction = Future<void> Function(ShareParams params);
-
-typedef _ArchivedSensorExportRequest = ({
-  ArchivedSensorExportFormat format,
-  ArchivedSensorSession session,
-  List<CgmReading> readings,
-});
-
-Uint8List _buildArchivedSensorExportInBackground(
-  _ArchivedSensorExportRequest request,
-) => buildArchivedSensorExport(
-  format: request.format,
-  session: request.session,
-  readings: request.readings,
-);
 
 class _ArchivedSensorShareScope extends InheritedWidget {
   const _ArchivedSensorShareScope({required this.share, required super.child});
@@ -364,11 +350,11 @@ Future<void> _shareArchivedSensorFile(ShareParams params) async {
     final subject = params.subject ?? params.title;
     if (files == null || files.length != 1 || files.single.path.isEmpty) {
       throw ArgumentError(
-        'iOS archived-sensor export requires one prepared file.',
+        'iOS sensor export requires one prepared file.',
       );
     }
     if (subject == null || subject.isEmpty) {
-      throw ArgumentError('iOS archived-sensor export requires a share title.');
+      throw ArgumentError('iOS sensor export requires a share title.');
     }
     await const IosExportShare().shareFile(
       filePath: files.single.path,
@@ -2236,7 +2222,7 @@ class _SensorArchivePane extends StatelessWidget {
   }
 }
 
-class _ArchivedSensorDetail extends StatefulWidget {
+class _ArchivedSensorDetail extends StatelessWidget {
   const _ArchivedSensorDetail({
     required this.controller,
     required this.session,
@@ -2246,56 +2232,7 @@ class _ArchivedSensorDetail extends StatefulWidget {
   final ArchivedSensorSession session;
 
   @override
-  State<_ArchivedSensorDetail> createState() => _ArchivedSensorDetailState();
-}
-
-class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
-  ArchivedSensorExportStage? _exportStage;
-
-  Future<void> _chooseAndExport(
-    BuildContext buttonContext, {
-    required List<CgmReading> rawReadings,
-    required int displayReadingCount,
-  }) async {
-    if (_exportStage != null) {
-      return;
-    }
-    final format = await _chooseArchivedSensorExportFormat(
-      buttonContext,
-      session: widget.session,
-      readings: rawReadings,
-      displayReadingCount: displayReadingCount,
-    );
-    if (format == null ||
-        !mounted ||
-        !buttonContext.mounted ||
-        _exportStage != null) {
-      return;
-    }
-    setState(() => _exportStage = ArchivedSensorExportStage.preparing);
-    try {
-      await _exportArchivedSensorData(
-        buttonContext,
-        format: format,
-        session: widget.session,
-        readings: rawReadings,
-        onStageChanged: (stage) {
-          if (mounted && stage != _exportStage) {
-            setState(() => _exportStage = stage);
-          }
-        },
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _exportStage = null);
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final controller = widget.controller;
-    final session = widget.session;
     final design = DesignScope.of(context);
     final rawReadings = controller.readingsForArchivedSensor(session);
     final readings = controller.displayReadingsForArchivedSensor(session);
@@ -2398,36 +2335,14 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
           ],
           if (rawReadings.isNotEmpty) ...<Widget>[
             SizedBox(height: readings.isNotEmpty ? 10 : 16),
-            Builder(
-              builder: (buttonContext) => SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  key: const ValueKey<String>('exportArchivedSensorData'),
-                  onPressed: _exportStage == null
-                      ? () => _chooseAndExport(
-                          buttonContext,
-                          rawReadings: rawReadings,
-                          displayReadingCount: readings.length,
-                        )
-                      : null,
-                  icon: _exportStage == null
-                      ? const Icon(Icons.ios_share_rounded)
-                      : const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                  label: Text(switch (_exportStage) {
-                    ArchivedSensorExportStage.preparing ||
-                    ArchivedSensorExportStage.storing =>
-                      context.l10n.archivedSensorExportPreparing,
-                    ArchivedSensorExportStage.sharing =>
-                      context.l10n.archivedSensorExportSharing,
-                    ArchivedSensorExportStage.cleanup =>
-                      context.l10n.archivedSensorExportFinishing,
-                    null => context.l10n.exportData,
-                  }, key: const ValueKey<String>('archivedSensorExportStatus')),
-                ),
+            _SensorExportButton(
+              capture: () => SensorExportSnapshot.archived(
+                session: session,
+                readings: rawReadings,
               ),
+              warmupMinutes:
+                  session.sessionInfo?.warmupMinutes ??
+                  const CgmSessionInfo().warmupMinutes,
             ),
           ],
         ],
@@ -2436,13 +2351,113 @@ class _ArchivedSensorDetailState extends State<_ArchivedSensorDetail> {
   }
 }
 
-Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
+class _SensorExportButton extends StatefulWidget {
+  const _SensorExportButton({
+    required this.capture,
+    required this.warmupMinutes,
+    this.stillCurrent,
+  });
+
+  final SensorExportSnapshot Function() capture;
+  final int warmupMinutes;
+
+  /// An archived session is immutable. A current session can end or reconnect
+  /// while the preview is open or the file is being prepared.
+  final bool Function()? stillCurrent;
+
+  @override
+  State<_SensorExportButton> createState() => _SensorExportButtonState();
+}
+
+class _SensorExportButtonState extends State<_SensorExportButton> {
+  ArchivedSensorExportStage? _stage;
+
+  Future<void> _chooseAndExport() async {
+    // Keep both the preview and its authorization tied to this tap. A new
+    // reading may rebuild the settings page while the dialog is open.
+    final stillCurrent = widget.stillCurrent;
+    final messenger = ScaffoldMessenger.of(context);
+    final sessionChanged = context.l10n.sensorSessionChanged;
+    bool checkSession() {
+      if (stillCurrent == null || stillCurrent()) return true;
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(sessionChanged)));
+      }
+      return false;
+    }
+
+    if (_stage != null || !checkSession()) return;
+    final data = widget.capture();
+    final format = await _chooseSensorExportFormat(
+      context,
+      data: data,
+      warmupMinutes: widget.warmupMinutes,
+    );
+    if (format == null || !checkSession() || !mounted || _stage != null) {
+      return;
+    }
+    setState(() => _stage = ArchivedSensorExportStage.preparing);
+    try {
+      await _exportSensorData(
+        context,
+        format: format,
+        data: data,
+        checkSession: checkSession,
+        onStageChanged: (stage) {
+          if (mounted && stage != _stage) setState(() => _stage = stage);
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _stage = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.stillCurrent != null;
+    final l10n = context.l10n;
+    return OutlinedButton.icon(
+      key: ValueKey(
+        active ? 'exportCurrentSensorData' : 'exportArchivedSensorData',
+      ),
+      onPressed: _stage == null ? _chooseAndExport : null,
+      icon: _stage == null
+          ? const Icon(Icons.ios_share_rounded)
+          : const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+      label: Text(
+        switch (_stage) {
+          ArchivedSensorExportStage.preparing ||
+          ArchivedSensorExportStage.storing =>
+            l10n.archivedSensorExportPreparing,
+          ArchivedSensorExportStage.sharing => l10n.archivedSensorExportSharing,
+          ArchivedSensorExportStage.cleanup =>
+            l10n.archivedSensorExportFinishing,
+          null => active ? l10n.exportRawReadings : l10n.exportData,
+        },
+        key: ValueKey(
+          active ? 'currentSensorExportStatus' : 'archivedSensorExportStatus',
+        ),
+      ),
+    );
+  }
+}
+
+Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
   BuildContext context, {
-  required ArchivedSensorSession session,
-  required List<CgmReading> readings,
-  required int displayReadingCount,
+  required SensorExportSnapshot data,
+  required int warmupMinutes,
 }) async {
-  final hiddenWarmupCount = readings.length - displayReadingCount;
+  final readings = data.readings;
+  final hiddenWarmupCount =
+      readings.length -
+      readingsAfterWarmup(
+        readings,
+        sessionStart: data.startedAt,
+        warmupMinutes: warmupMinutes,
+      ).length;
   DateTime? firstReadingAt;
   DateTime? lastReadingAt;
   for (final reading in readings) {
@@ -2457,8 +2472,8 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
       lastReadingAt = recordedAt;
     }
   }
-  final rangeStart = firstReadingAt ?? session.startedAt;
-  final rangeEnd = lastReadingAt ?? session.lastReadingAt ?? session.endedAt;
+  final rangeStart = firstReadingAt ?? data.startedAt;
+  final rangeEnd = lastReadingAt ?? data.lastReadingAt ?? data.endedAt;
   final dateRange = rangeStart == null || rangeEnd == null
       ? context.l10n.dateRangeUnavailable
       : '${_localizedDateTime(context, rangeStart)} – '
@@ -2467,91 +2482,117 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
   return showDialog<ArchivedSensorExportFormat>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, setDialogState) => AlertDialog(
-        title: Text(context.l10n.exportArchivedSensorData),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(context.l10n.storedGlucoseReadings(readings.length)),
-              if (hiddenWarmupCount > 0) ...<Widget>[
-                const SizedBox(height: 4),
-                Text(
-                  context.l10n.hiddenWarmupDisclosure(hiddenWarmupCount),
-                  key: const ValueKey<String>('archivedExportWarmupDisclosure'),
-                ),
-              ],
-              const SizedBox(height: 4),
-              Text(dateRange),
-              const SizedBox(height: 18),
+      builder: (context, setDialogState) => AlertDialog(
+        scrollable: true,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 540),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        titleTextStyle: Theme.of(context).textTheme.titleLarge,
+        title: Text(
+          data.isActive
+              ? context.l10n.exportCurrentSensorData
+              : context.l10n.exportArchivedSensorData,
+        ),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              context.l10n.storedGlucoseReadings(readings.length),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(dateRange),
+            if (hiddenWarmupCount > 0) ...<Widget>[
+              const SizedBox(height: 8),
               Text(
-                context.l10n.fileFormat,
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ArchivedSensorExportFormat>(
-                  key: const ValueKey<String>(
-                    'archivedSensorExportFormatPicker',
-                  ),
-                  segments: const <ButtonSegment<ArchivedSensorExportFormat>>[
-                    ButtonSegment<ArchivedSensorExportFormat>(
-                      value: ArchivedSensorExportFormat.csv,
-                      label: Text(
-                        'CSV',
-                        key: ValueKey<String>('exportFormatCsv'),
-                      ),
-                    ),
-                    ButtonSegment<ArchivedSensorExportFormat>(
-                      value: ArchivedSensorExportFormat.txt,
-                      label: Text(
-                        'TXT',
-                        key: ValueKey<String>('exportFormatTxt'),
-                      ),
-                    ),
-                    ButtonSegment<ArchivedSensorExportFormat>(
-                      value: ArchivedSensorExportFormat.xlsx,
-                      label: Text(
-                        'XLSX',
-                        key: ValueKey<String>('exportFormatXlsx'),
-                      ),
-                    ),
-                  ],
-                  selected: <ArchivedSensorExportFormat>{selectedFormat},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    setDialogState(() => selectedFormat = selection.single);
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(_archivedSensorFormatDescription(context, selectedFormat)),
-              const SizedBox(height: 18),
-              Text(
-                context.l10n.includedInFile,
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Text(context.l10n.exportIncludesGlucose),
-              Text(context.l10n.exportIncludesTiming),
-              Text(context.l10n.exportIncludesQuality),
-              Text(context.l10n.exportIncludesArchive),
-              const SizedBox(height: 14),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(
-                    Icons.privacy_tip_outlined,
-                    size: 20,
-                  ),
-                  SizedBox(width: 8),
-                  Expanded(child: Text(context.l10n.exportExcludesIdentity)),
-                ],
+                context.l10n.hiddenWarmupDisclosure(hiddenWarmupCount),
+                key: const ValueKey<String>('archivedExportWarmupDisclosure'),
               ),
             ],
-          ),
+            if (data.isActive) ...[
+              const SizedBox(height: 8),
+              Text(context.l10n.currentSensorExportPreview),
+            ],
+            const SizedBox(height: 18),
+            Text(
+              context.l10n.fileFormat,
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ArchivedSensorExportFormat>(
+                key: const ValueKey<String>(
+                  'archivedSensorExportFormatPicker',
+                ),
+                style: SegmentedButton.styleFrom(
+                  selectedBackgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.primary,
+                  selectedForegroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                ),
+                segments: const <ButtonSegment<ArchivedSensorExportFormat>>[
+                  ButtonSegment<ArchivedSensorExportFormat>(
+                    value: ArchivedSensorExportFormat.csv,
+                    label: Text(
+                      'CSV',
+                      key: ValueKey<String>('exportFormatCsv'),
+                    ),
+                  ),
+                  ButtonSegment<ArchivedSensorExportFormat>(
+                    value: ArchivedSensorExportFormat.txt,
+                    label: Text(
+                      'TXT',
+                      key: ValueKey<String>('exportFormatTxt'),
+                    ),
+                  ),
+                  ButtonSegment<ArchivedSensorExportFormat>(
+                    value: ArchivedSensorExportFormat.xlsx,
+                    label: Text(
+                      'XLSX',
+                      key: ValueKey<String>('exportFormatXlsx'),
+                    ),
+                  ),
+                ],
+                selected: <ArchivedSensorExportFormat>{selectedFormat},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) {
+                  setDialogState(() => selectedFormat = selection.single);
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(_archivedSensorFormatDescription(context, selectedFormat)),
+            const SizedBox(height: 18),
+            Text(
+              context.l10n.includedInFile,
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            Text(context.l10n.exportIncludesGlucose),
+            Text(context.l10n.exportIncludesTiming),
+            Text(context.l10n.exportIncludesQuality),
+            Text(
+              data.isActive
+                  ? context.l10n.exportIncludesSession
+                  : context.l10n.exportIncludesArchive,
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Icon(
+                  Icons.privacy_tip_outlined,
+                  size: 20,
+                ),
+                SizedBox(width: 8),
+                Expanded(child: Text(context.l10n.exportExcludesIdentity)),
+              ],
+            ),
+          ],
         ),
         actions: <Widget>[
           TextButton(
@@ -2559,7 +2600,11 @@ Future<ArchivedSensorExportFormat?> _chooseArchivedSensorExportFormat(
             child: Text(context.l10n.cancel),
           ),
           FilledButton(
-            key: const ValueKey<String>('confirmArchivedSensorExport'),
+            key: ValueKey(
+              data.isActive
+                  ? 'confirmCurrentSensorExport'
+                  : 'confirmArchivedSensorExport',
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(selectedFormat),
             child: Text(
               context.l10n.shareFormat(selectedFormat.extension.toUpperCase()),
@@ -2580,30 +2625,33 @@ String _archivedSensorFormatDescription(
   ArchivedSensorExportFormat.xlsx => context.l10n.xlsxExportDescription,
 };
 
-Future<void> _exportArchivedSensorData(
+Future<void> _exportSensorData(
   BuildContext context, {
   required ArchivedSensorExportFormat format,
-  required ArchivedSensorSession session,
-  required List<CgmReading> readings,
+  required SensorExportSnapshot data,
+  required bool Function() checkSession,
   required ValueChanged<ArchivedSensorExportStage> onStageChanged,
 }) async {
   String? preparedFilePath;
   var stage = ArchivedSensorExportStage.preparing;
   try {
     final share = _ArchivedSensorShareScope.of(context);
-    final localizedTitle = context.l10n.exportArchivedSensorData;
+    final localizedTitle = data.isActive
+        ? context.l10n.exportCurrentSensorData
+        : context.l10n.exportArchivedSensorData;
     final renderBox = context.findRenderObject() as RenderBox?;
     final shareOrigin = renderBox == null
         ? null
         : renderBox.localToGlobal(Offset.zero) & renderBox.size;
-    final bytes = await compute(_buildArchivedSensorExportInBackground, (
-      format: format,
-      session: session,
-      readings: List<CgmReading>.of(readings, growable: false),
-    ));
+    final bytes = await compute(data.encode, format);
+    if (!checkSession() || !context.mounted) return;
     stage = ArchivedSensorExportStage.storing;
     onStageChanged(stage);
-    final filename = archivedSensorExportFilename(format);
+    // Android's sharing plugin uses a common directory for all attachments.
+    final filename = archivedSensorExportFilename(
+      format,
+      unique: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+    );
     preparedFilePath = await prepareArchivedSensorShareFileBytes(
       filename: filename,
       bytes: bytes,
@@ -2611,7 +2659,9 @@ Future<void> _exportArchivedSensorData(
     final exportFile = preparedFilePath == null
         ? XFile.fromData(bytes, mimeType: format.mimeType)
         : XFile(preparedFilePath, mimeType: format.mimeType);
-    if (!context.mounted) {
+    if (!checkSession() ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     stage = ArchivedSensorExportStage.sharing;
@@ -2633,11 +2683,12 @@ Future<void> _exportArchivedSensorData(
     if (!context.mounted) {
       return;
     }
+    final failure = data.isActive
+        ? context.l10n.currentSensorExportFailed
+        : context.l10n.archivedSensorExportFailed;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '${context.l10n.archivedSensorExportFailed}\n$supportCode',
-        ),
+        content: Text('$failure\n$supportCode'),
         action: SnackBarAction(
           label: context.l10n.copySupportCode,
           onPressed: () =>
@@ -2754,6 +2805,7 @@ Widget _buildSensorSettingsPane(
   final info = snapshot.sessionInfo;
   final variant = info.sensorVariant;
   final sessionStart = info.sessionStart;
+  final generation = controller.sensorSessionGeneration;
   final interruptedTransferState =
       snapshot.metadata[cgmBondTransferStateMetadataKey];
   // A failed write can leave the durable marker before the driver's final
@@ -2787,6 +2839,19 @@ Widget _buildSensorSettingsPane(
             : () => unawaited(controller.replaceCurrentSensor()),
         outerPadding: EdgeInsets.zero,
       ),
+      if (!controller.isMockDriver &&
+          generation != null &&
+          snapshot.history.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _SensorExportButton(
+          capture: () => SensorExportSnapshot.active(
+            readings: snapshot.history,
+            startedAt: sessionStart,
+          ),
+          warmupMinutes: info.warmupMinutes,
+          stillCurrent: () => controller.sensorSessionGeneration == generation,
+        ),
+      ],
       if (!hasInterruptedTransfer) ...[
         const SizedBox(height: 12),
         buildSensorConnectionActions(context, controller, snapshot),

@@ -57,6 +57,7 @@ void main() {
 
       expect(find.byType(SensorLifecycleCard), findsOneWidget);
       expect(find.text('Sensor lifecycle'), findsOneWidget);
+      expect(find.text('Export raw readings'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();

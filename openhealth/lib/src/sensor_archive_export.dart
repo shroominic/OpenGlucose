@@ -2,6 +2,7 @@
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -15,10 +16,25 @@ import 'sensor_archive.dart';
 /// filtered or concatenated without exposing stable sensor/device identifiers.
 const archivedSensorCsvColumns = <String>[
   'archive_reason',
+  ..._sessionTimeColumns,
+  'archived_reading_count',
+  ..._readingColumns,
+];
+
+const activeSensorCsvColumns = <String>[
+  'session_status',
+  ..._sessionTimeColumns,
+  'reading_count',
+  ..._readingColumns,
+];
+
+const _sessionTimeColumns = <String>[
   'session_started_at_utc',
   'session_ended_at_utc',
   'last_reading_at_utc',
-  'archived_reading_count',
+];
+
+const _readingColumns = <String>[
   'recorded_at_utc',
   'glucose_mg_dl',
   'glucose_mmol_l',
@@ -29,7 +45,7 @@ const archivedSensorCsvColumns = <String>[
   'provisional',
 ];
 
-/// Supported, local-only archive export formats.
+/// Supported, local-only sensor export formats.
 enum ArchivedSensorExportFormat {
   csv(label: 'CSV', extension: 'csv', mimeType: 'text/csv'),
   txt(label: 'Plain text', extension: 'txt', mimeType: 'text/plain'),
@@ -52,27 +68,55 @@ enum ArchivedSensorExportFormat {
   final String mimeType;
 }
 
+/// The exact readings and non-identifying session fields approved for export.
+///
+/// Capture once before preview so incoming readings cannot change the file.
+/// An archive retains its original count even for a metadata-only export.
+final class SensorExportSnapshot {
+  SensorExportSnapshot.active({
+    required List<CgmReading> readings,
+    required this.startedAt,
+  }) : readings = List<CgmReading>.unmodifiable(readings),
+       endedAt = null,
+       lastReadingAt = latestReadingTime(readings),
+       _archiveReason = null,
+       _readingCount = readings.length;
+
+  SensorExportSnapshot.archived({
+    required ArchivedSensorSession session,
+    required List<CgmReading> readings,
+  }) : readings = List<CgmReading>.unmodifiable(readings),
+       startedAt = session.startedAt,
+       endedAt = session.endedAt,
+       lastReadingAt = session.lastReadingAt,
+       _archiveReason = session.reason,
+       _readingCount = session.readingCount;
+
+  final List<CgmReading> readings;
+  final DateTime? startedAt;
+  final DateTime? endedAt;
+  final DateTime? lastReadingAt;
+  final SensorArchiveReason? _archiveReason;
+  final int _readingCount;
+
+  bool get isActive => _archiveReason == null;
+
+  Uint8List encode(ArchivedSensorExportFormat format) => switch (format) {
+    ArchivedSensorExportFormat.csv => utf8.encode(_csv(this)),
+    ArchivedSensorExportFormat.txt => utf8.encode(_text(this)),
+    ArchivedSensorExportFormat.xlsx => _xlsx(_exportRows(this)),
+  };
+}
+
 /// Builds one of the supported export formats without performing any I/O.
 Uint8List buildArchivedSensorExport({
   required ArchivedSensorExportFormat format,
   required ArchivedSensorSession session,
   required List<CgmReading> readings,
-}) {
-  return switch (format) {
-    ArchivedSensorExportFormat.csv => Uint8List.fromList(
-      utf8.encode(buildArchivedSensorCsv(session: session, readings: readings)),
-    ),
-    ArchivedSensorExportFormat.txt => Uint8List.fromList(
-      utf8.encode(
-        buildArchivedSensorText(session: session, readings: readings),
-      ),
-    ),
-    ArchivedSensorExportFormat.xlsx => buildArchivedSensorXlsx(
-      session: session,
-      readings: readings,
-    ),
-  };
-}
+}) => SensorExportSnapshot.archived(
+  session: session,
+  readings: readings,
+).encode(format);
 
 /// Builds an RFC 4180 CSV containing one archived sensor session.
 ///
@@ -82,8 +126,10 @@ Uint8List buildArchivedSensorExport({
 String buildArchivedSensorCsv({
   required ArchivedSensorSession session,
   required List<CgmReading> readings,
-}) {
-  final rows = _exportRows(session, readings);
+}) => _csv(SensorExportSnapshot.archived(session: session, readings: readings));
+
+String _csv(SensorExportSnapshot session) {
+  final rows = _exportRows(session);
   return '${rows.map(_encodeCsvRow).join('\r\n')}\r\n';
 }
 
@@ -94,8 +140,11 @@ String buildArchivedSensorCsv({
 String buildArchivedSensorText({
   required ArchivedSensorSession session,
   required List<CgmReading> readings,
-}) {
-  final rows = _exportRows(session, readings);
+}) =>
+    _text(SensorExportSnapshot.archived(session: session, readings: readings));
+
+String _text(SensorExportSnapshot session) {
+  final rows = _exportRows(session);
   return '${rows.map((row) => row.map(_encodeTextField).join('\t')).join('\r\n')}'
       '\r\n';
 }
@@ -109,8 +158,13 @@ String buildArchivedSensorText({
 Uint8List buildArchivedSensorXlsx({
   required ArchivedSensorSession session,
   required List<CgmReading> readings,
-}) {
-  final rows = _exportRows(session, readings);
+}) => buildArchivedSensorExport(
+  format: ArchivedSensorExportFormat.xlsx,
+  session: session,
+  readings: readings,
+);
+
+Uint8List _xlsx(List<List<String>> rows) {
   final archive = Archive()
     ..addFile(ArchiveFile.string('[Content_Types].xml', _xlsxContentTypes))
     ..addFile(ArchiveFile.string('_rels/.rels', _xlsxRootRelationships))
@@ -137,15 +191,21 @@ Uint8List buildArchivedSensorXlsx({
 String archivedSensorCsvFilename() =>
     archivedSensorExportFilename(ArchivedSensorExportFormat.csv);
 
-/// Returns a neutral filename for [format].
-String archivedSensorExportFilename(ArchivedSensorExportFormat format) =>
-    'openglucose-glucose-data.${format.extension}';
+/// Returns a neutral filename, optionally unique to this share attempt.
+String archivedSensorExportFilename(
+  ArchivedSensorExportFormat format, {
+  bool unique = false,
+}) {
+  if (!unique) return 'openglucose-glucose-data.${format.extension}';
+  final random = Random.secure();
+  final suffix = base64UrlEncode(
+    List.generate(12, (_) => random.nextInt(256)),
+  );
+  return 'openglucose-glucose-data-$suffix.${format.extension}';
+}
 
-List<List<String>> _exportRows(
-  ArchivedSensorSession session,
-  List<CgmReading> readings,
-) {
-  final indexedReadings = readings.indexed.toList(growable: false)
+List<List<String>> _exportRows(SensorExportSnapshot session) {
+  final indexedReadings = session.readings.indexed.toList(growable: false)
     ..sort((left, right) {
       final leftAt = left.$2.recordedAt;
       final rightAt = right.$2.recordedAt;
@@ -164,30 +224,32 @@ List<List<String>> _exportRows(
       return left.$1.compareTo(right.$1);
     });
 
+  final metadata = <String>[
+    _safeText(session._archiveReason?.name ?? 'active'),
+    _utcTimestamp(session.startedAt),
+    _utcTimestamp(session.endedAt),
+    _utcTimestamp(session.lastReadingAt),
+    session._readingCount.toString(),
+  ];
   return <List<String>>[
-    archivedSensorCsvColumns,
-    if (indexedReadings.isEmpty) _rowFor(session, null),
+    if (session.isActive) activeSensorCsvColumns else archivedSensorCsvColumns,
+    if (!session.isActive && indexedReadings.isEmpty) _rowFor(metadata, null),
     for (final indexedReading in indexedReadings)
-      _rowFor(session, indexedReading.$2),
+      _rowFor(metadata, indexedReading.$2),
   ];
 }
 
-List<String> _rowFor(ArchivedSensorSession session, CgmReading? reading) =>
-    <String>[
-      _safeText(session.reason.name),
-      _utcTimestamp(session.startedAt),
-      _utcTimestamp(session.endedAt),
-      _utcTimestamp(session.lastReadingAt),
-      session.readingCount.toString(),
-      _utcTimestamp(reading?.recordedAt),
-      if (reading == null) '' else _decimal(reading.valueMgdl),
-      if (reading == null) '' else (reading.valueMgdl / 18).toStringAsFixed(3),
-      _safeText(reading?.source.name ?? ''),
-      reading?.sensorMinute?.toString() ?? '',
-      reading?.rawValue?.toString() ?? '',
-      reading?.qualifier?.toString() ?? '',
-      reading?.isDisplayProvisional.toString() ?? '',
-    ];
+List<String> _rowFor(List<String> metadata, CgmReading? reading) => <String>[
+  ...metadata,
+  _utcTimestamp(reading?.recordedAt),
+  if (reading == null) '' else _decimal(reading.valueMgdl),
+  if (reading == null) '' else (reading.valueMgdl / 18).toStringAsFixed(3),
+  _safeText(reading?.source.name ?? ''),
+  reading?.sensorMinute?.toString() ?? '',
+  reading?.rawValue?.toString() ?? '',
+  reading?.qualifier?.toString() ?? '',
+  reading?.isDisplayProvisional.toString() ?? '',
+];
 
 /// Stops spreadsheet applications from evaluating exported labels as formulas.
 /// Numeric measurement columns remain numeric.
@@ -243,7 +305,7 @@ const _xlsxColumnWidths = <double>[
 ];
 
 String _buildWorksheetXml(List<List<String>> rows) {
-  final lastColumn = _xlsxColumnName(archivedSensorCsvColumns.length - 1);
+  final lastColumn = _xlsxColumnName(rows.first.length - 1);
   final buffer = StringBuffer(
     '<worksheet xmlns="http://schemas.openxmlformats.org/'
     'spreadsheetml/2006/main">'

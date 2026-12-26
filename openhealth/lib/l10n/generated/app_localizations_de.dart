@@ -1082,6 +1082,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exportData => 'Daten exportieren';
 
   @override
+  String get exportRawReadings => 'Rohwerte exportieren';
+
+  @override
+  String get exportCurrentSensorData =>
+      'Daten des aktuellen Sensors exportieren';
+
+  @override
+  String get currentSensorExportPreview =>
+      'Die Datei enthält die bisherigen Originalmesswerte auf diesem Gerät. Anzeigeanpassungen und Glättung werden nicht angewendet. Der Export trennt die Verbindung zum Sensor nicht.';
+
+  @override
   String get exportArchivedSensorData => 'Archivierte Sensordaten exportieren';
 
   @override
@@ -1130,6 +1141,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exportIncludesArchive => '• Archivierungsgrund und Sitzungszeiten';
 
   @override
+  String get exportIncludesSession =>
+      '• Sitzungsbeginn und Zeitpunkt der letzten Messung';
+
+  @override
   String get exportExcludesIdentity =>
       'Seriennummern der Sensoren, Geräte-IDs und Speicherkennungen sind nicht enthalten.';
 
@@ -1162,6 +1177,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get archivedSensorExportFailed =>
       'Die archivierten Sensordaten konnten nicht exportiert werden.';
+
+  @override
+  String get currentSensorExportFailed =>
+      'Die Daten des aktuellen Sensors konnten nicht exportiert werden.';
 
   @override
   String get archiveReasonExpired => 'Abgelaufen';

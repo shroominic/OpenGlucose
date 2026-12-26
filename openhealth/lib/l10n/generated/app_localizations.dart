@@ -1892,6 +1892,24 @@ abstract class AppLocalizations {
   /// **'Export data'**
   String get exportData;
 
+  /// No description provided for @exportRawReadings.
+  ///
+  /// In en, this message translates to:
+  /// **'Export raw readings'**
+  String get exportRawReadings;
+
+  /// No description provided for @exportCurrentSensorData.
+  ///
+  /// In en, this message translates to:
+  /// **'Export current sensor data'**
+  String get exportCurrentSensorData;
+
+  /// No description provided for @currentSensorExportPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'This file includes the original readings on this device so far. Display adjustments and smoothing do not apply. Exporting does not disconnect your sensor.'**
+  String get currentSensorExportPreview;
+
   /// No description provided for @exportArchivedSensorData.
   ///
   /// In en, this message translates to:
@@ -1952,6 +1970,12 @@ abstract class AppLocalizations {
   /// **'• Archive reason and session timing'**
   String get exportIncludesArchive;
 
+  /// No description provided for @exportIncludesSession.
+  ///
+  /// In en, this message translates to:
+  /// **'• Session start and last reading time'**
+  String get exportIncludesSession;
+
   /// No description provided for @exportExcludesIdentity.
   ///
   /// In en, this message translates to:
@@ -2005,6 +2029,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The archived sensor data could not be exported.'**
   String get archivedSensorExportFailed;
+
+  /// No description provided for @currentSensorExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The current sensor data could not be exported.'**
+  String get currentSensorExportFailed;
 
   /// No description provided for @archiveReasonExpired.
   ///

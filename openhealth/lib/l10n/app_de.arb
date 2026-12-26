@@ -416,6 +416,9 @@
   "ended": "Ende",
   "recapThisSensor": "Rückblick für diesen Sensor",
   "exportData": "Daten exportieren",
+  "exportRawReadings": "Rohwerte exportieren",
+  "exportCurrentSensorData": "Daten des aktuellen Sensors exportieren",
+  "currentSensorExportPreview": "Die Datei enthält die bisherigen Originalmesswerte auf diesem Gerät. Anzeigeanpassungen und Glättung werden nicht angewendet. Der Export trennt die Verbindung zum Sensor nicht.",
   "exportArchivedSensorData": "Archivierte Sensordaten exportieren",
   "storedGlucoseReadings": "{count} {count, plural, one{gespeicherter Glukosewert} other{gespeicherte Glukosewerte}}",
   "@storedGlucoseReadings": {
@@ -440,6 +443,7 @@
   "exportIncludesTiming": "• Messzeitpunkte, Quelle und Sensorminute",
   "exportIncludesQuality": "• Rohdaten zur Qualität und Kennzeichnung vorläufiger Werte",
   "exportIncludesArchive": "• Archivierungsgrund und Sitzungszeiten",
+  "exportIncludesSession": "• Sitzungsbeginn und Zeitpunkt der letzten Messung",
   "exportExcludesIdentity": "Seriennummern der Sensoren, Geräte-IDs und Speicherkennungen sind nicht enthalten.",
   "shareFormat": "{format} teilen",
   "@shareFormat": {
@@ -456,6 +460,7 @@
   "archivedSensorExportSharing": "Export wird geteilt…",
   "archivedSensorExportFinishing": "Export wird abgeschlossen…",
   "archivedSensorExportFailed": "Die archivierten Sensordaten konnten nicht exportiert werden.",
+  "currentSensorExportFailed": "Die Daten des aktuellen Sensors konnten nicht exportiert werden.",
   "archiveReasonExpired": "Abgelaufen",
   "archiveReasonReplaced": "Ersetzt",
   "archiveReasonDisconnected": "Verbindung getrennt",

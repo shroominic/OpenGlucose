@@ -416,6 +416,9 @@
   "ended": "结束时间",
   "recapThisSensor": "查看此传感器的回顾",
   "exportData": "导出数据",
+  "exportRawReadings": "导出原始读数",
+  "exportCurrentSensorData": "导出当前传感器数据",
+  "currentSensorExportPreview": "文件包含此设备截至目前记录的原始读数，未应用显示校正或平滑处理。导出不会断开与传感器的连接。",
   "exportArchivedSensorData": "导出已归档传感器数据",
   "storedGlucoseReadings": "已存储 {count} 条葡萄糖读数",
   "@storedGlucoseReadings": {
@@ -440,6 +443,7 @@
   "exportIncludesTiming": "• 读数时间、来源和传感器分钟数",
   "exportIncludesQuality": "• 原始质量字段和暂定状态",
   "exportIncludesArchive": "• 归档原因和会话时间",
+  "exportIncludesSession": "• 会话开始时间和最近一次读数的时间",
   "exportExcludesIdentity": "不包含传感器序列号、设备 ID 和存储标识符。",
   "shareFormat": "分享 {format}",
   "@shareFormat": {
@@ -456,6 +460,7 @@
   "archivedSensorExportSharing": "正在分享导出文件…",
   "archivedSensorExportFinishing": "正在完成导出…",
   "archivedSensorExportFailed": "无法导出已归档传感器数据。",
+  "currentSensorExportFailed": "无法导出当前传感器数据。",
   "archiveReasonExpired": "已到期",
   "archiveReasonReplaced": "已更换",
   "archiveReasonDisconnected": "已断开连接",

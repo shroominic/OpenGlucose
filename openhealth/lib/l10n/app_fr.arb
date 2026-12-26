@@ -416,6 +416,9 @@
   "ended": "Fin",
   "recapThisSensor": "Bilan de ce capteur",
   "exportData": "Exporter les données",
+  "exportRawReadings": "Exporter les mesures brutes",
+  "exportCurrentSensorData": "Exporter les données du capteur actuel",
+  "currentSensorExportPreview": "Ce fichier contient les mesures d’origine enregistrées à ce jour sur cet appareil, sans ajustement d’affichage ni lissage. L’exportation ne déconnecte pas le capteur.",
   "exportArchivedSensorData": "Exporter les données du capteur archivé",
   "storedGlucoseReadings": "{count} {count, plural, one{mesure de glucose enregistrée} other{mesures de glucose enregistrées}}",
   "@storedGlucoseReadings": {
@@ -440,6 +443,7 @@
   "exportIncludesTiming": "• Heure de la mesure, source et minute du capteur",
   "exportIncludesQuality": "• Données brutes de qualité et statut provisoire",
   "exportIncludesArchive": "• Motif d’archivage et horaires de la session",
+  "exportIncludesSession": "• Début de la session et heure de la dernière mesure",
   "exportExcludesIdentity": "Les numéros de série des capteurs, les identifiants des appareils et ceux du stockage sont exclus.",
   "shareFormat": "Partager au format {format}",
   "@shareFormat": {
@@ -456,6 +460,7 @@
   "archivedSensorExportSharing": "Partage de l’export…",
   "archivedSensorExportFinishing": "Finalisation de l’export…",
   "archivedSensorExportFailed": "Impossible d’exporter les données du capteur archivé.",
+  "currentSensorExportFailed": "Impossible d’exporter les données du capteur actuel.",
   "archiveReasonExpired": "Expiré",
   "archiveReasonReplaced": "Remplacé",
   "archiveReasonDisconnected": "Déconnecté",

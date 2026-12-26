@@ -112,8 +112,9 @@ Health requires separate permission and a manual sync.
 - Core use remains available without an account or mandatory cloud service.
 - Normalized domain models do not depend on a particular sensor vendor.
 - Protocol logic stays separate from the native BLE plugin boundary.
-- Archived sensor exports cover one session at a time. Complete data export
-  and deletion remain unverified. See
+- [Export raw readings](openhealth/README.md#export-raw-readings) from the
+  current sensor or one archived session. Complete data export and deletion
+  remain unverified. See
   [privacy and data handling](docs/privacy/data-handling.md).
 - Analytics must remain explainable, and optional AI must not become a dosing
   or emergency-decision path.
