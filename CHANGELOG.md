@@ -10,6 +10,10 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.0] - Build 39
+
+### Added
+
 - Tap the question mark on a glucose rise to log what happened. The time
   starts 30 minutes before the peak and can be adjusted.
 - Set an eating window to see it on the chart, with the time since your last
@@ -41,10 +45,6 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
   Add exact, manufacturer-specific decoder selection for drivers with
   reviewed revision tables. Existing AiDEX/LinX sessions retain their shared
   decoder. This change adds no new sensor compatibility claims.
-
-## [0.2.0] - In development
-
-### Added
 
 - Export the current sensor's original readings as CSV, TXT or XLSX from
   **Settings → Export raw readings**. You can keep using
@@ -92,7 +92,7 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - Use optional cloud AI on Mac without Keychain access. Confirm the use of
   a session-only key and review the provider before sending a summary.
 - The default chart range is 70–120 mg/dL. Upgrades keep saved ranges.
-  Select the range in Now or Trends to edit the limits, units and chart style.
+  Select the range in Trends or open Settings → Glucose & display to edit it.
 - Preview **Line**, **Dots** and **Candles** in Display settings. Dots stay
   separate on dense charts. Candles show the first, last, lowest and highest
   readings in each interval. Trends uses the same style for its daily profile.
@@ -393,7 +393,10 @@ The historical Git tag is named `v0.0.1+10`, while the tagged
 `openhealth/pubspec.yaml` declares `version: 0.0.1+9`. The tag is retained as
 published history; do not infer an app artifact build number of 10 from the tag.
 
-[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/shroominic/OpenGlucose/compare/v0.1.8...v0.2.0
+[0.1.8]: https://github.com/shroominic/OpenGlucose/compare/v0.1.7...v0.1.8
+[0.1.7]: https://github.com/shroominic/OpenGlucose/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/shroominic/OpenGlucose/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/shroominic/OpenGlucose/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/shroominic/OpenGlucose/compare/v0.1.3...v0.1.4

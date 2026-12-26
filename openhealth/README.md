@@ -296,7 +296,9 @@ For Mac installation and hardware limitations, see
 Version 0.2.0 supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
-SIBIONICS and Anytime services after confirmation. Libre is discovery only.
+SIBIONICS and Anytime services after confirmation. On Android phones with
+NFC, **Check Libre sensor** can identify some Libre models. These checks
+do not provide glucose readings.
 The [driver guide](../docs/architecture/sensor-drivers.md)
 explains how other integrations can use the same screens and archive.
 No additional hardware or regional variants are claimed as tested.
