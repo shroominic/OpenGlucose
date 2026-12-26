@@ -24,3 +24,11 @@ plugins {
 }
 
 include(":app")
+// Flutter runs unqualified assemble*/bundle* tasks. Keep those phone-only.
+// Include the companion for IDE sync, discovery and explicit :wear: tasks.
+val requested = gradle.startParameter.taskNames
+if (requested.none { it.startsWith("assemble") || it.startsWith("bundle") } ||
+    requested.any { it.removePrefix(":").startsWith("wear:") }
+) {
+    include(":wear")
+}

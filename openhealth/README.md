@@ -231,12 +231,54 @@ Hiding events changes only the display. To stop reads and remove a category,
 turn it off in the integration settings. Edit or delete source records and
 manage system access in Health or Health Connect. These records stay in
 memory and out of **Log**. The app clears them when it leaves the foreground
-or opens the sample dashboard. OpenGlucose never writes to Health Connect.
-Apple Health glucose export requires a separate opt-in and **Sync now**.
+or opens the sample dashboard. On either phone, open **Now → Activities**
+to see start and end times for sleep, workouts and mindfulness. The button
+appears when events are visible and at least one session is available.
+Glucose export has a separate switch and requires **Sync now**.
 
 See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
 and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
 for limits on availability, data access and retention.
+
+### Samsung Health and Galaxy Watch
+
+The setup guide, **Activities** list, Android glucose export and watch
+companion are in the development build. Build 39 supports chart reads.
+
+1. In **Samsung Health → Settings → Health Connect** on the Android phone,
+   allow Samsung Health to write **Sleep** and **Exercise**.
+2. In **OpenGlucose → Settings → Health Connect**, turn on **Sleep** and
+   **Workouts**. Allow read access. Open **Now → Activities**.
+
+If a watch session is missing, pull down in Samsung Health to sync the
+watch. Then tap **Refresh chart** in OpenGlucose. Other apps can also
+contribute records through Health Connect. See the
+[Samsung sync instructions](https://developer.samsung.com/health/health-connect-faq.html).
+
+| Setup | Now | Activities |
+| --- | --- | --- |
+| ![Samsung Health setup](../docs/images/samsung-health-setup.png) | ![Activities on Now](../docs/images/health-activities-now.png) | ![Sleep and exercise times](../docs/images/health-activities-list.png) |
+
+These screenshots use synthetic sessions.
+
+To share glucose in the other direction, enable **Export to Health Connect**
+and allow glucose writes. Tap **Sync now** to send confirmed readings.
+Allow Samsung Health to read blood glucose in Health Connect if you want
+it to receive those records. Access and display depend on Samsung Health.
+
+#### Optional Wear OS complication
+
+Install matching OpenGlucose builds on the Android phone and a paired
+Wear OS 3 or later watch. Add OpenGlucose to a short or long text slot
+on the watch face. Turn on **Glucose on Wear OS** in the phone's
+**Settings → Health Connect**. This works independently of health records.
+
+While running, the phone can send the current display value, unit, trend
+and times to all nearby paired watches with an active slot. Google Play
+services may relay messages through Google servers. A face can keep a
+reading visible for up to ten minutes from the reading time, even while
+locked or disconnected. Remove the complication to hide it immediately.
+Physical Galaxy Watch and Samsung Health verification is still pending.
 
 ### Optional cloud AI
 

@@ -1974,7 +1974,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthConnectIntro =>
-      'Choose which Health Connect records to show on your chart. Only read access is requested.';
+      'Show activity on your chart or share glucose with Health Connect.';
+
+  @override
+  String get healthActivities => 'Activities';
+
+  @override
+  String get samsungHealthTitle => 'Samsung Health & Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      'In Samsung Health → Settings → Health Connect, allow Samsung Health to write sleep and exercise data. Turn on Sleep and Workouts here to see them on the Now chart.';
+
+  @override
+  String get samsungHealthSync =>
+      'Pull down in Samsung Health to sync your watch, then refresh the chart here.';
+
+  @override
+  String get healthConnectExportTitle => 'Export to Health Connect';
+
+  @override
+  String get healthConnectExportDescription =>
+      'Tap Sync now to share confirmed sensor glucose readings and times. Samsung Health can read them if you allow it in Health Connect.';
+
+  @override
+  String get healthConnectEnableFirst =>
+      'Turn on Health Connect export before syncing.';
+
+  @override
+  String get healthConnectGlucoseDenied =>
+      'Allow glucose writes in Health Connect, then try again.';
+
+  @override
+  String get healthConnectGlucoseFailed =>
+      'Could not sync glucose. Check Health Connect and try again.';
+
+  @override
+  String get wearGlucoseTitle => 'Glucose on Wear OS';
+
+  @override
+  String get wearGlucoseSetup =>
+      'Install OpenGlucose and add its complication to your watch face. All nearby paired watches with this complication can show each glucose reading for up to 10 minutes, even when locked or disconnected. Google Play services may relay readings through Google’s servers.';
+
+  @override
+  String get wearGlucoseDisableFailed =>
+      'Sharing stopped. It may resume after restart. Retry turning it off.';
+
+  @override
+  String get wearGlucoseRetryDisable => 'Retry turning off';
+
+  @override
+  String get wearGlucoseUnavailable =>
+      'Couldn’t reach your watch. Check the watch app and connection.';
+
+  @override
+  String get wearGlucoseWaiting => 'Waiting for a recent reading.';
+
+  @override
+  String get wearGlucoseFailed => 'Could not save your watch preference.';
+
+  @override
+  String get wearGlucoseSent => 'Sent to watch';
+
+  @override
+  String get wearGlucoseRetry => 'Send again';
 
   @override
   String get healthConnectPermissions =>

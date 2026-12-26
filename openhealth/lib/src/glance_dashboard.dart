@@ -529,6 +529,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }) {
     final snapshot = widget.snapshot;
     final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
+    final periods = [
+      if (chart != null && design.showEvents)
+        for (final record in chart.events)
+          if (!record.kind.hasQuantity) record,
+    ];
     final showChart = !warmup && widget.readings.isNotEmpty;
     final hours = _nowHours ?? design.hours;
     List<HealthEvent> events() => [
@@ -627,7 +632,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         // Reserve the complete time selector and bottom inset. If text or
         // feedback needs more room the whole pane can still scroll.
         const bottom = 20.0;
-        final available = box.maxHeight - bottom;
+        final available = box.maxHeight - bottom - (periods.isEmpty ? 0 : 48);
         final chartHeight = (available * (phone ? .54 : .61)).clamp(
           246.0,
           phone ? 396.0 : 560.0,
@@ -699,6 +704,15 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 ),
               ),
               if (widget.feedback != null) widget.feedback!,
+              if (periods.isNotEmpty)
+                TextButton.icon(
+                  key: const ValueKey('healthActivities'),
+                  onPressed: () => openEvents(periods),
+                  icon: const Icon(Icons.timeline_rounded, size: 20),
+                  label: Text(
+                    '${context.l10n.healthActivities} · ${periods.length}',
+                  ),
+                ),
               if (showChart)
                 SizedBox(
                   key: const ValueKey('dashboardHistorySection'),

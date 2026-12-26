@@ -4,12 +4,15 @@ import 'dart:io';
 
 import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'health_state_store.dart';
 
-/// Outcome of an attempted Apple Health export so the UI can surface a clear
+part 'health_connect_export.dart';
+
+/// Outcome of a manual glucose export so the UI can surface a clear
 /// success / failure / skipped state without throwing.
 enum HealthExportStatus {
   ok,
@@ -26,11 +29,15 @@ class HealthExportResult {
     this.written = 0,
     this.message,
     this.latestReadingAt,
+    this.permissionRevoked = false,
   });
 
   final HealthExportStatus status;
   final int written;
   final String? message;
+
+  /// True if a later batch was denied after an earlier batch succeeded.
+  final bool permissionRevoked;
 
   /// Recorded time through which every pending reading was written.
   ///
@@ -43,7 +50,7 @@ class HealthExportResult {
 }
 
 /// Contract for the platform-specific glucose exporter, so the controller can
-/// be unit-tested with a fake (the real implementation is iOS/HealthKit-only).
+/// be unit-tested independently of HealthKit and Health Connect.
 abstract class GlucoseExporter {
   bool get isSupported;
   Future<bool> requestAuthorization();
@@ -59,6 +66,11 @@ typedef _ExportBatch = ({
   DateTime? since,
 });
 
+// Use the same precision for pending rows, deferred slots and provider IDs.
+int _exportTimeUs(DateTime at, {required bool healthConnect}) => healthConnect
+    ? at.millisecondsSinceEpoch * 1000
+    : at.microsecondsSinceEpoch;
+
 // Only confirmed sensor glucose can be written. Keep the original mg/dL
 // value, independent of the display unit and local calibration settings.
 _ExportBatch _prepareExport(
@@ -66,9 +78,13 @@ _ExportBatch _prepareExport(
   required DateTime now,
   required DateTime? since,
   Set<int> deferredUs = const {},
+  bool healthConnect = false,
 }) {
   final pending = <CgmReading>[];
   final provisionalUs = <int>{};
+  final sinceUs = since == null
+      ? null
+      : _exportTimeUs(since, healthConnect: healthConnect);
   var retrying = false;
   for (final reading in readings) {
     final at = reading.recordedAt;
@@ -76,7 +92,8 @@ _ExportBatch _prepareExport(
         at.millisecondsSinceEpoch <= 0 ||
         at.isAfter(now) ||
         !reading.valueMgdl.isFinite ||
-        reading.valueMgdl <= 0) {
+        reading.valueMgdl <= 0 ||
+        (healthConnect && reading.valueMgdl > 900)) {
       continue;
     }
     final sensorGlucose = switch (reading.source) {
@@ -86,14 +103,30 @@ _ExportBatch _prepareExport(
       CgmRecordSource.raw || CgmRecordSource.calibration => false,
     };
     if (!sensorGlucose) continue;
-    final older = since != null && !at.isAfter(since);
-    if (older && !deferredUs.contains(at.microsecondsSinceEpoch)) continue;
+    final timeUs = _exportTimeUs(at, healthConnect: healthConnect);
+    final older = sinceUs != null && timeUs <= sinceUs;
+    if (older && !deferredUs.contains(timeUs)) continue;
     if (reading.isDisplayProvisional) {
-      provisionalUs.add(at.microsecondsSinceEpoch);
+      provisionalUs.add(timeUs);
       continue;
     }
     if (older) retrying = true;
     pending.add(reading);
+  }
+  if (healthConnect) {
+    // Health Connect identifies one sample per millisecond. Prefer the last
+    // confirmed value at that instant, even when history arrives out of order.
+    final unique = <int, CgmReading>{};
+    for (final reading in pending) {
+      final at = reading.recordedAt!;
+      final previous = unique[at.millisecondsSinceEpoch];
+      if (previous == null || !at.isBefore(previous.recordedAt!)) {
+        unique[at.millisecondsSinceEpoch] = reading;
+      }
+    }
+    pending
+      ..clear()
+      ..addAll(unique.values);
   }
   // An older confirmed sample is already explicitly allowlisted above.
   // Do not let the platform exporter filter it out a second time.
@@ -269,7 +302,7 @@ class HealthKitExportService implements GlucoseExporter {
   }
 }
 
-/// Persists the user's Apple Health export opt-in and last-sync state, and owns
+/// Persists the user's provider-specific opt-in and last-sync state, and owns
 /// the export flow so the UI stays thin.
 class HealthExportController extends ChangeNotifier {
   HealthExportController({
@@ -283,12 +316,25 @@ class HealthExportController extends ChangeNotifier {
            (writesAllowed
                ? throw ArgumentError.notNull('healthStateStore')
                : PreferencesHealthStateStore(preferences)),
-       _service = service ?? HealthKitExportService();
+       _service =
+           service ??
+           (!kIsWeb && defaultTargetPlatform == TargetPlatform.android
+               ? const HealthConnectExportService()
+               : HealthKitExportService());
 
-  static const _enabledKey = 'openHealth.healthExport.enabled';
-  static const _lastSyncedKey = 'openHealth.healthExport.lastSyncedMs';
-  static const _watermarkKey = 'openHealth.healthExport.watermarkMs';
-  static const _progressKey = 'openHealth.healthExport.progress.v1';
+  bool get usesHealthConnect => _service is HealthConnectExportService;
+  String get _provider => usesHealthConnect ? 'Health Connect' : 'Apple Health';
+  String get _unsupported => usesHealthConnect
+      ? 'Health Connect is unavailable.'
+      : 'Apple Health is only available on iOS.';
+  String get _accessDenied => '$_provider access was not granted.';
+  String get _prefix => usesHealthConnect
+      ? 'openHealth.healthConnectExport'
+      : 'openHealth.healthExport';
+  String get _enabledKey => '$_prefix.enabled';
+  String get _lastSyncedKey => '$_prefix.lastSyncedMs';
+  String get _watermarkKey => '$_prefix.watermarkMs';
+  String get _progressKey => '$_prefix.progress.v1';
   // More than 22 days at one provisional sample per minute. Keep storage
   // bounded even when a sensor never confirms its historical readings.
   static const _maxDeferred = 32768;
@@ -325,6 +371,7 @@ class HealthExportController extends ChangeNotifier {
         now: now,
         since: _watermark,
         deferredUs: _enabled ? _deferredUs : const {},
+        healthConnect: usesHealthConnect,
       );
 
   int pendingCount(List<CgmReading> readings) =>
@@ -337,7 +384,9 @@ class HealthExportController extends ChangeNotifier {
     }
     try {
       _lastSyncedAt = _readRestrictedTimestamp(_lastSyncedKey);
-      _watermark = _readRestrictedTimestamp(_watermarkKey);
+      if (!usesHealthConnect) {
+        _watermark = _readRestrictedTimestamp(_watermarkKey);
+      }
       _restoreProgress();
     } catch (_) {
       // Preserve unreadable state. Guessing progress could replay the entire
@@ -374,7 +423,7 @@ class HealthExportController extends ChangeNotifier {
     _deferredUs = times;
   }
 
-  /// Toggles the opt-in. Enabling on iOS triggers the HealthKit auth sheet; if
+  /// Toggles the opt-in. Enabling triggers the provider's auth sheet. If
   /// the user declines, the toggle stays off.
   Future<void> setEnabled({required bool enabled}) async {
     if (_busy || _progressUnavailable) {
@@ -382,12 +431,12 @@ class HealthExportController extends ChangeNotifier {
     }
     if (!writesAllowed) {
       _enabled = false;
-      _statusMessage = 'Apple Health export is unavailable in this mode.';
+      _statusMessage = '$_provider export is unavailable in this mode.';
       notifyListeners();
       return;
     }
     if (enabled && !_service.isSupported) {
-      _statusMessage = 'Apple Health is only available on iOS.';
+      _statusMessage = _unsupported;
       notifyListeners();
       return;
     }
@@ -399,7 +448,7 @@ class HealthExportController extends ChangeNotifier {
       final granted = enabled && await _service.requestAuthorization();
       await _saveOptIn(granted);
       if (enabled && !granted) {
-        _statusMessage = 'Apple Health access was not granted.';
+        _statusMessage = _accessDenied;
       }
     } catch (_) {
       _enabled = false;
@@ -435,24 +484,24 @@ class HealthExportController extends ChangeNotifier {
       return const HealthExportResult(status: HealthExportStatus.failed);
     }
     if (!writesAllowed) {
-      _statusMessage = 'Apple Health export is unavailable in this mode.';
+      _statusMessage = '$_provider export is unavailable in this mode.';
       notifyListeners();
-      return const HealthExportResult(
+      return HealthExportResult(
         status: HealthExportStatus.notAuthorized,
-        message: 'Apple Health writes are disabled for this mode.',
+        message: '$_provider writes are disabled for this mode.',
       );
     }
     if (!_service.isSupported) {
-      _statusMessage = 'Apple Health is only available on iOS.';
+      _statusMessage = _unsupported;
       notifyListeners();
       return const HealthExportResult(status: HealthExportStatus.notSupported);
     }
     if (!_enabled) {
-      _statusMessage = 'Turn on Apple Health export before syncing.';
+      _statusMessage = 'Turn on $_provider export before syncing.';
       notifyListeners();
-      return const HealthExportResult(
+      return HealthExportResult(
         status: HealthExportStatus.notAuthorized,
-        message: 'Apple Health export is turned off.',
+        message: '$_provider export is turned off.',
       );
     }
 
@@ -474,6 +523,15 @@ class HealthExportController extends ChangeNotifier {
           await _persistProgress(result.latestReadingAt, batch, now);
           _statusMessage = 'Synced ${result.written} reading(s).';
         case HealthExportStatus.partial:
+          if (result.permissionRevoked) {
+            try {
+              await _persistProgress(result.latestReadingAt, batch, now);
+            } finally {
+              await _saveOptIn(false);
+            }
+            _statusMessage = _accessDenied;
+            break;
+          }
           await _persistProgress(result.latestReadingAt, batch, now);
           _statusMessage = result.message == null
               ? 'Synced ${result.written} reading(s), then export stopped.'
@@ -485,9 +543,9 @@ class HealthExportController extends ChangeNotifier {
           _statusMessage = 'Already up to date.';
         case HealthExportStatus.notAuthorized:
           await _saveOptIn(false);
-          _statusMessage = 'Apple Health access was not granted.';
+          _statusMessage = _accessDenied;
         case HealthExportStatus.notSupported:
-          _statusMessage = 'Apple Health is only available on iOS.';
+          _statusMessage = _unsupported;
         case HealthExportStatus.failed:
           _statusMessage = result.message ?? 'Export failed.';
       }
@@ -530,16 +588,19 @@ class HealthExportController extends ChangeNotifier {
       final cursor = previous != null && previous.isAfter(through)
           ? previous
           : through;
+      final cursorUs = _exportTimeUs(cursor, healthConnect: usesHealthConnect);
       final deferred = <int>{
         ..._deferredUs,
         for (final us in batch.provisionalUs)
-          if (us < cursor.microsecondsSinceEpoch) us,
+          if (us < cursorUs) us,
       };
       // Only complete timestamp groups can resolve a deferred slot. Keep
       // any remaining slots even when absent from this batch of history.
       for (final reading in batch.pending) {
         final at = reading.recordedAt!;
-        if (!at.isAfter(through)) deferred.remove(at.microsecondsSinceEpoch);
+        if (!at.isAfter(through)) {
+          deferred.remove(_exportTimeUs(at, healthConnect: usesHealthConnect));
+        }
       }
       final ordered = deferred.toList()..sort();
       if (ordered.length > _maxDeferred) {
@@ -548,10 +609,12 @@ class HealthExportController extends ChangeNotifier {
       await _commitProgress(cursor, ordered);
       // Mirror for older builds only after the precise cursor and deferred
       // slots are durable together. A failed mirror cannot lose a retry.
-      await _healthStateStore.setString(
-        _watermarkKey,
-        cursor.millisecondsSinceEpoch.toString(),
-      );
+      if (!usesHealthConnect) {
+        await _healthStateStore.setString(
+          _watermarkKey,
+          cursor.millisecondsSinceEpoch.toString(),
+        );
+      }
     }
     await _healthStateStore.setString(
       _lastSyncedKey,
@@ -564,7 +627,7 @@ class HealthExportController extends ChangeNotifier {
     await _healthStateStore.setString(
       _progressKey,
       jsonEncode({
-        'watermarkUs': cursor.microsecondsSinceEpoch,
+        'watermarkUs': _exportTimeUs(cursor, healthConnect: usesHealthConnect),
         'deferredUs': deferred,
       }),
     );

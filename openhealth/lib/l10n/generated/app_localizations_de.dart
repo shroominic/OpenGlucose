@@ -2004,7 +2004,71 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthConnectIntro =>
-      'Wähle die Einträge aus Health Connect aus, die im Diagramm erscheinen sollen. Es wird nur Lesezugriff angefordert.';
+      'Zeige Aktivitäten im Diagramm an oder teile Glukosewerte mit Health Connect.';
+
+  @override
+  String get healthActivities => 'Aktivitäten';
+
+  @override
+  String get samsungHealthTitle => 'Samsung Health & Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      'Erlaube unter Samsung Health → Einstellungen → Health Connect, dass Samsung Health Schlaf- und Trainingsdaten schreibt. Aktiviere hier „Schlaf“ und „Trainings“, um sie im Diagramm unter „Jetzt“ zu sehen.';
+
+  @override
+  String get samsungHealthSync =>
+      'Wische in Samsung Health nach unten, um deine Uhr zu synchronisieren. Aktualisiere dann hier das Diagramm.';
+
+  @override
+  String get healthConnectExportTitle => 'Nach Health Connect exportieren';
+
+  @override
+  String get healthConnectExportDescription =>
+      'Tippe auf „Jetzt synchronisieren“, um bestätigte Glukosewerte des Sensors mit Zeitstempel zu teilen. Samsung Health kann sie mit deiner Erlaubnis in Health Connect lesen.';
+
+  @override
+  String get healthConnectEnableFirst =>
+      'Aktiviere vor der Synchronisierung den Export nach Health Connect.';
+
+  @override
+  String get healthConnectGlucoseDenied =>
+      'Erlaube in Health Connect das Schreiben von Glukosewerten und versuche es erneut.';
+
+  @override
+  String get healthConnectGlucoseFailed =>
+      'Glukosewerte konnten nicht synchronisiert werden. Prüfe Health Connect und versuche es erneut.';
+
+  @override
+  String get wearGlucoseTitle => 'Glukose auf Wear OS';
+
+  @override
+  String get wearGlucoseSetup =>
+      'Installiere OpenGlucose und füge die Komplikation zum Zifferblatt hinzu. Alle gekoppelten Uhren in der Nähe mit dieser Komplikation können jeden Glukosewert bis zu 10 Minuten lang anzeigen, auch bei gesperrter Uhr oder getrennter Verbindung. Google Play-Dienste können die Werte über Google-Server übertragen.';
+
+  @override
+  String get wearGlucoseDisableFailed =>
+      'Die Freigabe ist gestoppt. Nach einem Neustart kann sie wieder aktiv sein. Versuche erneut, sie auszuschalten.';
+
+  @override
+  String get wearGlucoseRetryDisable => 'Erneut ausschalten';
+
+  @override
+  String get wearGlucoseUnavailable =>
+      'Uhr nicht erreichbar. Prüfe die App auf der Uhr und die Verbindung.';
+
+  @override
+  String get wearGlucoseWaiting => 'Warte auf einen aktuellen Messwert.';
+
+  @override
+  String get wearGlucoseFailed =>
+      'Die Einstellung für deine Uhr konnte nicht gespeichert werden.';
+
+  @override
+  String get wearGlucoseSent => 'An die Uhr gesendet';
+
+  @override
+  String get wearGlucoseRetry => 'Erneut senden';
 
   @override
   String get healthConnectPermissions =>

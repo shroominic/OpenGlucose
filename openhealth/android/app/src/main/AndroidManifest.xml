@@ -16,8 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Optional Health Connect chart context. No writes, history extension,
-         routes, background health access or sensor sampling permissions. -->
+    <!-- Optional chart reads. No history extension, routes or background reads. -->
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_MINDFULNESS" />
@@ -35,6 +34,9 @@
     <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
+
+    <!-- Separate opt-in for manual glucose sync. No glucose read access. -->
+    <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
 

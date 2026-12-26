@@ -1729,7 +1729,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthConnectSubtitle => '睡眠、饮食、体能训练等';
 
   @override
-  String get healthConnectIntro => '选择要在图表中显示的健康数据共享记录。仅请求读取权限。';
+  String get healthConnectIntro => '在图表中显示活动，或将葡萄糖读数分享至健康数据共享。';
+
+  @override
+  String get healthActivities => '活动';
+
+  @override
+  String get samsungHealthTitle => '三星健康与 Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      '在三星健康 → 设置 → 健康数据共享中，允许三星健康写入睡眠和运动数据。在此开启“睡眠”和“体能训练”，即可在“当前”图表中查看。';
+
+  @override
+  String get samsungHealthSync => '在三星健康中下拉以同步手表，然后在此刷新图表。';
+
+  @override
+  String get healthConnectExportTitle => '导出到健康数据共享';
+
+  @override
+  String get healthConnectExportDescription =>
+      '点按“立即同步”可分享已确认的传感器葡萄糖读数和测量时间。在健康数据共享中授权后，三星健康即可读取这些数据。';
+
+  @override
+  String get healthConnectEnableFirst => '请先开启健康数据共享导出，再同步。';
+
+  @override
+  String get healthConnectGlucoseDenied => '请在健康数据共享中允许写入葡萄糖读数，然后重试。';
+
+  @override
+  String get healthConnectGlucoseFailed => '无法同步葡萄糖读数。请检查健康数据共享，然后重试。';
+
+  @override
+  String get wearGlucoseTitle => '在 Wear OS 上显示葡萄糖读数';
+
+  @override
+  String get wearGlucoseSetup =>
+      '在手表上安装 OpenGlucose，并将其复杂功能添加到表盘。附近所有已配对且使用此复杂功能的手表都能显示你的葡萄糖读数。每条读数最多显示 10 分钟，即使手表已锁定或断开连接。Google Play 服务可能会通过 Google 服务器转发读数。';
+
+  @override
+  String get wearGlucoseDisableFailed => '已停止共享。重启后可能会恢复共享。请再次尝试关闭共享。';
+
+  @override
+  String get wearGlucoseRetryDisable => '再次尝试关闭共享';
+
+  @override
+  String get wearGlucoseUnavailable => '无法连接手表。请检查手表上的应用和连接状态。';
+
+  @override
+  String get wearGlucoseWaiting => '正在等待近期读数。';
+
+  @override
+  String get wearGlucoseFailed => '无法保存手表设置。';
+
+  @override
+  String get wearGlucoseSent => '已发送至手表';
+
+  @override
+  String get wearGlucoseRetry => '重新发送';
 
   @override
   String get healthConnectPermissions =>

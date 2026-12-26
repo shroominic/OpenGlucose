@@ -2004,7 +2004,71 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthConnectIntro =>
-      'Elige qué registros de Health Connect quieres ver en el gráfico. Solo se solicita permiso de lectura.';
+      'Muestra tu actividad en el gráfico o comparte tus lecturas de glucosa con Health Connect.';
+
+  @override
+  String get healthActivities => 'Actividades';
+
+  @override
+  String get samsungHealthTitle => 'Samsung Health y Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      'En Samsung Health → Ajustes → Health Connect, permite que Samsung Health escriba datos de sueño y ejercicio. Activa aquí Sueño y Entrenamientos para verlos en el gráfico de Ahora.';
+
+  @override
+  String get samsungHealthSync =>
+      'Desliza hacia abajo en Samsung Health para sincronizar el reloj. Después, actualiza el gráfico aquí.';
+
+  @override
+  String get healthConnectExportTitle => 'Exportar a Health Connect';
+
+  @override
+  String get healthConnectExportDescription =>
+      'Pulsa Sincronizar ahora para compartir las lecturas de glucosa confirmadas del sensor con su fecha y hora. Samsung Health puede leerlas si lo permites en Health Connect.';
+
+  @override
+  String get healthConnectEnableFirst =>
+      'Activa la exportación a Health Connect antes de sincronizar.';
+
+  @override
+  String get healthConnectGlucoseDenied =>
+      'Permite escribir datos de glucosa en Health Connect y vuelve a intentarlo.';
+
+  @override
+  String get healthConnectGlucoseFailed =>
+      'No se pudieron sincronizar los datos de glucosa. Revisa Health Connect y vuelve a intentarlo.';
+
+  @override
+  String get wearGlucoseTitle => 'Glucosa en Wear OS';
+
+  @override
+  String get wearGlucoseSetup =>
+      'Instala OpenGlucose y añade su complicación a la esfera. Todos los relojes vinculados cercanos con esta complicación pueden mostrar cada lectura de glucosa hasta 10 minutos, incluso si se bloquean o desconectan. Los Servicios de Google Play pueden transmitir las lecturas a través de los servidores de Google.';
+
+  @override
+  String get wearGlucoseDisableFailed =>
+      'Se ha detenido el envío. Podría reanudarse al reiniciar. Intenta desactivarlo de nuevo.';
+
+  @override
+  String get wearGlucoseRetryDisable => 'Reintentar la desactivación';
+
+  @override
+  String get wearGlucoseUnavailable =>
+      'No se pudo contactar con el reloj. Revisa la aplicación del reloj y la conexión.';
+
+  @override
+  String get wearGlucoseWaiting => 'Esperando una lectura reciente.';
+
+  @override
+  String get wearGlucoseFailed =>
+      'No se pudo guardar la preferencia del reloj.';
+
+  @override
+  String get wearGlucoseSent => 'Enviado al reloj';
+
+  @override
+  String get wearGlucoseRetry => 'Volver a enviar';
 
   @override
   String get healthConnectPermissions =>

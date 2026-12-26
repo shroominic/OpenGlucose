@@ -3268,8 +3268,116 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectIntro.
   ///
   /// In en, this message translates to:
-  /// **'Choose which Health Connect records to show on your chart. Only read access is requested.'**
+  /// **'Show activity on your chart or share glucose with Health Connect.'**
   String get healthConnectIntro;
+
+  /// No description provided for @healthActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities'**
+  String get healthActivities;
+
+  /// No description provided for @samsungHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Health & Galaxy Watch'**
+  String get samsungHealthTitle;
+
+  /// No description provided for @samsungHealthSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'In Samsung Health → Settings → Health Connect, allow Samsung Health to write sleep and exercise data. Turn on Sleep and Workouts here to see them on the Now chart.'**
+  String get samsungHealthSetup;
+
+  /// No description provided for @samsungHealthSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down in Samsung Health to sync your watch, then refresh the chart here.'**
+  String get samsungHealthSync;
+
+  /// No description provided for @healthConnectExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to Health Connect'**
+  String get healthConnectExportTitle;
+
+  /// No description provided for @healthConnectExportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Sync now to share confirmed sensor glucose readings and times. Samsung Health can read them if you allow it in Health Connect.'**
+  String get healthConnectExportDescription;
+
+  /// No description provided for @healthConnectEnableFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Health Connect export before syncing.'**
+  String get healthConnectEnableFirst;
+
+  /// No description provided for @healthConnectGlucoseDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow glucose writes in Health Connect, then try again.'**
+  String get healthConnectGlucoseDenied;
+
+  /// No description provided for @healthConnectGlucoseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync glucose. Check Health Connect and try again.'**
+  String get healthConnectGlucoseFailed;
+
+  /// No description provided for @wearGlucoseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose on Wear OS'**
+  String get wearGlucoseTitle;
+
+  /// No description provided for @wearGlucoseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Install OpenGlucose and add its complication to your watch face. All nearby paired watches with this complication can show each glucose reading for up to 10 minutes, even when locked or disconnected. Google Play services may relay readings through Google’s servers.'**
+  String get wearGlucoseSetup;
+
+  /// No description provided for @wearGlucoseDisableFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing stopped. It may resume after restart. Retry turning it off.'**
+  String get wearGlucoseDisableFailed;
+
+  /// No description provided for @wearGlucoseRetryDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry turning off'**
+  String get wearGlucoseRetryDisable;
+
+  /// No description provided for @wearGlucoseUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach your watch. Check the watch app and connection.'**
+  String get wearGlucoseUnavailable;
+
+  /// No description provided for @wearGlucoseWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a recent reading.'**
+  String get wearGlucoseWaiting;
+
+  /// No description provided for @wearGlucoseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your watch preference.'**
+  String get wearGlucoseFailed;
+
+  /// No description provided for @wearGlucoseSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to watch'**
+  String get wearGlucoseSent;
+
+  /// No description provided for @wearGlucoseRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get wearGlucoseRetry;
 
   /// No description provided for @healthConnectPermissions.
   ///
