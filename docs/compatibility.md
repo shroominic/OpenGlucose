@@ -196,14 +196,29 @@ On Android 9 through 13, install or update the Health Connect app where
 available. Android 14 and later include it in the system. The app checks
 provider availability at runtime. Mindfulness also requires the provider's
 mindfulness session feature. These integrations are unavailable on macOS
-and web. They do not add direct connections to watches or sensors.
+and web. Galaxy Watch sessions reach the phone through Samsung Health
+and Health Connect. The chart does not connect directly to a watch.
 
 The 19 category switches use `openHealth.appleHealthChart.v1.<kind>` or
 `openHealth.healthConnectChart.v1.<kind>` boolean preferences, depending on
 the provider. Missing choices default to off. Earlier releases ignore
 these keys. Records, provider IDs and read positions stay out of app
-storage. The switches are independent of iPhone glucose export. Android
-access is read-only.
+storage. The switches are independent of glucose export on both platforms.
+
+Android glucose export uses a separate Health Connect write permission.
+The new `openHealth.healthConnectExport.enabled` and
+`openHealth.wearGlucose.enabled` preferences default to false. The
+restricted store holds `openHealth.healthConnectExport.progress.v1` and
+`openHealth.healthConnectExport.lastSyncedMs` in independent hashed files.
+Earlier builds ignore the files. The metadata schema stays unchanged.
+Android groups readings by epoch millisecond. Apple Health keeps its
+existing microsecond cursor and deferred timestamps.
+
+The optional watch app requires Wear OS 3 (API 30) or later, Google Play
+services, a paired Android phone, matching package and signing identity,
+and an active short or long text complication. It has no direct sensor
+connection. Older Tizen watches cannot run it. A Galaxy Watch hardware
+compatibility claim requires a paired-device test.
 
 | Category | Apple Health | Health Connect |
 | --- | --- | --- |

@@ -185,6 +185,18 @@ void main() {
       await tap(find.byTooltip('Settings'));
       expect(reader.requests, isEmpty);
       expect(reader.queries, isEmpty);
+      final setup = find.text('Samsung Health & Galaxy Watch');
+      if (reader.source == DataSource.healthConnect) {
+        await tap(setup);
+        expect(
+          find.textContaining('Samsung Health → Settings'),
+          findsOneWidget,
+        );
+        expect(reader.requests, isEmpty);
+        await tap(setup);
+      } else {
+        expect(setup, findsNothing);
+      }
       await tap(sleep);
       expect(reader.requests, [HealthChartKind.sleep]);
       expect(reader.queries, [HealthChartKind.sleep]);
@@ -223,6 +235,24 @@ void main() {
       expect(chart().events, hasLength(3));
       expect(chart().events.every(isHealthChartEvent), isTrue);
       expect(chart().events.map((e) => e.source), everyElement(reader.source));
+      await tap(find.text('Activities · 2'));
+      final rows = find.byType(JournalEventRow);
+      expect(rows, findsNWidgets(2));
+      expect(
+        find.descendant(of: rows, matching: find.textContaining('Oatmeal')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: rows, matching: find.textContaining('$source ·')),
+        findsNWidgets(2),
+      );
+      await tap(rows.first);
+      expect(find.text('Exercise · $source'), findsOneWidget);
+      expect(find.textContaining('Read only.'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Delete'), findsNothing);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
       for (final event in chart().events.where(
         (e) => journalEventEnd(e) != null,
       )) {
@@ -265,9 +295,11 @@ void main() {
         JournalKind.exercise,
         JournalKind.meal,
       ]);
+      expect(find.text('Activities · 1'), findsOneWidget);
       await design.save(design.value.copyWith(showEvents: false));
       await tester.pumpAndSettle();
       expect(chart().events, isEmpty);
+      expect(find.byKey(const ValueKey('healthActivities')), findsNothing);
       await tap(find.byTooltip('Settings'));
       expect(find.textContaining('Show events on chart'), findsOneWidget);
       await tap(find.text('Refresh chart'));

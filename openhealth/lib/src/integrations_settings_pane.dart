@@ -10,6 +10,7 @@ import 'design_preferences.dart';
 import 'health_chart_presentation.dart';
 import 'healthkit_export.dart';
 import 'journal/journal_view.dart';
+import 'wear_glucose.dart';
 
 /// Integrations tab of the settings sheet (TASK-016).
 ///
@@ -31,40 +32,61 @@ class IntegrationsSettingsPane extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final chart = HealthChartScope.maybeOf(context);
+    final watch = WearGlucoseScope.maybeOf(context);
     final android =
         chart != null &&
         chart.isSupported &&
         chart.source == DataSource.healthConnect;
     return AnimatedBuilder(
-      animation: healthExport,
+      animation: Listenable.merge([healthExport, controller]),
       builder: (context, _) {
         return ListView(
           padding: const EdgeInsets.all(20),
           children: <Widget>[
-            Text(
-              l10n.integrations,
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 8),
+            if (!android) ...[
+              Text(l10n.integrations, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 8),
+            ],
             Text(
               android ? l10n.healthConnectIntro : l10n.integrationsIntro,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 16),
+            if (android && chart.readsAllowed)
+              ExpansionTile(
+                key: const PageStorageKey('samsungHealthHelp'),
+                tilePadding: EdgeInsets.zero,
+                shape: const Border(),
+                collapsedShape: const Border(),
+                leading: const Icon(Icons.watch_outlined),
+                title: Text(l10n.samsungHealthTitle),
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.samsungHealthSetup),
+                  const SizedBox(height: 8),
+                  Text(l10n.samsungHealthSync),
+                ],
+              ),
+            const SizedBox(height: 8),
             if (chart != null && chart.isSupported && chart.readsAllowed) ...[
               _ChartContextCard(chart: chart, exporting: healthExport.busy),
               const SizedBox(height: 12),
             ],
             if (android && !chart.readsAllowed) Text(l10n.healthChartDemo),
-            if (!android)
-              _AppleHealthCard(
+            if (!android || (chart.readsAllowed && healthExport.writesAllowed))
+              _GlucoseExportCard(
+                android: android,
                 healthExport: healthExport,
                 chartBusy: chart?.busy ?? false,
                 readingsCount: healthExport.pendingCount(_readings),
                 onSyncNow: () => healthExport.syncNow(_readings),
               ),
+            if (android &&
+                chart.readsAllowed &&
+                watch != null &&
+                watch.supported)
+              _WatchCard(watch: watch),
           ],
         );
       },
@@ -227,8 +249,76 @@ class _ChartContextCard extends StatelessWidget {
   }
 }
 
-class _AppleHealthCard extends StatelessWidget {
-  const _AppleHealthCard({
+class _WatchCard extends StatelessWidget {
+  const _WatchCard({required this.watch});
+
+  final WearGlucoseController watch;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final needsRetry = watch.status == WearGlucoseStatus.disableFailed;
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile.adaptive(
+            key: const ValueKey('wearGlucoseEnabled'),
+            title: Text(l.wearGlucoseTitle),
+            value: watch.enabled,
+            onChanged: watch.saving || needsRetry
+                ? null
+                : (value) => watch.setEnabled(value: value),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              l.wearGlucoseSetup,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          if (watch.enabled ||
+              needsRetry ||
+              watch.status == WearGlucoseStatus.failed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(switch (watch.status) {
+                    WearGlucoseStatus.waiting => l.wearGlucoseWaiting,
+                    WearGlucoseStatus.sent => l.wearGlucoseSent,
+                    WearGlucoseStatus.unavailable => l.wearGlucoseUnavailable,
+                    WearGlucoseStatus.failed => l.wearGlucoseFailed,
+                    WearGlucoseStatus.disableFailed =>
+                      l.wearGlucoseDisableFailed,
+                  }),
+                  if (needsRetry)
+                    TextButton(
+                      onPressed: watch.saving
+                          ? null
+                          : () => watch.setEnabled(value: false),
+                      child: Text(l.wearGlucoseRetryDisable),
+                    ),
+                  if (watch.enabled &&
+                      watch.status == WearGlucoseStatus.unavailable)
+                    TextButton(
+                      onPressed: watch.retry,
+                      child: Text(l.wearGlucoseRetry),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlucoseExportCard extends StatelessWidget {
+  const _GlucoseExportCard({
+    required this.android,
     required this.healthExport,
     required this.chartBusy,
     required this.readingsCount,
@@ -236,6 +326,7 @@ class _AppleHealthCard extends StatelessWidget {
   });
 
   final HealthExportController healthExport;
+  final bool android;
   final bool chartBusy;
   final int readingsCount;
   final Future<void> Function() onSyncNow;
@@ -280,7 +371,9 @@ class _AppleHealthCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              l10n.appleHealthExportDescription,
+              android
+                  ? l10n.healthConnectExportDescription
+                  : l10n.appleHealthExportDescription,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -290,7 +383,9 @@ class _AppleHealthCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  l10n.appleHealthOnlyOnIos,
+                  android
+                      ? l10n.healthConnectUnavailable
+                      : l10n.appleHealthOnlyOnIos,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface,
                   ),
@@ -308,7 +403,12 @@ class _AppleHealthCard extends StatelessWidget {
               ],
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: Text(l10n.exportToAppleHealth),
+                key: const ValueKey('healthExportEnabled'),
+                title: Text(
+                  android
+                      ? l10n.healthConnectExportTitle
+                      : l10n.exportToAppleHealth,
+                ),
                 subtitle: Text(_lastSyncedText(context)),
                 value: healthExport.enabled,
                 onChanged:
@@ -325,6 +425,7 @@ class _AppleHealthCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   FilledButton.icon(
+                    key: const ValueKey('healthExportSync'),
                     onPressed:
                         healthExport.busy ||
                             chartBusy ||
@@ -355,6 +456,7 @@ class _AppleHealthCard extends StatelessWidget {
                   _localizedHealthExportStatusMessage(
                     context,
                     healthExport.statusMessage!,
+                    android: android,
                   ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface,
@@ -371,10 +473,18 @@ class _AppleHealthCard extends StatelessWidget {
 
 String _localizedHealthExportStatusMessage(
   BuildContext context,
-  String message,
-) {
+  String message, {
+  required bool android,
+}) {
   final l10n = context.l10n;
   const exactMessages = <String, _LocalizedHealthExportStatus>{
+    'Health Connect export is unavailable in this mode.':
+        _LocalizedHealthExportStatus.unavailableInThisMode,
+    'Health Connect is unavailable.': _LocalizedHealthExportStatus.onlyOnIos,
+    'Health Connect access was not granted.':
+        _LocalizedHealthExportStatus.accessNotGranted,
+    'Turn on Health Connect export before syncing.':
+        _LocalizedHealthExportStatus.turnOnBeforeSyncing,
     'Apple Health export is unavailable in this mode.':
         _LocalizedHealthExportStatus.unavailableInThisMode,
     'Apple Health is only available on iOS.':
@@ -396,6 +506,18 @@ String _localizedHealthExportStatusMessage(
   };
   final exact = exactMessages[message];
   if (exact != null) {
+    if (android) {
+      return switch (exact) {
+        _LocalizedHealthExportStatus.onlyOnIos => l10n.healthConnectUnavailable,
+        _LocalizedHealthExportStatus.accessNotGranted =>
+          l10n.healthConnectGlucoseDenied,
+        _LocalizedHealthExportStatus.turnOnBeforeSyncing =>
+          l10n.healthConnectEnableFirst,
+        _LocalizedHealthExportStatus.alreadyUpToDate =>
+          l10n.appleHealthAlreadyUpToDate,
+        _ => l10n.healthConnectGlucoseFailed,
+      };
+    }
     return switch (exact) {
       _LocalizedHealthExportStatus.unavailableInThisMode =>
         l10n.appleHealthExportUnavailableInThisMode,
@@ -436,13 +558,19 @@ String _localizedHealthExportStatusMessage(
   if (partialWithReason != null) {
     return l10n.appleHealthSyncPartialWithReason(
       int.parse(partialWithReason.group(1)!),
-      _localizedHealthExportStatusMessage(context, partialWithReason.group(2)!),
+      _localizedHealthExportStatusMessage(
+        context,
+        partialWithReason.group(2)!,
+        android: android,
+      ),
     );
   }
   // Do not surface an unexpected implementation message verbatim. It may be
   // untranslated or include provider details; known controller states above
   // retain their precise, localized recovery copy.
-  return l10n.appleHealthExportCouldNotComplete;
+  return android
+      ? l10n.healthConnectGlucoseFailed
+      : l10n.appleHealthExportCouldNotComplete;
 }
 
 enum _LocalizedHealthExportStatus {

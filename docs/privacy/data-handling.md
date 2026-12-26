@@ -177,7 +177,9 @@ erase must stop active writes, clear every sensor history, selected sensor,
 native background target and payload, live activity/notification, journal,
 AI insight, API key, temporary export, integration preference, export
 progress and derived cache, then verify absence after relaunch. Copies
-already written to Apple Health must be managed separately in Health.
+already written to Apple Health or Health Connect must be managed in the
+provider and any apps that received them. Remove the watch complication
+and disable watch sharing to stop the display.
 See the [recovery runbook](../runbooks/data-recovery.md).
 
 The current app does not provide a verified delete-all flow. Disconnecting or
@@ -187,7 +189,10 @@ clearing one selected sensor is not equivalent to complete erasure.
 
 The iPhone app reads from Apple Health through HealthKit. The Android app
 reads from Health Connect. These optional records appear on **Now** and in
-**View records**. All [19 chart categories](../../openhealth/README.md#show-health-records-on-the-chart)
+**View records**. **Now → Activities** lists sleep, exercise and mindfulness
+periods from the same in-memory records. On Android, Samsung Health can
+contribute records through Health Connect alongside other authorized apps.
+All [19 chart categories](../../openhealth/README.md#show-health-records-on-the-chart)
 start off. Each has a separate switch. The app requests access when you
 enable a category. Refreshing never opens a permission prompt.
 
@@ -206,8 +211,8 @@ also cancels a pending opt-in.
   **Caffeine** share Nutrition. **Workouts** and **Exercise minutes** share
   Exercise. The system can grant access to a whole record type. OpenGlucose
   uses only the fields for enabled switches. It checks permission again
-  before each read. It does not request write, route, extended history or
-  background Health Connect access.
+  before each read. Chart access excludes glucose writes, routes, extended
+  history and background access.
 
 ### What the chart receives
 
@@ -260,14 +265,26 @@ access before reopening OpenGlucose.
 
 ## Sharing and export
 
-Apple Health glucose export has a separate opt-in and write permission. The
+### Glucose export
+
+Apple Health and Health Connect each have a separate opt-in and write
+permission for glucose. The
 app checks write access again after the permission sheet closes. Only
 **Sync now** sends eligible glucose values and timestamps. The app uses the
 original sensor values in mg/dL and skips simulated, provisional, raw,
 calibration, invalid and future-dated readings. Apple Health's privacy,
-retention, backup and deletion behavior applies once a sample is written.
+retention, backup and deletion behavior applies to iPhone exports.
 
-On iPhone the backup-excluded restricted store holds the last-sync time and
+Android requests only glucose **write** access for this action. It sends
+up to 500 readings per batch, with time, local offset, original mg/dL and
+interstitial sample type. It chooses the last confirmed sample per epoch
+millisecond and derives an opaque retry ID from that millisecond. A retry
+uses the same ID and version. Health Connect stores the records and can
+share them with apps you authorize, such as Samsung Health. A successful
+write confirms delivery to Health Connect only. Revoke access and manage
+prior copies in Health Connect and each receiving app.
+
+On each phone the backup-excluded restricted store holds the last-sync time and
 the latest timestamp for which all eligible samples were written. If the app
 skips provisional readings and exports newer ones, it also remembers up to
 32,768 of the most recent skipped timestamps. Export progress contains no
@@ -284,6 +301,25 @@ new opt-in. Manage system access and previously exported samples in Health. An
 interrupted sync can still write duplicates on retry because the HealthKit
 write and the local progress update are separate operations. The UI
 discloses this risk.
+
+### Wear OS display
+
+**Glucose on Wear OS** is a separate Android opt-in. It defaults to off.
+Only the choice persists on the phone. While the phone app runs, it can
+send the current displayed glucose, unit, trend, reading time and expiry
+to all nearby paired watches with an active OpenGlucose complication.
+This includes any adjustment selected for display. No history, sensor
+identifier, journal or imported activity accompanies the reading.
+[Google Play services](https://developer.android.com/training/wearables/data/overview)
+manages transport and may relay messages through Google servers.
+
+The watch app stores active slot numbers and keeps readings in memory.
+It declines new readings while locked. A face can still show a cached
+reading while locked or disconnected. Each reading expires at its original
+deadline, at most ten minutes after measurement. Turning off sharing stops
+updates and requests a clear. Delivery of a clear requires a connection.
+Remove the complication to hide it. If the phone cannot save the change,
+retry before restarting the app. A saved opt-in can resume after restart.
 
 ### Sensor files
 

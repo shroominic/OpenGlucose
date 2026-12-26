@@ -21,6 +21,8 @@ public final class MainActivity extends FlutterFragmentActivity {
 
   private boolean requestedNotificationPermission;
   private HealthConnectChartChannel healthChart;
+  private HealthConnectGlucoseChannel healthGlucose;
+  private WearGlucoseChannel wearGlucose;
   private SensorQrChannel sensorQr;
   private LibreNfcChannel libreNfc;
 
@@ -29,6 +31,9 @@ public final class MainActivity extends FlutterFragmentActivity {
     super.configureFlutterEngine(flutterEngine);
     healthChart =
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    healthGlucose =
+        new HealthConnectGlucoseChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    wearGlucose = new WearGlucoseChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     sensorQr = new SensorQrChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     libreNfc = new LibreNfcChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     new MethodChannel(
@@ -65,6 +70,14 @@ public final class MainActivity extends FlutterFragmentActivity {
     if (healthChart != null) {
       healthChart.close();
       healthChart = null;
+    }
+    if (healthGlucose != null) {
+      healthGlucose.close();
+      healthGlucose = null;
+    }
+    if (wearGlucose != null) {
+      wearGlucose.close();
+      wearGlucose = null;
     }
     super.cleanUpFlutterEngine(flutterEngine);
   }

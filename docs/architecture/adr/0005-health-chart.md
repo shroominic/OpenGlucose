@@ -4,6 +4,9 @@
 - Date — 2026-12-14
 - Owner — `@shroominic`
 
+The chart reader remains read-only. [ADR 0010](0010-android-health-sharing.md)
+proposes independent opt-ins for Android glucose export and Wear OS display.
+
 ## Context
 
 People want to see food, activity, sleep and other records alongside

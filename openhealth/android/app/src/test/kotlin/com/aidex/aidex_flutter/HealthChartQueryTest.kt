@@ -28,13 +28,16 @@ class HealthChartQueryTest {
     private fun query(kind: String): HealthChartQuery =
         requireNotNull(HealthChartQuery.parse(args + ("kind" to kind), end.toEpochMilli()))
 
-    @Test fun permissionsExactlyCoverTheReadAllowlist() {
+    @Test fun permissionsExactlyCoverChartReadsAndSeparateGlucoseWrite() {
         val xml = File("src/main/AndroidManifest.xml").readText()
         val declared = Regex("""android\.permission\.health\.[A-Z_]+""").findAll(xml)
             .map { it.value }.toSet()
-        assertEquals(ChartKind.entries.map { it.permission }.toSet(), declared)
-        assertEquals(17, declared.size)
-        assertTrue(declared.all { it.startsWith("android.permission.health.READ_") })
+        val reads = ChartKind.entries.map { it.permission }.toSet()
+        assertEquals(17, reads.size)
+        assertTrue(reads.all { it.startsWith("android.permission.health.READ_") })
+        assertEquals("android.permission.health.WRITE_BLOOD_GLUCOSE", GlucoseBatch.permission)
+        assertEquals(reads + GlucoseBatch.permission, declared)
+        assertFalse(xml.contains("android.permission.health.READ_BLOOD_GLUCOSE"))
         assertEquals(ChartKind.FOOD.permission, ChartKind.CAFFEINE.permission)
         assertEquals(ChartKind.WORKOUT.permission, ChartKind.EXERCISE.permission)
         assertEquals(19, ChartKind.entries.map { it.wire }.toSet().size)

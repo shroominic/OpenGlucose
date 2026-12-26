@@ -10,6 +10,14 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Added
+
+- **Now → Activities** shows the start and end times of sleep, workouts
+  and mindfulness sessions from Apple Health or Health Connect.
+- Android adds Samsung Health setup through Health Connect, manual
+  glucose export with separate permission and an optional Wear OS
+  complication for the current reading. Each option starts off.
+
 ## [0.2.0] - Build 39
 
 ### Added

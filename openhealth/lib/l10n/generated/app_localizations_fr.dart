@@ -2010,7 +2010,71 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get healthConnectIntro =>
-      'Choisissez les données de Santé Connect à afficher sur votre graphique. Seul un accès en lecture est demandé.';
+      'Affichez votre activité sur le graphique ou partagez vos mesures de glucose avec Santé Connect.';
+
+  @override
+  String get healthActivities => 'Activités';
+
+  @override
+  String get samsungHealthTitle => 'Samsung Health et Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      'Dans Samsung Health → Paramètres → Santé Connect, autorisez Samsung Health à écrire les données de sommeil et d’exercice. Activez ici « Sommeil » et « Entraînements » pour les voir sur le graphique de l’onglet « Maintenant ».';
+
+  @override
+  String get samsungHealthSync =>
+      'Balayez vers le bas dans Samsung Health pour synchroniser votre montre, puis actualisez le graphique ici.';
+
+  @override
+  String get healthConnectExportTitle => 'Exporter vers Santé Connect';
+
+  @override
+  String get healthConnectExportDescription =>
+      'Appuyez sur « Synchroniser maintenant » pour partager les mesures de glucose confirmées du capteur et leur horodatage. Samsung Health peut les lire si vous l’autorisez dans Santé Connect.';
+
+  @override
+  String get healthConnectEnableFirst =>
+      'Activez l’export vers Santé Connect avant de synchroniser.';
+
+  @override
+  String get healthConnectGlucoseDenied =>
+      'Autorisez l’écriture des mesures de glucose dans Santé Connect, puis réessayez.';
+
+  @override
+  String get healthConnectGlucoseFailed =>
+      'Impossible de synchroniser les mesures de glucose. Vérifiez Santé Connect et réessayez.';
+
+  @override
+  String get wearGlucoseTitle => 'Glucose sur Wear OS';
+
+  @override
+  String get wearGlucoseSetup =>
+      'Installez OpenGlucose et ajoutez sa complication au cadran. Toutes les montres associées à proximité avec cette complication peuvent afficher chaque mesure de glucose pendant 10 minutes au maximum, même verrouillées ou déconnectées. Les services Google Play peuvent transmettre les mesures via les serveurs de Google.';
+
+  @override
+  String get wearGlucoseDisableFailed =>
+      'Le partage est arrêté. Il peut reprendre après un redémarrage. Réessayez de le désactiver.';
+
+  @override
+  String get wearGlucoseRetryDisable => 'Réessayer de désactiver';
+
+  @override
+  String get wearGlucoseUnavailable =>
+      'Montre inaccessible. Vérifiez l’app sur la montre et la connexion.';
+
+  @override
+  String get wearGlucoseWaiting => 'En attente d’une mesure récente.';
+
+  @override
+  String get wearGlucoseFailed =>
+      'Impossible d’enregistrer le réglage de votre montre.';
+
+  @override
+  String get wearGlucoseSent => 'Envoyé à la montre';
+
+  @override
+  String get wearGlucoseRetry => 'Renvoyer';
 
   @override
   String get healthConnectPermissions =>
