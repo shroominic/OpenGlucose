@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Install OpenGlucose, connect a compatible glucose sensor or explore the app with sample data.">
+    <title>Get started with OpenGlucose</title>
+    <link rel="stylesheet" href="../site.css">
+    <link rel="stylesheet" href="./guide.css">
+    <script src="./guide.js" defer></script>
+  </head>
+  <body id="top" tabindex="-1">
+    <a href="#main" class="skip">Skip to content</a>
+    <header>
+      <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>OpenGlucose</a>
+      <nav aria-label="Main">
+        <a href="#start" aria-current="page">Get started</a>
+        <a href="../support/">Support</a>
+        <a href="../privacy/">Privacy</a>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="guide">
+        <section id="start">
+          <p class="step">Get started <span>1 of 3</span></p>
+          <h1 tabindex="-1">Do you have a glucose sensor?</h1>
+          <p class="intro">Choose a path to set up OpenGlucose on your device.</p>
+          <a class="choice primary" href="#devices">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <circle cx="15" cy="17" r="11"/><circle cx="15" cy="17" r="3"/>
+              <path d="M20 2a16 16 0 0 1 10 10"/>
+            </svg>
+            <span><strong>Yes, I have a sensor</strong>Install the app and connect it</span>
+          </a>
+          <a class="choice" href="#sample">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="3" y="4" width="26" height="24" rx="6"/>
+              <path d="M3 20h5q2 0 4-5t5 1 5 0 4-2h3"/>
+            </svg>
+            <span><strong>No, I want to try it first</strong>Explore the app without a sensor</span>
+          </a>
+          <details>
+            <summary>Which sensors can I use?</summary>
+            <p>OpenGlucose can read from some AiDEX and LinX sensors. Support varies by model, region and firmware.</p>
+          </details>
+        </section>
+
+        <section id="devices">
+          <div class="step"><a href="#start">← Back</a> <span>2 of 3</span></div>
+          <div data-mode="connect">
+            <h2 tabindex="-1">Choose your device</h2>
+            <p class="intro">For readings, you need a compatible <strong>AiDEX</strong> or <strong>LinX</strong> sensor. <a href="#sample">Try without a sensor</a>.</p>
+          </div>
+          <div id="sample" data-mode="sample">
+            <h2 tabindex="-1">Try it without a sensor</h2>
+            <p class="intro"><a href="#preview">Explore the screens here</a> or choose a device to try the dashboard in the app.</p>
+          </div>
+          <a class="choice" href="#android" data-device="android">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="7" y="2" width="18" height="28" rx="4"/><path d="M13 26h6M15 6h2"/>
+            </svg>
+            <span><strong>Android</strong>Android 8 or later · APK</span>
+          </a>
+          <a class="choice" href="#mac" data-device="mac">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="5" y="5" width="22" height="17" rx="2"/><path d="M2 22h28l-2 4H4z"/>
+            </svg>
+            <span><strong>Mac</strong>Apple silicon · macOS 11 or later</span>
+          </a>
+          <a class="choice" href="#ios" data-device="ios">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="2" y="11" width="12" height="19" rx="2"/>
+              <path d="M9 8V5a2 2 0 0 1 2-2h17a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H17M6 27h4M18 24h4"/>
+            </svg>
+            <span><strong>iPhone or iPad</strong>Check availability and setup</span>
+          </a>
+        </section>
+
+        <section id="install">
+          <div class="step"><a href="#devices" id="back">← Devices</a> <span>3 of 3</span></div>
+          <!-- Keep the downloads and setup text tied to the same public release. -->
+          <div id="android" data-platform="android">
+            <h2 tabindex="-1">Install on Android</h2>
+            <p>Android 8 or later</p>
+            <a class="download" href="https://github.com/shroominic/OpenGlucose/releases/download/v0.1.8/openglucose-0.1.8%2B33.apk">Download APK <span>57 MB ↓</span></a>
+            <p>Open the APK in <strong>Downloads</strong> and tap <strong>Install</strong>. If Android asks, allow this source only for this installation. Keep your app data if you update.</p>
+          </div>
+          <div id="mac" data-platform="mac">
+            <h2 tabindex="-1">Install on Mac</h2>
+            <p>Apple silicon · macOS 11 or later</p>
+            <a class="download" href="https://github.com/shroominic/OpenGlucose/releases/download/v0.1.8/openglucose-0.1.8-33-macos-arm64.dmg">Download DMG <span>12 MB ↓</span></a>
+            <p>Quit any open copy of OpenGlucose. Open the disk image, drag OpenGlucose to <strong>Applications</strong> and open it there.</p>
+            <p>Apple has not notarized this build. If Gatekeeper blocks it, keep security enabled. You can <a href="#preview">explore the app here</a>.</p>
+          </div>
+          <div id="ios" data-platform="ios">
+            <h2 tabindex="-1">iPhone and iPad</h2>
+            <p>OpenGlucose has no confirmed App Store link yet.</p>
+            <p id="availability" role="status">If you have an invitation, open it on your device. Follow the steps in TestFlight to install OpenGlucose.</p>
+            <a class="download" id="invite" hidden>Open TestFlight invite ↗</a>
+            <p>You can also <a href="#preview">explore the app here</a> or read the <a href="../support/">iPhone and iPad guide</a>.</p>
+          </div>
+          <div data-mode="connect">
+            <h3>Connect your sensor</h3>
+            <ol>
+              <li>Open the app.
+                <span data-platform="android ios"><strong class="platform-label">Android, iPhone and iPad</strong> Tap <strong>Skip</strong> on the welcome screen.</span>
+                <span data-platform="mac"><strong class="platform-label">Mac</strong> Select <strong>Continue to OpenGlucose</strong>.</span>
+              </li>
+              <li>Turn on Bluetooth and stay near your sensor. Select <strong>Find my sensor</strong>. Allow Bluetooth access. <span data-platform="android">On Android, allow <strong>Nearby devices</strong> if asked.</span></li>
+              <li>Choose <strong>Connect</strong> only if you can identify your own AiDEX or LinX sensor. Wait for a fresh reading. You may see a dash while you wait.</li>
+            </ol>
+            <details>
+              <summary>Can’t find your sensor?</summary>
+              <p>Check permissions and whether another receiver is connected. <span data-platform="android">Some Android devices also need <strong>Location</strong> turned on and permission to use it during a scan.</span> Keep the existing pairing. Do not reset an active sensor. If you are unsure which sensor is yours, stop and <a href="#sample">try without a sensor</a>.</p>
+            </details>
+          </div>
+          <div data-mode="sample">
+            <h3>Explore the dashboard</h3>
+            <ol>
+              <li>
+                <span data-platform="android ios"><strong class="platform-label">Android, iPhone and iPad</strong> Tap <strong>Skip</strong> on the welcome screen. Look below <strong>Find my sensor</strong>. The sample option appears when you have no saved readings.</span>
+                <span data-platform="mac"><strong class="platform-label">Mac</strong> Open OpenGlucose from <strong>Applications</strong>. Stay on the welcome screen.</span>
+              </li>
+              <li>Select <strong>Explore sample data</strong>. You can explore the chart without connecting to Bluetooth.</li>
+              <li>Use the back arrow to leave the dashboard. <a href="#devices">Set up a sensor</a> when you have one.</li>
+            </ol>
+          </div>
+          <p class="restart"><a href="#start">Start over</a> · <a href="https://github.com/shroominic/OpenGlucose/releases/tag/v0.1.8">Release notes</a></p>
+        </section>
+      </div>
+
+      <fieldset id="preview">
+        <legend class="sr-only">Explore OpenGlucose with sample data</legend>
+        <svg class="waves" viewBox="0 0 500 620" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <path id="wave" d="M-20 185C83 197 82 410 220 342S386 78 525 150"/>
+            <g id="lines">
+              <use href="#wave"/><use href="#wave" y="7"/><use href="#wave" y="14"/>
+              <use href="#wave" y="21"/><use href="#wave" y="28"/><use href="#wave" y="35"/>
+            </g>
+          </defs>
+          <use href="#lines"/><use href="#lines" y="42"/><use href="#lines" y="84"/>
+          <use href="#lines" y="126"/><use href="#lines" y="168"/><use href="#lines" y="210"/>
+        </svg>
+        <div class="screens">
+          <img src="../assets/now.png" alt="Now shows a sample glucose curve with sleep, meal and activity markers." width="1206" height="2436">
+          <img src="../assets/trends.png" alt="Trends shows the percentage of sample readings in range over 14 days." width="1206" height="2436">
+          <img src="../assets/meal.png" alt="A meal entry compares sample readings before and after the meal." width="1206" height="2436">
+        </div>
+        <div class="switch">
+          <label><input type="radio" name="screen" value="now" checked>Now</label>
+          <label><input type="radio" name="screen" value="trends">Trends</label>
+          <label><input type="radio" name="screen" value="meal">Meal</label>
+        </div>
+        <div class="preview-links">
+          <a href="../assets/now.png">Now</a>
+          <a href="../assets/trends.png">Trends</a>
+          <a href="../assets/meal.png">Meal</a>
+        </div>
+      </fieldset>
+    </main>
+    <aside class="safety"><strong>For wellness and reference only.</strong> Do not use OpenGlucose for diagnosis, dosing, treatment decisions or emergency monitoring. Check important readings with the manufacturer’s supported product.</aside>
+    <footer>
+      <a href="https://github.com/shroominic/OpenGlucose">OpenGlucose on GitHub ↗</a>
+      <a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>
