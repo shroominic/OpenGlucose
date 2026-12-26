@@ -164,6 +164,27 @@ Sensor disconnect, cache clearing, event visibility and design reset leave
 them in place. Confirmed deletion removes a row, with no promise of secure
 erasure from filesystem copies. There is no automatic journal retention limit.
 
+## Guided experiments
+
+The [opt-in feature](../guided-experiments.md) keeps only the visibility
+switch in platform preferences. The local journal holds the plan type,
+references to manual meals and activities, the reminder choice and the UTC
+start of an activity in progress. These are restricted health data.
+The app calculates comparisons and sleep summaries in memory from the
+current session and manual entries.
+It does not use imported records or send results to AI, exports or a server.
+Sample and web trials stay in memory and cannot schedule reminders.
+
+For an optional walk or meditation reminder, the operating system receives
+a time 20 minutes after the second meal starts and a fixed message in the
+selected language. The timing can reveal a routine. The message contains
+no meal, activity, reading or identifier.
+
+Turning off guidance cancels the reminder and hides progress. The journal
+retains progress until **Stop experiment** or **Remove comparison** clears
+the selected links. Delete saved meals, activities and notes separately in
+**Log**. Deleting an entry can leave an unusable link until you remove it.
+
 ## Retention and deletion
 
 Glucose history is retained locally while a sensor is selected so reconnection

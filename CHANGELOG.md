@@ -10,6 +10,13 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Added
+
+- Turn on [Guided experiments](docs/guided-experiments.md) to compare two
+  meals across different days. Choose from five plans in **Trends**, follow
+  the next step in **Now** and review the two curves together. **Morning
+  review** shows repeated dips during sleep you logged. Both are off by default.
+
 ## [0.2.0] - Build 39
 
 ### Added

@@ -9,6 +9,24 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get experimentsTitle => 'Experiments';
+
+  @override
+  String get experimentsGuided => 'Guided experiments';
+
+  @override
+  String get experimentsPreferenceHint =>
+      'Compare meals or try a walk after lunch. Start in Trends.';
+
+  @override
+  String get experimentsDisableHint =>
+      'Turning this off pauses guidance and cancels reminders. Your log entries stay in place.';
+
+  @override
+  String get experimentsPreferenceError =>
+      'Could not save this choice. Try again.';
+
+  @override
   String get appTitle => 'OpenGlucose';
 
   @override
@@ -3034,4 +3052,244 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signalCleanupActive => 'Cleaned line. Readings are unchanged.';
+
+  @override
+  String get trialUnavailable =>
+      'A meal is missing or has an invalid time. Check the entries in Log.';
+
+  @override
+  String get trialSeparateDays =>
+      'Use meals from separate days with no overlap between their reading windows.';
+
+  @override
+  String get trialMixedSources =>
+      'These meals use different reading sources. Choose meals from the same source.';
+
+  @override
+  String get trialChartTitle => 'Change from the 30-minute pre-meal average';
+
+  @override
+  String get trialFirstBite => 'First bite';
+
+  @override
+  String get trialPeakChange => 'Peak change in the first two hours';
+
+  @override
+  String get trialDifference => 'Difference in peak change (B − A)';
+
+  @override
+  String get trialRepeats => 'Comparable pairs';
+
+  @override
+  String get trialAverageDifference => 'Average difference (B − A)';
+
+  @override
+  String get trialSmallerCount => 'Pairs with a smaller change for B';
+
+  @override
+  String get trialNoCause =>
+      'Other differences between days can affect the readings. Repeat both meals to see if the pattern holds.';
+
+  @override
+  String get sleepReviewEmpty =>
+      'Log sleep on at least two days in the last 14 days. Each entry needs at least three hours of sleep and confirmed readings with no gaps over 15 minutes. Each night also needs 10 minutes of readings no more than five minutes apart.';
+
+  @override
+  String get sleepReviewRepeated =>
+      'Readings below your range on multiple nights';
+
+  @override
+  String get sleepReviewNoPattern =>
+      'No repeated dips in the available sleep entries';
+
+  @override
+  String get sleepReviewCount => 'Nights with a dip / nights compared';
+
+  @override
+  String get sleepReviewRule =>
+      'A dip means readings stayed below your lower reference limit for at least 10 minutes during logged sleep.';
+
+  @override
+  String get sleepReviewCaution =>
+      'Pressure on a sensor during sleep can affect readings. A dip alone cannot explain what happened.';
+
+  @override
+  String get sleepReviewChart => 'Time since sleep started';
+
+  @override
+  String get sleepReviewMinimum => 'Lowest reading';
+
+  @override
+  String get experimentReminderBody => 'Your next step is ready.';
+
+  @override
+  String get expWalk => 'Walk after lunch';
+
+  @override
+  String get expOrder => 'Same plate, different order';
+
+  @override
+  String get expBreakfast => 'Two breakfasts';
+
+  @override
+  String get expMeditate => 'A quiet five minutes';
+
+  @override
+  String get expSquats => 'Squats before lunch';
+
+  @override
+  String get expMorning => 'Morning review';
+
+  @override
+  String get expSuggested => 'Suggested for you';
+
+  @override
+  String get expMore => 'More to try';
+
+  @override
+  String get expSeePlan => 'See the plan';
+
+  @override
+  String get expUsual => 'Usual routine';
+
+  @override
+  String get expTogether => 'Mixed bites';
+
+  @override
+  String get expLast => 'Carbs last';
+
+  @override
+  String get expBreakfastA => 'Usual breakfast';
+
+  @override
+  String get expBreakfastB => 'Another breakfast';
+
+  @override
+  String get expQuiet => '5 minutes of meditation';
+
+  @override
+  String get expReps => '10 squats';
+
+  @override
+  String get expStroll => '10-minute walk';
+
+  @override
+  String get expWalkHelp =>
+      'Repeat lunch on another day. If it suits you, take a 10-minute walk after the second lunch.';
+
+  @override
+  String get expOrderHelp =>
+      'Keep the portions the same. Eat the foods together one day. On another day, start with vegetables and protein, then eat the starchy food.';
+
+  @override
+  String get expBreakfastHelp =>
+      'Compare two familiar breakfasts on different days. Keep the time and your other routines similar.';
+
+  @override
+  String get expMeditateHelp =>
+      'Repeat the same meal another day. After the second meal, try five minutes of seated meditation.';
+
+  @override
+  String get expSquatsHelp =>
+      'Repeat lunch on another day. If you already do squats comfortably, try 10 just before the second lunch.';
+
+  @override
+  String get expRepeatHint => 'You’ve logged this meal more than once.';
+
+  @override
+  String get expPlanStart => 'Start experiment';
+
+  @override
+  String get expUseMeal => 'Use a previous meal';
+
+  @override
+  String get expConfirmA => 'This meal matches A.';
+
+  @override
+  String get expNoActivity => 'I did not do this activity with that meal.';
+
+  @override
+  String get expLogA => 'Log first meal';
+
+  @override
+  String get expLogB => 'Log second meal';
+
+  @override
+  String get expFirstHint =>
+      'Log the time of your first bite. Use the same meal name when repeating a meal.';
+
+  @override
+  String get expMealMismatch =>
+      'Check the meal name and portions against your plan.';
+
+  @override
+  String get expNextDay => 'Come back on another day for meal B.';
+
+  @override
+  String get expStartActivity => 'Start activity';
+
+  @override
+  String get expFinishActivity => 'Finish and log';
+
+  @override
+  String get expActive => 'In progress';
+
+  @override
+  String get expActivityLimit =>
+      'This activity is outside the planned time. Repeat B and keep the existing log entries.';
+
+  @override
+  String get expNext => 'Next step';
+
+  @override
+  String get expReminder => 'Remind me 20 minutes after the first bite';
+
+  @override
+  String get expReminderFailed =>
+      'Could not set the reminder. Open Now to continue.';
+
+  @override
+  String get expReminderCancelFailed =>
+      'Could not cancel the reminder. Try again.';
+
+  @override
+  String get expStop => 'Stop experiment';
+
+  @override
+  String get expKeepLog => 'Meals and completed activities will stay in Log.';
+
+  @override
+  String get expRepeat => 'Repeat this pair';
+
+  @override
+  String get expRetryB => 'Repeat B';
+
+  @override
+  String get expResults => 'Comparisons';
+
+  @override
+  String get expCompare => 'View comparison';
+
+  @override
+  String get expForget => 'Remove comparison';
+
+  @override
+  String get expChanged =>
+      'A linked entry is missing or has changed. Check the log before repeating the experiment.';
+
+  @override
+  String get expTiming =>
+      'Use the same time of day when possible. The chart compares two hours after each meal.';
+
+  @override
+  String get expPause => 'Keep for later';
+
+  @override
+  String get expMindfulness => 'Meditation';
+
+  @override
+  String get expWalking => 'Walk';
+
+  @override
+  String get expSquatting => 'Squats';
 }

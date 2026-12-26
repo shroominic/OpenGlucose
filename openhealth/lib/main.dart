@@ -18,6 +18,7 @@ import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/driver_factory.dart';
+import 'package:openglucose/src/experiments/experiment_preferences.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/health_state_store_factory.dart';
@@ -418,6 +419,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
   late final _design = DesignController(widget.preferences);
+  late final _experiments = ExperimentPreferences(widget.preferences);
   late final FastingController _fasting = FastingController(widget.preferences);
   // The Mac menu bar outlives the window. A temporary key belongs to this
   // app session, never to a route, static variable or preferences file.
@@ -454,6 +456,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
     _aiStore.dispose();
     _healthChart.dispose();
     _design.dispose();
+    _experiments.dispose();
     _fasting.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
@@ -498,7 +501,10 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                       ),
                       child: HealthChartScope(
                         controller: _healthChart,
-                        child: child!,
+                        child: ExperimentScope(
+                          controller: _experiments,
+                          child: child!,
+                        ),
                       ),
                     );
                   },
@@ -1825,6 +1831,7 @@ class _SettingsOverview extends StatelessWidget {
           ),
           builder: (_) => const _AppLanguagePane(),
         ),
+        const ExperimentSwitch(inSettings: true),
       ],
     );
     final privacy = _SettingsDestination(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
+import 'experiments/experiment_preferences.dart';
 
 bool shouldShowMacosPreviewNotice({
   required TargetPlatform platform,
@@ -64,6 +65,7 @@ class MacosPreviewWelcome extends StatelessWidget {
                     l10n.wellnessDisclaimer,
                     style: theme.textTheme.bodyMedium,
                   ),
+                  const ExperimentSwitch(),
                   const SizedBox(height: 24),
                   Wrap(
                     spacing: 12,

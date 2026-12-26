@@ -104,6 +104,36 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @experimentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiments'**
+  String get experimentsTitle;
+
+  /// No description provided for @experimentsGuided.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided experiments'**
+  String get experimentsGuided;
+
+  /// No description provided for @experimentsPreferenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare meals or try a walk after lunch. Start in Trends.'**
+  String get experimentsPreferenceHint;
+
+  /// No description provided for @experimentsDisableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning this off pauses guidance and cancels reminders. Your log entries stay in place.'**
+  String get experimentsDisableHint;
+
+  /// No description provided for @experimentsPreferenceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this choice. Try again.'**
+  String get experimentsPreferenceError;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -5082,6 +5112,444 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cleaned line. Readings are unchanged.'**
   String get signalCleanupActive;
+
+  /// No description provided for @trialUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A meal is missing or has an invalid time. Check the entries in Log.'**
+  String get trialUnavailable;
+
+  /// No description provided for @trialSeparateDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Use meals from separate days with no overlap between their reading windows.'**
+  String get trialSeparateDays;
+
+  /// No description provided for @trialMixedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'These meals use different reading sources. Choose meals from the same source.'**
+  String get trialMixedSources;
+
+  /// No description provided for @trialChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from the 30-minute pre-meal average'**
+  String get trialChartTitle;
+
+  /// No description provided for @trialFirstBite.
+  ///
+  /// In en, this message translates to:
+  /// **'First bite'**
+  String get trialFirstBite;
+
+  /// No description provided for @trialPeakChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak change in the first two hours'**
+  String get trialPeakChange;
+
+  /// No description provided for @trialDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference in peak change (B − A)'**
+  String get trialDifference;
+
+  /// No description provided for @trialRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable pairs'**
+  String get trialRepeats;
+
+  /// No description provided for @trialAverageDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Average difference (B − A)'**
+  String get trialAverageDifference;
+
+  /// No description provided for @trialSmallerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairs with a smaller change for B'**
+  String get trialSmallerCount;
+
+  /// No description provided for @trialNoCause.
+  ///
+  /// In en, this message translates to:
+  /// **'Other differences between days can affect the readings. Repeat both meals to see if the pattern holds.'**
+  String get trialNoCause;
+
+  /// No description provided for @sleepReviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Log sleep on at least two days in the last 14 days. Each entry needs at least three hours of sleep and confirmed readings with no gaps over 15 minutes. Each night also needs 10 minutes of readings no more than five minutes apart.'**
+  String get sleepReviewEmpty;
+
+  /// No description provided for @sleepReviewRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings below your range on multiple nights'**
+  String get sleepReviewRepeated;
+
+  /// No description provided for @sleepReviewNoPattern.
+  ///
+  /// In en, this message translates to:
+  /// **'No repeated dips in the available sleep entries'**
+  String get sleepReviewNoPattern;
+
+  /// No description provided for @sleepReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nights with a dip / nights compared'**
+  String get sleepReviewCount;
+
+  /// No description provided for @sleepReviewRule.
+  ///
+  /// In en, this message translates to:
+  /// **'A dip means readings stayed below your lower reference limit for at least 10 minutes during logged sleep.'**
+  String get sleepReviewRule;
+
+  /// No description provided for @sleepReviewCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure on a sensor during sleep can affect readings. A dip alone cannot explain what happened.'**
+  String get sleepReviewCaution;
+
+  /// No description provided for @sleepReviewChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Time since sleep started'**
+  String get sleepReviewChart;
+
+  /// No description provided for @sleepReviewMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest reading'**
+  String get sleepReviewMinimum;
+
+  /// No description provided for @experimentReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your next step is ready.'**
+  String get experimentReminderBody;
+
+  /// No description provided for @expWalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk after lunch'**
+  String get expWalk;
+
+  /// No description provided for @expOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Same plate, different order'**
+  String get expOrder;
+
+  /// No description provided for @expBreakfast.
+  ///
+  /// In en, this message translates to:
+  /// **'Two breakfasts'**
+  String get expBreakfast;
+
+  /// No description provided for @expMeditate.
+  ///
+  /// In en, this message translates to:
+  /// **'A quiet five minutes'**
+  String get expMeditate;
+
+  /// No description provided for @expSquats.
+  ///
+  /// In en, this message translates to:
+  /// **'Squats before lunch'**
+  String get expSquats;
+
+  /// No description provided for @expMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning review'**
+  String get expMorning;
+
+  /// No description provided for @expSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested for you'**
+  String get expSuggested;
+
+  /// No description provided for @expMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More to try'**
+  String get expMore;
+
+  /// No description provided for @expSeePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'See the plan'**
+  String get expSeePlan;
+
+  /// No description provided for @expUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual routine'**
+  String get expUsual;
+
+  /// No description provided for @expTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed bites'**
+  String get expTogether;
+
+  /// No description provided for @expLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs last'**
+  String get expLast;
+
+  /// No description provided for @expBreakfastA.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual breakfast'**
+  String get expBreakfastA;
+
+  /// No description provided for @expBreakfastB.
+  ///
+  /// In en, this message translates to:
+  /// **'Another breakfast'**
+  String get expBreakfastB;
+
+  /// No description provided for @expQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes of meditation'**
+  String get expQuiet;
+
+  /// No description provided for @expReps.
+  ///
+  /// In en, this message translates to:
+  /// **'10 squats'**
+  String get expReps;
+
+  /// No description provided for @expStroll.
+  ///
+  /// In en, this message translates to:
+  /// **'10-minute walk'**
+  String get expStroll;
+
+  /// No description provided for @expWalkHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat lunch on another day. If it suits you, take a 10-minute walk after the second lunch.'**
+  String get expWalkHelp;
+
+  /// No description provided for @expOrderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the portions the same. Eat the foods together one day. On another day, start with vegetables and protein, then eat the starchy food.'**
+  String get expOrderHelp;
+
+  /// No description provided for @expBreakfastHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare two familiar breakfasts on different days. Keep the time and your other routines similar.'**
+  String get expBreakfastHelp;
+
+  /// No description provided for @expMeditateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the same meal another day. After the second meal, try five minutes of seated meditation.'**
+  String get expMeditateHelp;
+
+  /// No description provided for @expSquatsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat lunch on another day. If you already do squats comfortably, try 10 just before the second lunch.'**
+  String get expSquatsHelp;
+
+  /// No description provided for @expRepeatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ve logged this meal more than once.'**
+  String get expRepeatHint;
+
+  /// No description provided for @expPlanStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start experiment'**
+  String get expPlanStart;
+
+  /// No description provided for @expUseMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a previous meal'**
+  String get expUseMeal;
+
+  /// No description provided for @expConfirmA.
+  ///
+  /// In en, this message translates to:
+  /// **'This meal matches A.'**
+  String get expConfirmA;
+
+  /// No description provided for @expNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'I did not do this activity with that meal.'**
+  String get expNoActivity;
+
+  /// No description provided for @expLogA.
+  ///
+  /// In en, this message translates to:
+  /// **'Log first meal'**
+  String get expLogA;
+
+  /// No description provided for @expLogB.
+  ///
+  /// In en, this message translates to:
+  /// **'Log second meal'**
+  String get expLogB;
+
+  /// No description provided for @expFirstHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Log the time of your first bite. Use the same meal name when repeating a meal.'**
+  String get expFirstHint;
+
+  /// No description provided for @expMealMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the meal name and portions against your plan.'**
+  String get expMealMismatch;
+
+  /// No description provided for @expNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back on another day for meal B.'**
+  String get expNextDay;
+
+  /// No description provided for @expStartActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Start activity'**
+  String get expStartActivity;
+
+  /// No description provided for @expFinishActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish and log'**
+  String get expFinishActivity;
+
+  /// No description provided for @expActive.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get expActive;
+
+  /// No description provided for @expActivityLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This activity is outside the planned time. Repeat B and keep the existing log entries.'**
+  String get expActivityLimit;
+
+  /// No description provided for @expNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get expNext;
+
+  /// No description provided for @expReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me 20 minutes after the first bite'**
+  String get expReminder;
+
+  /// No description provided for @expReminderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not set the reminder. Open Now to continue.'**
+  String get expReminderFailed;
+
+  /// No description provided for @expReminderCancelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not cancel the reminder. Try again.'**
+  String get expReminderCancelFailed;
+
+  /// No description provided for @expStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop experiment'**
+  String get expStop;
+
+  /// No description provided for @expKeepLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Meals and completed activities will stay in Log.'**
+  String get expKeepLog;
+
+  /// No description provided for @expRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat this pair'**
+  String get expRepeat;
+
+  /// No description provided for @expRetryB.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat B'**
+  String get expRetryB;
+
+  /// No description provided for @expResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparisons'**
+  String get expResults;
+
+  /// No description provided for @expCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'View comparison'**
+  String get expCompare;
+
+  /// No description provided for @expForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove comparison'**
+  String get expForget;
+
+  /// No description provided for @expChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'A linked entry is missing or has changed. Check the log before repeating the experiment.'**
+  String get expChanged;
+
+  /// No description provided for @expTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same time of day when possible. The chart compares two hours after each meal.'**
+  String get expTiming;
+
+  /// No description provided for @expPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep for later'**
+  String get expPause;
+
+  /// No description provided for @expMindfulness.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditation'**
+  String get expMindfulness;
+
+  /// No description provided for @expWalking.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk'**
+  String get expWalking;
+
+  /// No description provided for @expSquatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Squats'**
+  String get expSquatting;
 }
 
 class _AppLocalizationsDelegate

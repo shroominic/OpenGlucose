@@ -394,6 +394,8 @@ Future<HealthEvent?> showJournalMealEditor(
   required DateTime anchor,
   bool eventColors = true,
   MealPayload? draft,
+  Future<bool> Function(HealthEvent)? onSave,
+  String? Function(HealthEvent)? validate,
 }) => _sheet<HealthEvent>(
   context,
   (_) => _Editor(
@@ -401,6 +403,8 @@ Future<HealthEvent?> showJournalMealEditor(
     kind: JournalKind.meal,
     anchor: anchor.toLocal(),
     mealDraft: draft,
+    onSave: onSave,
+    validate: validate,
     eventColors: eventColors,
   ),
 );
@@ -411,6 +415,7 @@ Future<void> showJournalEvents(
   List<HealthEvent> events, {
   bool eventColors = true,
   MealGlucoseData? mealGlucose,
+  void Function()? onLiveActivity,
 }) async {
   if (events.isEmpty) return;
   final event = events.length == 1
@@ -421,6 +426,10 @@ Future<void> showJournalEvents(
           eventColors,
         );
   if (!context.mounted || event == null) return;
+  if (event.id == 'experiment-live' && onLiveActivity != null) {
+    onLiveActivity();
+    return;
+  }
   final kind = JournalKind.of(event);
   if (event is HealthChartEvent) {
     await _sheet<void>(context, (context) {
@@ -561,6 +570,8 @@ class _Editor extends StatefulWidget {
     this.existing,
     this.mealDetails,
     this.mealDraft,
+    this.onSave,
+    this.validate,
   });
 
   final JournalController controller;
@@ -569,6 +580,8 @@ class _Editor extends StatefulWidget {
   final HealthEvent? existing;
   final Widget? mealDetails;
   final MealPayload? mealDraft;
+  final Future<bool> Function(HealthEvent)? onSave;
+  final String? Function(HealthEvent)? validate;
   final bool eventColors;
 
   @override
@@ -646,6 +659,7 @@ class _EditorState extends State<_Editor> {
     setState(() => _saving = true);
     final success = await widget.controller.delete(widget.existing!);
     if (!mounted) return;
+    _showReminderError();
     if (success) {
       Navigator.pop(context);
     } else {
@@ -681,17 +695,34 @@ class _EditorState extends State<_Editor> {
         text: _text,
       );
     }
+    final error = widget.validate?.call(event);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
     setState(() => _saving = true);
-    final saved = await widget.controller.save(event);
+    final updated = existing != null && widget.kind == JournalKind.exercise
+        ? event.copyWith(tags: existing.tags)
+        : event;
+    final saved = await (widget.onSave ?? widget.controller.save)(updated);
     if (!mounted) return;
+    _showReminderError();
     if (saved) {
-      Navigator.pop(context, event);
+      Navigator.pop(context, updated);
     } else {
       setState(() {
         _saving = false;
         _error = context.l10n.journalSaveError;
       });
     }
+  }
+
+  void _showReminderError() {
+    if (!widget.controller.reminderCancelFailed) return;
+    widget.controller.reminderCancelFailed = false;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.expReminderCancelFailed)),
+    );
   }
 
   Future<void> _pick(
@@ -796,9 +827,13 @@ class _EditorState extends State<_Editor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SheetHeader(
-          kind.label(context),
+          widget.existing == null
+              ? kind.label(context)
+              : journalEventLabel(context, widget.existing!),
           icon: Icon(
-            kind.icon,
+            widget.existing == null
+                ? kind.icon
+                : journalEventIcon(widget.existing!),
             color: widget.eventColors ? kind.color(context) : null,
           ),
         ),

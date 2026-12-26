@@ -123,14 +123,30 @@ DateTime? journalEventEnd(HealthEvent event) {
   return null;
 }
 
-IconData journalEventIcon(HealthEvent event) => event is HealthChartEvent
-    ? event.kind.icon
-    : JournalKind.of(event)?.icon ?? Icons.event_outlined;
+IconData journalEventIcon(HealthEvent event) {
+  if (event is HealthChartEvent) return event.kind.icon;
+  if (event.tags.contains('experiment.activity.walk')) {
+    return Icons.directions_walk_rounded;
+  }
+  if (event.tags.contains('experiment.activity.meditate')) {
+    return Icons.self_improvement_rounded;
+  }
+  if (event.tags.contains('experiment.activity.squats')) {
+    return Icons.fitness_center_rounded;
+  }
+  return JournalKind.of(event)?.icon ?? Icons.event_outlined;
+}
 
-String journalEventLabel(BuildContext context, HealthEvent event) =>
-    event is HealthChartEvent
-    ? event.label(context)
-    : JournalKind.of(event)?.label(context) ?? context.l10n.journalEvent;
+String journalEventLabel(BuildContext context, HealthEvent event) {
+  if (event is HealthChartEvent) return event.label(context);
+  final l = context.l10n;
+  if (event.tags.contains('experiment.activity.walk')) return l.expWalking;
+  if (event.tags.contains('experiment.activity.meditate')) {
+    return l.expMindfulness;
+  }
+  if (event.tags.contains('experiment.activity.squats')) return l.expSquatting;
+  return JournalKind.of(event)?.label(context) ?? l.journalEvent;
+}
 
 Color? journalEventColor(BuildContext context, HealthEvent event) =>
     event is HealthChartEvent

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:cgm_core/cgm_core.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../journal/experiment_store.dart';
+
 /// On-device, local-first [HealthRepository] backed by SQLite via `sqflite`.
 ///
 /// Why sqflite (vs. hive/isar): the repository's core access pattern is
@@ -21,7 +23,8 @@ import 'package:sqflite/sqflite.dart';
 /// the fields used for filtering (timestamps as epoch-millis, type/category
 /// keys) promoted to dedicated, indexed columns. This keeps schema churn low as
 /// models gain fields while keeping window/type queries index-backed.
-class SqfliteHealthRepository implements SourceAwareHealthRepository {
+class SqfliteHealthRepository
+    implements SourceAwareHealthRepository, ExperimentStore {
   SqfliteHealthRepository({
     required String path,
     DatabaseFactory? databaseFactory,
@@ -264,6 +267,41 @@ class SqfliteHealthRepository implements SourceAwareHealthRepository {
 
   // --- Health events -------------------------------------------------------
 
+  // An optional, versioned extension in the journal only. Older versions can
+  // keep reading and editing the journal without decoding trial metadata.
+  static const _experiments = 'guided_experiments_v1';
+
+  @override
+  Future<String?> readExperiments() async {
+    await _database.execute(
+      'CREATE TABLE IF NOT EXISTS $_experiments '
+      '(id INTEGER PRIMARY KEY CHECK(id = 1), state TEXT NOT NULL)',
+    );
+    final rows = await _database.query(_experiments);
+    return rows.isEmpty ? null : rows.single['state']! as String;
+  }
+
+  @override
+  Future<void> writeExperiments(String state, HealthEvent? entry) async {
+    final batch = _database.batch();
+    if (entry != null) {
+      // A repeated tap or colliding ID must never overwrite another entry.
+      batch.insert(tableEvents, _eventRow(entry));
+    }
+    batch.insert(_experiments, {
+      'id': 1,
+      'state': state,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await batch.commit(noResult: true);
+  }
+
+  Map<String, Object?> _eventRow(HealthEvent e) => {
+    'id': e.id,
+    'timestamp_ms': _ms(e.timestamp),
+    'type': e.type.key,
+    'data': jsonEncode(e.toJson()),
+  };
+
   @override
   Future<void> upsertEvent(HealthEvent event) => upsertEvents([event]);
 
@@ -271,12 +309,11 @@ class SqfliteHealthRepository implements SourceAwareHealthRepository {
   Future<void> upsertEvents(Iterable<HealthEvent> events) async {
     final batch = _database.batch();
     for (final e in events) {
-      batch.insert(tableEvents, {
-        'id': e.id,
-        'timestamp_ms': _ms(e.timestamp),
-        'type': e.type.key,
-        'data': jsonEncode(e.toJson()),
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      batch.insert(
+        tableEvents,
+        _eventRow(e),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
     }
     await batch.commit(noResult: true);
   }

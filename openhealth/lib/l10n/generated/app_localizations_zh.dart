@@ -9,6 +9,21 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get experimentsTitle => '实验';
+
+  @override
+  String get experimentsGuided => '引导式实验';
+
+  @override
+  String get experimentsPreferenceHint => '比较不同的餐食，或尝试午餐后散步。请在“趋势”中开始。';
+
+  @override
+  String get experimentsDisableHint => '关闭后，将暂停引导并取消提醒。日志记录会保留。';
+
+  @override
+  String get experimentsPreferenceError => '无法保存此选择。请重试。';
+
+  @override
   String get appTitle => 'OpenGlucose';
 
   @override
@@ -2698,4 +2713,224 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get signalCleanupActive => '曲线已处理，读数未更改。';
+
+  @override
+  String get trialUnavailable => '缺少餐食或时间无效。请检查日志。';
+
+  @override
+  String get trialSeparateDays => '请选择不同日期且读数时段不重叠的两餐。';
+
+  @override
+  String get trialMixedSources => '两餐的读数来源不同。请选择读数来源相同的餐食。';
+
+  @override
+  String get trialChartTitle => '与餐前 30 分钟平均值的差值';
+
+  @override
+  String get trialFirstBite => '第一口';
+
+  @override
+  String get trialPeakChange => '前两小时的峰值变化';
+
+  @override
+  String get trialDifference => '峰值变化之差（B − A）';
+
+  @override
+  String get trialRepeats => '可比较的组数';
+
+  @override
+  String get trialAverageDifference => '平均差值（B − A）';
+
+  @override
+  String get trialSmallerCount => 'B 变化较小的组数';
+
+  @override
+  String get trialNoCause => '两天的其他差异也会影响读数。请重复两餐，观察是否出现相同规律。';
+
+  @override
+  String get sleepReviewEmpty =>
+      '请记录最近 14 天内至少两天的睡眠。每次至少睡眠 3 小时，且已确认的读数间隔不超过 15 分钟。每晚还需至少有连续 10 分钟的读数间隔不超过 5 分钟。';
+
+  @override
+  String get sleepReviewRepeated => '多个夜晚的读数低于你的范围';
+
+  @override
+  String get sleepReviewNoPattern => '现有睡眠记录中未发现反复下降';
+
+  @override
+  String get sleepReviewCount => '出现下降的夜晚数 / 比较的夜晚数';
+
+  @override
+  String get sleepReviewRule => '下降指在记录的睡眠期间，读数连续至少 10 分钟低于参考下限。';
+
+  @override
+  String get sleepReviewCaution => '睡眠时传感器受压可能影响读数。仅凭下降无法判断原因。';
+
+  @override
+  String get sleepReviewChart => '入睡后经过的时间';
+
+  @override
+  String get sleepReviewMinimum => '最低读数';
+
+  @override
+  String get experimentReminderBody => '下一步已就绪。';
+
+  @override
+  String get expWalk => '午餐后散步';
+
+  @override
+  String get expOrder => '同一餐，不同顺序';
+
+  @override
+  String get expBreakfast => '两种早餐';
+
+  @override
+  String get expMeditate => '静心五分钟';
+
+  @override
+  String get expSquats => '午餐前深蹲';
+
+  @override
+  String get expMorning => '晨间回顾';
+
+  @override
+  String get expSuggested => '为你推荐';
+
+  @override
+  String get expMore => '更多尝试';
+
+  @override
+  String get expSeePlan => '查看计划';
+
+  @override
+  String get expUsual => '照常';
+
+  @override
+  String get expTogether => '混合进食';
+
+  @override
+  String get expLast => '最后吃主食';
+
+  @override
+  String get expBreakfastA => '平时的早餐';
+
+  @override
+  String get expBreakfastB => '另一种早餐';
+
+  @override
+  String get expQuiet => '冥想 5 分钟';
+
+  @override
+  String get expReps => '10 次深蹲';
+
+  @override
+  String get expStroll => '步行 10 分钟';
+
+  @override
+  String get expWalkHelp => '另一天重复同样的午餐。如果适合你，第二次午餐后步行 10 分钟。';
+
+  @override
+  String get expOrderHelp => '保持分量相同。第一天混合进食。另一天先吃蔬菜和蛋白质，最后吃淀粉类食物。';
+
+  @override
+  String get expBreakfastHelp => '在不同日期比较两种熟悉的早餐。尽量保持时间和其他习惯一致。';
+
+  @override
+  String get expMeditateHelp => '另一天重复同一餐。第二次餐后尝试静坐冥想五分钟。';
+
+  @override
+  String get expSquatsHelp => '另一天重复同样的午餐。如果你平时能轻松完成深蹲，在第二次午餐前尝试做 10 次。';
+
+  @override
+  String get expRepeatHint => '你已多次记录这道餐食。';
+
+  @override
+  String get expPlanStart => '开始实验';
+
+  @override
+  String get expUseMeal => '使用之前的餐食';
+
+  @override
+  String get expConfirmA => '这餐符合 A 的条件。';
+
+  @override
+  String get expNoActivity => '这餐前后我没有做这项活动。';
+
+  @override
+  String get expLogA => '记录第一餐';
+
+  @override
+  String get expLogB => '记录第二餐';
+
+  @override
+  String get expFirstHint => '记录第一口的时间。重复同一餐时请使用相同的名称。';
+
+  @override
+  String get expMealMismatch => '请核对餐食名称和分量是否符合计划。';
+
+  @override
+  String get expNextDay => '请另一天回来记录餐食 B。';
+
+  @override
+  String get expStartActivity => '开始活动';
+
+  @override
+  String get expFinishActivity => '结束并记录';
+
+  @override
+  String get expActive => '进行中';
+
+  @override
+  String get expActivityLimit => '活动不在计划时间内。请重复 B，已有记录将保留。';
+
+  @override
+  String get expNext => '下一步';
+
+  @override
+  String get expReminder => '第一口后 20 分钟提醒我';
+
+  @override
+  String get expReminderFailed => '无法设置提醒。请打开“现在”继续。';
+
+  @override
+  String get expReminderCancelFailed => '无法取消提醒，请重试。';
+
+  @override
+  String get expStop => '停止实验';
+
+  @override
+  String get expKeepLog => '餐食和已完成的活动将保留在日志中。';
+
+  @override
+  String get expRepeat => '重复这组实验';
+
+  @override
+  String get expRetryB => '重复 B';
+
+  @override
+  String get expResults => '对比结果';
+
+  @override
+  String get expCompare => '查看对比';
+
+  @override
+  String get expForget => '移除对比';
+
+  @override
+  String get expChanged => '关联记录缺失或已更改。请先检查日志，然后重复实验。';
+
+  @override
+  String get expTiming => '尽量在每天相同的时间进餐。图表对比每餐后两小时。';
+
+  @override
+  String get expPause => '稍后继续';
+
+  @override
+  String get expMindfulness => '冥想';
+
+  @override
+  String get expWalking => '散步';
+
+  @override
+  String get expSquatting => '深蹲';
 }

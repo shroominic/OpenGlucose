@@ -32,6 +32,7 @@
 		E14A0002F2D54BCB87610002 /* PrivacyStorageChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14A0001F2D54BCB87610001 /* PrivacyStorageChannel.swift */; };
 		E15A0002F2D54BCB87610002 /* ExportShareChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15A0001F2D54BCB87610001 /* ExportShareChannel.swift */; };
 		E16A0002F2D54BCB87610002 /* AppleHealthChartChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A0001F2D54BCB87610001 /* AppleHealthChartChannel.swift */; };
+		E17A0002F2D54BCB87610002 /* ExperimentReminderChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E17A0001F2D54BCB87610001 /* ExperimentReminderChannel.swift */; };
 		E16A0003F2D54BCB87610003 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = E16A0004F2D54BCB87610004 /* InfoPlist.strings */; };
 		E13A0002F2D54BCB87610002 /* NativeRestrictedStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E13A0001F2D54BCB87610001 /* NativeRestrictedStateStore.swift */; };
 /* End PBXBuildFile section */
@@ -116,6 +117,7 @@
 		E14A0001F2D54BCB87610001 /* PrivacyStorageChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyStorageChannel.swift; sourceTree = "<group>"; };
 		E15A0001F2D54BCB87610001 /* ExportShareChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportShareChannel.swift; sourceTree = "<group>"; };
 		E16A0001F2D54BCB87610001 /* AppleHealthChartChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleHealthChartChannel.swift; sourceTree = "<group>"; };
+		E17A0001F2D54BCB87610001 /* ExperimentReminderChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentReminderChannel.swift; sourceTree = "<group>"; };
 		E16A0005F2D54BCB87610005 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		E16A0006F2D54BCB87610006 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		E16A0007F2D54BCB87610007 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -259,6 +261,7 @@
 				ED3400000000000000000A02 /* SensorQRChannel.swift */,
 				E15A0001F2D54BCB87610001 /* ExportShareChannel.swift */,
 				E16A0001F2D54BCB87610001 /* AppleHealthChartChannel.swift */,
+				E17A0001F2D54BCB87610001 /* ExperimentReminderChannel.swift */,
 				E14A0001F2D54BCB87610001 /* PrivacyStorageChannel.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				16C4FAEE38C24B8B8A121001 /* AidexBackgroundMonitor.swift */,
@@ -529,6 +532,7 @@
 				ED3400000000000000000A01 /* SensorQRChannel.swift in Sources */,
 				E15A0002F2D54BCB87610002 /* ExportShareChannel.swift in Sources */,
 				E16A0002F2D54BCB87610002 /* AppleHealthChartChannel.swift in Sources */,
+				E17A0002F2D54BCB87610002 /* ExperimentReminderChannel.swift in Sources */,
 				E14A0002F2D54BCB87610002 /* PrivacyStorageChannel.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,

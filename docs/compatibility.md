@@ -164,6 +164,27 @@ regain access to journal entries.
 The separate `openHealth.fasting.v1` preference holds an optional eating
 window. Missing or invalid data leaves the feature off. Older builds ignore it.
 
+### Guided experiments
+
+The [Guided experiments](guided-experiments.md) switch defaults to off.
+The app stores it in `openHealth.experiments.enabled.v1`. On first use, the native
+journal creates the optional `guided_experiments_v1` SQLite table without
+changing the database schema version. Its single row holds versioned JSON
+for the active plan and saved comparisons. A new journal entry and its
+progress update commit together. Unreadable progress blocks further updates.
+
+Only iOS and Android support reminders. Android uses an inexact alarm and
+drops a reminder if it arrives 30 minutes or more after the scheduled time.
+
+Before rollback, turn off guidance to cancel the reminder. Keep the journal
+and its sidecars intact. Earlier builds ignore the table and switch, and
+can show tagged activities as exercise. Return to a compatible build to
+resume. Changes to linked entries can invalidate a comparison.
+
+`@shroominic` owns this R2 change. Physical checks of notification
+permission, delivery, cancellation, lock-screen privacy and journal backup
+exclusion remain open. See [data handling](privacy/data-handling.md#guided-experiments).
+
 ### Local health repository
 
 The local health SQLite repository schema two adds nullable source-platform and

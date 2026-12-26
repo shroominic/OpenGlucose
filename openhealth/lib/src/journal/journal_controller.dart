@@ -4,6 +4,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'journal_event.dart';
+import 'experiment_store.dart';
 import 'journal_store_stub.dart'
     if (dart.library.io) '../persistence/health_store.dart';
 
@@ -66,13 +67,54 @@ class JournalController extends ChangeNotifier {
     }
   }
 
+  String? _sampleProgress;
+  Future<bool> Function(String id)? beforeChange;
+  bool reminderCancelFailed = false;
+
+  Future<void> _prepareChange(String id) async {
+    final prepare = beforeChange;
+    reminderCancelFailed = prepare != null && !await prepare(id);
+  }
+
+  Future<String?> readExperiments() async {
+    if (!ready) throw StateError('Journal unavailable');
+    if (isSample) return _sampleProgress;
+    return (_store! as ExperimentStore).readExperiments();
+  }
+
+  Future<bool> save(HealthEvent event) => _write(event, null);
+
+  Future<bool> saveExperiment(String state, {HealthEvent? entry}) =>
+      _write(entry, state);
+
   /// Publish changes to the chart only after the corresponding write commits.
-  Future<bool> save(HealthEvent event) async {
-    if (!ready || _busy || event.source != DataSource.manual) return false;
+  Future<bool> _write(HealthEvent? event, String? progress) async {
+    if (!ready ||
+        _busy ||
+        (event != null && event.source != DataSource.manual)) {
+      return false;
+    }
+    if (progress != null &&
+        event != null &&
+        (event.id.trim().isEmpty || _events.any((e) => e.id == event.id))) {
+      return false;
+    }
     _busy = true;
     notifyListeners();
     try {
-      if (_store != null) await _store!.upsertEvent(event);
+      if (progress != null) {
+        if (isSample) {
+          _sampleProgress = progress;
+        } else {
+          await (_store! as ExperimentStore).writeExperiments(progress, event);
+        }
+      } else {
+        if (_events.any((e) => e.id == event!.id)) {
+          await _prepareChange(event!.id);
+        }
+        await _store?.upsertEvent(event!);
+      }
+      if (event == null) return true;
       _events = List.unmodifiable(
         <HealthEvent>[event, ..._events.where((e) => e.id != event.id)]
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp)),
@@ -95,6 +137,7 @@ class JournalController extends ChangeNotifier {
     _busy = true;
     notifyListeners();
     try {
+      await _prepareChange(event.id);
       if (_store != null) await _store!.deleteEvent(event.id);
       _events = List.unmodifiable(_events.where((e) => e.id != event.id));
       return true;

@@ -23,6 +23,7 @@ public final class MainActivity extends FlutterFragmentActivity {
   private HealthConnectChartChannel healthChart;
   private SensorQrChannel sensorQr;
   private LibreNfcChannel libreNfc;
+  private ExperimentReminderChannel experimentReminder;
 
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
@@ -31,6 +32,8 @@ public final class MainActivity extends FlutterFragmentActivity {
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     sensorQr = new SensorQrChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     libreNfc = new LibreNfcChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    experimentReminder =
+        new ExperimentReminderChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     new MethodChannel(
             flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL_NAME)
         .setMethodCallHandler(this::handleLiveUpdateCall);
@@ -62,6 +65,10 @@ public final class MainActivity extends FlutterFragmentActivity {
   @Override
   public void cleanUpFlutterEngine(FlutterEngine flutterEngine) {
     disposeScanners();
+    if (experimentReminder != null) {
+      experimentReminder.close();
+      experimentReminder = null;
+    }
     if (healthChart != null) {
       healthChart.close();
       healthChart = null;

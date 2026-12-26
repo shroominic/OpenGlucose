@@ -3,12 +3,32 @@ import HealthKit
 @testable import Runner
 import CoreImage
 import Vision
+import UserNotifications
 import XCTest
 
 final class RunnerTests: XCTestCase {
   private var directoryURL: URL!
   private var defaults: UserDefaults!
   private var defaultsSuite: String!
+
+  func testExperimentReminderIsOneGenericRequestAndRechecksTheDeadline() throws {
+    let at: Int64 = 2_000_000_000_000
+    let body = "Your next step is ready."
+    let reminder = try XCTUnwrap(ExperimentReminder(["at": NSNumber(value: at), "body": body]))
+    let date = Date(timeIntervalSince1970: Double(at) / 1000)
+    XCTAssertNil(reminder.request(now: date))
+    XCTAssertNil(reminder.request(now: date.addingTimeInterval(-7201)))
+    let request = try XCTUnwrap(reminder.request(now: date.addingTimeInterval(-1200)))
+    let trigger = try XCTUnwrap(request.trigger as? UNTimeIntervalNotificationTrigger)
+    XCTAssertFalse(trigger.repeats)
+    XCTAssertEqual(trigger.timeInterval, 1200)
+    XCTAssertEqual(request.content.title, "OpenGlucose")
+    XCTAssertEqual(request.content.body, body)
+    XCTAssertTrue(request.content.userInfo.isEmpty)
+    XCTAssertNil(ExperimentReminder(["at": at, "body": body, "extra": "unexpected"]))
+    XCTAssertNil(ExperimentReminder(["at": at, "body": " "]))
+    XCTAssertNil(ExperimentReminder(["at": "later", "body": body]))
+  }
 
   override func setUpWithError() throws {
     defaultsSuite = "com.openglucose.tests.\(UUID().uuidString)"
