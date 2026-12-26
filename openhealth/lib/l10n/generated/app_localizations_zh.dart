@@ -1021,10 +1021,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archivedSensorExportFinishing => '正在完成导出…';
 
   @override
-  String get archivedSensorExportFailed => '无法导出已归档传感器数据。';
-
-  @override
-  String get currentSensorExportFailed => '无法导出当前传感器数据。';
+  String get sensorExportFailed => '导出失败。';
 
   @override
   String get archiveReasonExpired => '已到期';

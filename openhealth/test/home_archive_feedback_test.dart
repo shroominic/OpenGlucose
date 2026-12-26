@@ -377,23 +377,44 @@ void main() {
         tester,
         () =>
             shareInvocationCount == 1 &&
-            find.text('Export data').evaluate().isNotEmpty,
+            find.text('Try again').evaluate().isNotEmpty,
         reason: 'a native failure should clear the export guard',
       );
 
       const supportCode =
           'OGEXP1 phase=P03 op=export kind=platform '
           'code=export_share_presentation_refused';
-      expect(find.textContaining(supportCode), findsOneWidget);
+      expect(find.text('Export failed.'), findsOneWidget);
+      expect(find.textContaining('OGEXP1'), findsNothing);
+      expect(find.textContaining('Private path'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(sharedFilePaths, hasLength(1));
       expect(File(sharedFilePaths.first).existsSync(), isFalse);
 
-      // The error bar can cover the button until the user dismisses it.
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      final copy = find.byTooltip('Copy support code');
+      await tester.ensureVisible(copy);
       await tester.pumpAndSettle();
-      await tester.fling(find.byType(SnackBar), const Offset(0, 300), 1000);
+      await tester.tap(copy);
       await tester.pumpAndSettle();
+      expect(copied, supportCode);
+      expect(find.byTooltip('Support code copied'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
-      await _confirmArchiveExport(tester, action: 'exportFormatTxt');
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(shareInvocationCount, 1);
+      await tester.tap(find.byKey(const ValueKey('exportFormatTxt')));
+      await tester.pump();
       await _pumpUntil(
         tester,
         () => shareInvocationCount == 2,
@@ -406,6 +427,8 @@ void main() {
       );
 
       expect(shareInvocationCount, 2);
+      expect(find.text('Export failed.'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(sharedFilePaths, hasLength(2));
       expect(sharedFilePaths.last, endsWith('openglucose-glucose-data.txt'));
       expect(retryLines, hasLength(3));
@@ -540,8 +563,6 @@ Future<void> _confirmArchiveExport(
   WidgetTester tester, {
   String action = 'confirmArchivedSensorExport',
 }) async {
-  // A failure snackbar changes the scrollable viewport while it animates.
-  // Wait for the new layout before scrolling and tapping the retry button.
   await tester.pumpAndSettle();
   final export = find.byKey(const ValueKey<String>('exportArchivedSensorData'));
   await tester.ensureVisible(export);

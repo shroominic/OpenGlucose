@@ -1141,12 +1141,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archivedSensorExportFinishing => 'Finishing export…';
 
   @override
-  String get archivedSensorExportFailed =>
-      'The archived sensor data could not be exported.';
-
-  @override
-  String get currentSensorExportFailed =>
-      'The current sensor data could not be exported.';
+  String get sensorExportFailed => 'Export failed.';
 
   @override
   String get archiveReasonExpired => 'Expired';
