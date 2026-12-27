@@ -2485,6 +2485,7 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
             ? journal.events
             : const [],
         chart: chart?.events ?? const [],
+        lastSyncedAt: chart?.lastSyncedAt,
       ),
     );
     final preview = captureActivities();

@@ -286,7 +286,11 @@ void main() {
         _import(HealthChartKind.workout, end: 5),
       ];
       final data = _active().withActivities(
-        sensorActivities(journal: const [], chart: chart),
+        sensorActivities(
+          journal: const [],
+          chart: chart,
+          lastSyncedAt: (_) => _at(100),
+        ),
       );
       final rows = _csv(data).where((r) => r[13] == 'activity');
       expect(rows.map((r) => r[14]), [
@@ -308,6 +312,7 @@ void main() {
     final data = _active().withActivities(
       sensorActivities(
         journal: const [],
+        lastSyncedAt: (_) => _at(100),
         chart: [
           _import(
             HealthChartKind.nutrition,
@@ -339,6 +344,7 @@ void main() {
       final data = _active().withActivities(
         sensorActivities(
           journal: const [],
+          lastSyncedAt: (_) => _at(100),
           chart: [
             _import(
               HealthChartKind.sleep,
@@ -359,4 +365,45 @@ void main() {
       ]);
     },
   );
+
+  test('imported intervals cannot escape the per-category query window', () {
+    final chart = [
+      _import(
+        HealthChartKind.sleep,
+        start: -20,
+        end: 40,
+        sleepIntervals: [
+          HealthChartSample(start: _at(-20), end: _at(40)),
+        ],
+      ),
+      _import(
+        HealthChartKind.nutrition,
+        start: 10,
+        end: 40,
+        samples: [
+          HealthChartSample(
+            start: _at(10),
+            end: _at(40),
+            metric: 'calories',
+            value: 320,
+          ),
+        ],
+      ),
+      _import(HealthChartKind.workout, start: 0, end: 10),
+      _import(HealthChartKind.water, start: 40, end: 40),
+    ];
+    final activities = sensorActivities(
+      journal: [JournalKind.coffee.create(start: _at(5))],
+      chart: chart,
+      lastSyncedAt: (kind) => switch (kind) {
+        HealthChartKind.water => null,
+        HealthChartKind.sleep => _at(1440 + 25),
+        _ => _at(1440 + 20),
+      },
+    );
+    final result = _active().withActivities(activities).activities;
+    expect(result.map((a) => a.start), [_at(5), _at(25), _at(20)]);
+    expect(result.last.kcal, isNull);
+    expect(sensorActivities(journal: const [], chart: chart), isEmpty);
+  });
 }

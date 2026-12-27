@@ -9,6 +9,7 @@ import 'sensor_archive_export.dart';
 Iterable<SensorActivity> sensorActivities({
   required Iterable<HealthEvent> journal,
   required Iterable<HealthChartEvent> chart,
+  DateTime? Function(HealthChartKind)? lastSyncedAt,
 }) sync* {
   for (final event in journal) {
     if (event.source != DataSource.manual || event is HealthChartEvent) {
@@ -54,6 +55,11 @@ Iterable<SensorActivity> sensorActivities({
       _ => null,
     };
     if (kind == null) continue;
+    // Providers can return the original start of a session that overlaps
+    // their query. Never carry its earlier hours into a CSV.
+    final through = lastSyncedAt?.call(event.kind);
+    if (through == null) continue;
+    final from = through.subtract(const Duration(hours: 24));
     if (kind == SensorActivityKind.sleep) {
       // The chart joins brief awakenings for display. Export the underlying
       // asleep intervals instead, so a gap never turns into sleep.
@@ -63,16 +69,21 @@ Iterable<SensorActivity> sensorActivities({
             !sample.end.isAfter(sample.start)) {
           continue;
         }
-        yield (
-          kind: kind,
-          source: event.source,
-          start: sample.start,
-          end: sample.end,
-          kcal: null,
-          carbs: null,
-          protein: null,
-          fat: null,
+        final interval = activityInWindow(
+          (
+            kind: kind,
+            source: event.source,
+            start: sample.start,
+            end: sample.end,
+            kcal: null,
+            carbs: null,
+            protein: null,
+            fat: null,
+          ),
+          from,
+          through,
         );
+        if (interval != null) yield interval;
       }
       continue;
     }
@@ -90,16 +101,21 @@ Iterable<SensorActivity> sensorActivities({
               ?.value
         : null;
 
-    yield (
-      kind: kind,
-      source: event.source,
-      start: event.timestamp,
-      end: event.end.isAfter(event.timestamp) ? event.end : null,
-      kcal: nutrient('calories'),
-      carbs: nutrient('carbs'),
-      protein: nutrient('protein'),
-      fat: nutrient('fat'),
+    final activity = activityInWindow(
+      (
+        kind: kind,
+        source: event.source,
+        start: event.timestamp,
+        end: event.end.isAfter(event.timestamp) ? event.end : null,
+        kcal: nutrient('calories'),
+        carbs: nutrient('carbs'),
+        protein: nutrient('protein'),
+        fat: nutrient('fat'),
+      ),
+      from,
+      through,
     );
+    if (activity != null) yield activity;
   }
 }
 

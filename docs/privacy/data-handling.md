@@ -368,8 +368,9 @@ logs and readings from other sessions.
 
 **Include activities in CSV** starts off for each file. It appears when the
 preview has matching activities. Only that CSV can include Log entries and
-available activities from the foreground health chart. The chart covers up
-to 24 hours. This action does not read more data from the provider. The app
+available activities from the foreground health chart. Each category is
+limited to its last successful 24-hour query, even for sessions that
+started earlier. This action does not read more data from the provider. The app
 checks the approved selection again before sharing. A changed selection
 requires a new preview. Excel and TXT always omit activities.
 

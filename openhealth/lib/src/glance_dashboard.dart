@@ -721,11 +721,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               onAdd: (kind) => _addPeakEvent(design, kind),
               answers: answersFor(peaks[index], logged()),
               onNoFood:
-                  needsAnswer(
-                    peaks[index],
-                    logged(),
-                    widget.preferences,
-                  )
+                  byTime.containsKey(peaks[index].highest.position) &&
+                      needsAnswer(
+                        peaks[index],
+                        logged(),
+                        widget.preferences,
+                      )
                   ? () => _savePeakEvent(
                       JournalKind.note.create(
                         start: peakAt,
@@ -870,7 +871,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                           : now,
                       initialHours: hours,
                       onInspectPeaks: (peak) => _inspect(review(peak)),
-                      askAbout: (peak) => _asks(review(peak), logged(), now),
+                      askAbout: (peak) =>
+                          byTime.containsKey(peak.highest.position) &&
+                          _asks(review(peak), logged(), now),
                       fasting: fasting,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),

@@ -111,6 +111,23 @@ Future<void> _openDay(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('conflicting history outside the chart suppresses the question', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _screen(
+        events: const [],
+        readings: [
+          _sample(240, 91).copyWith(sensorMinute: 100),
+          for (var i = 180; i >= 0; i -= 5)
+            _sample(i, i == 120 ? 140 : 100).copyWith(sensorMinute: 220 - i),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_ask, findsNothing);
+  });
+
   testWidgets(
     'a meal before an off-screen rise does not hide the next question',
     (tester) async {

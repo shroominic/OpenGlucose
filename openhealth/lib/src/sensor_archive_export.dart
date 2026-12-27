@@ -172,7 +172,7 @@ final class SensorExportSnapshot {
     final selected = <SensorActivity>[];
     if (!last.isBefore(first)) {
       for (final event in events) {
-        final clipped = _inWindow(event, first, last);
+        final clipped = activityInWindow(event, first, last);
         if (clipped != null) selected.add(clipped);
       }
     }
@@ -201,7 +201,13 @@ final class SensorExportSnapshot {
   return (first: first, last: last);
 }
 
-SensorActivity? _inWindow(SensorActivity event, DateTime first, DateTime last) {
+/// Apply the provider and sensor boundaries independently. Clipping an
+/// interval also removes amounts that describe the entire interval.
+SensorActivity? activityInWindow(
+  SensorActivity event,
+  DateTime first,
+  DateTime last,
+) {
   final end = event.end;
   if (end == null) {
     return event.start.isBefore(first) || event.start.isAfter(last)
