@@ -35,6 +35,108 @@ List<ChartPeak> _peaks(
 );
 
 void main() {
+  test('a late conflicting sensor minute invalidates the earlier maximum', () {
+    expect(
+      _peaks([
+        _reading(0, 100).copyWith(sensorMinute: 0),
+        _reading(1, 140).copyWith(sensorMinute: 1),
+        _reading(2, 100).copyWith(sensorMinute: 2),
+        _reading(3, 95).copyWith(sensorMinute: 1),
+      ]),
+      isEmpty,
+    );
+  });
+
+  test('a numbered backfill cannot mask or supply a confirmed rise', () {
+    final confirmed = [
+      for (final (minute, value) in [
+        90.0,
+        90.0,
+        100.0,
+        109.0,
+        112.0,
+        105.0,
+        95.0,
+      ].indexed)
+        _reading(
+          2 * minute,
+          value,
+          source: CgmRecordSource.broadcast,
+        ).copyWith(sensorMinute: 2 * minute),
+    ];
+    final backfill = [
+      for (var m = 0; m <= 12; m++)
+        _reading(
+          m,
+          m == 5 ? 180 : 97,
+          provisional: true,
+          micros: m % 3 == 0 ? 1000000 : 0,
+        ).copyWith(sensorMinute: m),
+    ];
+    for (final unit in GlucoseUnit.values) {
+      final prefs = DisplayPreferences(unit: unit, targetHighMgdl: 170);
+      final peak = _peaks([
+        ...backfill,
+        ...confirmed,
+      ], preferences: prefs).single;
+      expect(peak.sustained, isTrue);
+      expect(peak.highest.reading, same(confirmed[4]));
+      expect(_peaks(backfill, preferences: prefs), isEmpty);
+      final conflict = confirmed[4].copyWith(
+        recordedAt: confirmed[4].recordedAt!.add(const Duration(seconds: 1)),
+        valueMgdl: 97,
+      );
+      expect(
+        _peaks([...backfill, ...confirmed, conflict], preferences: prefs),
+        isEmpty,
+      );
+    }
+  });
+
+  test('a brief in-range outlier or gradual drift cannot start a rise', () {
+    for (final value in [72.0, 119.0]) {
+      expect(
+        _peaks([
+          for (var m = 0; m < 40; m++) _reading(m, m == 6 ? value : 98),
+        ]),
+        isEmpty,
+      );
+    }
+    expect(
+      _peaks([for (var m = 0; m < 150; m++) _reading(m, 90 + m / 6)]),
+      isEmpty,
+    );
+  });
+
+  test('real gaps interrupt a climb even with a provisional stream', () {
+    final readings = [
+      for (var m = 0; m < 36; m++)
+        _reading(m, 90, provisional: true).copyWith(sensorMinute: m),
+      for (var m = 0; m < 36; m++)
+        if (m < 10 || m > 20)
+          _reading(
+            m,
+            m > 20 && m < 30 ? 114 : 92,
+            source: CgmRecordSource.broadcast,
+          ).copyWith(sensorMinute: m),
+    ];
+    expect(_peaks(readings), isEmpty);
+  });
+
+  test('a distant duplicate cannot hide a local outage', () {
+    final stream = [
+      for (final m in [0, 1, 2, 3, 8, 9])
+        _reading(
+          m,
+          m == 3 || m == 8 ? 110 : 90,
+          source: CgmRecordSource.broadcast,
+        ).copyWith(sensorMinute: m),
+    ];
+    final extra = _reading(0, 90, provisional: true).copyWith(sensorMinute: 0);
+    expect(_peaks(stream), isEmpty);
+    expect(_peaks([extra, ...stream]), isEmpty);
+  });
+
   test('uses the nearest boundaries and first maximum of each run', () {
     final samples = [
       _reading(0, 100),

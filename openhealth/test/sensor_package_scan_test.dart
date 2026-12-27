@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:openglucose/src/app_controller.dart';
 import 'package:openglucose/src/driver_factory_io.dart';
 import 'package:openglucose/src/sensor_label.dart';
 import 'package:openglucose/src/sensor_setup_tools.dart';
+import 'package:openglucose/src/sensor_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Radio extends Fake implements BleTransport {
@@ -153,14 +155,12 @@ void main() {
     expect(app.snapshot, isNull);
   });
 
-  flow('a missing, duplicate or conflicting match offers no connection', (
+  flow('only absent or unrecognized results say sensor not found', (
     tester,
   ) async {
     for (final packets in [
       <BleScanResult>[],
       [_live('other', 'AiDEX-SYNTHETIC2')],
-      [_live('a', 'AiDEX-SYNTHETIC1'), _live('b', 'LinX-SYNTHETIC1')],
-      [_live('a', 'AiDEX-SYNTHETIC1'), _live('a', 'AiDEX-SYNTHETIC2')],
       [_live('a', '')],
     ]) {
       await tapScan(tester);
@@ -170,6 +170,145 @@ void main() {
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
     }
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('a conflicting scan is distinct from duplicate package serials', (
+    tester,
+  ) async {
+    scanResult = () => 'AiDEX-SYNTHETIC1';
+    final first = _live('a', 'AiDEX-SYNTHETIC1');
+    for (final (packets, message) in [
+      ([first, _live('b', 'LinX-SYNTHETIC1')], 'Several devices match'),
+      (
+        [first, _live('a', 'AiDEX-SYNTHETIC2')],
+        'identify this sensor uniquely',
+      ),
+      (
+        [
+          first,
+          _live('b', 'AiDEX-SYNTHETIC2'),
+          _live('b', 'AiDEX-SYNTHETIC3'),
+        ],
+        'identify this sensor uniquely',
+      ),
+    ]) {
+      await tapScan(tester);
+      await answer(tester, packets);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text('Sensor not found'), findsNothing);
+      expect(find.textContaining('SYNTHETIC'), findsNothing);
+      expect(find.byKey(connect), findsNothing);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    }
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('a printed family cannot select another family with the same serial', (
+    tester,
+  ) async {
+    scanResult = () => 'LinX-SYNTHETIC1';
+    await tapScan(tester);
+    await answer(tester, [_live('mine', 'AiDEX-SYNTHETIC1')]);
+    expect(find.text('Sensor not found'), findsOneWidget);
+    expect(find.byKey(connect), findsNothing);
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('interrupted unpairing keeps its recovery message and marker', (
+    tester,
+  ) async {
+    final key = sensorTransferKey('aidex', 'serial:SYNTHETIC1');
+    for (final (marker, message) in [
+      ('sensor-accepted', 'finish unpairing in OpenGlucose'),
+      ('outcome-unknown', 'Do not reconnect'),
+    ]) {
+      await preferences.setString(key, marker);
+      await tapScan(tester);
+      await answer(tester, [_live('mine', 'AiDEX-SYNTHETIC1')]);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text('Sensor not found'), findsNothing);
+      expect(find.byKey(connect), findsNothing);
+      await tester.pump(const Duration(seconds: 61));
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.textContaining('Scan again'), findsNothing);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(preferences.getString(key), marker);
+    }
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('a failed scan cannot confirm a partial package match', (
+    tester,
+  ) async {
+    await tapScan(tester);
+    final source = radio.sources.last;
+    source
+      ..add(_live('mine', 'AiDEX-SYNTHETIC1'))
+      ..addError(StateError('private'));
+    unawaited(source.close());
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Sensor scan could not be completed'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('private'), findsNothing);
+    expect(find.text('Sensor not found'), findsNothing);
+    expect(find.byKey(connect), findsNothing);
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('a different label on a pending transfer peer cannot authorize it', (
+    tester,
+  ) async {
+    const old = 'serial:SYNTHETIC2';
+    final key = sensorTransferKey('aidex', old);
+    await preferences.setString(key, 'sensor-accepted');
+    await preferences.setString(
+      'openHealth.sensorArchive',
+      jsonEncode([
+        {
+          'id': 'fixture',
+          'driverId': 'aidex',
+          'deviceId': 'mine',
+          'storageKey': old,
+          'historyKey': 'openHealth.history.archive.fixture',
+        },
+      ]),
+    );
+    await app.initialize();
+    await tapScan(tester);
+    await answer(tester, [_live('mine', 'AiDEX-SYNTHETIC1')]);
+    expect(find.textContaining('Check the unpairing status'), findsOneWidget);
+    expect(find.byKey(connect), findsNothing);
+    expect(preferences.getString(key), 'sensor-accepted');
+    expect(radio.attempts, isEmpty);
+  });
+
+  flow('a new scan invalidates an identical package match before Connect', (
+    tester,
+  ) async {
+    final packets = [_live('mine', 'AiDEX-SYNTHETIC1')];
+    await tapScan(tester);
+    await answer(tester, packets);
+    final first = app.sensors.single;
+    final rescan = app.scan();
+    await tester.pump();
+    await answer(tester, packets);
+    await rescan;
+    expect(
+      await app.connectScannedSensor(
+        first,
+        label: SensorLabel.parse('SYNTHETIC1'),
+      ),
+      isFalse,
+    );
+    await tester.tap(find.byKey(connect));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('out of date'), findsOneWidget);
+    expect(find.byKey(connect), findsNothing);
     expect(radio.attempts, isEmpty);
   });
 

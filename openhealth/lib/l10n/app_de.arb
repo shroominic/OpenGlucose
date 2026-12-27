@@ -72,7 +72,7 @@
   "sensorGuideDiscovery": "Nur Erkennung",
   "sensorGuideDiscoveryDetails": "Der Scan kann auf die Sensorfamilie hinweisen. Die App kann weder die Generation bestimmen noch eine Verbindung herstellen oder Glukosewerte lesen.",
   "sensorGuidePlatforms": "Geräteanforderungen",
-  "sensorGuideRequirements": "Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip und macOS ab 11.",
+  "sensorGuideRequirements": "Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip. Wir empfehlen macOS 13 oder neuer. Die Kompatibilität mit macOS 11 und 12 ist ungeprüft.",
   "sensorGuideVariants": "Die Unterstützung hängt von Modell, Region und Firmware ab. Ein Treffer beim Scan bestätigt die Kompatibilität nicht.",
   "sensorGuideSample": "Diese Demo nutzt Beispieldaten und kann keine Verbindung zu einem echten Sensor herstellen.",
   "sensorArchive": "Sensorarchiv",
@@ -178,7 +178,7 @@
   "welcomeTitle": "Willkommen bei OpenGlucose",
   "welcomeBody": "Mit dieser Open-Source-App kannst du deine Glukosewerte lokal verfolgen. Sie ist für Wohlbefinden, Sport und Selbstversuche gedacht und kein Medizinprodukt.",
   "storedLocallyTitle": "Standardmäßig lokal gespeichert",
-  "storedLocallyBody": "Dein Verlauf bleibt auf diesem Gerät. Optionale Integrationen und KI-Funktionen geben Daten nur mit deiner Zustimmung weiter.",
+  "storedLocallyBody": "Dein Verlauf wird auf diesem Gerät gespeichert. Du entscheidest, ob du Daten exportierst oder Integrationen und KI-Funktionen aktivierst.",
   "openSourceTitle": "Quelloffen & anpassbar",
   "openSourceBody": "Unter der MIT-Lizenz. Sieh dir den Code an, erweitere ihn und passe ihn an deine Bedürfnisse an.",
   "wellnessDisclaimer": "OpenGlucose dient dem Wohlbefinden und der Selbstbeobachtung. Die App ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.",
@@ -267,6 +267,7 @@
     }
   },
   "openAppToViewGlucose": "Öffne die App, um deine Glukosewerte zu sehen",
+  "sensorFirstDayHint": "Erster Tag · Werte können schwanken",
   "sensorWarmingUp": "Sensor in der Aufwärmphase",
   "waitingForSensor": "Warten auf Sensor",
   "waitingForGlucoseUpdate": "Warten auf neuen Glukosewert",
@@ -448,6 +449,9 @@
   "exportIncludesQuality": "• Rohdaten zur Qualität und Kennzeichnung vorläufiger Werte",
   "exportIncludesArchive": "• Archivierungsgrund und Sitzungszeiten",
   "exportIncludesSession": "• Sitzungsbeginn und Zeitpunkt der letzten Messung",
+  "exportIncludeActivities": "Aktivitäten in CSV aufnehmen",
+  "exportActivityDetails": "Zeiten, Arten und Nährwerte aus Tagebuch und Gesundheits-Apps. Ohne Namen und Notiztexte.",
+  "exportActivitiesChanged": "Die Aktivitäten haben sich geändert. Prüfe den Export erneut.",
   "exportExcludesIdentity": "Keine Sensor- oder Geräte-IDs",
   "shareFormat": "{format} teilen",
   "@shareFormat": {
@@ -466,10 +470,10 @@
   "archiveReasonDisconnected": "Verbindung getrennt",
   "storedInMacAppContainer": "Im App-Container auf diesem Mac gespeichert",
   "storedOnDevice": "Auf diesem Gerät gespeichert",
-  "localDataMacDescription": "Sensorkennung und Glukoseverlauf bleiben lokal. Für diese Vorschau wurde nicht geprüft, ob sie von Backups ausgeschlossen sind. Prüfe die Backup-Einstellungen dieses Mac.",
-  "localDataDeviceDescription": "Sensorkennung und Glukoseverlauf bleiben lokal und sind von Gerätebackups ausgeschlossen.",
+  "localDataMacDescription": "Die App speichert Sensorkennung und Glukoseverlauf auf diesem Mac. Für diese Vorschau wurde der Ausschluss von Backups nicht geprüft. Prüfe die Backup-Einstellungen dieses Mac.",
+  "localDataDeviceDescription": "Die App speichert Sensorkennung und Glukoseverlauf lokal und schließt diese Daten von Gerätebackups aus.",
   "noOpenGlucoseCloud": "Keine OpenGlucose-Cloud",
-  "noOpenGlucoseCloudDescription": "Daten verlassen die App nur, wenn du eine Integration ausdrücklich aktivierst.",
+  "noOpenGlucoseCloudDescription": "Du bestimmst über Integrationen und Dateiexporte. Nur wenn du die Option für eine CSV-Datei auswählst, enthält sie Aktivitäten.",
   "appVersion": "Version {version}",
   "@appVersion": {
     "placeholders": {
@@ -927,7 +931,7 @@
   "healthConnectUnavailable": "Health Connect ist nicht verfügbar. Prüfe, ob es ein Update gibt, oder installiere Health Connect auf einem unterstützten Gerät.",
   "healthConnectDenied": "Erlaube den Zugriff in Health Connect und versuche es erneut.",
   "healthConnectReadOnly": "Nur Lesezugriff. Verwalte diesen Eintrag in Health Connect.",
-  "healthConnectSleepDetail": "Schlafphasen werden zusammen angezeigt. Bei einer Sitzung ohne Phasendaten wird die aufgezeichnete Dauer angezeigt.",
+  "healthConnectSleepDetail": "Schlafphasen mit bis zu 30 Minuten Abstand werden zusammengefasst. Pausen zählen nicht zur Schlafdauer. Ohne Phasendaten zählt die gesamte aufgezeichnete Zeit.",
   "healthChartDemo": "Bei simulierten Glukosewerten sind keine Gesundheitsdaten verfügbar.",
   "healthChartRecords": "Einträge ansehen",
   "healthChartFood": "Ernährung & Kalorien",
@@ -980,7 +984,7 @@
   "healthChartSaveFailed": "Die Auswahl konnte nicht gespeichert werden. Prüfe die Systemberechtigungen, bevor du die App erneut öffnest.",
   "healthChartEventsHidden": "Aktiviere unter „Einstellungen“ → „Design“ die Option „Ereignisse im Diagramm anzeigen“, um diese Zeiträume zu sehen.",
   "healthChartReadOnly": "Nur Lesezugriff. Verwalte diesen Eintrag in Apple Health.",
-  "healthChartSleepDetail": "Aufeinanderfolgende oder überlappende Schlafphasen erscheinen als ein Zeitraum. Wachphasen und Einträge der Kategorie „Im Bett“ werden ausgeschlossen.",
+  "healthChartSleepDetail": "Schlafphasen mit bis zu 30 Minuten Abstand werden zusammengefasst. Pausen und Einträge der Kategorie „Im Bett“ zählen nicht zur Schlafdauer.",
   "healthChartWorkoutDetail": "Trainings mit gleichen Zeiten erscheinen nur einmal. Andere Trainings werden getrennt angezeigt.",
   "healthChartPermissions": "Wenn du eine Kategorie deaktivierst, wird sie aus dem Diagramm entfernt. Verwalte den Lesezugriff in der Health-App.",
   "chartMissingReading": "Kein Messwert zu diesem Zeitpunkt",
@@ -1118,6 +1122,7 @@
   },
   "peakAtSelection": "Bei der Spitze",
   "peakIntervalEndHint": "Bei Schlaf und Bewegung ist dies die Endzeit.",
+  "peakUnlabeledRise": "Anstieg ohne Zuordnung",
   "peakRise": "{change} in {duration}",
   "@peakRise": {
     "placeholders": {
@@ -1207,7 +1212,8 @@
   "fastingFatHigher": "Erhöht",
   "fastingFatNote": "Typisch nach so langer Zeit ohne Essen. Nur nach der Zeit geschätzt, nicht gemessen.",
   "fastingStarts": "Beginnt um",
-  "fastingDetect": "Ein Anstieg über {limit} zählt als Essen, bis du das Fragezeichen beantwortest. Kaffee beendet das Fasten nicht. Trage Mahlzeiten ohne Anstieg selbst ein.",
+  "fastingPossibleMeal": "Mögliche Mahlzeit",
+  "fastingDetect": "Auch unter {limit} kann ein deutlicher Anstieg die geschätzte Fastendauer ändern. Tippe auf „?“, um eine Mahlzeit zu bestätigen oder auszuschließen. Trage Mahlzeiten ohne Anstieg selbst ein.",
   "@fastingDetect": {
     "placeholders": {
       "limit": {

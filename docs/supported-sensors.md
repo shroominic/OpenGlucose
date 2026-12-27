@@ -1,9 +1,9 @@
-# Sensor support in OpenGlucose 0.2.0
+# Sensor support in OpenGlucose 0.2.1
 
 **AiDEX and LinX support glucose readings and history.** You can connect
 one sensor at a time. Earlier wear sessions stay in **Settings → Sensor
 archive**. Update in place to keep them. If an update fails, keep the
-installed app and its data. See the [upgrade guide](release-notes/v0.2.0.md#keep-your-sensor-history).
+installed app and its data. See the [upgrade guide](release-notes/v0.2.1.md#keep-your-sensor-history).
 
 ## Where readings come from
 
@@ -11,11 +11,12 @@ installed app and its data. See the [upgrade guide](release-notes/v0.2.0.md#keep
 | --- | --- | --- |
 | Android 8 or later | AiDEX/LinX live readings and history over Bluetooth | The Android setup change for already paired sensors still needs [checks on affected phones](release-notes/v0.1.8.md). |
 | iPhone and iPad on iOS or iPadOS 14 or later | The same AiDEX/LinX driver | Simulator tests cannot verify pairing, reconnection or background delivery. |
-| Apple Silicon Mac with macOS 11 or later | AiDEX/LinX live readings, history and a menu-bar display | [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover unpairing, every revision or this release build. |
+| Apple Silicon Mac, macOS 13 or later recommended | AiDEX/LinX live readings, history and a menu-bar display | Compatibility with macOS 11 and 12 is unverified. [One Mac and one AiDEX on build 30](macos-preview.md#physical-test-coverage) demonstrated reconnect, history recovery and live updates. That test did not cover unpairing, every revision or this release build. |
+| Wear OS 3 or later | Optional complication from a paired Android phone | Requires a matching watch build and Google Play services. Paired-device verification remains open. |
 | Apple Watch | [Smart Stack display](apple-watch.md) from a paired iPhone on iOS 18 or later, with watchOS 11 or later | The iPhone manages the connection. Paired-device verification remains open. |
 | Web and sample mode | Simulated readings | These views cannot connect to a physical sensor. |
 
-The platform versions above are minimum build targets. Compatibility can
+The Mac build targets macOS 11. Other versions above are minimum targets. Compatibility can
 vary by model, market, hardware and firmware. Seeing a sensor in a scan
 does not confirm that it can connect or provide usable readings. The app
 does not select a decoder from the language or region of your phone.

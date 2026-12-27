@@ -228,7 +228,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip und macOS ab 11.';
+      'Android ab 8, iOS oder iPadOS ab 14 oder ein Mac mit Apple-Chip. Wir empfehlen macOS 13 oder neuer. Die Kompatibilität mit macOS 11 und 12 ist ungeprüft.';
 
   @override
   String get sensorGuideVariants =>
@@ -513,7 +513,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'Dein Verlauf bleibt auf diesem Gerät. Optionale Integrationen und KI-Funktionen geben Daten nur mit deiner Zustimmung weiter.';
+      'Dein Verlauf wird auf diesem Gerät gespeichert. Du entscheidest, ob du Daten exportierst oder Integrationen und KI-Funktionen aktivierst.';
 
   @override
   String get openSourceTitle => 'Quelloffen & anpassbar';
@@ -700,6 +700,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get openAppToViewGlucose =>
       'Öffne die App, um deine Glukosewerte zu sehen';
+
+  @override
+  String get sensorFirstDayHint => 'Erster Tag · Werte können schwanken';
 
   @override
   String get sensorWarmingUp => 'Sensor in der Aufwärmphase';
@@ -1153,6 +1156,17 @@ class AppLocalizationsDe extends AppLocalizations {
       '• Sitzungsbeginn und Zeitpunkt der letzten Messung';
 
   @override
+  String get exportIncludeActivities => 'Aktivitäten in CSV aufnehmen';
+
+  @override
+  String get exportActivityDetails =>
+      'Zeiten, Arten und Nährwerte aus Tagebuch und Gesundheits-Apps. Ohne Namen und Notiztexte.';
+
+  @override
+  String get exportActivitiesChanged =>
+      'Die Aktivitäten haben sich geändert. Prüfe den Export erneut.';
+
+  @override
   String get exportExcludesIdentity => 'Keine Sensor- oder Geräte-IDs';
 
   @override
@@ -1190,18 +1204,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      'Sensorkennung und Glukoseverlauf bleiben lokal. Für diese Vorschau wurde nicht geprüft, ob sie von Backups ausgeschlossen sind. Prüfe die Backup-Einstellungen dieses Mac.';
+      'Die App speichert Sensorkennung und Glukoseverlauf auf diesem Mac. Für diese Vorschau wurde der Ausschluss von Backups nicht geprüft. Prüfe die Backup-Einstellungen dieses Mac.';
 
   @override
   String get localDataDeviceDescription =>
-      'Sensorkennung und Glukoseverlauf bleiben lokal und sind von Gerätebackups ausgeschlossen.';
+      'Die App speichert Sensorkennung und Glukoseverlauf lokal und schließt diese Daten von Gerätebackups aus.';
 
   @override
   String get noOpenGlucoseCloud => 'Keine OpenGlucose-Cloud';
 
   @override
   String get noOpenGlucoseCloudDescription =>
-      'Daten verlassen die App nur, wenn du eine Integration ausdrücklich aktivierst.';
+      'Du bestimmst über Integrationen und Dateiexporte. Nur wenn du die Option für eine CSV-Datei auswählst, enthält sie Aktivitäten.';
 
   @override
   String appVersion(String version) {
@@ -2104,7 +2118,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthConnectSleepDetail =>
-      'Schlafphasen werden zusammen angezeigt. Bei einer Sitzung ohne Phasendaten wird die aufgezeichnete Dauer angezeigt.';
+      'Schlafphasen mit bis zu 30 Minuten Abstand werden zusammengefasst. Pausen zählen nicht zur Schlafdauer. Ohne Phasendaten zählt die gesamte aufgezeichnete Zeit.';
 
   @override
   String get healthChartDemo =>
@@ -2275,7 +2289,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthChartSleepDetail =>
-      'Aufeinanderfolgende oder überlappende Schlafphasen erscheinen als ein Zeitraum. Wachphasen und Einträge der Kategorie „Im Bett“ werden ausgeschlossen.';
+      'Schlafphasen mit bis zu 30 Minuten Abstand werden zusammengefasst. Pausen und Einträge der Kategorie „Im Bett“ zählen nicht zur Schlafdauer.';
 
   @override
   String get healthChartWorkoutDetail =>
@@ -2633,6 +2647,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bei Schlaf und Bewegung ist dies die Endzeit.';
 
   @override
+  String get peakUnlabeledRise => 'Anstieg ohne Zuordnung';
+
+  @override
   String peakRise(String change, String duration) {
     return '$change in $duration';
   }
@@ -2722,8 +2739,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fastingStarts => 'Beginnt um';
 
   @override
+  String get fastingPossibleMeal => 'Mögliche Mahlzeit';
+
+  @override
   String fastingDetect(String limit) {
-    return 'Ein Anstieg über $limit zählt als Essen, bis du das Fragezeichen beantwortest. Kaffee beendet das Fasten nicht. Trage Mahlzeiten ohne Anstieg selbst ein.';
+    return 'Auch unter $limit kann ein deutlicher Anstieg die geschätzte Fastendauer ändern. Tippe auf „?“, um eine Mahlzeit zu bestätigen oder auszuschließen. Trage Mahlzeiten ohne Anstieg selbst ein.';
   }
 
   @override

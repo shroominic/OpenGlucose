@@ -44,17 +44,18 @@ Without camera access, compare the label manually. The Android NFC model check
 runs only after the user starts it. No tag identifier or response leaves the
 Android layer. Dart receives a fixed result such as "Libre 2 Gen1".
 
-In 0.2.0, the foreground sensor search receives unfiltered Bluetooth
+The foreground sensor search receives unfiltered Bluetooth
 advertisements for up to six seconds. It ignores unrelated devices. The app
 keeps beta candidate routing IDs in memory and displays only the possible
 family and a signal icon. Consent applies to one check. The check inspects
-service and characteristic properties, then requests disconnection. It never
-reads characteristic values or copies candidate data to the archive, health
+service and characteristic properties. Supported checks can read optional
+model, manufacturer and firmware fields before disconnecting. An unavailable
+optional field leaves the service match intact. The app does not copy candidate data to the archive, health
 stores, menu bar, notifications, exports, AI summaries or a server.
 
 The live sensor search shows only the last four characters of a recognized
-serial. Select the matching result directly. There is no serial entry or
-camera access. Normal storage of the selected sensor identity still applies. The offline
+serial. Select the matching result directly or start a separate package
+scan. Normal storage of the selected sensor identity still applies. The offline
 compatibility guide does not send searches anywhere. **Connection diagnostics**
 previews the app version, platform, setup phase and status. Only **Copy
 summary** puts these fields on the system clipboard, which other apps may
@@ -133,7 +134,8 @@ and optional meal names, nutrition and favorites in
 under Application Support. Each entry has a random ID. The chart and Log use
 these records locally across sensor changes. The journal is separate from the
 optional AI database. Entries do not go to AI providers, Apple Health,
-Health Connect, sensor exports, notifications or platform preferences.
+Health Connect, notifications or platform preferences. A separate
+[CSV option](#sensor-files) can include activity times and meal amounts.
 Copying a meal fills a draft with the name and nutrition. Saving creates
 a separate event with its own time and ID. Search and copy use only
 manual journal entries.
@@ -147,7 +149,7 @@ in Log.
 
 The optional eating window stores an on/off choice, an opening time and a
 length in platform preferences. The time since food uses the journal, the
-selected sensor and enabled nutrition and sleep records, even while chart
+selected sensor and enabled nutrition records, even while chart
 events are hidden. It stays in memory. See the
 [fasting evidence contract](../architecture/fasting-evidence.md).
 
@@ -247,7 +249,7 @@ Neither reader requests glucose from the provider.
 
 | Data | Treatment in the chart |
 | --- | --- |
-| Sleep, workouts, mindfulness | Adjacent or overlapping asleep stages form one period. Matching start and end times for workouts or mindfulness sessions appear once per category. |
+| Sleep, workouts, mindfulness | Sleep stages up to 30 minutes apart share a bar. Duration counts each asleep minute once and excludes breaks. Matching start and end times for workouts or mindfulness sessions appear once per category. |
 | Food, water, caffeine | Available calories, carbohydrates, protein, fat, sugar and fiber appear with food. Water and caffeine have separate controls. |
 | Active and resting calories, steps, distance, exercise minutes, flights climbed | Hourly totals |
 | Heart rate, breathing rate | Hourly averages |
@@ -269,8 +271,8 @@ more than 4,096 returned rows clear that category. Edits and deletions at
 the source appear on the next successful refresh.
 
 Only the switch choices persist in app preferences. The chart does not
-write these records to the journal, Trends, AI requests, exports,
-notifications or Live Activities. OpenGlucose makes no network requests
+write these records to the journal, Trends, AI requests, notifications or
+Live Activities. Sharing a CSV with activities is optional. OpenGlucose makes no network requests
 to read or display them. On Android, **Open Health Connect** may open the
 provider's Play Store listing for installation or an update. The link
 contains no health records. Each provider manages its own storage and
@@ -362,7 +364,24 @@ any chart filtering or display adjustments. A sync can add or correct
 readings after the preview opens. Start a new export to include those changes.
 If the session ends or reconnects before sharing, review a new preview.
 Export sends no sensor commands. It excludes Bluetooth packets, diagnostic
-logs, journal entries and records from other sessions.
+logs and readings from other sessions.
+
+**Include activities in CSV** starts off for each file. It appears when the
+preview has matching activities. Only that CSV can include Log entries and
+available activities from the foreground health chart. The chart covers up
+to 24 hours. This action does not read more data from the provider. The app
+checks the approved selection again before sharing. A changed selection
+requires a new preview. Excel and TXT always omit activities.
+
+The file includes the activity type, source, UTC times and available meal
+calories, carbohydrate, protein and fat amounts. Activity types can include
+meals, exercise, sleep, coffee, mood, notes, walking, squats, mindfulness,
+water and caffeine. Names, free text, vital signs, inferred meals and source
+identifiers stay out. Activities are limited to the overlap of session
+dates and dated readings. Partial meals omit nutrient totals. Ambiguous
+nutrient values stay blank. Imported sleep uses separate asleep intervals
+so gaps remain visible. An entry in both Log and a health provider can
+appear twice with different sources. See the [CSV fields](../compatibility.md#optional-activity-rows-in-021).
 
 Stable session IDs, storage keys, serials, device IDs, display names, model,
 firmware, and driver IDs are omitted. The filename is neutral. On Android

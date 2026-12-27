@@ -631,12 +631,14 @@ void main() {
         ('Anytime 5P', 'V1140', BetaCheckResult.anytime5pV1140),
         ('Anytime 5P', 'V1150', BetaCheckResult.anytime5pV1150),
         ('5P', 'unknown', BetaCheckResult.anytime5p),
+        ('5P', 'unreadable', BetaCheckResult.anytime5p),
         ('GS1', 'V1150', BetaCheckResult.matched),
       ]) {
         link.reads.clear();
         link.readField = (id) async => switch (id) {
           '2a29' => 'Yuwell'.codeUnits,
           '2a24' => model.codeUnits,
+          '2a26' when revision == 'unreadable' => throw StateError('private'),
           '2a26' => revision.codeUnits,
           _ => fail('Unexpected attribute'),
         };
@@ -649,7 +651,7 @@ void main() {
         );
         expect(link.reads, ['2a24', '2a29', if (model != 'GS1') '2a26']);
       }
-      expect(link.disconnects, 4);
+      expect(link.disconnects, 5);
       expect(app.archivedSensors, isEmpty);
       expect(preferences.getKeys(), {'openHealth.history.fixture'});
     },
@@ -657,8 +659,10 @@ void main() {
 
   for (final failure in [
     'changed link',
+    'changed link then read error',
     'read error',
     'read timeout',
+    'manufacturer error',
     'left scan',
   ]) {
     testCheck('no stale model after $failure', (tester) async {
@@ -668,8 +672,11 @@ void main() {
       var current = true;
       link.readField = (id) async {
         if (failure == 'read timeout') return Completer<List<int>>().future;
-        if (failure == 'read error') throw StateError('private error');
-        if (failure == 'changed link') link.deviceId = 'different';
+        if (failure.startsWith('changed link')) link.deviceId = 'different';
+        if (failure.endsWith('read error') ||
+            (failure == 'manufacturer error' && id == '2a29')) {
+          throw StateError('private error');
+        }
         return (id == '2a24' ? 'GS1' : 'SIBIONICS').codeUnits;
       };
       if (failure == 'left scan') {
@@ -684,13 +691,16 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 4));
-      expect(
-        await result,
-        failure.startsWith('read ')
-            ? BetaCheckResult.failed
-            : BetaCheckResult.unavailable,
-      );
-      expect(link.reads, ['2a24', if (failure == 'left scan') '2a29']);
+      expect(await result, switch (failure) {
+        'read error' ||
+        'read timeout' ||
+        'manufacturer error' => BetaCheckResult.matched,
+        _ => BetaCheckResult.unavailable,
+      });
+      expect(link.reads, [
+        '2a24',
+        if (failure == 'left scan' || failure == 'manufacturer error') '2a29',
+      ]);
       expect(link.disconnects, 1);
       expect(app.lastError, isNull);
       expect(app.logs, isEmpty);

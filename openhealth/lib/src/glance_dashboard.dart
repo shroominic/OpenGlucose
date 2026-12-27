@@ -36,6 +36,8 @@ class GlanceDashboard extends StatefulWidget {
     required this.readings,
     required this.latest,
     required this.sample,
+    this.sampleEvents,
+    this.journal,
     this.snapshot,
     this.clock,
     this.scan,
@@ -57,6 +59,11 @@ class GlanceDashboard extends StatefulWidget {
   final CgmReading? latest;
   final CgmSessionSnapshot? snapshot;
   final bool sample;
+
+  /// Initial journal entries for an in-memory preview. A live journal never
+  /// reads this list.
+  final List<HealthEvent>? sampleEvents;
+  final JournalController? journal;
   final DateTime? clock;
   final Widget Function(GlanceLayout layout)? scan;
 
@@ -75,6 +82,7 @@ class GlanceDashboard extends StatefulWidget {
 class _GlanceDashboardState extends State<GlanceDashboard>
     with WidgetsBindingObserver {
   late final JournalController _journal;
+  late final bool _ownsJournal;
   late final ExperimentController _experiments;
   bool _guided = false;
   final _sampleElapsed = Stopwatch();
@@ -90,6 +98,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     _select(null);
     _peakAt = peak?.highest.reading.recordedAt;
     _eventAt = _peakAt?.subtract(const Duration(minutes: 30));
+    if (peak != null && _eventAt!.isBefore(answersFrom(peak))) {
+      _eventAt = _peakAt;
+    }
   });
 
   void _select(CgmReading? reading, {DateTime? gap}) {
@@ -114,13 +125,17 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void initState() {
     super.initState();
     _journal = widget.sample
-        ? JournalController.sample(now: widget.clock)
-        : JournalController();
+        ? JournalController.sample(
+            now: widget.clock,
+            events: widget.sampleEvents,
+          )
+        : widget.journal ?? JournalController();
+    _ownsJournal = !identical(_journal, widget.journal);
     _experiments = ExperimentController(_journal);
     _experiments.addListener(_scheduleTick);
     _journal.addListener(_loadExperiments);
     if (widget.clock != null) _sampleElapsed.start();
-    if (!widget.sample) unawaited(_journal.load());
+    if (!widget.sample && !_journal.ready) unawaited(_journal.load());
     WidgetsBinding.instance.addObserver(this);
     _scheduleTick();
   }
@@ -226,7 +241,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     _journal.removeListener(_loadExperiments);
     _experiments.removeListener(_scheduleTick);
     _experiments.dispose();
-    _journal.dispose();
+    if (_ownsJournal) _journal.dispose();
     _updates.dispose();
     super.dispose();
   }
@@ -645,29 +660,37 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       mealGlucose: _mealGlucose(now),
     );
 
+    // The visible chart sets marker positions. Look up answers over the
+    // same period as fasting, even if the preceding rise is off screen.
+    List<ChartPeak> within(int minutes) => showChart
+        ? chartPeaks(
+            ChartSeries(
+              readings: widget.readings,
+              preferences: widget.preferences,
+              forDisplay: false,
+              minutes: minutes,
+              now: now,
+            ),
+            widget.preferences,
+          )
+        : const [];
+    late final history = within(FastingStatus.lookback.inMinutes);
+    late final byTime = {for (final p in history) p.highest.position: p};
+    ChartPeak review(ChartPeak visible) =>
+        byTime[visible.highest.position] ?? visible;
+
     // Keep only the selected instant between updates. Backfill can change
     // the maximum, split a run, or disqualify it altogether.
     final peakAt = _peakAt;
     if (peakAt != null) {
-      List<ChartPeak> within(int minutes) => showChart
-          ? chartPeaks(
-              ChartSeries(
-                readings: widget.readings,
-                preferences: widget.preferences,
-                minutes: minutes,
-                now: now,
-              ),
-              widget.preferences,
-            )
-          : const [];
       int find(List<ChartPeak> peaks) => peaks.indexWhere(
         (p) => p.highest.position == peakAt.microsecondsSinceEpoch,
       );
-      var peaks = within(hours * 60);
+      var peaks = within(hours * 60).map(review).toList();
       var index = find(peaks);
       if (index < 0) {
         // The fasting details can open a rise from before the chart window.
-        peaks = within(FastingStatus.lookback.inMinutes);
+        peaks = history;
         index = find(peaks);
       }
       if (index >= 0) {
@@ -846,8 +869,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                           ? _trialClock
                           : now,
                       initialHours: hours,
-                      onInspectPeaks: _inspect,
-                      askAbout: (peak) => _asks(peak, logged(), now),
+                      onInspectPeaks: (peak) => _inspect(review(peak)),
+                      askAbout: (peak) => _asks(review(peak), logged(), now),
                       fasting: fasting,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),

@@ -195,8 +195,11 @@ void main() {
       expect(events.map(JournalKind.of), everyElement(JournalKind.sleep));
       expect(events.first.timestamp, _past(500, 300).start);
       expect(journalEventEnd(events.first), _past(500, 300).end);
+      expect(events.first.sleepDuration, const Duration(minutes: 200));
+      expect(events.first.sleepIntervals, [_past(500, 300)]);
       expect(events.last.timestamp, _past(180, 160).start);
       expect(journalEventEnd(events.last), _past(180, 160).end);
+      expect(events.last.sleepDuration, const Duration(minutes: 20));
       expect(events.map((e) => e.id).toSet(), hasLength(2));
       expect(events.first.id, matches(RegExp(r'^[a-f0-9]{32}$')));
       await chart.refresh();
@@ -204,6 +207,72 @@ void main() {
       expect(chart.events.clear, throwsUnsupportedError);
     },
   );
+
+  for (final provider in [DataSource.appleHealth, DataSource.healthConnect]) {
+    test(
+      'group fragmented sleep and keep a later nap separate on ${provider.name}',
+      () async {
+        reader.source = provider;
+        final chart = create();
+        addTearDown(chart.dispose);
+        // These cross UTC midnight. Short interruptions remain visible in
+        // the elapsed-versus-recorded duration, even with overlapping stages.
+        final stages = [
+          _past(1180, 1120),
+          _past(1125, 1090),
+          _past(1085, 1020),
+          _past(1085, 1020),
+          _past(1040, 1030),
+          _past(990, 840),
+          _past(809, 775),
+        ];
+        reader.samples[_sleep] = stages.reversed.toList();
+        await chart.setEnabled(_sleep, enabled: true);
+
+        expect(chart.events, hasLength(2));
+        final night = chart.events.first;
+        final nap = chart.events.last;
+        expect(night.timestamp, stages.first.start);
+        expect(night.end, stages[5].end);
+        expect(night.sleepDuration, const Duration(minutes: 305));
+        expect(nap.sleepDuration, const Duration(minutes: 34));
+        expect(night.source, provider);
+        expect(night.samples, isEmpty);
+        expect(night.sleepIntervals, [
+          _past(1180, 1090),
+          _past(1085, 1020),
+          _past(990, 840),
+        ]);
+        expect(nap.sleepIntervals, [_past(809, 775)]);
+        expect(night.sleepIntervals.clear, throwsUnsupportedError);
+
+        reader.samples[_sleep] = stages;
+        await chart.refresh();
+        expect(chart.events.first, same(night));
+        // Correcting a break changes only the duration, not the endpoints.
+        reader.samples[_sleep] = [...stages, _past(1090, 1085)];
+        await chart.refresh();
+        expect(chart.eventById(night.id), isNull);
+        expect(chart.events.first.sleepDuration, const Duration(minutes: 310));
+        expect(chart.events.first.sleepIntervals, [
+          _past(1180, 1020),
+          _past(990, 840),
+        ]);
+        expect(chart.events.last, same(nap));
+        // An equal-duration correction must still retire the exported intervals.
+        final corrected = chart.events.first;
+        reader.samples[_sleep] = [...stages, _past(1020, 1015)];
+        await chart.refresh();
+        expect(chart.eventById(corrected.id), isNull);
+        expect(chart.events.first.sleepDuration, corrected.sleepDuration);
+        expect(chart.events.first.sleepIntervals, [
+          _past(1180, 1090),
+          _past(1085, 1015),
+          _past(990, 840),
+        ]);
+      },
+    );
+  }
 
   test(
     'workout duplicates collapse, distinct overlapping workouts do not',

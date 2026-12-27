@@ -37,7 +37,12 @@ const _sync = CgmSessionSnapshot(
   sessionInfo: CgmSessionInfo(elapsedMinutes: 300),
   historySync: CgmHistorySyncState(inProgress: true),
 );
-final Finder _ask = find.byIcon(Icons.question_mark_rounded);
+final Finder _ask = find.byWidgetPredicate(
+  (widget) =>
+      widget is GestureDetector &&
+      widget.key is ValueKey<String> &&
+      (widget.key! as ValueKey<String>).value.startsWith('chart-peak-ask-'),
+);
 final Finder _plot = find
     .descendant(
       of: find.byType(CgmDashboardChart),
@@ -64,11 +69,13 @@ Widget _app(Widget child, {String language = 'en', double scale = 1}) =>
 
 Widget _screen({
   List<CgmReading>? readings,
+  List<HealthEvent>? events,
   ChartStyle style = ChartStyle.line,
   SignalCleanup cleanup = SignalCleanup.off,
 }) => _app(
   GlanceDashboard(
     sample: true,
+    sampleEvents: events,
     clock: _now,
     snapshot: _sync,
     preferences: DisplayPreferences(chartStyle: style, signalCleanup: cleanup),
@@ -104,6 +111,109 @@ Future<void> _openDay(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'a meal before an off-screen rise does not hide the next question',
+    (tester) async {
+      await tester.pumpWidget(
+        _screen(
+          events: [JournalKind.meal.create(start: _ago(235))],
+          readings: [
+            for (var i = 260; i >= 0; i -= 5)
+              _sample(i, i == 210 || i == 120 ? 145 : 100),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      final inspector = tester.widget<ChartPeakInspector>(
+        find.byType(ChartPeakInspector),
+      );
+      expect(inspector.peaks, hasLength(1));
+      expect(inspector.answers, isEmpty);
+      expect(inspector.onNoFood, isNotNull);
+    },
+  );
+
+  testWidgets('answering a peak removes a question without queuing another', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _screen(
+        events: const [],
+        readings: [
+          for (var i = 1440; i >= 0; i -= 5)
+            _sample(
+              i,
+              95.0 + math.max(0.0, 25 - (i % 235 - 100).abs().toDouble()),
+            ),
+        ],
+      ),
+    );
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    Set<Key?> keys() =>
+        tester.widgetList<GestureDetector>(_ask).map((w) => w.key).toSet();
+    final initial = keys();
+    expect(initial, hasLength(3));
+    final chosen = initial.first!;
+    await tester.tap(find.byKey(chosen));
+    await tester.pumpAndSettle();
+    final inspector = tester.widget<ChartPeakInspector>(
+      find.byType(ChartPeakInspector),
+    );
+    expect(inspector.peaks.length, greaterThan(3));
+    final noFood = find.byKey(const ValueKey('peak-no-food'));
+    await tester.ensureVisible(noFood);
+    await tester.pumpAndSettle();
+    await tester.tap(noFood);
+    await tester.pumpAndSettle();
+    expect(keys(), initial..remove(chosen));
+  });
+
+  testWidgets(
+    'three distinct rises have tappable questions on a 24-hour dot chart',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const rises = [1190, 950, 710];
+      final readings = [
+        for (var i = 1440; i >= 0; i--)
+          _sample(
+            i,
+            91 +
+                rises
+                    .map(
+                      (at) =>
+                          math.max<double>(0, 20 - (at - i).abs().toDouble()),
+                    )
+                    .reduce(math.max),
+          ),
+      ];
+      await tester.pumpWidget(
+        _screen(readings: readings, style: ChartStyle.dots),
+      );
+      await tester.tap(find.text('24h'));
+      await tester.pumpAndSettle();
+      expect(_ask, findsNWidgets(3));
+      for (final (index, ago) in rises.indexed) {
+        await tester.tap(find.byKey(ValueKey('chart-peak-ask-$index')));
+        await tester.pumpAndSettle();
+        final detail = tester.widget<ChartPeakInspector>(
+          find.byType(ChartPeakInspector),
+        );
+        expect(
+          detail.peaks[detail.index].highest.reading.recordedAt,
+          _ago(ago),
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+    },
+  );
+
   for (final style in ChartStyle.values) {
     testWidgets(
       'a ${style.name} ring opens the actual peak, and back returns to Now',

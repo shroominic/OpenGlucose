@@ -72,7 +72,7 @@
   "sensorGuideDiscovery": "Solo detección",
   "sensorGuideDiscoveryDetails": "La búsqueda puede indicar la familia del sensor. La app no puede identificar la generación, conectarse ni leer la glucosa.",
   "sensorGuidePlatforms": "Requisitos del dispositivo",
-  "sensorGuideRequirements": "Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior.",
+  "sensorGuideRequirements": "Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple. Recomendamos macOS 13 o posterior. No se ha verificado la compatibilidad con macOS 11 y 12.",
   "sensorGuideVariants": "La compatibilidad varía según el modelo, la región y el firmware. Detectar un sensor no garantiza que sea compatible.",
   "sensorGuideSample": "Esta demostración usa datos de ejemplo y no puede conectarse a un sensor real.",
   "sensorArchive": "Archivo de sensores",
@@ -178,7 +178,7 @@
   "welcomeTitle": "Te damos la bienvenida a OpenGlucose",
   "welcomeBody": "Una aplicación de código abierto que da prioridad al almacenamiento local para que sigas tu glucosa. Está pensada para el bienestar, el deporte y la experimentación personal. No es un dispositivo médico.",
   "storedLocallyTitle": "Almacenamiento local por defecto",
-  "storedLocallyBody": "El historial se guarda en este dispositivo. Las integraciones y funciones de IA opcionales solo comparten datos con tu permiso.",
+  "storedLocallyBody": "El historial se guarda en este dispositivo. Tú decides si exportas datos o activas las integraciones y las funciones de IA.",
   "openSourceTitle": "Código abierto y personalizable",
   "openSourceBody": "Con licencia MIT. Examina el código, amplíalo y adáptalo a tus necesidades.",
   "wellnessDisclaimer": "OpenGlucose está pensado para el bienestar y la experimentación personal. No es un dispositivo médico ni sustituye el asesoramiento médico.",
@@ -267,6 +267,7 @@
     }
   },
   "openAppToViewGlucose": "Abre la aplicación para ver tu glucosa",
+  "sensorFirstDayHint": "Primer día · las lecturas pueden variar",
   "sensorWarmingUp": "Sensor en calentamiento",
   "waitingForSensor": "Esperando al sensor",
   "waitingForGlucoseUpdate": "Esperando que se actualice la glucosa",
@@ -448,6 +449,9 @@
   "exportIncludesQuality": "• Campos de calidad sin procesar y estado provisional",
   "exportIncludesArchive": "• Motivo del archivo y horas de inicio y fin de la sesión",
   "exportIncludesSession": "• Inicio de la sesión y hora de la última lectura",
+  "exportIncludeActivities": "Incluir actividades en el CSV",
+  "exportActivityDetails": "Horarios, tipos y nutrientes del Registro y las apps de salud. Sin nombres ni texto de notas.",
+  "exportActivitiesChanged": "Las actividades han cambiado. Vuelve a revisar la exportación.",
   "exportExcludesIdentity": "Sin identificadores del sensor ni del dispositivo",
   "shareFormat": "Compartir {format}",
   "@shareFormat": {
@@ -466,10 +470,10 @@
   "archiveReasonDisconnected": "Desconectado",
   "storedInMacAppContainer": "Datos guardados en el contenedor de la aplicación en este Mac",
   "storedOnDevice": "Datos guardados en este dispositivo",
-  "localDataMacDescription": "La identidad del sensor y el historial de glucosa se guardan de forma local. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Consulta la política de copias de seguridad de este Mac.",
-  "localDataDeviceDescription": "La identidad del sensor y el historial de glucosa se guardan de forma local y se excluyen de las copias de seguridad del dispositivo.",
+  "localDataMacDescription": "La app guarda la identidad del sensor y el historial de glucosa en este Mac. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Revisa los ajustes de copias de seguridad del Mac.",
+  "localDataDeviceDescription": "La app guarda la identidad del sensor y el historial de glucosa en el dispositivo y excluye estos datos de las copias de seguridad.",
   "noOpenGlucoseCloud": "OpenGlucose no usa una nube propia",
-  "noOpenGlucoseCloudDescription": "Los datos solo salen de la aplicación cuando activas expresamente una integración.",
+  "noOpenGlucoseCloudDescription": "Tú controlas las integraciones y la exportación de archivos. Las actividades solo se incluyen si marcas la opción en cada CSV.",
   "appVersion": "Versión {version}",
   "@appVersion": {
     "placeholders": {
@@ -927,7 +931,7 @@
   "healthConnectUnavailable": "Health Connect no está disponible. Comprueba si hay alguna actualización o instala la aplicación en un dispositivo compatible.",
   "healthConnectDenied": "Permite el acceso en Health Connect y vuelve a intentarlo.",
   "healthConnectReadOnly": "Solo lectura. Gestiona este registro en Health Connect.",
-  "healthConnectSleepDetail": "Las fases del sueño se muestran juntas. Si una sesión no tiene datos de fases, se muestra la duración registrada.",
+  "healthConnectSleepDetail": "Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas no cuentan como sueño. Si no hay datos de fases, se cuenta todo el tiempo registrado.",
   "healthChartDemo": "Los datos de salud no están disponibles con valores de glucosa simulados.",
   "healthChartRecords": "Ver registros",
   "healthChartFood": "Alimentos y calorías",
@@ -980,7 +984,7 @@
   "healthChartSaveFailed": "No se pudo guardar esta opción. Revisa los permisos del sistema antes de volver a abrir la aplicación.",
   "healthChartEventsHidden": "En Ajustes → Diseño, activa Mostrar eventos en el gráfico para ver estos periodos.",
   "healthChartReadOnly": "Solo lectura. Gestiona este registro en Salud de Apple.",
-  "healthChartSleepDetail": "Las fases de sueño contiguas o superpuestas se muestran como un solo periodo. Se excluyen los registros de vigilia y de tiempo en cama.",
+  "healthChartSleepDetail": "Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas y los registros de tiempo en cama no cuentan como sueño.",
   "healthChartWorkoutDetail": "Los entrenamientos con horarios idénticos aparecen una sola vez. Los demás se muestran por separado.",
   "healthChartPermissions": "Al desactivar una categoría, se elimina del gráfico. Gestiona el acceso de lectura en la aplicación Salud.",
   "chartMissingReading": "No hay lecturas en este momento",
@@ -1118,6 +1122,7 @@
   },
   "peakAtSelection": "En el pico",
   "peakIntervalEndHint": "Para el sueño y el ejercicio, esta es la hora de finalización.",
+  "peakUnlabeledRise": "Subida sin etiquetar",
   "peakRise": "{change} en {duration}",
   "@peakRise": {
     "placeholders": {
@@ -1207,7 +1212,8 @@
   "fastingFatHigher": "Más alta",
   "fastingFatNote": "Lo habitual tras este tiempo sin comer. Es una estimación por tiempo, no una medición.",
   "fastingStarts": "Empieza a las",
-  "fastingDetect": "Una subida por encima de {limit} cuenta como comida hasta que respondas a su signo de interrogación. El café no rompe el ayuno. Registra las comidas que no causen una subida.",
+  "fastingPossibleMeal": "Posible comida",
+  "fastingDetect": "Una subida clara puede cambiar la estimación del ayuno incluso por debajo de {limit}. Toca «?» para confirmar o descartar una comida. Registra las comidas que no causen una subida.",
   "@fastingDetect": {
     "placeholders": {
       "limit": {

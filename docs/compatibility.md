@@ -33,7 +33,9 @@ stack, background mode, or sensor firmware has been exercised. Web is a demo
 and UI-test surface, not a supported physical-CGM transport.
 
 The repository contains an ad-hoc-signed, non-notarized Apple-silicon `arm64`
-macOS app with a macOS 11 deployment floor. The original bundle identifier
+macOS app with a macOS 11 deployment floor. The bundled `objective_c`
+asset targets macOS 13. We recommend macOS 13 or later. Compatibility
+with 11 and 12 is unverified. The original bundle identifier
 preserves local state on upgrade. Intel Macs are excluded because a locked
 native dependency does not produce a verified `x86_64` asset. One physical
 setup demonstrated reconnect, history recovery and live updates. Other
@@ -257,6 +259,10 @@ caffeine, km for distance, kg for weight and percentages for blood oxygen
 and body fat. It shows exercise duration in minutes, heart rate in beats
 per minute and breathing rate in breaths per minute.
 
+From 0.2.1, the display groups imported sleep intervals up to 30 minutes
+apart. Duration counts the union of the asleep intervals. Breaks remain
+excluded, overlapping stages count once and longer gaps split sessions.
+
 The rolling window covers 24 elapsed hours. Completed records can retain
 a start before the window. Duration bars are clipped to the displayed
 range. Hourly totals and averages follow local clock hours, so the edge
@@ -286,6 +292,18 @@ and rounded to three decimal places.
 Archive files and saved history are unchanged. To withdraw current sensor
 export, remove its button and leave the history and archive in place.
 Copies already saved outside the app remain with the chosen destination.
+
+### Optional activity rows in 0.2.1
+
+The default CSV, TXT and Excel formats are unchanged. If you select
+**Include activities in CSV**, the app appends `row_type`, `activity_type`,
+`activity_source`, `activity_start_utc`, `activity_end_utc`, `meal_kcal`,
+`meal_carbs_g`, `meal_protein_g` and `meal_fat_g`. Use `row_type` to
+distinguish `reading` and `activity`. Each activity has its own row.
+Missing amounts are empty. Times use UTC. A source can be `journal`,
+`apple_health` or `health_connect`. See [data handling](privacy/data-handling.md#sensor-files)
+for scope. To read a file with an older parser, leave this option off.
+The choice resets on each preview. No stored history changes.
 
 ### Apple Health glucose export progress from 0.1.8
 

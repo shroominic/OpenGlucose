@@ -497,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorGuideRequirements.
   ///
   /// In en, this message translates to:
-  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+.'**
+  /// **'Android 8+, iOS or iPadOS 14+, or a Mac with Apple silicon. We recommend macOS 13 or later. Compatibility with macOS 11 and 12 is unverified.'**
   String get sensorGuideRequirements;
 
   /// No description provided for @sensorGuideVariants.
@@ -1007,7 +1007,7 @@ abstract class AppLocalizations {
   /// No description provided for @storedLocallyBody.
   ///
   /// In en, this message translates to:
-  /// **'History stays on this device. Optional integrations and AI features share data only with your permission.'**
+  /// **'History is stored on this device. You choose whether to export data or enable integrations and AI features.'**
   String get storedLocallyBody;
 
   /// No description provided for @openSourceTitle.
@@ -1285,6 +1285,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the app to view your glucose'**
   String get openAppToViewGlucose;
+
+  /// No description provided for @sensorFirstDayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'First day · readings may vary'**
+  String get sensorFirstDayHint;
 
   /// No description provided for @sensorWarmingUp.
   ///
@@ -2000,6 +2006,24 @@ abstract class AppLocalizations {
   /// **'• Session start and last reading time'**
   String get exportIncludesSession;
 
+  /// No description provided for @exportIncludeActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Include activities in CSV'**
+  String get exportIncludeActivities;
+
+  /// No description provided for @exportActivityDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Times, types and nutrition from Log and health apps. No names or note text.'**
+  String get exportActivityDetails;
+
+  /// No description provided for @exportActivitiesChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities changed. Review the export again.'**
+  String get exportActivitiesChanged;
+
   /// No description provided for @exportExcludesIdentity.
   ///
   /// In en, this message translates to:
@@ -2069,13 +2093,13 @@ abstract class AppLocalizations {
   /// No description provided for @localDataMacDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.'**
+  /// **'The app stores sensor identity and glucose history on this Mac. Backup exclusion is not verified for this preview. Check this Mac’s backup settings.'**
   String get localDataMacDescription;
 
   /// No description provided for @localDataDeviceDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sensor identity and glucose history remain local and are excluded from device backups.'**
+  /// **'The app stores sensor identity and glucose history locally and excludes these records from device backups.'**
   String get localDataDeviceDescription;
 
   /// No description provided for @noOpenGlucoseCloud.
@@ -2087,7 +2111,7 @@ abstract class AppLocalizations {
   /// No description provided for @noOpenGlucoseCloudDescription.
   ///
   /// In en, this message translates to:
-  /// **'Data leaves the app only when you explicitly enable an integration.'**
+  /// **'You control integrations and file exports. Each CSV includes activities only if you select that option.'**
   String get noOpenGlucoseCloudDescription;
 
   /// No description provided for @appVersion.
@@ -3436,7 +3460,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectSleepDetail.
   ///
   /// In en, this message translates to:
-  /// **'Asleep stages appear together. A session with no stage data shows its recorded duration.'**
+  /// **'Sleep stages up to 30 minutes apart form one session. Breaks don’t count toward sleep. Without stage data, the full recorded time counts.'**
   String get healthConnectSleepDetail;
 
   /// No description provided for @healthChartDemo.
@@ -3754,7 +3778,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthChartSleepDetail.
   ///
   /// In en, this message translates to:
-  /// **'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.'**
+  /// **'Sleep stages up to 30 minutes apart form one session. Breaks and time marked as in bed don’t count toward sleep.'**
   String get healthChartSleepDetail;
 
   /// No description provided for @healthChartWorkoutDetail.
@@ -4351,6 +4375,12 @@ abstract class AppLocalizations {
   /// **'For sleep and exercise, this is the end time.'**
   String get peakIntervalEndHint;
 
+  /// No description provided for @peakUnlabeledRise.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlabeled rise'**
+  String get peakUnlabeledRise;
+
   /// No description provided for @peakRise.
   ///
   /// In en, this message translates to:
@@ -4489,10 +4519,16 @@ abstract class AppLocalizations {
   /// **'Opens at'**
   String get fastingStarts;
 
+  /// No description provided for @fastingPossibleMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible meal'**
+  String get fastingPossibleMeal;
+
   /// No description provided for @fastingDetect.
   ///
   /// In en, this message translates to:
-  /// **'A rise above {limit} counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.'**
+  /// **'A clear rise can change the fasting estimate even below {limit}. Tap ? to confirm or rule out a meal. Log meals that cause no rise.'**
   String fastingDetect(String limit);
 
   /// No description provided for @fastingSafety.

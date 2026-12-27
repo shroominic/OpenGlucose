@@ -121,10 +121,7 @@ void main() {
       historySync: const CgmHistorySyncState(inProgress: true),
       clearLastError: true,
     );
-    expect(
-      ConnectionDiagnostics.fromSnapshot(progress)!.preview(l),
-      endsWith('Bluetooth connection · In progress'),
-    );
+    expect(ConnectionDiagnostics.fromSnapshot(progress), isNull);
   });
 
   test(
@@ -143,22 +140,6 @@ void main() {
         ConnectionDiagnostics.fromSnapshot(stopped)!.preview(l),
         endsWith('Bluetooth service check · Timed out'),
       );
-      for (final entry in {
-        CgmSyncStage.connecting: 'Bluetooth connection',
-        CgmSyncStage.bonding: 'Pairing',
-        CgmSyncStage.pairing: 'Pairing',
-        CgmSyncStage.activating: 'Sensor setup',
-        CgmSyncStage.syncing: 'History sync',
-      }.entries) {
-        final progress = stopped.copyWith(
-          stage: entry.key,
-          clearLastError: true,
-        );
-        expect(
-          ConnectionDiagnostics.fromSnapshot(progress)!.preview(l),
-          endsWith('${entry.value} · In progress'),
-        );
-      }
       expect(
         ConnectionDiagnostics.fromSnapshot(
           stopped.copyWith(
@@ -171,18 +152,28 @@ void main() {
     },
   );
 
+  test('normal progress never offers diagnostics even with stale errors', () {
+    for (final stage in CgmSyncStage.values) {
+      if (stage == CgmSyncStage.disconnected || stage == CgmSyncStage.error) {
+        continue;
+      }
+      for (final syncing in [true, false]) {
+        final progress = _fixture.copyWith(
+          stage: stage,
+          historySync: CgmHistorySyncState(inProgress: syncing),
+        );
+        expect(
+          ConnectionDiagnostics.fromSnapshot(progress),
+          isNull,
+          reason: '$stage, syncing=$syncing',
+        );
+      }
+    }
+  });
+
   test(
-    'ready is quiet except while syncing and sensor moves keep their own guidance',
+    'sensor moves keep their own guidance',
     () {
-      final ready = _fixture.copyWith(stage: CgmSyncStage.ready);
-      expect(ConnectionDiagnostics.fromSnapshot(ready), isNull);
-      final syncing = ready.copyWith(
-        historySync: const CgmHistorySyncState(inProgress: true),
-      );
-      expect(
-        ConnectionDiagnostics.fromSnapshot(syncing)!.preview(l),
-        endsWith('History sync · In progress'),
-      );
       for (final key in [
         cgmBondTransferStateMetadataKey,
         cgmBondTransferDiagnosticMetadataKey,

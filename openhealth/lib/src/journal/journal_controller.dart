@@ -13,7 +13,12 @@ class JournalController extends ChangeNotifier {
   JournalController({Future<HealthRepository> Function()? open})
     : _open = open ?? _openJournal;
 
-  JournalController.sample({DateTime? now}) : _open = null {
+  JournalController.sample({DateTime? now, List<HealthEvent>? events})
+    : _open = null {
+    if (events != null) {
+      _events = List.unmodifiable(events);
+      return;
+    }
     final anchor = (now ?? DateTime.now()).toUtc();
     _events = List.unmodifiable([
       JournalKind.exercise.create(

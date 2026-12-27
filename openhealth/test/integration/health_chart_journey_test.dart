@@ -93,11 +93,19 @@ class _Reader implements HealthChartReader {
         ),
       ];
     }
-    final sleep = kind == HealthChartKind.sleep;
+    if (kind == HealthChartKind.sleep) {
+      return [
+        for (final (from, to) in [(175, 150), (145, 120), (118, 110)])
+          HealthChartSample(
+            start: end.subtract(Duration(minutes: from)),
+            end: end.subtract(Duration(minutes: to)),
+          ),
+      ];
+    }
     return [
       HealthChartSample(
-        start: end.subtract(Duration(minutes: sleep ? 175 : 45)),
-        end: end.subtract(Duration(minutes: sleep ? 110 : 15)),
+        start: end.subtract(const Duration(minutes: 45)),
+        end: end.subtract(const Duration(minutes: 15)),
       ),
     ];
   }
@@ -239,6 +247,10 @@ void main() {
       final rows = find.byType(JournalEventRow);
       expect(rows, findsNWidgets(2));
       expect(
+        find.descendant(of: rows, matching: find.textContaining('58 minutes')),
+        findsOneWidget,
+      );
+      expect(
         find.descendant(of: rows, matching: find.textContaining('Oatmeal')),
         findsNothing,
       );
@@ -279,6 +291,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Sleep · $source'), findsOneWidget);
+      expect(find.textContaining('58 minutes'), findsOneWidget);
       expect(find.textContaining('Read only.'), findsOneWidget);
       expect(find.text('Delete'), findsNothing);
       expect(find.text('Save'), findsNothing);

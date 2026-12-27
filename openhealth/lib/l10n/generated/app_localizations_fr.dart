@@ -230,7 +230,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 ou version ultérieure, iOS ou iPadOS 14 ou version ultérieure, ou un Mac avec puce Apple sous macOS 11 ou version ultérieure.';
+      'Android 8 ou plus, iOS ou iPadOS 14 ou plus, ou un Mac avec puce Apple. Nous recommandons macOS 13 ou plus récent. La compatibilité avec macOS 11 et 12 reste à vérifier.';
 
   @override
   String get sensorGuideVariants =>
@@ -519,7 +519,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'Votre historique reste sur cet appareil. Les intégrations et les fonctions d’IA facultatives ne partagent des données qu’avec votre accord.';
+      'L’historique est enregistré sur cet appareil. Vous choisissez d’exporter des données ou d’activer les intégrations et les fonctions d’IA.';
 
   @override
   String get openSourceTitle => 'Open source et personnalisable';
@@ -706,6 +706,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get openAppToViewGlucose =>
       'Ouvrez l’app pour voir votre taux de glucose';
+
+  @override
+  String get sensorFirstDayHint => 'Premier jour · les valeurs peuvent varier';
 
   @override
   String get sensorWarmingUp => 'Préchauffage du capteur en cours';
@@ -1161,6 +1164,17 @@ class AppLocalizationsFr extends AppLocalizations {
       '• Début de la session et heure de la dernière mesure';
 
   @override
+  String get exportIncludeActivities => 'Inclure les activités dans le CSV';
+
+  @override
+  String get exportActivityDetails =>
+      'Horaires, types et apports nutritionnels du Journal et des apps de santé. Sans noms ni texte des notes.';
+
+  @override
+  String get exportActivitiesChanged =>
+      'Les activités ont changé. Vérifiez à nouveau l’export.';
+
+  @override
   String get exportExcludesIdentity =>
       'Sans identifiant du capteur ni de l’appareil';
 
@@ -1199,18 +1213,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      'L’identité du capteur et l’historique des mesures de glucose restent sur ce Mac. L’exclusion des sauvegardes n’a pas été vérifiée pour cette préversion. Vérifiez les règles de sauvegarde de ce Mac.';
+      'L’app enregistre l’identité du capteur et l’historique des mesures de glucose sur ce Mac. L’exclusion des sauvegardes n’a pas été vérifiée pour cette préversion. Vérifiez les réglages de sauvegarde de ce Mac.';
 
   @override
   String get localDataDeviceDescription =>
-      'L’identité du capteur et l’historique des mesures de glucose restent sur cet appareil et sont exclus de ses sauvegardes.';
+      'L’app enregistre l’identité du capteur et l’historique des mesures de glucose sur cet appareil et exclut ces données des sauvegardes.';
 
   @override
   String get noOpenGlucoseCloud => 'Aucun stockage en ligne par OpenGlucose';
 
   @override
   String get noOpenGlucoseCloudDescription =>
-      'Vos données ne quittent l’app que si vous activez explicitement une intégration.';
+      'Vous contrôlez les intégrations et les exports de fichiers. Les activités sont incluses uniquement si vous cochez cette option pour chaque CSV.';
 
   @override
   String appVersion(String version) {
@@ -2110,7 +2124,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get healthConnectSleepDetail =>
-      'Les phases de sommeil sont regroupées. Si les phases ne sont pas renseignées, la durée enregistrée de la session s’affiche.';
+      'Les phases de sommeil espacées de 30 minutes ou moins forment une seule session. Les pauses sont exclues du total. Sans données sur les phases, toute la durée enregistrée est comptée.';
 
   @override
   String get healthChartDemo =>
@@ -2281,7 +2295,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get healthChartSleepDetail =>
-      'Les phases de sommeil qui se suivent ou se chevauchent sont regroupées en une seule période. Les périodes d’éveil et de temps passé au lit sont exclues.';
+      'Les phases de sommeil espacées de 30 minutes ou moins forment une seule session. Les pauses et les périodes « Au lit » sont exclues du temps de sommeil.';
 
   @override
   String get healthChartWorkoutDetail =>
@@ -2639,6 +2653,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pour le sommeil et l’exercice, il s’agit de l’heure de fin.';
 
   @override
+  String get peakUnlabeledRise => 'Hausse sans étiquette';
+
+  @override
   String peakRise(String change, String duration) {
     return '$change en $duration';
   }
@@ -2728,8 +2745,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get fastingStarts => 'Commence à';
 
   @override
+  String get fastingPossibleMeal => 'Repas possible';
+
+  @override
   String fastingDetect(String limit) {
-    return 'Une hausse au-dessus de $limit compte comme un repas tant que vous n’avez pas répondu au point d’interrogation. Le café n’interrompt pas le jeûne. Notez les repas sans hausse.';
+    return 'Même sous $limit, une hausse nette peut modifier la durée estimée du jeûne. Touchez « ? » pour indiquer si vous avez mangé. Notez les repas sans hausse.';
   }
 
   @override

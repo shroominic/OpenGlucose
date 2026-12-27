@@ -1,6 +1,8 @@
 # OpenGlucose for Mac
 
-OpenGlucose runs on Apple Silicon Macs with macOS 11 or later. The app is
+Use an Apple Silicon Mac. We recommend macOS 13 or later. The app targets
+macOS 11, but a bundled native asset targets macOS 13. Compatibility with
+macOS 11 and 12 is unverified. The app is
 ad-hoc signed. Apple has not notarized it. Gatekeeper can block the download.
 Keep your Mac’s security settings enabled. Do not use OpenGlucose for
 diagnosis, dosing, treatment, emergency monitoring, or other medical decisions.

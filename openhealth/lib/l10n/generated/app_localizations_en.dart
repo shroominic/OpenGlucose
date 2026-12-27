@@ -227,7 +227,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+.';
+      'Android 8+, iOS or iPadOS 14+, or a Mac with Apple silicon. We recommend macOS 13 or later. Compatibility with macOS 11 and 12 is unverified.';
 
   @override
   String get sensorGuideVariants =>
@@ -510,7 +510,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'History stays on this device. Optional integrations and AI features share data only with your permission.';
+      'History is stored on this device. You choose whether to export data or enable integrations and AI features.';
 
   @override
   String get openSourceTitle => 'Open source & hackable';
@@ -695,6 +695,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openAppToViewGlucose => 'Open the app to view your glucose';
+
+  @override
+  String get sensorFirstDayHint => 'First day · readings may vary';
 
   @override
   String get sensorWarmingUp => 'Sensor warming up';
@@ -1142,6 +1145,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportIncludesSession => '• Session start and last reading time';
 
   @override
+  String get exportIncludeActivities => 'Include activities in CSV';
+
+  @override
+  String get exportActivityDetails =>
+      'Times, types and nutrition from Log and health apps. No names or note text.';
+
+  @override
+  String get exportActivitiesChanged =>
+      'Activities changed. Review the export again.';
+
+  @override
   String get exportExcludesIdentity => 'No sensor or device IDs';
 
   @override
@@ -1178,18 +1192,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.';
+      'The app stores sensor identity and glucose history on this Mac. Backup exclusion is not verified for this preview. Check this Mac’s backup settings.';
 
   @override
   String get localDataDeviceDescription =>
-      'Sensor identity and glucose history remain local and are excluded from device backups.';
+      'The app stores sensor identity and glucose history locally and excludes these records from device backups.';
 
   @override
   String get noOpenGlucoseCloud => 'No OpenGlucose cloud';
 
   @override
   String get noOpenGlucoseCloudDescription =>
-      'Data leaves the app only when you explicitly enable an integration.';
+      'You control integrations and file exports. Each CSV includes activities only if you select that option.';
 
   @override
   String appVersion(String version) {
@@ -2073,7 +2087,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthConnectSleepDetail =>
-      'Asleep stages appear together. A session with no stage data shows its recorded duration.';
+      'Sleep stages up to 30 minutes apart form one session. Breaks don’t count toward sleep. Without stage data, the full recorded time counts.';
 
   @override
   String get healthChartDemo =>
@@ -2244,7 +2258,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthChartSleepDetail =>
-      'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.';
+      'Sleep stages up to 30 minutes apart form one session. Breaks and time marked as in bed don’t count toward sleep.';
 
   @override
   String get healthChartWorkoutDetail =>
@@ -2600,6 +2614,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'For sleep and exercise, this is the end time.';
 
   @override
+  String get peakUnlabeledRise => 'Unlabeled rise';
+
+  @override
   String peakRise(String change, String duration) {
     return '$change in $duration';
   }
@@ -2689,8 +2706,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fastingStarts => 'Opens at';
 
   @override
+  String get fastingPossibleMeal => 'Possible meal';
+
+  @override
   String fastingDetect(String limit) {
-    return 'A rise above $limit counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.';
+    return 'A clear rise can change the fasting estimate even below $limit. Tap ? to confirm or rule out a meal. Log meals that cause no rise.';
   }
 
   @override

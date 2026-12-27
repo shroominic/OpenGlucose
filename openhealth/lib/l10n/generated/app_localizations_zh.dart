@@ -212,7 +212,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或运行 macOS 11 及以上版本的 Apple 芯片 Mac。';
+      '支持 Android 8 及以上版本、iOS 或 iPadOS 14 及以上版本，或搭载 Apple 芯片的 Mac。建议使用 macOS 13 或更高版本。尚未验证与 macOS 11 和 12 的兼容性。';
 
   @override
   String get sensorGuideVariants => '支持情况因型号、地区和固件而异。扫描发现传感器并不代表兼容。';
@@ -476,7 +476,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storedLocallyTitle => '默认存储在本机';
 
   @override
-  String get storedLocallyBody => '历史记录保留在此设备上。可选的集成和 AI 功能只有在你允许时才会共享数据。';
+  String get storedLocallyBody => '历史记录存储在此设备上。你可以选择是否导出数据，或启用集成和 AI 功能。';
 
   @override
   String get openSourceTitle => '开源且可扩展';
@@ -628,6 +628,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get openAppToViewGlucose => '打开应用查看你的葡萄糖读数';
+
+  @override
+  String get sensorFirstDayHint => '首日 · 读数可能波动';
 
   @override
   String get sensorWarmingUp => '传感器预热中';
@@ -1019,6 +1022,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportIncludesSession => '• 会话开始时间和最近一次读数的时间';
 
   @override
+  String get exportIncludeActivities => '在 CSV 中包含活动';
+
+  @override
+  String get exportActivityDetails => '包含日志和健康应用中的时间、类型和营养数据。不含姓名或备注内容。';
+
+  @override
+  String get exportActivitiesChanged => '活动已更改。请重新检查导出内容。';
+
+  @override
   String get exportExcludesIdentity => '不含传感器或设备 ID';
 
   @override
@@ -1055,16 +1067,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      '传感器身份和葡萄糖历史记录仅保留在本机。此预览版尚未验证备份排除设置；请检查此 Mac 的备份策略。';
+      '应用将传感器身份和葡萄糖历史记录存储在此 Mac 上。此预览版尚未验证备份排除设置。请检查此 Mac 的备份设置。';
 
   @override
-  String get localDataDeviceDescription => '传感器身份和葡萄糖历史记录仅保留在本机，且不会包含在设备备份中。';
+  String get localDataDeviceDescription =>
+      '应用将传感器身份和葡萄糖历史记录存储在本机，并将这些记录排除在设备备份之外。';
 
   @override
   String get noOpenGlucoseCloud => '没有 OpenGlucose 云端服务';
 
   @override
-  String get noOpenGlucoseCloudDescription => '只有在你明确启用集成时，数据才会离开应用。';
+  String get noOpenGlucoseCloudDescription =>
+      '你可以自行选择启用哪些集成和导出哪些文件。每次导出 CSV 时，只有勾选相应选项才会包含活动。';
 
   @override
   String appVersion(String version) {
@@ -1817,7 +1831,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthConnectReadOnly => '只读。请在健康数据共享中管理此记录。';
 
   @override
-  String get healthConnectSleepDetail => '相邻的睡眠阶段会合并显示。没有睡眠阶段数据时显示记录的整个睡眠时段。';
+  String get healthConnectSleepDetail =>
+      '间隔不超过 30 分钟的睡眠阶段合并为一次睡眠。间隔时间不计入睡眠时长。若没有睡眠阶段数据，则按记录的总时长计算。';
 
   @override
   String get healthChartDemo => '使用模拟葡萄糖数据时，健康数据不可用。';
@@ -1977,7 +1992,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthChartReadOnly => '只读。请在 Apple 健康中管理此记录。';
 
   @override
-  String get healthChartSleepDetail => '相邻或重叠的睡眠阶段合并显示为一个时段。不包括清醒和卧床记录。';
+  String get healthChartSleepDetail =>
+      '间隔不超过 30 分钟的睡眠阶段合并为一次睡眠。间隔时间和标为“卧床”的记录不计入睡眠时长。';
 
   @override
   String get healthChartWorkoutDetail => '起止时间相同的训练仅显示一次。其他训练分别显示。';
@@ -2291,6 +2307,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get peakIntervalEndHint => '对于睡眠和运动，此时间为结束时间。';
 
   @override
+  String get peakUnlabeledRise => '未标记的上升';
+
+  @override
   String peakRise(String change, String duration) {
     return '$duration内 $change';
   }
@@ -2378,8 +2397,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fastingStarts => '开始时间';
 
   @override
+  String get fastingPossibleMeal => '可能进食';
+
+  @override
   String fastingDetect(String limit) {
-    return '高于 $limit 的上升会算作进食，直到您回答对应的问号。咖啡不会中断禁食。未引起上升的餐食请手动记录。';
+    return '即使低于 $limit，明显的血糖上升也可能改变预估的禁食时长。轻点“？”确认是否进食。未引起血糖上升的餐食请手动记录。';
   }
 
   @override

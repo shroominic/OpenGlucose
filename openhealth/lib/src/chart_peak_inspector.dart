@@ -292,7 +292,9 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
               ),
               Text(
                 l.peakRise(gain, _duration(at.difference(before))),
-                semanticsLabel: change,
+                semanticsLabel: widget.onNoFood == null
+                    ? change
+                    : '${l.peakUnlabeledRise}. $change',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -404,10 +406,14 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                     IconButton.filledTonal(
                       key: const ValueKey('peak-later'),
                       tooltip: l.peakLater,
-                      onPressed: lead < const Duration(minutes: 5)
+                      onPressed: lead <= Duration.zero
                           ? null
                           : () => widget.onEventAtChanged(
-                              widget.eventAt.add(const Duration(minutes: 5)),
+                              lead < const Duration(minutes: 5)
+                                  ? at
+                                  : widget.eventAt.add(
+                                      const Duration(minutes: 5),
+                                    ),
                             ),
                       icon: const Icon(Icons.add_rounded),
                     ),

@@ -56,6 +56,127 @@ FastingStatus _status(
 
 void main() {
   group('last food', () {
+    test('an earlier label does not cancel a second distinct rise', () {
+      for (final kind in [JournalKind.exercise, JournalKind.meal]) {
+        final entry = kind.create(start: _ago(235), end: _ago(225));
+        final status = _status(_readings([210, 120]), [entry]);
+        expect(status.estimated, isTrue);
+        expect(status.rise?.highest.reading.recordedAt, _ago(120));
+      }
+    });
+
+    test('a high starting level alone is not a meal', () {
+      final data = _readings(
+        [],
+      ).map((r) => r.copyWith(valueMgdl: 152)).toList();
+      expect(_status(data).foodAt, isNull);
+      final climb = [
+        for (final r in data)
+          if (r.recordedAt!.isBefore(_ago(20)))
+            r
+          else
+            r.copyWith(valueMgdl: 172),
+      ];
+      expect(_status(climb).elapsed, const Duration(minutes: 25));
+    });
+
+    test('a small step does not consume a meal label', () {
+      final data = [
+        for (final (i, value) in [100.0, 121.0, 119.0, 140.0, 119.0].indexed)
+          CgmReading(
+            source: CgmRecordSource.vendor,
+            recordedAt: _ago(10 - i),
+            valueMgdl: value,
+          ),
+      ];
+      final meal = JournalKind.meal.create(start: _ago(20));
+      final status = _status(data, [meal]);
+      expect(status.foodAt, meal.timestamp);
+      expect(status.estimated, isFalse);
+    });
+
+    test('a sustained rise already restarts the timer before it turns', () {
+      final data = [
+        for (final r in _readings([]))
+          if (r.recordedAt!.isBefore(_ago(10)))
+            r
+          else
+            r.copyWith(valueMgdl: 114),
+      ];
+      final status = _status(data);
+      expect(status.estimated, isTrue);
+      expect(status.elapsed, const Duration(minutes: 15));
+      expect(status.rise, isNull);
+    });
+
+    test('a gap after a sustained rise cannot restore the previous fast', () {
+      final data = [
+        for (var i = 30; i >= 0; i--)
+          if (i != 2)
+            CgmReading(
+              source: CgmRecordSource.vendor,
+              recordedAt: _ago(i),
+              valueMgdl: i > 10 ? 90 : 112,
+            ),
+      ];
+      final status = _status(data, [
+        JournalKind.meal.create(start: _ago(1200)),
+      ]);
+      expect(status.estimated, isTrue);
+      expect(status.elapsed, const Duration(minutes: 10));
+      expect(status.reachedGoal, isFalse);
+    });
+
+    test(
+      'three in-range rises use the latest onset, even during imported sleep',
+      () {
+        double wave(int ago) {
+          for (final peak in [770, 550, 190]) {
+            final distance = (peak - ago).abs();
+            if (distance < 20) return 112.0 - distance;
+          }
+          return 92;
+        }
+
+        final readings = [
+          for (var ago = 1440; ago >= 0; ago--)
+            if (ago > 500 || ago % 5 == 0)
+              CgmReading(
+                recordedAt: _ago(ago),
+                source: CgmRecordSource.vendor,
+                valueMgdl: wave(ago),
+              ),
+        ];
+        final sleep = HealthChartEvent(
+          id: 'sleep',
+          source: DataSource.appleHealth,
+          kind: HealthChartKind.sleep,
+          type: HealthEventType.custom,
+          timestamp: _ago(480),
+          end: _ago(60),
+        );
+        final events = <HealthEvent>[
+          sleep,
+          JournalKind.meal.create(start: _ago(1300)),
+        ];
+        for (final ago in [190, 550, 770]) {
+          final status = _status(readings, events);
+          expect(status.estimated, isTrue);
+          expect(status.rise?.highest.reading.recordedAt, _ago(ago));
+          expect(status.foodAt, _ago(ago + 20));
+          expect(status.elapsed, Duration(minutes: ago + 20));
+          events.add(
+            JournalKind.note.create(start: _ago(ago), text: 'No food'),
+          );
+        }
+        expect(_status(readings, events).foodAt, _ago(1300).toUtc());
+        final meal = JournalKind.meal.create(start: _ago(220));
+        final logged = _status(readings, [meal, sleep]);
+        expect(logged.foodAt, meal.timestamp);
+        expect(logged.estimated, isFalse);
+      },
+    );
+
     test('an unanswered rise restarts the fast as an estimate', () {
       final status = _status(_readings([900, 120]));
       expect(status.foodAt!.isAtSameMomentAs(_ago(135)), isTrue);

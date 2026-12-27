@@ -28,6 +28,46 @@ const activeSensorCsvColumns = <String>[
   ..._readingColumns,
 ];
 
+/// Appended only for a CSV the user chooses to share with activities.
+const sensorActivityCsvColumns = <String>[
+  'row_type',
+  'activity_type',
+  'activity_source',
+  'activity_start_utc',
+  'activity_end_utc',
+  'meal_kcal',
+  'meal_carbs_g',
+  'meal_protein_g',
+  'meal_fat_g',
+];
+
+enum SensorActivityKind {
+  meal,
+  exercise,
+  sleep,
+  coffee,
+  mood,
+  note,
+  walk,
+  squats,
+  mindfulness,
+  water,
+  caffeine,
+}
+
+/// Only explicitly allowed fields cross into the export isolate. There is no
+/// place here for arbitrary labels, notes, tags, identifiers or provider data.
+typedef SensorActivity = ({
+  SensorActivityKind kind,
+  DataSource source,
+  DateTime start,
+  DateTime? end,
+  double? kcal,
+  double? carbs,
+  double? protein,
+  double? fat,
+});
+
 const _sessionTimeColumns = <String>[
   'session_started_at_utc',
   'session_ended_at_utc',
@@ -77,6 +117,7 @@ final class SensorExportSnapshot {
     required List<CgmReading> readings,
     required this.startedAt,
   }) : readings = List<CgmReading>.unmodifiable(readings),
+       activities = const [],
        endedAt = null,
        lastReadingAt = latestReadingTime(readings),
        _archiveReason = null,
@@ -86,13 +127,25 @@ final class SensorExportSnapshot {
     required ArchivedSensorSession session,
     required List<CgmReading> readings,
   }) : readings = List<CgmReading>.unmodifiable(readings),
+       activities = const [],
        startedAt = session.startedAt,
        endedAt = session.endedAt,
        lastReadingAt = session.lastReadingAt,
        _archiveReason = session.reason,
        _readingCount = session.readingCount;
 
+  SensorExportSnapshot._withActivities(
+    SensorExportSnapshot original,
+    this.activities,
+  ) : readings = original.readings,
+      startedAt = original.startedAt,
+      endedAt = original.endedAt,
+      lastReadingAt = original.lastReadingAt,
+      _archiveReason = original._archiveReason,
+      _readingCount = original._readingCount;
+
   final List<CgmReading> readings;
+  final List<SensorActivity> activities;
   final DateTime? startedAt;
   final DateTime? endedAt;
   final DateTime? lastReadingAt;
@@ -101,11 +154,75 @@ final class SensorExportSnapshot {
 
   bool get isActive => _archiveReason == null;
 
+  /// Use the same timestamped readings as the preview. A manifest alone
+  /// cannot authorize sharing unrelated activities.
+  late final ({DateTime? first, DateTime? last}) readingRange = _readingRange(
+    readings,
+  );
+
+  SensorExportSnapshot withActivities(Iterable<SensorActivity> events) {
+    var (:first, :last) = readingRange;
+    if (first == null || last == null) {
+      return SensorExportSnapshot._withActivities(this, const []);
+    }
+    final start = startedAt;
+    final end = endedAt;
+    if (start != null && start.isAfter(first)) first = start;
+    if (end != null && end.isBefore(last)) last = end;
+    final selected = <SensorActivity>[];
+    if (!last.isBefore(first)) {
+      for (final event in events) {
+        final clipped = _inWindow(event, first, last);
+        if (clipped != null) selected.add(clipped);
+      }
+    }
+    return SensorExportSnapshot._withActivities(
+      this,
+      List.unmodifiable(selected),
+    );
+  }
+
   Uint8List encode(ArchivedSensorExportFormat format) => switch (format) {
     ArchivedSensorExportFormat.csv => utf8.encode(_csv(this)),
     ArchivedSensorExportFormat.txt => utf8.encode(_text(this)),
     ArchivedSensorExportFormat.xlsx => _xlsx(_exportRows(this)),
   };
+}
+
+({DateTime? first, DateTime? last}) _readingRange(List<CgmReading> readings) {
+  DateTime? first;
+  DateTime? last;
+  for (final reading in readings) {
+    final at = reading.recordedAt;
+    if (at == null) continue;
+    if (first == null || at.isBefore(first)) first = at;
+    if (last == null || at.isAfter(last)) last = at;
+  }
+  return (first: first, last: last);
+}
+
+SensorActivity? _inWindow(SensorActivity event, DateTime first, DateTime last) {
+  final end = event.end;
+  if (end == null) {
+    return event.start.isBefore(first) || event.start.isAfter(last)
+        ? null
+        : event;
+  }
+  final from = event.start.isBefore(first) ? first : event.start;
+  final until = end.isAfter(last) ? last : end;
+  if (!until.isAfter(from)) return null;
+  if (from == event.start && until == end) return event;
+  // Do not attribute the whole meal's nutrients to part of its interval.
+  return (
+    kind: event.kind,
+    source: event.source,
+    start: from,
+    end: until,
+    kcal: null,
+    carbs: null,
+    protein: null,
+    fat: null,
+  );
 }
 
 /// Builds one of the supported export formats without performing any I/O.
@@ -129,7 +246,7 @@ String buildArchivedSensorCsv({
 }) => _csv(SensorExportSnapshot.archived(session: session, readings: readings));
 
 String _csv(SensorExportSnapshot session) {
-  final rows = _exportRows(session);
+  final rows = _exportRows(session, activities: session.activities);
   return '${rows.map(_encodeCsvRow).join('\r\n')}\r\n';
 }
 
@@ -204,7 +321,10 @@ String archivedSensorExportFilename(
   return 'openglucose-glucose-data-$suffix.${format.extension}';
 }
 
-List<List<String>> _exportRows(SensorExportSnapshot session) {
+List<List<String>> _exportRows(
+  SensorExportSnapshot session, {
+  List<SensorActivity> activities = const [],
+}) {
   final indexedReadings = session.readings.indexed.toList(growable: false)
     ..sort((left, right) {
       final leftAt = left.$2.recordedAt;
@@ -231,11 +351,65 @@ List<List<String>> _exportRows(SensorExportSnapshot session) {
     _utcTimestamp(session.lastReadingAt),
     session._readingCount.toString(),
   ];
-  return <List<String>>[
-    if (session.isActive) activeSensorCsvColumns else archivedSensorCsvColumns,
-    if (!session.isActive && indexedReadings.isEmpty) _rowFor(metadata, null),
-    for (final indexedReading in indexedReadings)
-      _rowFor(metadata, indexedReading.$2),
+  final header = session.isActive
+      ? activeSensorCsvColumns
+      : archivedSensorCsvColumns;
+  if (activities.isEmpty) {
+    return <List<String>>[
+      header,
+      if (!session.isActive && indexedReadings.isEmpty) _rowFor(metadata, null),
+      for (final indexedReading in indexedReadings)
+        _rowFor(metadata, indexedReading.$2),
+    ];
+  }
+  // Preserve the reading order and original activity order at equal times.
+  final ordered = activities.indexed.toList()
+    ..sort((a, b) {
+      final order = a.$2.start.compareTo(b.$2.start);
+      return order != 0 ? order : a.$1.compareTo(b.$1);
+    });
+  final rows = <List<String>>[
+    [...header, ...sensorActivityCsvColumns],
+  ];
+  final readingSuffix = [
+    'reading',
+    ...List.filled(sensorActivityCsvColumns.length - 1, ''),
+  ];
+  var next = 0;
+  for (final (_, reading) in indexedReadings) {
+    final at = reading.recordedAt;
+    while (next < ordered.length &&
+        (at == null || !ordered[next].$2.start.isAfter(at))) {
+      rows.add(_activityRow(metadata, ordered[next++].$2));
+    }
+    rows.add(_rowFor(metadata, reading)..addAll(readingSuffix));
+  }
+  return rows;
+}
+
+List<String> _activityRow(List<String> metadata, SensorActivity activity) {
+  String nutrient(double? value) =>
+      activity.kind == SensorActivityKind.meal &&
+          value != null &&
+          value.isFinite &&
+          value >= 0
+      ? _decimal(value)
+      : '';
+  return [
+    ..._rowFor(metadata, null),
+    'activity',
+    activity.kind.name,
+    switch (activity.source) {
+      DataSource.manual => 'journal',
+      DataSource.appleHealth => 'apple_health',
+      DataSource.healthConnect => 'health_connect',
+    },
+    _utcTimestamp(activity.start),
+    _utcTimestamp(activity.end),
+    nutrient(activity.kcal),
+    nutrient(activity.carbs),
+    nutrient(activity.protein),
+    nutrient(activity.fat),
   ];
 }
 

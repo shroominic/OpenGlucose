@@ -164,6 +164,7 @@ class GlanceReadout extends StatelessWidget {
     var detail = '';
     Color? dot;
     var inRange = false;
+    var firstDay = false;
     if (warming && !expired) {
       number = warmupBigValueText(warmup);
       unit = warmupUnitText(warmup, language: language);
@@ -184,6 +185,15 @@ class GlanceReadout extends StatelessWidget {
         detail = l.latestReadingAt(_time(context, last));
       }
     } else if (reading != null) {
+      final start = session?.sessionInfo.sessionStart;
+      final at = reading.recordedAt;
+      final minute =
+          reading.sensorMinute ??
+          (at != null && start != null && !at.isBefore(start)
+              ? at.difference(start).inMinutes
+              : null);
+      firstDay =
+          minute != null && minute >= 0 && minute < Duration.minutesPerDay;
       final value = reading.displayValue(preferences);
       number = value.isFinite
           ? language.localizeDecimal(preferences.formatDisplayValue(value))
@@ -317,6 +327,15 @@ class GlanceReadout extends StatelessWidget {
               ),
           ],
         ),
+        if (firstDay)
+          Text(
+            l.sensorFirstDayHint,
+            key: const ValueKey('sensorFirstDayHint'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
         if (sync != null &&
             (historical || session?.stage == CgmSyncStage.ready))
           Text(l.glanceSyncing, style: theme.textTheme.bodySmall),

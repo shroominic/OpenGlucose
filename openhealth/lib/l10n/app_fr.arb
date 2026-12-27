@@ -72,7 +72,7 @@
   "sensorGuideDiscovery": "Détection uniquement",
   "sensorGuideDiscoveryDetails": "La recherche peut indiquer la famille du capteur. L’app ne peut pas identifier la génération, se connecter ou lire les mesures de glucose.",
   "sensorGuidePlatforms": "Configuration requise",
-  "sensorGuideRequirements": "Android 8 ou version ultérieure, iOS ou iPadOS 14 ou version ultérieure, ou un Mac avec puce Apple sous macOS 11 ou version ultérieure.",
+  "sensorGuideRequirements": "Android 8 ou plus, iOS ou iPadOS 14 ou plus, ou un Mac avec puce Apple. Nous recommandons macOS 13 ou plus récent. La compatibilité avec macOS 11 et 12 reste à vérifier.",
   "sensorGuideVariants": "La compatibilité varie selon le modèle, la région et le micrologiciel. La détection d’un capteur ne garantit pas sa compatibilité.",
   "sensorGuideSample": "Cette démo utilise des données fictives et ne peut pas se connecter à un capteur réel.",
   "sensorArchive": "Archives des capteurs",
@@ -178,7 +178,7 @@
   "welcomeTitle": "Bienvenue dans OpenGlucose",
   "welcomeBody": "Suivez votre taux de glucose avec une app open source qui privilégie le stockage local. Elle est conçue pour le bien-être, le sport et l’expérimentation personnelle. Ce n’est pas un dispositif médical.",
   "storedLocallyTitle": "Stockage local par défaut",
-  "storedLocallyBody": "Votre historique reste sur cet appareil. Les intégrations et les fonctions d’IA facultatives ne partagent des données qu’avec votre accord.",
+  "storedLocallyBody": "L’historique est enregistré sur cet appareil. Vous choisissez d’exporter des données ou d’activer les intégrations et les fonctions d’IA.",
   "openSourceTitle": "Open source et personnalisable",
   "openSourceBody": "Sous licence MIT. Examinez le code, enrichissez-le et adaptez-le à vos besoins.",
   "wellnessDisclaimer": "OpenGlucose est destiné au bien-être et à l’expérimentation personnelle. Ce n’est pas un dispositif médical et il ne remplace pas un avis médical.",
@@ -267,6 +267,7 @@
     }
   },
   "openAppToViewGlucose": "Ouvrez l’app pour voir votre taux de glucose",
+  "sensorFirstDayHint": "Premier jour · les valeurs peuvent varier",
   "sensorWarmingUp": "Préchauffage du capteur en cours",
   "waitingForSensor": "En attente du capteur",
   "waitingForGlucoseUpdate": "En attente d’une nouvelle mesure de glucose",
@@ -448,6 +449,9 @@
   "exportIncludesQuality": "• Données brutes de qualité et statut provisoire",
   "exportIncludesArchive": "• Motif d’archivage et horaires de la session",
   "exportIncludesSession": "• Début de la session et heure de la dernière mesure",
+  "exportIncludeActivities": "Inclure les activités dans le CSV",
+  "exportActivityDetails": "Horaires, types et apports nutritionnels du Journal et des apps de santé. Sans noms ni texte des notes.",
+  "exportActivitiesChanged": "Les activités ont changé. Vérifiez à nouveau l’export.",
   "exportExcludesIdentity": "Sans identifiant du capteur ni de l’appareil",
   "shareFormat": "Partager au format {format}",
   "@shareFormat": {
@@ -466,10 +470,10 @@
   "archiveReasonDisconnected": "Déconnecté",
   "storedInMacAppContainer": "Stockage dans le conteneur de l’app sur ce Mac",
   "storedOnDevice": "Stockage sur cet appareil",
-  "localDataMacDescription": "L’identité du capteur et l’historique des mesures de glucose restent sur ce Mac. L’exclusion des sauvegardes n’a pas été vérifiée pour cette préversion. Vérifiez les règles de sauvegarde de ce Mac.",
-  "localDataDeviceDescription": "L’identité du capteur et l’historique des mesures de glucose restent sur cet appareil et sont exclus de ses sauvegardes.",
+  "localDataMacDescription": "L’app enregistre l’identité du capteur et l’historique des mesures de glucose sur ce Mac. L’exclusion des sauvegardes n’a pas été vérifiée pour cette préversion. Vérifiez les réglages de sauvegarde de ce Mac.",
+  "localDataDeviceDescription": "L’app enregistre l’identité du capteur et l’historique des mesures de glucose sur cet appareil et exclut ces données des sauvegardes.",
   "noOpenGlucoseCloud": "Aucun stockage en ligne par OpenGlucose",
-  "noOpenGlucoseCloudDescription": "Vos données ne quittent l’app que si vous activez explicitement une intégration.",
+  "noOpenGlucoseCloudDescription": "Vous contrôlez les intégrations et les exports de fichiers. Les activités sont incluses uniquement si vous cochez cette option pour chaque CSV.",
   "appVersion": "Version {version}",
   "@appVersion": {
     "placeholders": {
@@ -927,7 +931,7 @@
   "healthConnectUnavailable": "Santé Connect est indisponible. Vérifiez si une mise à jour existe ou installez l’app sur un appareil compatible.",
   "healthConnectDenied": "Autorisez l’accès dans Santé Connect, puis réessayez.",
   "healthConnectReadOnly": "Lecture seule. Gérez cette entrée dans Santé Connect.",
-  "healthConnectSleepDetail": "Les phases de sommeil sont regroupées. Si les phases ne sont pas renseignées, la durée enregistrée de la session s’affiche.",
+  "healthConnectSleepDetail": "Les phases de sommeil espacées de 30 minutes ou moins forment une seule session. Les pauses sont exclues du total. Sans données sur les phases, toute la durée enregistrée est comptée.",
   "healthChartDemo": "Les données de santé sont indisponibles avec des mesures de glucose simulées.",
   "healthChartRecords": "Voir les entrées",
   "healthChartFood": "Alimentation et calories",
@@ -980,7 +984,7 @@
   "healthChartSaveFailed": "Impossible d’enregistrer ce choix. Vérifiez les autorisations du système avant de rouvrir l’app.",
   "healthChartEventsHidden": "Dans Réglages → Apparence, activez « Afficher les événements sur le graphique » pour voir ces périodes.",
   "healthChartReadOnly": "Lecture seule. Gérez cette entrée dans Santé d’Apple.",
-  "healthChartSleepDetail": "Les phases de sommeil qui se suivent ou se chevauchent sont regroupées en une seule période. Les périodes d’éveil et de temps passé au lit sont exclues.",
+  "healthChartSleepDetail": "Les phases de sommeil espacées de 30 minutes ou moins forment une seule session. Les pauses et les périodes « Au lit » sont exclues du temps de sommeil.",
   "healthChartWorkoutDetail": "Les entraînements aux horaires identiques ne s’affichent qu’une fois. Les autres s’affichent séparément.",
   "healthChartPermissions": "Désactivez une catégorie pour la retirer du graphique. Gérez l’accès en lecture dans l’app Santé.",
   "chartMissingReading": "Aucune mesure à cette heure",
@@ -1118,6 +1122,7 @@
   },
   "peakAtSelection": "Au moment du pic",
   "peakIntervalEndHint": "Pour le sommeil et l’exercice, il s’agit de l’heure de fin.",
+  "peakUnlabeledRise": "Hausse sans étiquette",
   "peakRise": "{change} en {duration}",
   "@peakRise": {
     "placeholders": {
@@ -1207,7 +1212,8 @@
   "fastingFatHigher": "Plus élevée",
   "fastingFatNote": "Habituel après cette durée sans manger. Estimation selon le temps, pas une mesure.",
   "fastingStarts": "Commence à",
-  "fastingDetect": "Une hausse au-dessus de {limit} compte comme un repas tant que vous n’avez pas répondu au point d’interrogation. Le café n’interrompt pas le jeûne. Notez les repas sans hausse.",
+  "fastingPossibleMeal": "Repas possible",
+  "fastingDetect": "Même sous {limit}, une hausse nette peut modifier la durée estimée du jeûne. Touchez « ? » pour indiquer si vous avez mangé. Notez les repas sans hausse.",
   "@fastingDetect": {
     "placeholders": {
       "limit": {

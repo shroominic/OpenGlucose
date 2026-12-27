@@ -67,6 +67,16 @@ class JournalView extends StatelessWidget {
   }
 }
 
+String _sleepDuration(BuildContext context, Duration duration) {
+  final l = context.l10n;
+  final minutes = duration.inMinutes % Duration.minutesPerHour;
+  if (duration.inMinutes == 0) return '< ${l.trendsCoverageMinutes(1)}';
+  return [
+    if (duration.inHours > 0) l.durationHours(duration.inHours),
+    if (minutes > 0) l.trendsCoverageMinutes(minutes),
+  ].join(' ');
+}
+
 class JournalEventRow extends StatelessWidget {
   const JournalEventRow({
     super.key,
@@ -129,6 +139,8 @@ class JournalEventRow extends StatelessWidget {
         [
           if (record != null && record.samples.isNotEmpty)
             record.preview(context),
+          if (record?.sleepDuration case final duration?)
+            _sleepDuration(context, duration),
           if (record != null) record.sourceLabel(context),
           time,
           if (nutrition.isNotEmpty) nutrition,
@@ -462,6 +474,10 @@ Future<void> showJournalEvents(
             '${end == null ? l.journalTime : l.journalStart} · ${stamp(event.timestamp)}',
           ),
           if (end != null) Text('${l.journalEnd} · ${stamp(end)}'),
+          if (event.sleepDuration case final duration?)
+            Text(
+              '${l.healthChartSleep} · ${_sleepDuration(context, duration)}',
+            ),
           const SizedBox(height: 12),
           for (final sample in event.samples)
             Padding(

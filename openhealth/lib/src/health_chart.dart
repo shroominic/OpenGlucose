@@ -365,7 +365,11 @@ int _compareSamples(HealthChartSample a, HealthChartSample b) {
 
 typedef _EventKey = (DateTime, DateTime, String?);
 
-/// Combine adjacent asleep stages without filling awake time. Identical
+// The native readers return asleep intervals without session identifiers.
+// This groups short breaks for display only, not as measured sleep.
+const _maxSleepBreak = Duration(minutes: 30);
+
+/// Group sleep stages across brief interruptions. Identical
 /// workout windows collapse, but distinct sessions can overlap or touch.
 /// Quantity rows at the same time are displayed together, never summed.
 List<HealthChartEvent> _chartEvents(
@@ -387,14 +391,24 @@ List<HealthChartEvent> _chartEvents(
     if (kind.hasQuantity) {
       (grouped[key] ??= []).add(sample);
     } else if (kind == HealthChartKind.sleep) {
-      if (lastSleep != null && !lastSleep.$2.isBefore(start)) {
-        if (!end.isAfter(lastSleep.$2)) continue;
-        grouped.remove(lastSleep);
-        lastSleep = (lastSleep.$1, end, null);
+      final List<HealthChartSample> intervals;
+      var intervalStart = start;
+      if (lastSleep != null &&
+          start.difference(lastSleep.$2) <= _maxSleepBreak) {
+        final (sessionStart, previousEnd, _) = lastSleep;
+        if (!end.isAfter(previousEnd)) continue;
+        // Keep real gaps for duration and export, even within one chart band.
+        intervals = grouped.remove(lastSleep)!;
+        if (!start.isAfter(previousEnd)) {
+          intervalStart = intervals.removeLast().start;
+        }
+        lastSleep = (sessionStart, end, null);
       } else {
         lastSleep = key;
+        intervals = [];
       }
-      grouped[lastSleep] = const [];
+      intervals.add(HealthChartSample(start: intervalStart, end: end));
+      grouped[lastSleep] = intervals;
     } else {
       grouped[key] = const [];
     }
@@ -408,13 +422,17 @@ List<HealthChartEvent> _chartEvents(
   };
   return grouped.entries
       .map((entry) {
+        final (start, end, food) = entry.key;
+        final isSleep = kind == HealthChartKind.sleep;
         final displayed = previous[entry.key];
         if (displayed != null &&
             displayed.source == source &&
-            listEquals(displayed.samples, entry.value)) {
+            listEquals(
+              isSleep ? displayed.sleepIntervals : displayed.samples,
+              entry.value,
+            )) {
           return displayed;
         }
-        final (start, end, food) = entry.key;
         final period = switch (kind) {
           HealthChartKind.sleep => JournalKind.sleep.create(
             start: start,
@@ -432,7 +450,8 @@ List<HealthChartEvent> _chartEvents(
           end: end,
           kind: kind,
           food: food,
-          samples: entry.value,
+          sleepIntervals: isSleep ? entry.value : const [],
+          samples: isSleep ? const [] : entry.value,
           type:
               period?.type ??
               (kind == HealthChartKind.nutrition

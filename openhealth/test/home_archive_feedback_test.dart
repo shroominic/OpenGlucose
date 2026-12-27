@@ -13,6 +13,7 @@ import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/ios_export_share.dart';
+import 'package:openglucose/src/journal/journal.dart';
 import 'package:openglucose/src/sensor_archive.dart';
 import 'package:openglucose/src/sensor_lifecycle_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,6 +129,7 @@ void main() {
     );
     expect(find.text('1 from warmup'), findsOneWidget);
     expect(find.text('No sensor or device IDs'), findsOneWidget);
+    expect(find.byKey(const ValueKey('includeCsvActivities')), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('archivedSensorExportFormatPicker')),
       findsNothing,
@@ -308,6 +310,7 @@ void main() {
       );
       const shareChannel = MethodChannel(IosExportShare.channelName);
       final sharedFilePaths = <String>[];
+      late String firstCsv;
       late List<String> retryLines;
       var shareInvocationCount = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -323,6 +326,7 @@ void main() {
             );
             sharedFilePaths.add(arguments['filePath']! as String);
             if (shareInvocationCount == 1) {
+              firstCsv = File(sharedFilePaths.single).readAsStringSync();
               throw PlatformException(
                 code: 'export_share_presentation_refused',
                 message: 'Private path: ${sharedFilePaths.single}',
@@ -344,6 +348,17 @@ void main() {
       final preferences = await SharedPreferences.getInstance();
       final fixture = _archivedHistoryFixture();
       final store = _MemoryHealthStateStore(fixture.values);
+      final repository = InMemoryHealthRepository();
+      final note = JournalKind.note.create(
+        start: fixture.session.lastReadingAt!.subtract(
+          const Duration(seconds: 30),
+        ),
+        text: 'Synthetic private text',
+      );
+      await repository.upsertEvents([note]);
+      final journal = JournalController(open: () async => repository);
+      addTearDown(journal.dispose);
+      await journal.load();
       final controller = CgmAppController(
         preferences: preferences,
         driver: _NoSensorDriver(),
@@ -354,6 +369,7 @@ void main() {
       await tester.pumpWidget(
         OpenGlucoseApp(
           controller: controller,
+          journal: journal,
           healthExport: HealthExportController(
             preferences: preferences,
             healthStateStore: store,
@@ -372,7 +388,14 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      await _confirmArchiveExport(tester);
+      await tester.tap(find.text('Export data'));
+      await tester.pumpAndSettle();
+      final activities = find.byKey(const ValueKey('includeCsvActivities'));
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share CSV'));
+      await tester.pump();
       await _pumpUntil(
         tester,
         () =>
@@ -390,6 +413,10 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(sharedFilePaths, hasLength(1));
       expect(File(sharedFilePaths.first).existsSync(), isFalse);
+      expect(firstCsv, contains('activity_type'));
+      expect(firstCsv, contains(',note,'));
+      expect(firstCsv, isNot(contains('Synthetic private text')));
+      expect(firstCsv, isNot(contains(note.id)));
 
       String? copied;
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -413,6 +440,9 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(shareInvocationCount, 1);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('exportFormatTxt')));
       await tester.pump();
       await _pumpUntil(
@@ -432,6 +462,7 @@ void main() {
       expect(sharedFilePaths, hasLength(2));
       expect(sharedFilePaths.last, endsWith('openglucose-glucose-data.txt'));
       expect(retryLines, hasLength(3));
+      expect(retryLines.join(), isNot(contains('activity_type')));
       expect(
         retryLines.first,
         startsWith('archive_reason\tsession_started_at_utc\t'),

@@ -228,7 +228,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior.';
+      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple. Recomendamos macOS 13 o posterior. No se ha verificado la compatibilidad con macOS 11 y 12.';
 
   @override
   String get sensorGuideVariants =>
@@ -516,7 +516,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'El historial se guarda en este dispositivo. Las integraciones y funciones de IA opcionales solo comparten datos con tu permiso.';
+      'El historial se guarda en este dispositivo. Tú decides si exportas datos o activas las integraciones y las funciones de IA.';
 
   @override
   String get openSourceTitle => 'Código abierto y personalizable';
@@ -702,6 +702,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get openAppToViewGlucose => 'Abre la aplicación para ver tu glucosa';
+
+  @override
+  String get sensorFirstDayHint => 'Primer día · las lecturas pueden variar';
 
   @override
   String get sensorWarmingUp => 'Sensor en calentamiento';
@@ -1154,6 +1157,17 @@ class AppLocalizationsEs extends AppLocalizations {
       '• Inicio de la sesión y hora de la última lectura';
 
   @override
+  String get exportIncludeActivities => 'Incluir actividades en el CSV';
+
+  @override
+  String get exportActivityDetails =>
+      'Horarios, tipos y nutrientes del Registro y las apps de salud. Sin nombres ni texto de notas.';
+
+  @override
+  String get exportActivitiesChanged =>
+      'Las actividades han cambiado. Vuelve a revisar la exportación.';
+
+  @override
   String get exportExcludesIdentity =>
       'Sin identificadores del sensor ni del dispositivo';
 
@@ -1192,18 +1206,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      'La identidad del sensor y el historial de glucosa se guardan de forma local. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Consulta la política de copias de seguridad de este Mac.';
+      'La app guarda la identidad del sensor y el historial de glucosa en este Mac. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Revisa los ajustes de copias de seguridad del Mac.';
 
   @override
   String get localDataDeviceDescription =>
-      'La identidad del sensor y el historial de glucosa se guardan de forma local y se excluyen de las copias de seguridad del dispositivo.';
+      'La app guarda la identidad del sensor y el historial de glucosa en el dispositivo y excluye estos datos de las copias de seguridad.';
 
   @override
   String get noOpenGlucoseCloud => 'OpenGlucose no usa una nube propia';
 
   @override
   String get noOpenGlucoseCloudDescription =>
-      'Los datos solo salen de la aplicación cuando activas expresamente una integración.';
+      'Tú controlas las integraciones y la exportación de archivos. Las actividades solo se incluyen si marcas la opción en cada CSV.';
 
   @override
   String appVersion(String version) {
@@ -2104,7 +2118,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthConnectSleepDetail =>
-      'Las fases del sueño se muestran juntas. Si una sesión no tiene datos de fases, se muestra la duración registrada.';
+      'Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas no cuentan como sueño. Si no hay datos de fases, se cuenta todo el tiempo registrado.';
 
   @override
   String get healthChartDemo =>
@@ -2275,7 +2289,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthChartSleepDetail =>
-      'Las fases de sueño contiguas o superpuestas se muestran como un solo periodo. Se excluyen los registros de vigilia y de tiempo en cama.';
+      'Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas y los registros de tiempo en cama no cuentan como sueño.';
 
   @override
   String get healthChartWorkoutDetail =>
@@ -2632,6 +2646,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Para el sueño y el ejercicio, esta es la hora de finalización.';
 
   @override
+  String get peakUnlabeledRise => 'Subida sin etiquetar';
+
+  @override
   String peakRise(String change, String duration) {
     return '$change en $duration';
   }
@@ -2721,8 +2738,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fastingStarts => 'Empieza a las';
 
   @override
+  String get fastingPossibleMeal => 'Posible comida';
+
+  @override
   String fastingDetect(String limit) {
-    return 'Una subida por encima de $limit cuenta como comida hasta que respondas a su signo de interrogación. El café no rompe el ayuno. Registra las comidas que no causen una subida.';
+    return 'Una subida clara puede cambiar la estimación del ayuno incluso por debajo de $limit. Toca «?» para confirmar o descartar una comida. Registra las comidas que no causen una subida.';
   }
 
   @override

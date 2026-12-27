@@ -46,7 +46,8 @@ make check
 `make hooks` installs the pinned repository hooks in the current worktree.
 Hooks are fast local feedback; `make check` and CI remain authoritative.
 
-On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
+On an Apple Silicon Mac, we recommend macOS 13 or later. Compatibility with
+macOS 11 and 12 is unverified. Run `make run-macos` after bootstrap to build and
 open OpenGlucose. Choose **Explore sample data** on first launch to
 try the dashboard without a sensor. Click the menu-bar item to see the
 reading, its age and a recent trend when available. Choose **Open app**

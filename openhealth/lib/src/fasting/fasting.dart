@@ -131,14 +131,16 @@ class FastingStatus {
     final series = ChartSeries(
       readings: readings,
       preferences: preferences,
+      forDisplay: false,
       minutes: lookback.inMinutes,
       now: now,
     );
     ChartPeak? rise;
     var estimated = false;
     if (series.usesClock) {
-      final open = openRise(series, preferences);
-      for (final peak in [...chartPeaks(series, preferences), ?open]) {
+      final rises = chartRises(series, preferences);
+      final open = rises.open;
+      for (final peak in [...rises.peaks, ?open]) {
         final start = peak.before.reading.recordedAt!;
         if (!needsAnswer(peak, events, preferences)) continue;
         if (food == null || start.isAfter(food)) {
@@ -147,9 +149,9 @@ class FastingStatus {
           rise = identical(peak, open) ? null : peak;
         }
       }
-      // The start of a broken run is unknown. Its maximum is the latest time
-      // that food can have caused it, so the fast is never overstated.
-      for (final run in brokenRises(series, preferences)) {
+      // A gap cut short a rise with an observed onset. Bound the estimate
+      // at its observed maximum until more history is available.
+      for (final run in rises.broken) {
         final at = run.highest.reading.recordedAt!;
         if (needsAnswer(run, events, preferences) &&
             (food == null || at.isAfter(food))) {
@@ -255,36 +257,33 @@ class FastingStatus {
   }
 }
 
-/// A brief step over the limit is not worth a question or a new fast.
-const double _notableRiseMgdl = 10;
-
 /// Whether the log still lacks a plausible answer for a clear rise.
 bool needsAnswer(
   ChartPeak peak,
   Iterable<HealthEvent> events,
   DisplayPreferences preferences,
-) {
-  final unit = preferences.unit;
-  final above =
-      peak.highest.value - unit.convertFromMgdl(preferences.targetHighMgdl);
-  return above >= unit.convertFromMgdl(_notableRiseMgdl) - 1e-6 &&
-      answersFor(peak, events).isEmpty;
-}
+) => isNotableRise(peak, preferences) && answersFor(peak, events).isEmpty;
 
 /// The earliest time an entry can have and still answer a rise: two hours
-/// before the peak, or one hour before the start of a slow rise.
+/// before the peak, or one hour before the start of a slow rise. Never
+/// reuse an entry that belongs to the preceding peak.
 DateTime answersFrom(ChartPeak peak) {
-  final usual = peak.highest.reading.recordedAt!.subtract(
+  final at = peak.highest.reading.recordedAt!;
+  final usual = at.subtract(
     const Duration(hours: 2),
   );
   final slow = peak.before.reading.recordedAt!.subtract(
     const Duration(hours: 1),
   );
-  return slow.isBefore(usual) ? slow : usual;
+  final earliest = slow.isBefore(usual) ? slow : usual;
+  final previous = peak.previous?.highest.reading.recordedAt;
+  return previous != null && !previous.isBefore(earliest)
+      ? previous.add(const Duration(microseconds: 1))
+      : earliest;
 }
 
 /// Entries that answer a rise: any manual entry or recorded food between
-/// [answersFrom] and the peak, or sleep that covers the start of the rise.
+/// [answersFrom] and the peak, or manual sleep covering the start of the rise.
 /// This is bookkeeping. It never claims that an entry caused the rise.
 List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
   final at = peak.highest.reading.recordedAt;
@@ -296,21 +295,13 @@ List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
   bool answers(HealthEvent event) {
     if (event.timestamp.isAfter(at)) return false;
     final end = journalEventEnd(event) ?? event.timestamp;
-    final asleep = event is HealthChartEvent
-        ? event.kind == HealthChartKind.sleep
-        : JournalKind.of(event) == JournalKind.sleep;
+    // Imported sleep and workouts provide context, never a meal answer.
+    if (event is HealthChartEvent && !FastingStatus.isFood(event)) return false;
+    if (end.isBefore(earliest)) return false;
+    final asleep = JournalKind.of(event) == JournalKind.sleep;
     // Waking up shortly before breakfast must not explain breakfast.
     if (asleep) {
       return !event.timestamp.isAfter(start) && !end.isBefore(onset);
-    }
-    if (event is HealthChartEvent && !FastingStatus.isFood(event)) return false;
-    if (end.isBefore(earliest)) return false;
-    if (FastingStatus.isFood(event)) return true;
-    // "I didn't eat" is saved at a peak. It answers that peak only.
-    for (var p = peak.previous; p != null; p = p.previous) {
-      final other = p.highest.reading.recordedAt!;
-      if (other.isBefore(earliest)) break;
-      if (other.isAtSameMomentAs(event.timestamp)) return false;
     }
     return true;
   }
