@@ -51,6 +51,7 @@ import 'package:openglucose/src/sensor_archive_share_file.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:openglucose/src/session_presentation.dart';
 import 'package:openglucose/src/trends/daily_profile.dart';
+import 'package:openglucose/src/wear_glucose.dart';
 import 'package:openglucose/src/weekly_recap/weekly_recap_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -435,12 +436,18 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
     readsAllowed: !widget.controller.isMockDriver,
     reader: widget.chartReader,
   );
+  late final _watch = WearGlucoseController(
+    preferences: widget.preferences,
+    controller: widget.controller,
+    chart: _healthChart,
+  );
   late final bool _ownsLanguageController = widget.languageController == null;
 
   @override
   void initState() {
     super.initState();
     _healthChart.initialize();
+    _watch.initialize();
     _languageController.addListener(_syncLiveSurfaceLanguage);
     _syncLiveSurfaceLanguage();
   }
@@ -454,6 +461,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
   @override
   void dispose() {
     _aiStore.dispose();
+    _watch.dispose();
     _healthChart.dispose();
     _design.dispose();
     _experiments.dispose();
@@ -503,7 +511,10 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                         controller: _healthChart,
                         child: ExperimentScope(
                           controller: _experiments,
-                          child: child!,
+                          child: WearGlucoseScope(
+                            controller: _watch,
+                            child: child!,
+                          ),
                         ),
                       ),
                     );

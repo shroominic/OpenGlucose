@@ -104,8 +104,11 @@ Open **Settings → Apple Health** on iPhone or **Settings → Health Connect**
 on Android to show sleep, workouts, meals, calories and other records beside
 glucose. Choose from [19 optional categories](openhealth/README.md#show-health-records-on-the-chart).
 OpenGlucose refreshes the last 24 hours while active and keeps the records
-in memory. Health Connect access is read-only. Exporting glucose to Apple
-Health requires separate permission and a manual sync.
+in memory. In the development build, open **Now → Activities** for
+times and details. For a Galaxy
+Watch, [connect Samsung Health](openhealth/README.md#samsung-health-and-galaxy-watch)
+on the phone. Glucose export requires separate permission and a manual
+sync. The optional Wear OS complication has its own switch.
 
 ## Product boundaries
 

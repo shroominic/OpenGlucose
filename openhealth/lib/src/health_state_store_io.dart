@@ -695,7 +695,10 @@ class FileHealthStateStore implements ArchiveHistoryValidator {
   // blob. Older schema-three builds reject unknown metadata keys but leave
   // hashed blobs alone. The distinct key cannot collide with a sensor.
   static bool _isHistoryKey(String key) =>
-      key.startsWith(_historyPrefix) || key == _healthExportProgressKey;
+      key.startsWith(_historyPrefix) ||
+      key == _healthExportProgressKey ||
+      key == 'openHealth.healthConnectExport.progress.v1' ||
+      key == 'openHealth.healthConnectExport.lastSyncedMs';
 
   String _legacyRestrictedValue(String key) {
     final value = _legacyPreferences.get(key);
