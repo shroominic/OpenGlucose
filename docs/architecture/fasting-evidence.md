@@ -20,7 +20,9 @@ optional chart cleanup.
   rise for review. The estimate starts at the observed baseline.
 - A crossing that reaches at least 10 mg/dL above the upper limit can
   also count. Use the last reading at or below the limit before the crossing.
-  Merge detections at the same maximum. A high starting level alone has
+  Merge detections at the same maximum. If several sustained climbs
+  occur during one crossing, each keeps its own local baseline.
+  A high starting level alone has
   no observed onset. Gaps can cut a rise short. An interrupted qualifying
   rise uses the time of its observed maximum.
 - Provisional values never supply evidence. A provisional copy does not

@@ -56,6 +56,66 @@ FastingStatus _status(
 
 void main() {
   group('last food', () {
+    test('two sustained rises above the limit keep separate starts', () {
+      final meal = JournalKind.meal.create(start: _ago(40));
+      final answer = JournalKind.note.create(start: _ago(15), text: 'No food');
+      for (final unit in GlucoseUnit.values) {
+        final prefs = DisplayPreferences(unit: unit, targetHighMgdl: 120);
+        for (final second in [140.0, 155.0, 165.0]) {
+          final values = <double>[
+            110,
+            110,
+            155,
+            155,
+            125,
+            125,
+            second,
+            second,
+            125,
+            115,
+          ];
+          FastingStatus status(
+            int count, {
+            bool answered = false,
+            bool gap = false,
+          }) => FastingStatus.from(
+            plan: _plan,
+            readings: [
+              for (var i = 0; i < count; i++)
+                CgmReading(
+                  source: CgmRecordSource.vendor,
+                  recordedAt: _ago(45 - i * 5),
+                  valueMgdl: values[i],
+                ),
+              if (gap)
+                CgmReading(
+                  source: CgmRecordSource.vendor,
+                  recordedAt: _now,
+                  valueMgdl: 115,
+                ),
+            ],
+            events: [meal, if (answered) answer],
+            preferences: prefs,
+            now: _now,
+          );
+          final open = status(8);
+          expect(open.estimated, isTrue);
+          expect(open.foodAt, _ago(20));
+          expect(open.rise, isNull);
+          final interrupted = status(8, gap: true);
+          expect(interrupted.estimated, isTrue);
+          expect(interrupted.foodAt, _ago(15));
+          expect(interrupted.rise, isNull);
+          final closed = status(10);
+          expect(closed.estimated, isTrue);
+          expect(closed.foodAt, _ago(20));
+          expect(closed.rise?.highest.reading.recordedAt, _ago(15));
+          expect(closed.rise?.previous?.highest.reading.recordedAt, _ago(35));
+          expect(status(10, answered: true).foodAt, meal.timestamp);
+        }
+      }
+    });
+
     test('an earlier label does not cancel a second distinct rise', () {
       for (final kind in [JournalKind.exercise, JournalKind.meal]) {
         final entry = kind.create(start: _ago(235), end: _ago(225));

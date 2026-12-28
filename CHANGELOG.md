@@ -37,6 +37,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ### Fixed
 
+- A second sustained rise can restart the fasting estimate even when the
+  readings stay above the upper limit between peaks.
 - Provisional backfill no longer hides confirmed rises at the same time.
 - Routine connection progress no longer inserts a diagnostics button.
 - Preserve a Bluetooth service match when optional device details are

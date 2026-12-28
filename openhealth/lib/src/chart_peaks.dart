@@ -67,15 +67,22 @@ enum _End { complete, broken, open }
   final local = _LocalRise(preferences);
   ChartSample? before;
   ChartSample? highest;
+  var completedAboveLimit = 0;
 
   void finish(ChartSample after, _End end) {
     final top = highest;
-    if (end != _End.complete) {
-      final pending = local.pending(after);
-      if (pending != null &&
-          (before == null || top == null || top.value < high + local.margin)) {
-        runs[pending.highest.position] = (pending, end);
-      }
+    final pending = end == _End.complete ? null : local.pending(after);
+    // Several sustained climbs can share one uninterrupted limit crossing.
+    // Preserve each local start, even if the last climb is still below the
+    // first maximum. Only the unfinished climb can be open or interrupted.
+    final multiple = completedAboveLimit + (pending == null ? 0 : 1) > 1;
+    completedAboveLimit = 0;
+    if (pending != null &&
+        (multiple ||
+            before == null ||
+            top == null ||
+            top.value < high + local.margin)) {
+      runs[pending.highest.position] = (pending, end);
     }
     // An initially high plateau, or the first point after an outage, has
     // no observed onset. It cannot by itself restart a fast.
@@ -83,7 +90,9 @@ enum _End { complete, broken, open }
     // Keep the original crossing bounds for inspection. A sustained rise
     // just over the line still needs its local baseline for the timer.
     final existing = runs[top.position];
-    if (existing != null && top.value < high + local.margin) return;
+    if (existing != null && (multiple || top.value < high + local.margin)) {
+      return;
+    }
     final peak = ChartPeak(before: before, highest: top, after: after);
     runs[top.position] = (peak, end);
   }
@@ -135,6 +144,9 @@ enum _End { complete, broken, open }
     }
     final relative = local.add(sample);
     if (relative != null) {
+      if (highest != null && relative.highest.value > high) {
+        completedAboveLimit++;
+      }
       runs.putIfAbsent(
         relative.highest.position,
         () => (relative, _End.complete),
