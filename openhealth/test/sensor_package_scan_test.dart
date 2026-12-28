@@ -119,6 +119,40 @@ void main() {
 
   const connect = ValueKey('connectPackageMatch');
 
+  flow('manual serial is private by default and re-masks on app switch', (
+    tester,
+  ) async {
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(
+      () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    await tester.tap(find.byKey(const ValueKey('enterSensorSerial')));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    bool masked() => tester.widget<TextField>(field).obscureText;
+    await tester.enterText(field, 'SYNTHETIC1');
+    await tester.pumpAndSettle();
+    expect(masked(), isTrue);
+    await tester.tap(find.byTooltip('Show serial number'));
+    await tester.pumpAndSettle();
+    expect(masked(), isFalse);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(masked(), isTrue);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(masked(), isTrue);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(radio.sources, isEmpty);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(radio.attempts, isEmpty);
+  });
+
   flow('manual serial requires a full match and an explicit confirmation', (
     tester,
   ) async {

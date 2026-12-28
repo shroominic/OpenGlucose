@@ -204,6 +204,26 @@ class _SerialEntry extends StatefulWidget {
 
 class _SerialEntryState extends State<_SerialEntry> {
   String _text = '';
+  bool _visible = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (_visible && state != AppLifecycleState.resumed) {
+          setState(() => _visible = false);
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +238,7 @@ class _SerialEntryState extends State<_SerialEntry> {
       title: Text(l.sensorEnterSerial),
       content: TextField(
         autofocus: true,
+        obscureText: !_visible,
         autocorrect: false,
         enableSuggestions: false,
         enableIMEPersonalizedLearning: false,
@@ -226,6 +247,15 @@ class _SerialEntryState extends State<_SerialEntry> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: l.sensorSerialHint,
+          suffixIcon: IconButton(
+            tooltip: _visible ? l.sensorHideSerial : l.sensorShowSerial,
+            icon: Icon(
+              _visible
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+            ),
+            onPressed: () => setState(() => _visible = !_visible),
+          ),
           errorText: !valid && _text.length >= 10 ? l.sensorSerialHint : null,
         ),
         onChanged: (text) => setState(() => _text = text.trim()),

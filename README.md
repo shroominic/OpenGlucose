@@ -34,13 +34,15 @@ platform requirements and the limits of experimental work.
 
 ## Android updates
 
-If you use 0.2.1 or earlier, install the first
+If you use a GitHub release from 0.1.0 through 0.2.1, install the first
 [GitHub APK](https://github.com/shroominic/OpenGlucose/releases/latest)
 that includes the updater over your existing app. Keep the app installed to
 preserve local history. After that, the GitHub build checks for a newer
 stable release when you open the app, at most once a day. Select **Update**
 and confirm in Android. **Later** skips the automatic offer for that version.
 Use **Settings → Check for updates** to get it later or turn off daily checks.
+The old debug-signed 0.0.1+10 build cannot update in place. Keep it
+installed to preserve its local history.
 
 ## Development
 

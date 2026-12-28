@@ -43,7 +43,8 @@ On Android and iOS the system photo picker can supply one image for local
 decoding without access to the whole library. The selected provider may
 retrieve a cloud photo. OpenGlucose neither uploads nor retains the photo.
 A scanned or typed serial selects one sensor from a new search and is then
-discarded. The Android NFC model check
+discarded. Manual entry masks the serial by default. If you reveal it,
+the app masks it again when it loses focus. The Android NFC model check
 runs only after the user starts it. No tag identifier or response leaves the
 Android layer. Dart receives a fixed result such as "Libre 2 Gen1".
 

@@ -48,6 +48,7 @@ def expect_verified(repo_root:, verifier:, protocol_path:, head:, environment:)
       File.open(ENV.fetch("FAKE_GH_CALL_LOG"), "a") { |file| file.puts(endpoint) }
       repository = "shroominic/OpenGlucose"
       head = ENV.fetch("FAKE_GH_HEAD")
+      main = ENV.fetch("FAKE_GH_MAIN", head)
 
       case endpoint
       when "repos/#{repository}/releases/tags/v9.9.9"
@@ -60,9 +61,9 @@ def expect_verified(repo_root:, verifier:, protocol_path:, head:, environment:)
       when "repos/#{repository}/git/ref/tags/v9.9.8", "repos/#{repository}/git/ref/tags/v9.9.9"
         puts JSON.generate(object: { sha: head, type: "commit" })
       when "repos/#{repository}/git/ref/heads/main"
-        puts JSON.generate(object: { sha: head, type: "commit" })
-      when "repos/#{repository}/compare/#{head}...#{head}"
-        puts JSON.generate(status: "identical")
+        puts JSON.generate(object: { sha: main, type: "commit" })
+      when "repos/#{repository}/compare/#{head}...#{main}"
+        puts JSON.generate(status: ENV.fetch("FAKE_GH_STATUS", "identical"))
       when "repos/#{repository}/releases?per_page=100"
         puts JSON.generate([
           {
@@ -128,6 +129,23 @@ def expect_verified(repo_root:, verifier:, protocol_path:, head:, environment:)
     tag_ref = "repos/shroominic/OpenGlucose/git/ref/tags/v9.9.9"
     assert(calls.count(release_list) == 2, "stable release selection must run again at the final boundary")
     assert(calls.count(tag_ref) >= 3, "remote release tag must be resolved again at the final boundary")
+
+    # GitHub compares the release as base and main as head. A newer main
+    # contains the release, but a tag beyond main must never be accepted.
+    moved = environment.merge(verifier_environment, "FAKE_GH_MAIN" => "a" * 40)
+    output, status = Open3.capture2e(
+      moved.merge("FAKE_GH_STATUS" => "ahead"), verifier, "v9.9.9", head, chdir: repo_root
+    )
+    assert(status.success?, "release on an older main commit must verify: #{output}")
+    %w[behind diverged].each do |relation|
+      expect_rejected(
+        repo_root: repo_root,
+        verifier: verifier,
+        tag: "v9.9.9",
+        environment: moved.merge("FAKE_GH_STATUS" => relation),
+        message: "is not reachable from remote main"
+      )
+    end
   end
 end
 
