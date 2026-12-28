@@ -1,5 +1,44 @@
 {
   "@@locale": "zh",
+  "peakMatchTime": "请选择更接近此次上升的时间。",
+  "apkCheck": "检查更新",
+  "apkOffer": "从 GitHub 下载更新（{mb} MB）？",
+  "@apkOffer": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "apkAllow": "请在 Android 设置中允许 OpenGlucose 安装应用。",
+  "apkCurrent": "OpenGlucose 已是最新版本。",
+  "apkDenied": "未允许 OpenGlucose 安装应用。点按“更新”以允许。",
+  "apkCheckFailed": "无法在 GitHub 上检查更新。",
+  "apkFailed": "未能完成更新。当前应用未更改。",
+  "apkDownloading": "正在下载 · {percent}%",
+  "@apkDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "apkVerifying": "正在验证更新…",
+  "apkAutomatic": "每天检查 GitHub",
+  "apkUpdate": "更新",
+  "apkLater": "稍后",
+  "sensorEnterSerial": "输入序列号",
+  "sensorSerialHint": "10 位字母或数字",
+  "sensorPickLabel": "选择照片",
+  "sensorPhotoFailed": "请选择只含一个包装码的照片，或输入序列号。",
+  "sensorKnown": "曾连接过",
+  "sensorLocalPair": "已与本机配对",
+  "sensorLocalConnection": "已连接到本设备",
+  "sensorUnavailableNow": "暂时无法连接",
+  "sensorUnknownSerial": "序列号暂不可用",
+  "sensorMatchOptions": "请输入完整序列号或选择标签照片。",
+  "sensorShowSerial": "显示序列号",
+  "sensorHideSerial": "隐藏序列号",
   "experimentsTitle": "实验",
   "experimentsGuided": "引导式实验",
   "experimentsPreferenceHint": "比较不同的餐食，或尝试午餐后散步。请在“趋势”中开始。",
@@ -1403,8 +1442,8 @@
   "sensorQrFailed": "无法扫描二维码。请重试，或自行核对标签。",
   "sensorQrMissing": "未找到传感器",
   "sensorQrMatched": "已找到传感器",
-  "sensorQrNoMatch": "附近没有与此包装匹配的传感器。请靠近传感器，并确认没有其他应用与其连接。",
-  "sensorQrConfirm": "完整序列号与包装一致。要连接此传感器吗？",
+  "sensorQrNoMatch": "附近没有与此序列号匹配的传感器。请靠近传感器后重试。",
+  "sensorQrConfirm": "序列号匹配。要连接此传感器吗？",
   "libreNfcAction": "检查 Libre 传感器",
   "libreNfcHold": "将手机顶部贴近传感器并保持不动。",
   "libreNfcFound": "这是 FreeStyle Libre 2 传感器（Gen1）。OpenGlucose 目前还无法读取其葡萄糖数据。",

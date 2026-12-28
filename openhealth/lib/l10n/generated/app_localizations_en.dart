@@ -9,6 +9,90 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get peakMatchTime => 'Choose a time closer to this rise.';
+
+  @override
+  String get apkCheck => 'Check for updates';
+
+  @override
+  String apkOffer(int mb) {
+    return 'Download the update from GitHub ($mb MB)?';
+  }
+
+  @override
+  String get apkAllow =>
+      'Allow installs from OpenGlucose in Android settings to continue.';
+
+  @override
+  String get apkCurrent => 'OpenGlucose is up to date.';
+
+  @override
+  String get apkDenied =>
+      'Installation is off for OpenGlucose. Tap Update to allow it.';
+
+  @override
+  String get apkCheckFailed => 'Couldn’t check GitHub for updates.';
+
+  @override
+  String get apkFailed =>
+      'Couldn’t complete the update. Your current app is unchanged.';
+
+  @override
+  String apkDownloading(int percent) {
+    return 'Downloading · $percent%';
+  }
+
+  @override
+  String get apkVerifying => 'Verifying update…';
+
+  @override
+  String get apkAutomatic => 'Check GitHub daily';
+
+  @override
+  String get apkUpdate => 'Update';
+
+  @override
+  String get apkLater => 'Later';
+
+  @override
+  String get sensorEnterSerial => 'Enter serial number';
+
+  @override
+  String get sensorSerialHint => '10 letters or digits';
+
+  @override
+  String get sensorPickLabel => 'Choose photo';
+
+  @override
+  String get sensorPhotoFailed =>
+      'Choose a photo with one package code or enter the serial number.';
+
+  @override
+  String get sensorKnown => 'Previously connected';
+
+  @override
+  String get sensorLocalPair => 'Paired with this phone';
+
+  @override
+  String get sensorLocalConnection => 'Connected to this device';
+
+  @override
+  String get sensorUnavailableNow => 'Unavailable right now';
+
+  @override
+  String get sensorUnknownSerial => 'Serial number unavailable';
+
+  @override
+  String get sensorMatchOptions =>
+      'Enter the full serial number or use a label photo.';
+
+  @override
+  String get sensorShowSerial => 'Show serial number';
+
+  @override
+  String get sensorHideSerial => 'Hide serial number';
+
+  @override
   String get experimentsTitle => 'Experiments';
 
   @override
@@ -3064,11 +3148,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sensorQrNoMatch =>
-      'No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.';
+      'No nearby sensor matches this serial number. Keep it close and try again.';
 
   @override
   String get sensorQrConfirm =>
-      'The full serial number matches your package. Connect to this sensor?';
+      'The serial number matches. Connect to this sensor?';
 
   @override
   String get libreNfcAction => 'Check Libre sensor';

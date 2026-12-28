@@ -1,5 +1,44 @@
 {
   "@@locale": "de",
+  "peakMatchTime": "Wähle einen Zeitpunkt näher an diesem Anstieg.",
+  "apkCheck": "Nach Updates suchen",
+  "apkOffer": "Update von GitHub herunterladen ({mb} MB)?",
+  "@apkOffer": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "apkAllow": "Erlaube Installationen durch OpenGlucose in den Android-Einstellungen.",
+  "apkCurrent": "OpenGlucose ist aktuell.",
+  "apkDenied": "Installationen durch OpenGlucose sind deaktiviert. Tippe zum Erlauben auf „Aktualisieren“.",
+  "apkCheckFailed": "Updates auf GitHub konnten nicht geprüft werden.",
+  "apkFailed": "Update fehlgeschlagen. Deine App bleibt unverändert.",
+  "apkDownloading": "Download · {percent} %",
+  "@apkDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "apkVerifying": "Update wird geprüft…",
+  "apkAutomatic": "GitHub täglich prüfen",
+  "apkUpdate": "Aktualisieren",
+  "apkLater": "Später",
+  "sensorEnterSerial": "Seriennummer eingeben",
+  "sensorSerialHint": "10 Buchstaben oder Ziffern",
+  "sensorPickLabel": "Foto auswählen",
+  "sensorPhotoFailed": "Wähle ein Foto mit einem Packungscode oder gib die Seriennummer ein.",
+  "sensorKnown": "Früher verbunden",
+  "sensorLocalPair": "Mit diesem Smartphone gekoppelt",
+  "sensorLocalConnection": "Mit diesem Gerät verbunden",
+  "sensorUnavailableNow": "Derzeit nicht verfügbar",
+  "sensorUnknownSerial": "Seriennummer nicht verfügbar",
+  "sensorMatchOptions": "Gib die vollständige Seriennummer ein oder verwende ein Foto des Etiketts.",
+  "sensorShowSerial": "Seriennummer anzeigen",
+  "sensorHideSerial": "Seriennummer ausblenden",
   "experimentsTitle": "Experimente",
   "experimentsGuided": "Geführte Experimente",
   "experimentsPreferenceHint": "Vergleiche Mahlzeiten oder geh nach dem Mittagessen spazieren. Starte unter „Trends“.",
@@ -1403,8 +1442,8 @@
   "sensorQrFailed": "Der Code konnte nicht gescannt werden. Versuche es erneut oder vergleiche das Etikett selbst.",
   "sensorQrMissing": "Sensor nicht gefunden",
   "sensorQrMatched": "Sensor gefunden",
-  "sensorQrNoMatch": "Kein Sensor in der Nähe passt zu dieser Packung. Halte den Sensor in der Nähe und prüfe, dass keine andere App mit ihm verbunden ist.",
-  "sensorQrConfirm": "Die vollständige Seriennummer stimmt mit deiner Packung überein. Mit diesem Sensor verbinden?",
+  "sensorQrNoMatch": "Kein Sensor in der Nähe hat diese Seriennummer. Halte ihn näher und versuche es erneut.",
+  "sensorQrConfirm": "Die Seriennummer stimmt überein. Mit diesem Sensor verbinden?",
   "libreNfcAction": "Libre-Sensor prüfen",
   "libreNfcHold": "Halte die Oberseite deines Telefons ruhig an den Sensor.",
   "libreNfcFound": "Das ist ein FreeStyle Libre 2 Sensor (Gen1). OpenGlucose kann seine Glukosewerte noch nicht lesen.",

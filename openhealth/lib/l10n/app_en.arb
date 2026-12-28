@@ -1,5 +1,44 @@
 {
   "@@locale": "en",
+  "peakMatchTime": "Choose a time closer to this rise.",
+  "apkCheck": "Check for updates",
+  "apkOffer": "Download the update from GitHub ({mb} MB)?",
+  "@apkOffer": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "apkAllow": "Allow installs from OpenGlucose in Android settings to continue.",
+  "apkCurrent": "OpenGlucose is up to date.",
+  "apkDenied": "Installation is off for OpenGlucose. Tap Update to allow it.",
+  "apkCheckFailed": "Couldn’t check GitHub for updates.",
+  "apkFailed": "Couldn’t complete the update. Your current app is unchanged.",
+  "apkDownloading": "Downloading · {percent}%",
+  "@apkDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "apkVerifying": "Verifying update…",
+  "apkAutomatic": "Check GitHub daily",
+  "apkUpdate": "Update",
+  "apkLater": "Later",
+  "sensorEnterSerial": "Enter serial number",
+  "sensorSerialHint": "10 letters or digits",
+  "sensorPickLabel": "Choose photo",
+  "sensorPhotoFailed": "Choose a photo with one package code or enter the serial number.",
+  "sensorKnown": "Previously connected",
+  "sensorLocalPair": "Paired with this phone",
+  "sensorLocalConnection": "Connected to this device",
+  "sensorUnavailableNow": "Unavailable right now",
+  "sensorUnknownSerial": "Serial number unavailable",
+  "sensorMatchOptions": "Enter the full serial number or use a label photo.",
+  "sensorShowSerial": "Show serial number",
+  "sensorHideSerial": "Hide serial number",
   "experimentsTitle": "Experiments",
   "experimentsGuided": "Guided experiments",
   "experimentsPreferenceHint": "Compare meals or try a walk after lunch. Start in Trends.",
@@ -1403,8 +1442,8 @@
   "sensorQrFailed": "The code could not be scanned. Try again, or compare the label yourself.",
   "sensorQrMissing": "Sensor not found",
   "sensorQrMatched": "Sensor found",
-  "sensorQrNoMatch": "No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.",
-  "sensorQrConfirm": "The full serial number matches your package. Connect to this sensor?",
+  "sensorQrNoMatch": "No nearby sensor matches this serial number. Keep it close and try again.",
+  "sensorQrConfirm": "The serial number matches. Connect to this sensor?",
   "libreNfcAction": "Check Libre sensor",
   "libreNfcHold": "Hold the top of your phone against the sensor and keep it still.",
   "libreNfcFound": "This is a FreeStyle Libre 2 sensor (Gen1). OpenGlucose cannot read glucose from it yet.",
