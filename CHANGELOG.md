@@ -10,6 +10,8 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.2] - Build 41
+
 ### Added
 
 - The GitHub Android APK offers newer stable releases in the app. Use
@@ -453,7 +455,8 @@ The historical Git tag is named `v0.0.1+10`, while the tagged
 `openhealth/pubspec.yaml` declares `version: 0.0.1+9`. The tag is retained as
 published history; do not infer an app artifact build number of 10 from the tag.
 
-[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/shroominic/OpenGlucose/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/shroominic/OpenGlucose/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/shroominic/OpenGlucose/compare/v0.1.8...v0.2.0
 [0.1.8]: https://github.com/shroominic/OpenGlucose/compare/v0.1.7...v0.1.8

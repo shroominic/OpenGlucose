@@ -13,7 +13,7 @@ package name are OpenGlucose and `openglucose`.
 Update the existing installation. **Do not uninstall or clear app data**
 if an update fails. Keep the old app, especially on Android builds signed
 with a different key such as `v0.0.1+10`. See the
-[upgrade and recovery instructions](../docs/release-notes/v0.2.1.md#keep-your-sensor-history).
+[upgrade and recovery instructions](../docs/release-notes/v0.2.2.md#keep-your-sensor-history).
 
 Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
@@ -369,7 +369,7 @@ person ate. Keep the output private.
 
 ### Find and reconnect a sensor
 
-Version 0.2.1 supports one active glucose session with AiDEX/LinX. It
+Version 0.2.2 supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
 SIBIONICS and Anytime services after confirmation. On Android phones with
