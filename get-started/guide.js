@@ -1,59 +1,21 @@
-// The links also work as a single, scrollable guide without JavaScript.
-const steps = document.querySelectorAll(".guide > section");
-const install = document.getElementById("install");
-const back = document.getElementById("back");
-const devices = document.querySelectorAll("[data-device]");
+// Links remain a scrollable setup guide without JavaScript.
+const steps = Array.from(document.querySelectorAll(".guide > section"));
 
 function showStep(event) {
   const route = location.hash.slice(1);
   const jump = ["preview", "main", "top"].includes(route);
   if (event && jump) return;
 
-  const sample = route === "sample" || route.startsWith("sample-");
-  const platform = route.replace(/^sample-/, "");
-  const installing = Array.from(devices).some(link => link.dataset.device === platform);
-  const step = installing ? "install" : ["devices", "sample"].includes(route) ? "devices" : "start";
+  // Old platform bookmarks go to the app question or the sample instructions.
+  const target = route.startsWith("sample-") ? "sample" : route;
+  const current = steps.find(step => step.id === target) || steps[0];
+  for (const step of steps) step.hidden = step !== current;
 
-  for (const section of steps) section.hidden = section.id !== step;
-  for (const block of document.querySelectorAll("[data-mode]")) {
-    block.hidden = block.dataset.mode !== (sample ? "sample" : "connect");
-  }
-  for (const block of install.querySelectorAll("[data-platform]")) {
-    block.hidden = !block.dataset.platform.split(" ").includes(platform);
-  }
-  for (const link of devices) {
-    link.setAttribute("href", (sample ? "#sample-" : "#") + link.dataset.device);
-  }
-  back.setAttribute("href", sample ? "#sample" : "#devices");
-
-  const heading = document.getElementById(step).querySelector("h1, div:not([hidden]) > h2");
-  document.title = step === "start" ? "Get started with OpenGlucose" : heading.textContent + " · OpenGlucose";
+  const heading = current.querySelector("h1, h2");
+  document.title = current === steps[0] ? "Get started with OpenGlucose" : heading.textContent + " · OpenGlucose";
   if (!jump && (event || route)) {
     heading.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }
-  if (platform === "ios") checkInvite();
-}
-
-// Reuse the public Pages invite. Only show a link to an exact Apple join URL.
-async function checkInvite() {
-  if (location.protocol === "file:") return;
-  const link = document.getElementById("invite");
-  const message = document.getElementById("availability");
-  link.hidden = true;
-  try {
-    const response = await fetch("../testflight/invite.txt", { cache: "no-store" });
-    if (!response.ok) throw new Error();
-    const invite = (await response.text()).trim();
-    if (/^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]+$/.test(invite)) {
-      link.href = invite;
-      link.hidden = false;
-      message.textContent = "Open the invitation on your iPhone or iPad. If prompted, install Apple’s TestFlight app first. Then accept the invitation and tap Install.";
-    } else {
-      message.textContent = "There is no public TestFlight invite yet. If you have a private invitation, open it on your device and follow the steps in TestFlight.";
-    }
-  } catch {
-    message.textContent = "We couldn’t check for a public TestFlight invite. If you have an invitation, open it on your device and follow the steps in TestFlight.";
   }
 }
 

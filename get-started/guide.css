@@ -12,8 +12,6 @@ section + section { margin-top: 3rem; }
 .interactive section { margin-top: 0; }
 /* A direct link must keep the step navigation above the heading in view. */
 .interactive :target { scroll-margin-top: 100vh; }
-.interactive .platform-label { display: none; }
-.platform-label { display: block; margin-top: .4rem; }
 .step {
   display: flex;
   align-items: center;
@@ -36,7 +34,7 @@ h2 { font-size: clamp(2rem, 4vw, 3rem); padding: 0; border: none; margin: 0 0 .8
 h3 { font-size: 1.28rem; line-height: 1.2; margin: 1.3rem 0 .7rem; letter-spacing: -.03em; }
 [tabindex="-1"]:focus { outline: none; }
 .intro { font-size: 1.06rem; color: var(--muted); line-height: 1.55; margin: 1.2rem 0 1.6rem; }
-.choice, .download {
+.choice {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -61,7 +59,7 @@ h3 { font-size: 1.28rem; line-height: 1.2; margin: 1.3rem 0 .7rem; letter-spacin
   stroke-linejoin: round;
 }
 .choice strong { display: block; color: var(--ink); font-size: 1.11rem; letter-spacing: -.025em; }
-.choice::after {
+.guide .choice::after, .instructions .choice::after {
   content: "";
   flex-shrink: 0;
   width: .5rem;
@@ -71,14 +69,22 @@ h3 { font-size: 1.28rem; line-height: 1.2; margin: 1.3rem 0 .7rem; letter-spacin
   border-top: 2px solid;
   transform: translateX(-.15rem) rotate(45deg);
 }
-.primary, .download { background: #075e49; color: #ddf7ea; border-color: transparent; }
+.primary { background: #075e49; color: #ddf7ea; border-color: transparent; }
 .primary strong { color: white; }
 .primary svg { stroke: #c1fb92; }
 .choice:hover { border-color: var(--link); box-shadow: 0 .2rem .95rem #12372a0e; }
-.primary:hover, .download:hover { background: #094637; }
-#install { font-size: .96rem; line-height: 1.5; }
-.download { justify-content: space-between; font-weight: 680; color: white; font-size: 1rem; margin-bottom: 1rem; }
-.download span { font-size: .9rem; font-weight: 500; }
+.primary:hover { background: #094637; }
+.downloads .arrow { margin-left: auto; font-size: 1.35rem; color: var(--link); }
+.instructions {
+  padding: clamp(1.35rem, 3.5vw, 3rem);
+  border-radius: 2rem;
+  background: linear-gradient(150deg, var(--tint), var(--surface));
+  border: 1px solid var(--line);
+}
+.instructions h2 { font-size: 1.85rem; }
+.instructions h3 { font-size: 1.02rem; margin: 1.25rem 0 .35rem; }
+.instructions p { color: var(--muted); font-size: .94rem; }
+.instructions .choice { margin-top: 1.6rem; }
 ol { margin: 0; }
 li::marker { color: var(--link); font-weight: 650; }
 details { margin-top: .75rem; color: var(--muted); font-size: .91rem; }
@@ -160,6 +166,7 @@ footer { margin-top: 1.6rem; }
 @media (max-width: 52rem) {
   main { grid-template-columns: 1fr; gap: 1.6rem; max-width: 33rem; margin-inline: auto; }
   h1 { font-size: clamp(2.2rem, 9vw, 3.15rem); }
+  h2 { font-size: clamp(2rem, 8.5vw, 3rem); }
   .intro { font-size: 1rem; margin-block: .95rem 1.2rem; }
   .step { margin-bottom: .8rem; }
   .choice { gap: .8rem; padding: .95rem; }
