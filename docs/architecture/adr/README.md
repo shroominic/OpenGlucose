@@ -16,6 +16,7 @@ enforcement detail is already implemented.
 | [0008](0008-additional-app-languages.md) | Proposed | Add Spanish, German and French with ordered device preferences and offline overrides |
 | [0009](0009-independent-signal-processing.md) | Proposed | Calibrate from meter checks and clean chart traces without vendor or GPL code |
 | [0010](0010-android-health-sharing.md) | Proposed | Separate chart reads, manual Android glucose export and Wear OS display |
+| [0011](0011-github-apk-updates.md) | Proposed | Restrict in-app APK installation to the direct GitHub distribution |
 
 ## Adding an ADR
 

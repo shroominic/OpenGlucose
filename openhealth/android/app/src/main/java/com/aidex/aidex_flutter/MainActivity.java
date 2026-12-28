@@ -26,10 +26,12 @@ public final class MainActivity extends FlutterFragmentActivity {
   private SensorQrChannel sensorQr;
   private LibreNfcChannel libreNfc;
   private ExperimentReminderChannel experimentReminder;
+  private AppUpdateChannel appUpdates;
 
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
     super.configureFlutterEngine(flutterEngine);
+    appUpdates = new AppUpdateChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     healthChart =
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     healthGlucose =
@@ -69,6 +71,10 @@ public final class MainActivity extends FlutterFragmentActivity {
 
   @Override
   public void cleanUpFlutterEngine(FlutterEngine flutterEngine) {
+    if (appUpdates != null) {
+      appUpdates.close();
+      appUpdates = null;
+    }
     disposeScanners();
     if (experimentReminder != null) {
       experimentReminder.close();

@@ -217,7 +217,7 @@ jobs:
           unset ANDROID_KEYSTORE_BASE64
           export ANDROID_KEYSTORE_PATH="$keystore_path"
           cd openhealth
-          flutter build apk --release --no-pub
+          ORG_GRADLE_PROJECT_githubApk=true flutter build apk --release --no-pub
 
       - name: Verify signer, identity, version, and digest
         id: verify

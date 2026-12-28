@@ -42,6 +42,8 @@ assert(workflow.include?("releases/latest"), "the public Latest route must be ve
 assert(!workflow.include?("--clobber"), "an existing asset must never be overwritten")
 
 build = position!(workflow, "- name: Build signed release APK")
+direct_apk = position!(workflow, "ORG_GRADLE_PROJECT_githubApk=true flutter build apk --release --no-pub")
+verify_apk = position!(workflow, "sh scripts/verify-android-release-artifact.sh")
 attest = position!(workflow, "- name: Create build provenance attestation")
 draft = position!(workflow, "create_payload=")
 upload = position!(workflow, "https://uploads.github.com/repos/")
@@ -50,6 +52,8 @@ publish = position!(workflow, "publish_payload=")
 publish_call = position!(workflow, "gh api --method PATCH")
 
 assert(build < attest, "artifact must be built before attestation")
+assert(build < direct_apk && direct_apk < verify_apk && verify_apk < attest,
+       "verify the direct-distribution APK before attesting it")
 assert(attest < draft, "artifact must be attested before any draft is created")
 assert(draft < upload, "draft must exist before upload")
 assert(upload < remote_verify, "uploaded asset must be re-fetched")

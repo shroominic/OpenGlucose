@@ -10,6 +10,21 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### Added
+
+- The GitHub Android APK offers newer stable releases in the app. Use
+  **Settings → Check for updates** to check now or turn off daily checks.
+  Android asks you to confirm installation.
+- Sensor setup can show a full advertised serial and highlight a known
+  sensor. Enter a serial or choose a photo of the package code on your phone
+  to find one exact match.
+
+### Fixed
+
+- The chart and fasting estimate now include sustained in-range climbs,
+  repeated rises and climbs still in progress. Tap a question mark to
+  review a possible meal. **I didn’t eat** removes that estimate.
+
 ## [0.2.1] - Build 40
 
 ### Added

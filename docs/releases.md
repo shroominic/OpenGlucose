@@ -84,6 +84,25 @@ both the initial check and the final publish step require the target to remain
 the greatest valid version tag on `main`. The lane finishes by verifying that
 GitHub's public Latest route resolves to the exact release.
 
+### In-app updates for GitHub APKs
+
+The protected workflow uses
+`ORG_GRADLE_PROJECT_githubApk=true flutter build apk --release --no-pub`.
+Keep the flag off for ordinary builds and store bundles. Verify that the
+GitHub APK declares `REQUEST_INSTALL_PACKAGES` and ordinary builds omit it.
+Keep a single `openglucose-MAJOR.MINOR.PATCH+BUILD.apk` with a GitHub
+SHA-256 digest. Increase both the version and build number. Keep the same
+package ID and signing certificate.
+
+Before rollout, verify a signed in-place update on a device with disposable
+test history. Exercise denial, cancellation, interrupted download and retry.
+Check history and sensor reconnect after Android restarts the app. For a
+faulty release, withdraw the offer from Latest and publish a corrected
+build with higher version and code. Never instruct testers to uninstall
+to work around a rejected update. See [ADR 0011](architecture/adr/0011-github-apk-updates.md).
+
+### Other Android builds
+
 Private device candidates are not Releases. Deliver them through a bounded
 private artifact channel with a unique build number, and never attach them to a
 stable version tag.

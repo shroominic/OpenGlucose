@@ -385,6 +385,32 @@ void main() {
       expect(debugManifest, contains('android:label="OpenGlucose Debug"'));
     });
 
+    test('the installer belongs only to the direct GitHub APK', () {
+      const permission = 'android.permission.REQUEST_INSTALL_PACKAGES';
+      for (final source in ['main', 'debug', 'profile']) {
+        final manifest = _read('android/app/src/$source/AndroidManifest.xml');
+        expect(manifest, isNot(contains(permission)));
+        expect(manifest, isNot(contains('UpdateResultReceiver')));
+      }
+      final github = _read('android/app/src/github/AndroidManifest.xml');
+      expect(github, contains(permission));
+      expect(
+        github,
+        contains('.UpdateResultReceiver" android:exported="false"'),
+      );
+      final gradle = _read('android/app/build.gradle.kts');
+      expect(gradle, contains('gradleProperty("githubApk").orNull == "true"'));
+      expect(gradle, contains('Build app bundles without githubApk.'));
+      expect(
+        _read('../.github/workflows/release-android.yml'),
+        contains('ORG_GRADLE_PROJECT_githubApk=true flutter build apk'),
+      );
+      expect(
+        _read('../scripts/verify-android-release-artifact.sh'),
+        contains(permission),
+      );
+    });
+
     test('Android release is source-bound and draft-first', () {
       final workflow = _read('../.github/workflows/release-android.yml');
       final verifier = _read('../scripts/verify-android-release-artifact.sh');

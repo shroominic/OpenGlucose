@@ -10,6 +10,7 @@ import 'package:openglucose/src/ai/ai_summary_readings.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/android_updates.dart';
 import 'package:openglucose/src/beta_sensor_card.dart';
 import 'package:openglucose/src/connection_diagnostics.dart';
 import 'package:openglucose/src/health_chart_scope.dart';
@@ -547,10 +548,13 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                     store: OnboardingStore(widget.preferences),
                     controller: widget.controller,
                     unit: widget.controller.displayPreferences.unit,
-                    home: CgmHomePage(
-                      controller: widget.controller,
-                      aiStore: _aiStore,
-                      messageController: widget.messageController,
+                    home: AndroidUpdatePrompt(
+                      preferences: widget.preferences,
+                      child: CgmHomePage(
+                        controller: widget.controller,
+                        aiStore: _aiStore,
+                        messageController: widget.messageController,
+                      ),
                     ),
                   ),
                   // --- end TASK-007 onboarding gate ---
@@ -1981,6 +1985,7 @@ class _SettingsOverview extends StatelessWidget {
                               data,
                               const SizedBox(height: 26),
                               app,
+                              const AndroidUpdateRow(),
                             ],
                           ),
                         ),
@@ -1994,6 +1999,7 @@ class _SettingsOverview extends StatelessWidget {
                     data,
                     const SizedBox(height: 20),
                     app,
+                    const AndroidUpdateRow(),
                   ],
                 ],
               ),

@@ -369,6 +369,7 @@ case "$command_name" in
     java -cp "$classes" com.aidex.aidex_flutter.LiveReadingPolicyTest
     flutter build apk --debug --no-pub
     (cd android && ./gradlew :app:testDebugUnitTest :wear:assembleDebug :wear:testDebugUnitTest)
+    (cd android && ./gradlew -PgithubApk=true :app:testDebugUnitTest)
     ;;
   build-web)
     verify_runtime

@@ -67,6 +67,18 @@ previews the app version, platform, setup phase and status. Only **Copy
 summary** puts these fields on the system clipboard, which other apps may
 be able to read. The summary excludes raw errors, logs, identifiers and readings.
 
+Only the GitHub Android APK checks for updates. After onboarding it can
+request the public latest release from `api.github.com` on opening the app,
+at most once a day. **Settings → Check for updates** allows manual checks
+and turning off daily checks. Tapping **Update** can download the selected
+APK from `github.com` and `release-assets.githubusercontent.com`. HTTPS
+requests reveal the network address and use the fixed user agent
+`OpenGlucose`. The app sends no installed version, credentials, readings,
+identifiers or diagnostics. Preferences store the last check time, automatic
+check setting and skipped version. The temporary APK is removed after
+verification and staging or failure. A later attempt clears partial files
+left in the private cache after process termination.
+
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of
 `UserDefaults`. The upgrade purges an old raw Live Activity payload before
