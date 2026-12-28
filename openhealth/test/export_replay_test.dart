@@ -17,6 +17,7 @@ import 'package:openglucose/src/sensor_archive_export.dart';
 
 import '../tool/export_replay.dart';
 import '../tool/replay_dashboard.dart';
+import 'support/rise_audit.dart';
 
 void main() {
   test('only OpenGlucose headers are accepted and errors omit input', () {
@@ -62,7 +63,57 @@ void main() {
     expect(find.text('No readable exports.'), findsOneWidget);
   });
 
+  test('the comparison rejects a lone jump and splits at gaps', () {
+    final start = DateTime.utc(2026);
+    List<CgmReading> trace(List<double> values, {int step = 1}) => [
+      for (final (i, value) in values.indexed)
+        CgmReading(
+          recordedAt: start.add(Duration(minutes: i * step)),
+          source: CgmRecordSource.vendor,
+          valueMgdl: value,
+        ),
+    ];
+    final climb = <double>[
+      100,
+      100,
+      100,
+      117,
+      121,
+      120,
+      118,
+      117,
+      100,
+      100,
+      100,
+    ];
+    expect(comparisonCrests(trace(climb)), [
+      start.add(const Duration(minutes: 4)),
+    ]);
+    expect(comparisonCrests(trace(climb, step: 7)), isEmpty);
+    for (final step in [1, 5]) {
+      final jump = trace([100, 100, 100, 150, 100, 100, 100], step: step);
+      expect(comparisonCrests(jump), isEmpty);
+      final result = auditRises(jump);
+      expect(result['isolatedShort'], step == 1 ? 1 : 0);
+      expect(result['isolatedSparse'], step == 5 ? 1 : 0);
+      expect(result['corrections'], 1);
+      expect(result['correctionErrors'], 0);
+    }
+  });
+
   if (Platform.environment[replayVariable]?.isNotEmpty != true) return;
+  test('compare private sessions with an independent median screen', () {
+    for (final readings in loadExportReplays(end: DateTime.now())) {
+      expect(readings.isNotEmpty, isTrue);
+      final result = auditRises(readings);
+      expect(result['timerDisagreements'], 0);
+      expect(result['correctionErrors'], 0);
+      if (Platform.environment['OPENGLUCOSE_REPLAY_AUDIT'] == '1') {
+        debugPrint('Replay audit $result');
+      }
+    }
+  });
+
   testWidgets('replay each local export in a separate dashboard', (
     tester,
   ) async {

@@ -436,12 +436,14 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }
 
   /// Return to Now, where the question mark has turned into the new entry.
-  void _confirmPeakEvent(HealthEvent event) {
+  void _confirmPeakEvent(HealthEvent event, {bool noMeal = false}) {
     _inspect(null);
     final l = context.l10n;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(l.peakEventSaved),
+        content: Text(noMeal ? l.peakNotFoodNote : l.peakEventSaved),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
         persist: false,
         action: SnackBarAction(
           label: l.peakUndo,
@@ -493,7 +495,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     if (mounted && event != null) _confirmPeakEvent(event);
   }
 
-  Future<void> _savePeakEvent(HealthEvent event) async {
+  Future<void> _savePeakEvent(HealthEvent event, {bool noMeal = false}) async {
     if (!_journal.ready) {
       _showTab(GlanceTab.log);
       return;
@@ -501,7 +503,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final saved = await _journal.save(event);
     if (!mounted) return;
     if (saved) {
-      _confirmPeakEvent(event);
+      _confirmPeakEvent(event, noMeal: noMeal);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.journalSaveError)),
@@ -774,6 +776,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                         start: peaks[index].highest.reading.recordedAt!,
                         text: context.l10n.peakNotFoodNote,
                       ),
+                      noMeal: true,
                     )
                   : null,
               feedback: widget.feedback,
@@ -792,14 +795,18 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         // feedback needs more room the whole pane can still scroll.
         const bottom = 20.0;
         final available = box.maxHeight - bottom - (periods.isEmpty ? 0 : 48);
-        final chartHeight = (available * (phone ? .54 : .61)).clamp(
-          246.0,
-          phone ? 396.0 : 560.0,
+        final inset = box.maxWidth < 350 ? 12.0 : 24.0;
+        final chartHeight = math.max<double>(
+          CgmDashboardChart.minimumNowHeight(
+            context,
+            widget.preferences,
+            box.maxWidth - inset * 2,
+          ),
+          math.min(available * (phone ? .54 : .61), phone ? 396 : 560),
         );
         final readoutHeight = showChart
             ? math.max<double>(172, available - chartHeight)
             : available.clamp(0, 720).toDouble() * .86;
-        final inset = box.maxWidth < 350 ? 12.0 : 24.0;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(inset, 0, inset, bottom),

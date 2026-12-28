@@ -9,6 +9,18 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get healthSleepGaps => '间隔';
+
+  @override
+  String get journalDuration => '时长';
+
+  @override
+  String get peakMore => '更多';
+
+  @override
+  String get peakLess => '收起选项';
+
+  @override
   String get peakMatchTime => '请选择更接近此次上升的时间。';
 
   @override

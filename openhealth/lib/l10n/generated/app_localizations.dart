@@ -104,6 +104,30 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @healthSleepGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps'**
+  String get healthSleepGaps;
+
+  /// No description provided for @journalDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get journalDuration;
+
+  /// No description provided for @peakMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get peakMore;
+
+  /// No description provided for @peakLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer options'**
+  String get peakLess;
+
   /// No description provided for @peakMatchTime.
   ///
   /// In en, this message translates to:

@@ -9,6 +9,18 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get healthSleepGaps => 'Gaps';
+
+  @override
+  String get journalDuration => 'Duration';
+
+  @override
+  String get peakMore => 'More';
+
+  @override
+  String get peakLess => 'Fewer options';
+
+  @override
   String get peakMatchTime => 'Choose a time closer to this rise.';
 
   @override

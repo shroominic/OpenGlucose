@@ -56,6 +56,96 @@ FastingStatus _status(
 
 void main() {
   group('last food', () {
+    List<CgmReading> trace(List<double> values, {int step = 1}) => [
+      for (final (i, value) in values.indexed)
+        CgmReading(
+          source: CgmRecordSource.vendor,
+          recordedAt: _ago((values.length - i) * step),
+          valueMgdl: value,
+        ),
+    ];
+
+    HealthEvent noMeal(CgmReading peak) =>
+        JournalKind.note.create(start: peak.recordedAt!, text: 'No meal');
+
+    test('a brief rebound keeps an earlier unanswered crossing', () {
+      final readings = trace(
+        [110, 150, 124, 124, 140, 140, 140, 140, 140, 130, 130, 151, 118],
+      );
+      for (final n in [11, 12, 13]) {
+        final window = readings.take(n).toList();
+        final status = _status(window, [noMeal(readings[4])]);
+        expect(status.rise?.highest.reading, same(readings[1]));
+        expect(status.foodAt, readings.first.recordedAt);
+      }
+    });
+
+    test(
+      'an answered climb never hides an earlier crossing as it develops',
+      () {
+        final readings = trace(
+          [110, 150, 124, 124, 140, 140, 130, 130, 151, 151, 130, 118],
+          step: 5,
+        );
+        final answers = [noMeal(readings[4]), noMeal(readings[8])];
+        for (final n in [9, 10, 11, 12]) {
+          final window = readings.take(n).toList();
+          if (n >= 10) {
+            expect(_status(window).rise?.highest.reading, same(readings[8]));
+          }
+          final status = _status(window, answers);
+          expect(status.rise?.highest.reading, same(readings[1]));
+          expect(status.foodAt, readings.first.recordedAt);
+        }
+      },
+    );
+
+    test('a lower sustained rise never revives an unsupported rebound', () {
+      final readings = trace([
+        ...[110, 110, 140, 142, 145, 145, 145, 135, 137, 160],
+        ...[128, 128, 145, 147, 149, 149, 149, 138, 118],
+      ]);
+      final answers = [noMeal(readings[4]), noMeal(readings[14])];
+      for (final n in [17, 18, 19]) {
+        final window = readings.take(n).toList();
+        final latest = _status(window).rise!;
+        expect(latest.highest.reading, same(readings[14]));
+        expect(latest.previous?.highest.reading, same(readings[4]));
+        expect(_status(window, answers).foodAt, isNull);
+      }
+    });
+
+    test('a rebound keeps the crossing onset and its sleep answer', () {
+      final readings = trace(
+        [100, 100, 105, 110, 140, 142, 145, 145, 135, 137, 146, 118],
+      );
+      final sleep = JournalKind.sleep.create(
+        start: readings[2].recordedAt!,
+        end: readings[4].recordedAt,
+      );
+      for (final n in [9, 11, 12]) {
+        final window = readings.take(n).toList();
+        expect(_status(window).foodAt, readings[3].recordedAt);
+        expect(_status(window, [sleep]).foodAt, isNull);
+      }
+    });
+
+    test('a short rebound in one crossing cannot revoke its correction', () {
+      for (final lead in <List<double>>[
+        [110, 110, 140, 142, 145, 145],
+        [100, 100, 110, 112, 114, 117, 120, 140],
+      ]) {
+        final readings = trace([...lead, 145, 135, 137, 146, 118]);
+        final first = _status(readings.take(lead.length + 2).toList()).rise!;
+        final answer = noMeal(first.highest.reading);
+        for (final end in [readings.length - 1, readings.length]) {
+          final window = readings.take(end).toList();
+          expect(_status(window).rise!.previous, isNull);
+          expect(_status(window, [answer]).foodAt, isNull);
+        }
+      }
+    });
+
     test('two sustained rises above the limit keep separate starts', () {
       final meal = JournalKind.meal.create(start: _ago(40));
       final answer = JournalKind.note.create(start: _ago(15), text: 'No food');

@@ -18,12 +18,18 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 - Sensor setup can show a full advertised serial and highlight a known
   sensor. Enter a serial or choose a photo of the package code on your phone
   to find one exact match.
+- Set the date and time before logging an activity. Exercise and sleep
+  have duration shortcuts. Tap a grouped sleep session to see time asleep
+  and gaps on one timeline.
 
 ### Fixed
 
 - The chart and fasting estimate now include sustained in-range climbs,
   repeated rises and climbs still in progress. Tap a question mark to
   review a possible meal. **I didn’t eat** removes that estimate.
+- Rise questions are easier to see and tap. Choose **Meal**, **I didn’t
+  eat** or **Exercise** directly, or open **More** for other labels. A
+  brief rebound during the same rise keeps your answer.
 
 ## [0.2.1] - Build 40
 

@@ -1,5 +1,9 @@
 {
   "@@locale": "de",
+  "healthSleepGaps": "Pausen",
+  "journalDuration": "Dauer",
+  "peakMore": "Mehr",
+  "peakLess": "Weniger Optionen",
   "peakMatchTime": "Wähle einen Zeitpunkt näher an diesem Anstieg.",
   "apkCheck": "Nach Updates suchen",
   "apkOffer": "Update von GitHub herunterladen ({mb} MB)?",

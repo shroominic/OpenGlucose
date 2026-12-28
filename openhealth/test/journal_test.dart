@@ -180,6 +180,141 @@ void main() {
     expect(controller.events, isEmpty);
   });
 
+  testWidgets(
+    'quick add shows and edits the time before one-tap coffee, including retry',
+    (tester) async {
+      final store = _FailingStore()..failWrites = true;
+      final controller = JournalController(open: () async => store);
+      addTearDown(controller.dispose);
+      await controller.load();
+      final anchor = DateTime(2025, 2, 12, 6, 35);
+      await tester.pumpWidget(_app(controller, anchor));
+      await _tap(tester, find.byIcon(Icons.add));
+      final context = tester.element(find.byType(BottomSheet));
+      expect(
+        find.text(TimeOfDay.fromDateTime(anchor).format(context)),
+        findsOneWidget,
+      );
+      await _tap(tester, find.byKey(const ValueKey('journalQuickDate')));
+      await _tap(tester, find.text('11'));
+      await _tap(tester, find.text('OK'));
+      await _tap(tester, find.text('Coffee'));
+      expect(controller.events, isEmpty);
+      expect(find.text('Could not save the event. Try again.'), findsOneWidget);
+      store.failWrites = false;
+      await _tap(tester, find.text('Coffee'));
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(
+        controller.events.single.timestamp,
+        DateTime(2025, 2, 11, 6, 35).toUtc(),
+      );
+    },
+  );
+
+  testWidgets('dismissing quick add during a write keeps the parent route', (
+    tester,
+  ) async {
+    final store = _FailingStore()..delay = Completer<void>();
+    final controller = JournalController(open: () async => store);
+    addTearDown(controller.dispose);
+    await controller.load();
+    await tester.pumpWidget(_app(controller, start));
+    await _tap(tester, find.byIcon(Icons.add));
+    await tester.tap(find.text('Coffee'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 10));
+    store.delay!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(JournalView), findsOneWidget);
+    expect(controller.events, hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('duration adjusts the start across midnight in the same sheet', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 790);
+    addTearDown(tester.view.reset);
+    final controller = JournalController.sample(events: []);
+    addTearDown(controller.dispose);
+    final anchor = DateTime(2025, 2, 12, 0, 10, 27, 123);
+    await tester.pumpWidget(_app(controller, anchor));
+    await _tap(tester, find.byIcon(Icons.add));
+    final sheet = tester.element(find.byType(BottomSheet));
+    await _tap(tester, find.text('Exercise'));
+    expect(tester.element(find.byType(BottomSheet)), same(sheet));
+    expect(find.text('30 minutes'), findsOneWidget);
+    await _tap(tester, find.text('45m'));
+    expect(find.text('45 minutes'), findsOneWidget);
+    expect(controller.events, isEmpty);
+    await _tap(tester, find.text('Save'));
+    final entry = controller.events.single;
+    expect(
+      entry.timestamp,
+      anchor.subtract(const Duration(minutes: 45)).toUtc(),
+    );
+    expect(journalEventEnd(entry), anchor.toUtc());
+    expect(find.textContaining(' · 45 minutes'), findsOneWidget);
+  });
+
+  testWidgets(
+    'editing a duration preserves activity fields, tags and identity',
+    (tester) async {
+      final original = JournalKind.exercise
+          .create(start: start, end: end)
+          .copyWith(
+            payload: const ExercisePayload(
+              activity: 'example',
+              duration: Duration(minutes: 20),
+              intensity: ExerciseIntensity.light,
+              energyKcal: 9,
+            ),
+            tags: const ['experiment.activity.walk'],
+          );
+      final controller = JournalController.sample(events: [original]);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_app(controller, end));
+      await _tap(tester, find.byIcon(Icons.directions_walk_rounded));
+      expect(find.text('20 minutes'), findsOneWidget);
+      await _tap(tester, find.text('15m'));
+      await _tap(tester, find.text('Save'));
+      final saved = controller.events.single;
+      expect(saved.id, original.id);
+      expect(saved.tags, original.tags);
+      expect(journalEventEnd(saved), journalEventEnd(original));
+      final payload = saved.payload! as ExercisePayload;
+      expect(payload.activity, 'example');
+      expect(payload.intensity, ExerciseIntensity.light);
+      expect(payload.energyKcal, 9);
+      expect(payload.duration, const Duration(minutes: 15));
+    },
+  );
+
+  testWidgets('sleep presets remain drafts and cannot bypass range checks', (
+    tester,
+  ) async {
+    final controller = JournalController.sample(events: []);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_app(controller, DateTime(2025, 2, 12, 6)));
+    await _tap(tester, find.byIcon(Icons.add));
+    await _tap(tester, find.text('Sleep'));
+    await _tap(tester, find.text('7h'));
+    expect(find.text('7 hours'), findsOneWidget);
+    await _tap(tester, find.byKey(const ValueKey('journalEndDate')));
+    await _tap(tester, find.text('10'));
+    await _tap(tester, find.text('OK'));
+    expect(find.text('End must be after start.'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await _tap(tester, find.byType(CloseButton));
+    expect(controller.events, isEmpty);
+  });
+
   testWidgets('sleep picker saves both dates across midnight', (tester) async {
     final controller = JournalController(
       open: () async => InMemoryHealthRepository(),
@@ -224,6 +359,22 @@ void main() {
       await _tap(tester, find.byIcon(Icons.add));
       expect(find.text('添加事件'), findsOneWidget);
       expect(find.textContaining('仅供演示'), findsOneWidget);
+      await _tap(
+        tester,
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('运动'),
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('zh'));
+      expect(find.text(l.journalDuration), findsOneWidget);
+      await _tap(tester, find.text(l.timeframeMinutesShort(15)));
+      expect(find.text(l.trendsCoverageMinutes(15)), findsOneWidget);
+      await _tap(tester, find.text(l.save));
+      expect(
+        controller.events.first.timestamp,
+        end.subtract(const Duration(minutes: 15)),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -239,8 +390,10 @@ Widget _app(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: Locale(chinese ? 'zh' : 'en'),
-    builder: (context, child) => MediaQuery.withClampedTextScaling(
-      minScaleFactor: chinese ? 1.6 : 1,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(chinese ? 1.6 : 1),
+      ),
       child: child!,
     ),
     home: Scaffold(
@@ -267,11 +420,13 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 class _FailingStore extends InMemoryHealthRepository {
+  Completer<void>? delay;
   bool failWrites = false;
   bool closed = false;
 
   @override
-  Future<void> upsertEvent(HealthEvent event) {
+  Future<void> upsertEvent(HealthEvent event) async {
+    if (delay != null) await delay!.future;
     if (failWrites) throw StateError('write failed');
     return super.upsertEvent(event);
   }

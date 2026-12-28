@@ -50,22 +50,26 @@ final Finder _plot = find
     )
     .first;
 
-Widget _app(Widget child, {String language = 'en', double scale = 1}) =>
-    MaterialApp(
-      theme: glanceTheme(Brightness.dark),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      locale: Locale(language),
-      home: Scaffold(
-        body: MediaQuery(
-          data: MediaQueryData(
-            size: const Size(390, 844),
-            textScaler: TextScaler.linear(scale),
-          ),
-          child: child,
-        ),
+Widget _app(
+  Widget child, {
+  String language = 'en',
+  double scale = 1,
+  Size size = const Size(390, 844),
+}) => MaterialApp(
+  theme: glanceTheme(Brightness.dark),
+  supportedLocales: AppLocalizations.supportedLocales,
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  locale: Locale(language),
+  home: Scaffold(
+    body: MediaQuery(
+      data: MediaQueryData(
+        size: size,
+        textScaler: TextScaler.linear(scale),
       ),
-    );
+      child: child,
+    ),
+  ),
+);
 
 Widget _screen({
   List<CgmReading>? readings,
@@ -514,6 +518,10 @@ void main() {
       final box = tester.getRect(_plot);
       await tester.tapAt(Offset(box.left + 5, box.center.dy));
       await tester.pumpAndSettle();
+      final more = find.byKey(const ValueKey('peak-more'));
+      await tester.ensureVisible(more);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
       final coffee = find.byKey(const ValueKey('journal-kind-coffee'));
       await tester.ensureVisible(coffee);
       await tester.pumpAndSettle();
@@ -536,6 +544,179 @@ void main() {
       find.byType(CgmDashboardChart),
     );
     expect(chart.selectedReading, isNotNull);
+  });
+
+  testWidgets('nearby questions keep separate touch targets', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const rises = [1050, 890, 540];
+    await tester.pumpWidget(
+      _screen(
+        events: const [],
+        readings: [
+          for (var i = 1440; i >= 0; i -= 5)
+            _sample(i, rises.contains(i) ? 145 : 95),
+        ],
+      ),
+    );
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsNWidgets(2));
+    expect(
+      tester.getRect(_ask.first).overlaps(tester.getRect(_ask.last)),
+      isFalse,
+    );
+    await tester.tap(find.byKey(const ValueKey('chart-peak-ask-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Previous peak'));
+    await tester.pumpAndSettle();
+    final detail = tester.widget<ChartPeakInspector>(
+      find.byType(ChartPeakInspector),
+    );
+    expect(
+      detail.peaks[detail.index].highest.reading.recordedAt,
+      _ago(rises.first),
+    );
+  });
+
+  testWidgets('a wrapped cleanup caption leaves room for the Now trace', (
+    tester,
+  ) async {
+    const size = Size(320, 568);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final readings = [
+      for (var i = 360; i >= 0; i -= 5)
+        _sample(i, 101.0 + math.max(0, 60 - (i - 90).abs())),
+    ];
+    await tester.pumpWidget(
+      _app(
+        GlanceDashboard(
+          sample: true,
+          sampleEvents: [JournalKind.coffee.create(start: _ago(10))],
+          clock: _now,
+          snapshot: _sync,
+          preferences: const DisplayPreferences(
+            signalCleanup: SignalCleanup.spikes,
+          ),
+          readings: readings,
+          latest: readings.last,
+        ),
+        language: 'de',
+        scale: 1.5,
+        size: size,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bereinigte Linie'), findsOneWidget);
+    expect(tester.getSize(_plot).height, greaterThanOrEqualTo(135));
+    await tester.ensureVisible(_ask);
+    await tester.pumpAndSettle();
+    expect(_ask.hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text('120')).dy,
+      lessThan(tester.getTopLeft(find.text('70')).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a short screen at double text size keeps the trace usable', (
+    tester,
+  ) async {
+    const size = Size(320, 568);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const prefs = DisplayPreferences();
+    final peaks = chartPeaks(
+      ChartSeries(
+        readings: _readings,
+        preferences: prefs,
+        minutes: 180,
+        now: _now,
+      ),
+      prefs,
+    );
+    var answered = false;
+    await tester.pumpWidget(
+      _app(
+        ChartPeakInspector(
+          peaks: peaks,
+          index: 0,
+          readings: _readings,
+          preferences: prefs,
+          design: const DesignPreferences(),
+          now: _now,
+          sync: null,
+          events: [JournalKind.coffee.create(start: _ago(140))],
+          onEventTap: (_) {},
+          onSelect: (_) {},
+          eventAt: _ago(120),
+          onEventAtChanged: (_) {},
+          onAdd: (_) {},
+          onNoFood: () => answered = true,
+        ),
+        scale: 2,
+        size: size,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_plot);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(_plot).height, greaterThanOrEqualTo(160));
+    expect(
+      find.byKey(const ValueKey('chart-event-marker')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<CgmDashboardChart>(find.byType(CgmDashboardChart)).markerAt,
+      _ago(120),
+    );
+    expect(
+      tester.getBottomLeft(find.text('120')).dy,
+      lessThan(tester.getTopLeft(find.text('70')).dy),
+    );
+    final noMeal = find.byKey(const ValueKey('peak-no-food'));
+    await tester.ensureVisible(noMeal);
+    await tester.pumpAndSettle();
+    await tester.tap(noMeal);
+    expect(answered, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact rise actions preserve the chosen time and offer undo', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 775));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openDay(tester);
+    expect(tester.getSize(_ask), const Size.square(44));
+    await tester.tap(_ask);
+    await tester.pumpAndSettle();
+    final more = find.byKey(const ValueKey('peak-more'));
+    final coffee = find.byKey(const ValueKey('journal-kind-coffee'));
+    final noMeal = find.byKey(const ValueKey('peak-no-food'));
+    for (final target in [
+      find.byKey(const ValueKey('journal-kind-meal')),
+      noMeal,
+      find.byKey(const ValueKey('journal-kind-exercise')),
+      more,
+    ]) {
+      expect(target.hitTestable(), findsOneWidget);
+    }
+    expect(coffee, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('peak-earlier')));
+    await tester.pump();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(coffee, findsOneWidget);
+    expect(find.textContaining('35m before peak'), findsOneWidget);
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(coffee, findsNothing);
+    await tester.tap(noMeal);
+    await tester.pumpAndSettle();
+    expect(find.text('Rise without food'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
   });
 
   testWidgets('one tap answers that a rise was not food, with undo', (

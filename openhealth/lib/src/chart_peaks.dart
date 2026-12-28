@@ -78,7 +78,7 @@ enum _End { complete, broken, open }
   ChartSample? before;
   ChartSample? highest;
   ChartSample? priorOnset;
-  var completedAboveLimit = 0;
+  ChartSample? firstDecline;
 
   bool nearLimit(ChartSample top) => top.value - high + 1e-6 < local.margin;
 
@@ -90,10 +90,10 @@ enum _End { complete, broken, open }
     // Several sustained climbs can share one uninterrupted limit crossing.
     // Preserve each local start, even if the last climb is still below the
     // first maximum. Only the unfinished climb can be open or interrupted.
-    final multiple = completedAboveLimit + (pending == null ? 0 : 1) > 1;
-    completedAboveLimit = 0;
+    final decline = firstDecline;
+    firstDecline = null;
     if (pending != null &&
-        (multiple || before == null || top == null || nearLimit(top))) {
+        (decline != null || before == null || top == null || nearLimit(top))) {
       runs[pending.highest.position] = (pending, end);
     }
     // An initially high plateau, or the first point after an outage, has
@@ -102,17 +102,16 @@ enum _End { complete, broken, open }
     // Keep the original crossing bounds for inspection. A sustained rise
     // just over the line still needs its local baseline for the timer.
     final existing = runs[top.position];
-    if (existing != null && (multiple || nearLimit(top))) return;
-    // A sustained climb can turn down while still above the limit. Keep
-    // its observed decline, even if a later gap interrupts the crossing.
-    final turned = existing?.$2 == _End.complete && end != _End.complete;
+    if (existing != null && nearLimit(top)) return;
+    // The first sustained decline also closes any earlier crossing maximum.
+    // Only a later independent climb can still be in progress.
     final peak = ChartPeak(
       before: onset ?? before,
       highest: top,
-      after: turned ? existing!.$1.after : after,
+      after: end == _End.complete ? after : decline ?? after,
       sustained: onset != null,
     );
-    runs[top.position] = (peak, turned ? _End.complete : end);
+    runs[top.position] = (peak, decline != null ? _End.complete : end);
   }
 
   // Some sensors send confirmed broadcasts and a provisional copy during
@@ -163,6 +162,7 @@ enum _End { complete, broken, open }
     // If the local climb was already reviewable when the crossing
     // qualified, retain its onset and answer window as the top moves.
     if (before != null &&
+        firstDecline == null &&
         !nearLimit(sample) &&
         (highest == null || nearLimit(highest))) {
       priorOnset = local.pending(sample)?.before;
@@ -170,7 +170,7 @@ enum _End { complete, broken, open }
     final relative = local.add(sample);
     if (relative != null) {
       if (highest != null && relative.highest.value > high) {
-        completedAboveLimit++;
+        firstDecline ??= sample;
       }
       runs.putIfAbsent(
         relative.highest.position,
@@ -185,7 +185,11 @@ enum _End { complete, broken, open }
       finish(sample, _End.complete);
       before = sample;
       highest = null;
-    } else if (highest == null || sample.value > highest.value) {
+    } else if (firstDecline == null &&
+        (highest == null || sample.value > highest.value)) {
+      // Once a sustained rise turns down, keep the first crossing maximum
+      // and its original answer window. A rebound must now qualify on its
+      // own through the local detector, even if it exceeds that maximum.
       highest = sample;
     }
   }

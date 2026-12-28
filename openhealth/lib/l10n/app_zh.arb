@@ -1,5 +1,9 @@
 {
   "@@locale": "zh",
+  "healthSleepGaps": "间隔",
+  "journalDuration": "时长",
+  "peakMore": "更多",
+  "peakLess": "收起选项",
   "peakMatchTime": "请选择更接近此次上升的时间。",
   "apkCheck": "检查更新",
   "apkOffer": "从 GitHub 下载更新（{mb} MB）？",

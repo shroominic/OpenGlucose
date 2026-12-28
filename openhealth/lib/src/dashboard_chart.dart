@@ -19,6 +19,35 @@ import 'fasting/fasting.dart';
 import 'glance_theme.dart';
 
 class CgmDashboardChart extends StatefulWidget {
+  /// The Now pane can scroll. Reserve room for labels and controls before
+  /// sizing the plot, even when the cleanup caption wraps to several lines.
+  static double minimumNowHeight(
+    BuildContext context,
+    DisplayPreferences preferences,
+    double width,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final text = Theme.of(context).textTheme;
+    final tick = scaler.scale(text.labelMedium!.fontSize!) * 1.5;
+    final period = scaler.scale(text.labelLarge!.fontSize!) * 1.5;
+    final selector = 20 + math.max(44, period + 14);
+    const trace = 92.0;
+    const badge = 36.0;
+    final plot = trace + badge + DashboardChartEvents.height + 4 + tick * 1.5;
+    if (!ChartSeries.cleans(preferences)) return plot + selector;
+    final caption = TextPainter(
+      text: TextSpan(
+        text: context.l10n.signalCleanupActive,
+        style: text.labelMedium,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout(maxWidth: math.max(1, width));
+    final height = caption.height;
+    caption.dispose();
+    return plot + selector + 8 + height;
+  }
+
   const CgmDashboardChart({
     super.key,
     required this.readings,
@@ -315,8 +344,12 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         // The marker's time sits in its own strip, clear of the trace.
         final markerAt = widget.focusAt == null ? null : widget.markerAt;
         final markerHeight = markerAt == null ? 0.0 : timeLabelHeight + 14;
-        // Short windows need a little headroom for the question mark above a peak.
-        final head = markerHeight + (peaks.isEmpty ? 0 : 16);
+        // Keep the trace still when a question is answered. Minor rings
+        // alone need no extra space for a badge.
+        final showBadges =
+            widget.askAbout != null &&
+            peaks.any((peak) => isNotableRise(peak, preferences));
+        final head = markerHeight + (showBadges ? 36 : 0);
         final plot = Rect.fromLTWH(
           5,
           labelHeight / 2 + head,
@@ -801,8 +834,10 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     if (ask == null) return const [];
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const radius = 10.0;
+    const radius = 12.0;
     const target = 44.0;
+    const inset = target / 2;
+    final right = math.max(inset, bounds - inset);
     final candidates = <int, Offset>{};
     final tags = <Widget>[];
     // On a day view multiple questions can cover each other or the trace.
@@ -813,16 +848,23 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       if (!isNotableRise(peaks[entry.key], widget.preferences)) continue;
       final ring = entry.value;
       var center = Offset(
-        ring.dx.clamp(radius, math.max(radius, bounds - radius)),
-        math.max(radius, ring.dy - 9 - radius),
+        ring.dx.clamp(inset, right),
+        math.max(inset, ring.dy - 10 - radius),
       );
-      if ((endpoint - center).distance < 32) {
-        center = Offset(center.dx, math.max(radius, endpoint.dy - 34));
-        if ((endpoint - center).distance < 30) {
-          center = Offset(math.max(radius, endpoint.dx - 34), center.dy);
+      if ((endpoint.dx - center.dx).abs() < 32 &&
+          (endpoint.dy - center.dy).abs() < 32) {
+        center = Offset(center.dx, math.max(inset, endpoint.dy - 34));
+        if ((endpoint.dy - center.dy).abs() < 32) {
+          center = Offset((endpoint.dx - 34).clamp(inset, right), center.dy);
         }
       }
-      if (candidates.values.any((p) => (p.dx - center.dx).abs() < 32)) continue;
+      if (candidates.values.any(
+        (p) =>
+            (p.dx - center.dx).abs() < target &&
+            (p.dy - center.dy).abs() < target,
+      )) {
+        continue;
+      }
       candidates[entry.key] = center;
     }
     // Choose the three most recent clusters *before* checking the journal.
@@ -851,8 +893,12 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         tags.add(ringOnly('${context.l10n.peakTitle}, $label'));
         continue;
       }
+      final at = peak.highest.reading.recordedAt!.toLocal();
+      final prompt = context.l10n.peakAsk(
+        '$label · ${TimeOfDay.fromDateTime(at).format(context)}',
+      );
       if (!featured.contains(entry.key)) {
-        tags.add(ringOnly(context.l10n.peakAsk(label)));
+        tags.add(ringOnly(prompt));
         continue;
       }
       final center = candidates[entry.key]!;
@@ -864,7 +910,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
           height: target,
           child: Semantics(
             button: true,
-            label: context.l10n.peakAsk(label),
+            label: prompt,
             child: GestureDetector(
               key: ValueKey('chart-peak-ask-${entry.key}'),
               // Let a drag that starts here still scrub the chart below.
@@ -873,12 +919,17 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               child: IgnorePointer(
                 child: ExcludeSemantics(
                   child: Center(
-                    child: CircleAvatar(
-                      radius: radius,
-                      backgroundColor: scheme.onSurfaceVariant,
+                    child: Container(
+                      width: radius * 2 + 4,
+                      height: radius * 2 + 4,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.onSurface,
+                        border: Border.all(color: scheme.surface, width: 2),
+                      ),
                       child: Icon(
                         Icons.question_mark_rounded,
-                        size: 14,
+                        size: 17,
                         color: scheme.surface,
                       ),
                     ),
