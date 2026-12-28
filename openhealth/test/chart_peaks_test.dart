@@ -35,6 +35,126 @@ List<ChartPeak> _peaks(
 );
 
 void main() {
+  for (final unit in GlucoseUnit.values) {
+    final prefs = DisplayPreferences(unit: unit);
+    List<CgmReading> trace(List<double> values) => [
+      for (final (minute, value) in values.indexed) _reading(minute, value),
+    ];
+
+    test('a small recrossing keeps the sustained maximum (${unit.name})', () {
+      final readings = trace([100, 100, 113, 115, 118, 121, 125, 120, 123]);
+      final series = ChartSeries(
+        readings: readings,
+        preferences: prefs,
+        minutes: 0,
+      );
+      final open = chartRises(series, prefs).open;
+      expect(open?.highest.reading, same(readings[6]));
+      expect(open?.before.reading, same(readings[1]));
+      expect(open?.sustained, isTrue);
+    });
+
+    test('a sustained smaller climb stays in range (${unit.name})', () {
+      final readings = trace([92, 92, 96, 102, 103, 104, 103, 102, 96]);
+      final peak = _peaks(readings, preferences: prefs).single;
+      expect(peak.before.reading, same(readings[1]));
+      expect(peak.highest.reading, same(readings[5]));
+      expect(peak.after.reading, same(readings.last));
+      expect(isNotableRise(peak, prefs), isTrue);
+      expect(
+        _peaks(trace([92, 92, 102, 104, 102, 102, 96]), preferences: prefs),
+        isEmpty,
+      );
+      expect(
+        _peaks(
+          trace([92, 92, 102, 103, 102, 103, 102, 95]),
+          preferences: prefs,
+        ),
+        isEmpty,
+      );
+    });
+
+    test(
+      'a brief hesitation preserves the earlier baseline (${unit.name})',
+      () {
+        final readings = trace([
+          90,
+          90,
+          97,
+          100,
+          97,
+          101,
+          102,
+          105,
+          106,
+          105,
+          98,
+        ]);
+        final peak = _peaks(readings, preferences: prefs).single;
+        expect(peak.before.reading, same(readings[1]));
+        expect(peak.highest.reading, same(readings[8]));
+        // Elevation must still be continuous after the pause.
+        expect(
+          _peaks(
+            trace([90, 90, 101, 106, 97, 102, 103, 105, 97]),
+            preferences: prefs,
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'an observed decline above the limit is reviewable (${unit.name})',
+      () {
+        final readings = trace([100, 100, 115, 125, 135, 140, 138, 137, 132]);
+        for (final history in [
+          readings,
+          [...readings, _reading(45, 110)],
+        ]) {
+          final peak = _peaks(history, preferences: prefs).single;
+          expect(peak.before.reading, same(readings[2]));
+          expect(peak.highest.reading, same(readings[5]));
+          expect(peak.after.reading, same(readings.last));
+          expect(isNotableRise(peak, prefs), isTrue);
+        }
+      },
+    );
+
+    test(
+      'include only notable unfinished rises in time order (${unit.name})',
+      () {
+        final readings = [
+          _reading(0, 105),
+          _reading(1, 124), // Small interrupted crossing.
+          _reading(15, 105),
+          _reading(16, 140), // Interrupted rise.
+          _reading(30, 105),
+          _reading(31, 145), // Completed.
+          _reading(32, 105),
+          _reading(33, 146), // Still rising.
+        ];
+        final series = ChartSeries(
+          readings: readings,
+          preferences: prefs,
+          minutes: 0,
+        );
+        expect(
+          chartPeaks(series, prefs).single.highest.reading,
+          same(readings[5]),
+        );
+        expect(
+          chartPeaks(
+            series,
+            prefs,
+            includeUnfinished: true,
+          ).map((peak) => peak.highest.reading),
+          [readings[3], readings[5], readings[7]],
+        );
+      },
+    );
+  }
+
   test('a late conflicting sensor minute invalidates the earlier maximum', () {
     expect(
       _peaks([

@@ -390,12 +390,14 @@ Future<HealthEvent?> showJournalEditor(
   JournalKind kind, {
   required DateTime anchor,
   bool eventColors = true,
+  String? Function(HealthEvent)? validate,
 }) => _sheet<HealthEvent>(
   context,
   (_) => _Editor(
     controller: controller,
     kind: kind,
     anchor: anchor.toLocal(),
+    validate: validate,
     eventColors: eventColors,
   ),
 );

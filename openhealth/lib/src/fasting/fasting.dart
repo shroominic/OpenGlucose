@@ -136,28 +136,17 @@ class FastingStatus {
       now: now,
     );
     ChartPeak? rise;
-    var estimated = false;
     if (series.usesClock) {
       final rises = chartRises(series, preferences);
-      final open = rises.open;
-      for (final peak in [...rises.peaks, ?open]) {
+      // Keep the observed start and the review action as a rise develops,
+      // closes or gets interrupted. A gap never moves the estimate to the
+      // maximum or restores the previous fast.
+      for (final peak in [...rises.peaks, ...rises.broken, ?rises.open]) {
         final start = peak.before.reading.recordedAt!;
-        if (!needsAnswer(peak, events, preferences)) continue;
-        if (food == null || start.isAfter(food)) {
+        if ((food == null || start.isAfter(food)) &&
+            needsAnswer(peak, events, preferences)) {
           food = start;
-          estimated = true;
-          rise = identical(peak, open) ? null : peak;
-        }
-      }
-      // A gap cut short a rise with an observed onset. Bound the estimate
-      // at its observed maximum until more history is available.
-      for (final run in rises.broken) {
-        final at = run.highest.reading.recordedAt!;
-        if (needsAnswer(run, events, preferences) &&
-            (food == null || at.isAfter(food))) {
-          food = at;
-          estimated = true;
-          rise = null;
+          rise = peak;
         }
       }
     }
@@ -166,7 +155,7 @@ class FastingStatus {
       plan: plan,
       foodAt: food,
       rise: rise,
-      estimated: estimated,
+      estimated: rise != null,
       missingReadings: food != null && _hasGap(series, food, now),
       belowRange: belowRange,
     );
@@ -181,7 +170,7 @@ class FastingStatus {
   /// The last logged food, or the start of a later unexplained rise.
   final DateTime? foodAt;
 
-  /// The completed rise behind an estimate, which the user can answer.
+  /// The latest unexplained rise, including a climb still in progress.
   final ChartPeak? rise;
   final bool estimated;
 
@@ -214,10 +203,11 @@ class FastingStatus {
     return window != null && foodAt != null && !foodAt!.isBefore(window.start);
   }
 
-  /// Now shows the timer only while it helps: during a fast, near the end of
-  /// the window, or when a fast has no known start. A low reading always wins.
+  /// An inferred break remains reviewable even inside the eating window.
+  /// A low reading always wins.
   bool get relevant {
     if (belowRange) return false;
+    if (estimated) return true;
     final window = openWindow;
     if (eating) {
       return window!.end.difference(now) <= const Duration(hours: 1);
@@ -262,7 +252,7 @@ bool needsAnswer(
   ChartPeak peak,
   Iterable<HealthEvent> events,
   DisplayPreferences preferences,
-) => isNotableRise(peak, preferences) && answersFor(peak, events).isEmpty;
+) => isNotableRise(peak, preferences) && _answers(peak, events).isEmpty;
 
 /// The earliest time an entry can have and still answer a rise: two hours
 /// before the peak, or one hour before the start of a slow rise. Never
@@ -282,22 +272,43 @@ DateTime answersFrom(ChartPeak peak) {
       : earliest;
 }
 
-/// Entries that answer a rise: any manual entry or recorded food between
-/// [answersFrom] and the peak, or manual sleep covering the start of the rise.
+/// Keep the inspector's default 30-minute marker valid, including when the
+/// maximum moves. An unrelated entry from the longer meal window must not
+/// silently explain a new climb.
+DateTime nonFoodAnswersFrom(ChartPeak peak) {
+  final earliest = answersFrom(peak);
+  final from = peak.before.reading.recordedAt!.subtract(
+    const Duration(minutes: 30),
+  );
+  return from.isAfter(earliest) ? from : earliest;
+}
+
+/// Entries that answer a rise, most recent first.
 /// This is bookkeeping. It never claims that an entry caused the rise.
-List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
+List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) =>
+    _answers(peak, events).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+
+Iterable<HealthEvent> _answers(ChartPeak peak, Iterable<HealthEvent> events) {
   final at = peak.highest.reading.recordedAt;
   final start = peak.before.reading.recordedAt;
   if (at == null || start == null) return const [];
   final usual = at.subtract(const Duration(minutes: 30));
   final onset = start.isBefore(usual) ? start : usual;
   final earliest = answersFrom(peak);
+  final nonFood = nonFoodAnswersFrom(peak);
+  final previous = peak.previous?.highest.reading.recordedAt;
   bool answers(HealthEvent event) {
     if (event.timestamp.isAfter(at)) return false;
-    final end = journalEventEnd(event) ?? event.timestamp;
+    // Compare the start, including for a long activity that spans two peaks.
+    if (previous != null && !event.timestamp.isAfter(previous)) return false;
+    if (FastingStatus.isFood(event)) return !event.timestamp.isBefore(earliest);
     // Imported sleep and workouts provide context, never a meal answer.
-    if (event is HealthChartEvent && !FastingStatus.isFood(event)) return false;
-    if (end.isBefore(earliest)) return false;
+    if (event.source != DataSource.manual || event is HealthChartEvent) {
+      return false;
+    }
+    final end = journalEventEnd(event) ?? event.timestamp;
+    if (end.isBefore(nonFood)) return false;
     final asleep = JournalKind.of(event) == JournalKind.sleep;
     // Waking up shortly before breakfast must not explain breakfast.
     if (asleep) {
@@ -306,6 +317,5 @@ List<HealthEvent> answersFor(ChartPeak peak, Iterable<HealthEvent> events) {
     return true;
   }
 
-  return events.where(answers).toList()
-    ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  return events.where(answers);
 }

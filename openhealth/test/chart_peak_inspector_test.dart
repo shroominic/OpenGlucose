@@ -434,6 +434,96 @@ void main() {
     expect(find.byType(ChartPeakInspector), findsOneWidget);
   });
 
+  testWidgets(
+    'a small recrossing cannot steal review when the same climb continues',
+    (tester) async {
+      final initial = [
+        for (final (i, value) in <double>[
+          100,
+          100,
+          113,
+          115,
+          118,
+          121,
+          125,
+          120,
+          123,
+        ].indexed)
+          _sample(9 - i, value),
+      ];
+      await tester.pumpWidget(_screen(readings: initial, events: const []));
+      await tester.pumpAndSettle();
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _screen(readings: [...initial, _sample(0, 130)], events: const []),
+      );
+      await tester.pumpAndSettle();
+      final inspector = tester.widget<ChartPeakInspector>(
+        find.byType(ChartPeakInspector),
+      );
+      expect(inspector.peaks[inspector.index].highest.reading.recordedAt, _now);
+      expect(find.byKey(const ValueKey('peak-no-food')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a growing in-range rise keeps its inspector and uses the new top for a correction',
+    (tester) async {
+      final readings = [
+        for (var i = 90; i >= 0; i -= 5)
+          _sample(
+            i,
+            i > 10
+                ? 90
+                : i == 10
+                ? 101
+                : 103,
+          ),
+      ];
+      await tester.pumpWidget(_screen(readings: readings, events: const []));
+      await tester.pumpAndSettle();
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _screen(
+          readings: [...readings.take(readings.length - 1), _sample(0, 132)],
+          events: const [],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final inspector = tester.widget<ChartPeakInspector>(
+        find.byType(ChartPeakInspector),
+      );
+      expect(inspector.peaks[inspector.index].highest.reading.recordedAt, _now);
+      final noFood = find.byKey(const ValueKey('peak-no-food'));
+      await tester.ensureVisible(noFood);
+      await tester.pumpAndSettle();
+      await tester.tap(noFood);
+      await tester.pumpAndSettle();
+      expect(_ask, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a much earlier coffee cannot be saved as an answer to a later rise',
+    (tester) async {
+      await _openDay(tester);
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      final box = tester.getRect(_plot);
+      await tester.tapAt(Offset(box.left + 5, box.center.dy));
+      await tester.pumpAndSettle();
+      final coffee = find.byKey(const ValueKey('journal-kind-coffee'));
+      await tester.ensureVisible(coffee);
+      await tester.pumpAndSettle();
+      await tester.tap(coffee);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Choose a time closer'), findsOneWidget);
+      expect(find.byType(ChartPeakInspector), findsOneWidget);
+    },
+  );
+
   testWidgets('a scrub can start on a question mark', (tester) async {
     await _openDay(tester);
     await tester.drag(

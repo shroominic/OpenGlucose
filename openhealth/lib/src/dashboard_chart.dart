@@ -27,6 +27,7 @@ class CgmDashboardChart extends StatefulWidget {
     this.events = const [],
     this.onEventTap,
     this.onInspectPeaks,
+    this.reviewPeaks,
     this.askAbout,
     this.fasting,
     this.focusAt,
@@ -53,6 +54,9 @@ class CgmDashboardChart extends StatefulWidget {
   final List<HealthEvent> events;
   final ValueChanged<List<HealthEvent>>? onEventTap;
   final ValueChanged<ChartPeak>? onInspectPeaks;
+
+  /// Precomputed with the same context as the fasting estimate.
+  final List<ChartPeak>? reviewPeaks;
 
   /// Peaks without an answer in the log get a question mark.
   final bool Function(ChartPeak peak)? askAbout;
@@ -137,7 +141,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     if (focus != null) return _plot(series, const []);
     final peaks = widget.onInspectPeaks == null
         ? const <ChartPeak>[]
-        : chartPeaks(series, widget.preferences);
+        : widget.reviewPeaks ?? chartPeaks(series, widget.preferences);
     return Column(
       children: [
         Expanded(
@@ -339,11 +343,20 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final marks = ChartMarks(series, scale, preferences.chartStyle);
         ChartSample sample(int mark) => points[marks.sampleFor(mark)];
         final selectedMark = index < 0 ? -1 : marks.markFor(index) ?? -1;
-        final anchors = _peakAnchors(
+        final questions = _peakAnchors(
           marks,
           peaks,
           unit.convertFromMgdl(preferences.targetHighMgdl),
         );
+        // The endpoint owns the reading tap. Put its question above it
+        // without painting a second ring over the current value.
+        final endpoint = marks.length == 0
+            ? Offset.zero
+            : marks.anchor(marks.length - 1);
+        final anchors = Map.of(questions)
+          ..removeWhere(
+            (_, p) => (p - endpoint).distance <= chartEndpointHaloRadius + 5,
+          );
         final focus = widget.focusAt;
         final focusIndex = focus == null
             ? -1
@@ -620,11 +633,9 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               ),
             ..._windowLabels(windows, textStyle, labelHeight),
             ..._peakTags(
-              anchors,
+              questions,
               peaks,
-              endpoint: marks.length == 0
-                  ? null
-                  : marks.anchor(marks.length - 1),
+              endpoint: endpoint,
               bounds: size.width,
             ),
             if (points.isNotEmpty)
@@ -783,7 +794,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   List<Widget> _peakTags(
     Map<int, Offset> anchors,
     List<ChartPeak> peaks, {
-    required Offset? endpoint,
+    required Offset endpoint,
     required double bounds,
   }) {
     final ask = widget.askAbout;
@@ -795,21 +806,22 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     final candidates = <int, Offset>{};
     final tags = <Widget>[];
     // On a day view multiple questions can cover each other or the trace.
-    // Give the highest visible peak in a cluster the label. The others
+    // Give the newest rise in a cluster the label. The others
     // keep their tap targets and remain reachable with the review arrows.
-    final ordered = anchors.entries.toList()
-      ..sort((a, b) {
-        final height = a.value.dy.compareTo(b.value.dy);
-        return height != 0 ? height : b.key.compareTo(a.key);
-      });
+    final ordered = anchors.entries.toList().reversed;
     for (final entry in ordered) {
       if (!isNotableRise(peaks[entry.key], widget.preferences)) continue;
       final ring = entry.value;
-      final center = Offset(
+      var center = Offset(
         ring.dx.clamp(radius, math.max(radius, bounds - radius)),
         math.max(radius, ring.dy - 9 - radius),
       );
-      if (endpoint != null && (endpoint - center).distance < 22) continue;
+      if ((endpoint - center).distance < 32) {
+        center = Offset(center.dx, math.max(radius, endpoint.dy - 34));
+        if ((endpoint - center).distance < 30) {
+          center = Offset(math.max(radius, endpoint.dx - 34), center.dy);
+        }
+      }
       if (candidates.values.any((p) => (p.dx - center.dx).abs() < 32)) continue;
       candidates[entry.key] = center;
     }
@@ -937,7 +949,12 @@ Map<int, Offset> _peakAnchors(
 ) {
   final result = <int, Offset>{};
   if (peaks.isEmpty) return result;
-  final endpoint = marks.anchor(marks.length - 1);
+  final traces = marks.series.isCleaned
+      ? {
+          for (final sample in marks.series.samples)
+            sample.reading: sample.trace,
+        }
+      : null;
   var next = 0;
   final candles = marks.candles;
   final count = candles?.length ?? marks.series.samples.length;
@@ -948,17 +965,16 @@ Map<int, Offset> _peakAnchors(
       if (++next == peaks.length) return result;
     }
     final peak = peaks[next];
-    if (point != peak.highest) continue;
+    // The history and display windows have different ChartSample instances.
+    if (!identical(point.reading, peak.highest.reading)) continue;
     final visible = peak.sustained
-        ? point.trace > peak.before.trace
+        ? point.trace > (traces?[peak.before.reading] ?? peak.before.trace)
         : point.trace > high;
     if (visible) {
       final anchor = candles == null
           ? marks.points[index]
           : Offset(marks.anchor(mark).dx, marks.points[index].dy);
-      if ((anchor - endpoint).distance > chartEndpointHaloRadius + 5) {
-        result[next] = anchor;
-      }
+      result[next] = anchor;
     }
   }
   return result;
