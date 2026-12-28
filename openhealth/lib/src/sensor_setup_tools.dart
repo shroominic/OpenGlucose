@@ -13,6 +13,8 @@ import 'sensor_label.dart';
 const _camera = MethodChannel('com.openglucose.app/sensor_qr');
 const _nfc = LibreNfc();
 
+enum _Input { camera, photo, serial }
+
 /// Optional paths are independent of the manual Bluetooth selection flow.
 class SensorSetupTools extends StatefulWidget {
   const SensorSetupTools({required this.controller, super.key});
@@ -24,6 +26,7 @@ class SensorSetupTools extends StatefulWidget {
 
 class _SensorSetupToolsState extends State<SensorSetupTools> {
   bool _qrAvailable = false;
+  bool _photoAvailable = false;
   bool _nfcAvailable = false;
   bool _busy = false;
 
@@ -34,6 +37,7 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
     // Independent checks. A missing NFC reader must not hide the camera, and
     // neither can prevent manual selection.
     unawaited(_checkCamera());
+    unawaited(_checkPhotos());
     unawaited(_checkNfc());
   }
 
@@ -51,18 +55,38 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
     if (mounted) setState(() => _nfcAvailable = available);
   }
 
-  Future<void> _scanLabel() async {
+  Future<void> _checkPhotos() async {
+    try {
+      final available = await _camera.invokeMethod<bool>('canPickPhoto');
+      if (mounted && available == true) setState(() => _photoAvailable = true);
+    } on Object {
+      // Manual entry also works when the system picker is unavailable.
+    }
+  }
+
+  Future<void> _scanLabel(_Input input) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
       final l = context.l10n;
-      final raw = await _camera
-          .invokeMethod<String>('scan', {
-            'title': l.sensorQrScan,
-            'hint': l.sensorQrHint,
-            'cancel': l.cancel,
-          })
-          .timeout(const Duration(minutes: 2));
+      final raw = await switch (input) {
+        _Input.serial => showDialog<String>(
+          context: context,
+          builder: (_) => const _SerialEntry(),
+        ),
+        _Input.photo =>
+          _camera
+              .invokeMethod<String>('pickPhoto')
+              .timeout(const Duration(minutes: 2)),
+        _Input.camera =>
+          _camera
+              .invokeMethod<String>('scan', {
+                'title': l.sensorQrScan,
+                'hint': l.sensorQrHint,
+                'cancel': l.cancel,
+              })
+              .timeout(const Duration(minutes: 2)),
+      };
       if (!mounted ||
           raw == null ||
           ModalRoute.of(context)?.isCurrent != true) {
@@ -87,12 +111,20 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
     } on PlatformException catch (error) {
       if (!mounted || error.code == 'cancelled') return;
       _message(
-        error.code == 'denied'
+        input == _Input.photo
+            ? context.l10n.sensorPhotoFailed
+            : error.code == 'denied'
             ? context.l10n.sensorQrDenied
             : context.l10n.sensorQrFailed,
       );
     } on Object {
-      if (mounted) _message(context.l10n.sensorQrFailed);
+      if (mounted) {
+        _message(
+          input == _Input.photo
+              ? context.l10n.sensorPhotoFailed
+              : context.l10n.sensorQrFailed,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -117,7 +149,7 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
     final l = context.l10n;
     final controller = widget.controller;
     final available = !_busy && controller.canStartPackageScan;
-    if (!_qrAvailable && !_nfcAvailable) return const SizedBox.shrink();
+    if (kIsWeb) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(
@@ -128,10 +160,23 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
           if (_qrAvailable)
             OutlinedButton.icon(
               key: const ValueKey('scanSensorLabel'),
-              onPressed: available ? _scanLabel : null,
+              onPressed: available ? () => _scanLabel(_Input.camera) : null,
               icon: const Icon(Icons.qr_code_scanner_rounded, size: 19),
               label: Text(l.sensorQrScan),
             ),
+          if (_photoAvailable)
+            OutlinedButton.icon(
+              key: const ValueKey('pickSensorPhoto'),
+              onPressed: available ? () => _scanLabel(_Input.photo) : null,
+              icon: const Icon(Icons.photo_outlined, size: 19),
+              label: Text(l.sensorPickLabel),
+            ),
+          TextButton.icon(
+            key: const ValueKey('enterSensorSerial'),
+            onPressed: available ? () => _scanLabel(_Input.serial) : null,
+            icon: const Icon(Icons.keyboard_outlined, size: 19),
+            label: Text(l.sensorEnterSerial),
+          ),
           if (_nfcAvailable)
             OutlinedButton.icon(
               key: const ValueKey('checkLibreNfc'),
@@ -146,6 +191,56 @@ class _SensorSetupToolsState extends State<SensorSetupTools> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _SerialEntry extends StatefulWidget {
+  const _SerialEntry();
+
+  @override
+  State<_SerialEntry> createState() => _SerialEntryState();
+}
+
+class _SerialEntryState extends State<_SerialEntry> {
+  String _text = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final valid = RegExp(r'^[A-Za-z0-9]{10}$').hasMatch(_text);
+    void submit() {
+      if (valid) Navigator.pop(context, _text);
+    }
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(l.sensorEnterSerial),
+      content: TextField(
+        autofocus: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        enableIMEPersonalizedLearning: false,
+        autofillHints: null,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: l.sensorSerialHint,
+          errorText: !valid && _text.length >= 10 ? l.sensorSerialHint : null,
+        ),
+        onChanged: (text) => setState(() => _text = text.trim()),
+        onSubmitted: (_) => submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l.cancel),
+        ),
+        FilledButton(
+          onPressed: valid ? submit : null,
+          child: Text(l.findMySensor),
+        ),
+      ],
     );
   }
 }
@@ -258,6 +353,10 @@ class _PackageMatchState extends State<_PackageMatch>
       ),
       PackageMatchFailure.expired => (l.sensorScanExpired, null),
       PackageMatchFailure.missing => (l.sensorQrMissing, l.sensorQrNoMatch),
+      PackageMatchFailure.unavailable => (
+        l.sensorUnavailableNow,
+        l.sensorQrNoMatch,
+      ),
       null when match != null => (
         l.sensorQrMatched,
         '${controller.scanFamilyName(match)}  ·  ••••${controller.serialSuffix(match)}\n\n${l.sensorQrConfirm}',

@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import ImageIO
 @testable import Runner
 import CoreImage
 import Vision
@@ -1739,6 +1740,45 @@ final class AppleHealthChartTests: XCTestCase {
     }
     let locked = NSError(domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue)
     XCTAssertNotNil(AppleHealthChartChannel.readError(locked))
+  }
+
+  func testPackagePhotoIsBoundedAndUsesTheStoredOrientation() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    let canvas = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 4096, height: 256))
+    let image = try XCTUnwrap(CIContext().createCGImage(canvas, from: canvas.extent))
+    let jpeg = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(file as CFURL, "public.jpeg" as CFString, 1, nil))
+    let properties = [kCGImagePropertyOrientation: CGImagePropertyOrientation.right.rawValue]
+    CGImageDestinationAddImage(jpeg, image, properties as CFDictionary)
+    XCTAssertTrue(CGImageDestinationFinalize(jpeg))
+    let selected = try XCTUnwrap(SensorQRCodes.photo(at: file))
+    XCTAssertEqual(selected.width, 128)
+    XCTAssertEqual(selected.height, 2048)
+  }
+
+  func testPackagePhotoRejectsInvalidAndOversizedFilesAndMultipleFrames() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: file) }
+    try Data([0, 1, 2]).write(to: file)
+    XCTAssertNil(SensorQRCodes.photo(at: file))
+    let canvas = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64))
+    let image = try XCTUnwrap(CIContext().createCGImage(canvas, from: canvas.extent))
+    let gif = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(file as CFURL, "com.compuserve.gif" as CFString, 2, nil))
+    CGImageDestinationAddImage(gif, image, nil)
+    CGImageDestinationAddImage(gif, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(gif))
+    XCTAssertNil(SensorQRCodes.photo(at: file))
+    let png = try XCTUnwrap(
+      CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(png, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(png))
+    XCTAssertNotNil(SensorQRCodes.photo(at: file))
+    let oversized = try FileHandle(forWritingTo: file)
+    try oversized.truncate(atOffset: 32 * 1024 * 1024 + 1)
+    try oversized.close()
+    XCTAssertNil(SensorQRCodes.photo(at: file))
   }
 
   func testPackageScannerReadsOneCodeAndRejectsAmbiguousFrames() throws {

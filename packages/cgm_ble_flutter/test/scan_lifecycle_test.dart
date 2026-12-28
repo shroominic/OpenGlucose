@@ -3,12 +3,91 @@ import 'dart:async';
 import 'package:cgm_ble/cgm_ble.dart';
 import 'package:cgm_ble_flutter/cgm_ble_flutter.dart';
 import 'package:cgm_ble_flutter/src/scan_cleanup.dart';
+import 'package:cgm_ble_flutter/src/scan_hints.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 import 'package:flutter_blue_plus_darwin/flutter_blue_plus_darwin.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'a change in advertised connectability survives duplicate filtering',
+    () async {
+      for (final services in [
+        const <String>[],
+        const ['181F'],
+      ]) {
+        final packets = await _scanPackets(
+          [
+            {},
+            {'connectable': 1},
+            {'connectable': 1},
+            {},
+          ],
+          withServices: services,
+          allowDuplicates: false,
+        );
+        expect(packets, hasLength(3));
+        expect(packets[1].connectable, isTrue);
+        expect(packets.last.connectable, packets.first.connectable);
+      }
+      expect(advertisedConnectability(false, android: true), isFalse);
+      expect(advertisedConnectability(false, android: false), isNull);
+    },
+  );
+
+  test(
+    'system hints return exact scan IDs and keep bonds distinct from links',
+    () async {
+      final calls = <String>[];
+      final devices = [
+        'near',
+        'NEAR',
+        'unrelated',
+      ].map(fbp.BluetoothDevice.fromId).toList();
+      Future<Map<String, BleLocalConnection>> lookup(
+        String platform, {
+        List<String> services = const ['181F'],
+        Set<String> ids = const {'near', 'absent'},
+      }) => lookupScanHints(
+        platform: platform,
+        deviceIds: ids,
+        withServices: services,
+        bonded: () async {
+          calls.add('bonds');
+          return devices;
+        },
+        connected: (filters) async {
+          calls.add(filters.single.str);
+          return devices;
+        },
+      );
+
+      expect(await lookup('android'), {'near': BleLocalConnection.paired});
+      for (final platform in ['ios', 'macos']) {
+        expect(await lookup(platform), {'near': BleLocalConnection.connected});
+        expect(await lookup(platform, services: const []), isEmpty);
+      }
+      expect(await lookup('linux'), isEmpty);
+      expect(await lookup('android', ids: const {}), isEmpty);
+      expect(calls, ['bonds', '181f', '181f']);
+    },
+  );
+
+  test('lookup failure exposes no device or platform information', () async {
+    for (final platform in ['android', 'ios']) {
+      final hints = await lookupScanHints(
+        platform: platform,
+        deviceIds: const {'near'},
+        withServices: const ['181F'],
+        bonded: () => throw StateError('private'),
+        connected: (_) async => throw StateError('private'),
+      );
+      expect(hints, isEmpty);
+    }
+  });
+
   test(
     'broad scans preserve exact advertised names without cache fallback',
     () async {

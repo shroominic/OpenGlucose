@@ -29,8 +29,11 @@ export 'cgm_driver_registry.dart' show BetaCheckResult;
 
 enum ScanSelection { unavailable, direct, ambiguous }
 
+enum SensorRecognition { paired, connected, previous }
+
 enum PackageMatchFailure {
   missing,
+  unavailable,
   conflict,
   duplicate,
   unpairAccepted,
@@ -183,9 +186,17 @@ class CgmAppController extends ChangeNotifier {
         )
         .toList(growable: false);
     int strength(int value) => value >= 0 || value <= -127 ? -128 : value;
-    values.sort(
-      (left, right) => strength(right.rssi).compareTo(strength(left.rssi)),
-    );
+    int rank(DiscoveredSensor s) => unavailableNow(s)
+        ? 2
+        : recognition(s) == null
+        ? 1
+        : 0;
+    values.sort((left, right) {
+      final order = rank(left).compareTo(rank(right));
+      return order != 0
+          ? order
+          : strength(right.rssi).compareTo(strength(left.rssi));
+    });
     return values;
   }
 
@@ -222,6 +233,45 @@ class CgmAppController extends ChangeNotifier {
   String? scanFamilyName(DiscoveredSensor sensor) =>
       _policy(sensor.driverId)?.labelIdentity?.call(sensor)?.family;
 
+  String? scanSerial(DiscoveredSensor sensor) => _serialFor(sensor);
+
+  bool unavailableNow(DiscoveredSensor sensor) {
+    final registry = _driver;
+    return registry is CgmDriverRegistry &&
+        registry.isUnavailable(sensor.deviceId);
+  }
+
+  /// Positive local evidence only. A missing OS record says nothing about
+  /// pairing on another phone. Never connect to a remembered address alone.
+  SensorRecognition? recognition(DiscoveredSensor sensor) {
+    final registry = _driver;
+    if (!_completedScan ||
+        registry is! CgmDriverRegistry ||
+        registry.scanNumber != _registryScan ||
+        !registry.scanIsRecent ||
+        !identical(_sensorsById[(sensor.driverId, sensor.deviceId)], sensor) ||
+        registry.hasConflicts ||
+        _hasConflictingTransferIdentity(sensor) ||
+        sensorHasInterruptedTransfer(sensor)) {
+      return null;
+    }
+    if (registry.isPairedHere(sensor.deviceId)) return SensorRecognition.paired;
+    if (registry.isConnectedHere(sensor.deviceId)) {
+      return SensorRecognition.connected;
+    }
+    if (_serialFor(sensor) != null &&
+        _archivedSensors.any(
+          (past) =>
+              past.driverId == sensor.driverId &&
+              past.storageKey == sensor.storageKey &&
+              past.deviceId == sensor.deviceId &&
+              past.reason == SensorArchiveReason.disconnected,
+        )) {
+      return SensorRecognition.previous;
+    }
+    return null;
+  }
+
   String? serialSuffix(DiscoveredSensor sensor) {
     final serial = _serialFor(sensor);
     return serial == null || serial.length <= 4
@@ -243,6 +293,9 @@ class CgmAppController extends ChangeNotifier {
 
   ScanSelection scanSelection(DiscoveredSensor sensor) {
     if (!_canSelect(sensor)) return ScanSelection.unavailable;
+    if (unavailableNow(sensor) && !sensorHasInterruptedTransfer(sensor)) {
+      return ScanSelection.unavailable;
+    }
     final registry = _driver;
     // A discarded peripheral may have claimed another result's serial.
     // Only a clean scan can authorize a new live session.
@@ -252,6 +305,25 @@ class CgmAppController extends ChangeNotifier {
     }
     if (_sensorsById.length == 1) return ScanSelection.direct;
     final suffix = serialSuffix(sensor);
+    // A local pairing can identify a nameless live candidate after a
+    // reinstall. Require an explicit tap and never activate on this path.
+    if (suffix == null && _isOnlyLocalPeer(sensor)) return ScanSelection.direct;
+    if (suffix != null &&
+        recognition(sensor) != null &&
+        !_sensorsById.values.any(
+          (other) =>
+              !identical(sensor, other) &&
+              serialSuffix(other) == suffix &&
+              recognition(other) != null,
+        )) {
+      // Require a unique local match even when two cards have the same
+      // visible ending. A duplicated full identity is always ambiguous.
+      final serial = _serialFor(sensor)!;
+      if (registry is CgmDriverRegistry &&
+          !registry.suffixSeenElsewhere(sensor.deviceId, serial)) {
+        return ScanSelection.direct;
+      }
+    }
     if (suffix == null ||
         (registry is CgmDriverRegistry &&
             registry.suffixSeenElsewhere(sensor.deviceId, suffix)) ||
@@ -265,6 +337,20 @@ class CgmAppController extends ChangeNotifier {
     }
     return ScanSelection.direct;
   }
+
+  bool _isOnlyLocalPeer(DiscoveredSensor sensor) =>
+      sensor.displayName == sensor.deviceId &&
+      sensor.storageKey == sensor.deviceId &&
+      sensor.metadata['serial'] == null &&
+      (recognition(sensor) == SensorRecognition.paired ||
+          recognition(sensor) == SensorRecognition.connected) &&
+      !_sensorsById.values.any(
+        (other) =>
+            !identical(sensor, other) &&
+            _canSelect(other) &&
+            !unavailableNow(other) &&
+            recognition(other) != null,
+      );
 
   /// Only a complete, freshly scanned identity can disambiguate equal endings.
   /// Keep the label transient and return no sensor for a blocked selection.
@@ -297,6 +383,9 @@ class CgmAppController extends ChangeNotifier {
               ? PackageMatchFailure.unpairAccepted
               : PackageMatchFailure.unpairUnknown,
         );
+      }
+      if (unavailableNow(sensor)) {
+        return blocked(PackageMatchFailure.unavailable);
       }
       if (match != null ||
           (registry is CgmDriverRegistry &&
@@ -331,7 +420,12 @@ class CgmAppController extends ChangeNotifier {
     if (!allowed || (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
       return false;
     }
-    await connect(sensor);
+    if (unavailableNow(sensor) || sensorHasInterruptedTransfer(sensor)) {
+      return false;
+    }
+    final reconnectOnly =
+        _serialFor(sensor) == null && _isOnlyLocalPeer(sensor);
+    await connect(sensor, allowSessionActivation: !reconnectOnly);
     return true;
   }
 
@@ -359,6 +453,7 @@ class CgmAppController extends ChangeNotifier {
         _disconnectsInProgress == 0 &&
         !_bondTransferInFlight &&
         _scanFailure == null &&
+        !unavailableNow(sensor) &&
         _sensorsById.containsKey(key);
     if (registry is! CgmDriverRegistry ||
         _checkingBetaSensor ||
@@ -899,6 +994,12 @@ class CgmAppController extends ChangeNotifier {
       );
       final number = registry is CgmDriverRegistry ? registry.scanNumber : null;
       await done.future;
+      if (_scanDone == done &&
+          registry is CgmDriverRegistry &&
+          registry.scanNumber == number &&
+          _sensorsById.isNotEmpty) {
+        await registry.refreshLocalConnections();
+      }
       if (_scanDone == done) {
         _completedScan = true;
         _registryScan = number;

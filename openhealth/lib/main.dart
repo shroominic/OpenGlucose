@@ -848,11 +848,20 @@ class _ScanView extends StatelessWidget {
     final found = controller.sensors;
     // Keep the most useful actions first. Signal strength never selects a device.
     final live = found
-        .where((s) => controller.betaFamilyFor(s) == null)
+        .where(
+          (s) =>
+              controller.betaFamilyFor(s) == null &&
+              (!controller.unavailableNow(s) ||
+                  controller.sensorHasInterruptedTransfer(s)),
+        )
         .toList();
     final sensors = [
       ...live,
-      ...found.where((s) => controller.betaFamilyFor(s) != null),
+      ...found.where(
+        (s) =>
+            controller.betaFamilyFor(s) != null &&
+            !controller.unavailableNow(s),
+      ),
     ];
     final checking = controller.checkingBetaSensor;
     final searching = controller.scanning;
@@ -1064,6 +1073,8 @@ class _ScanView extends StatelessWidget {
                       Text(
                         controller.scanHasConflicts
                             ? l10n.sensorAmbiguous
+                            : found.isNotEmpty
+                            ? l10n.sensorUnavailableNow
                             : l10n.noSensorsFound,
                         textAlign: TextAlign.center,
                         style: hint,
@@ -1139,13 +1150,23 @@ class _ScanView extends StatelessWidget {
                       key: _SensorCandidateKey(sensor),
                       title: title,
                       rssi: sensor.rssi,
-                      detail: suffix != null
-                          ? '${l10n.serial} ••••$suffix'
-                          : controller.isMockDriver
-                          ? l10n.sampleDataNotSensor
-                          : null,
+                      serial: controller.scanSerial(sensor),
+                      detail: switch (controller.recognition(sensor)) {
+                        SensorRecognition.paired => l10n.sensorLocalPair,
+                        SensorRecognition.connected =>
+                          l10n.sensorLocalConnection,
+                        SensorRecognition.previous => l10n.sensorKnown,
+                        null when controller.isMockDriver =>
+                          l10n.sampleDataNotSensor,
+                        null when suffix == null => l10n.sensorUnknownSerial,
+                        null => null,
+                      },
                       feedback: interrupted && !canReview
                           ? l10n.interruptedMoveUnknown
+                          : selection == ScanSelection.ambiguous &&
+                                !controller.scanHasConflicts &&
+                                suffix != null
+                          ? l10n.sensorMatchOptions
                           : selection == ScanSelection.ambiguous
                           ? l10n.sensorAmbiguous
                           : null,

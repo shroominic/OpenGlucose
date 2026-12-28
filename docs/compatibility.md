@@ -32,6 +32,11 @@ These are build floors, not promises that every device, OS release, Bluetooth
 stack, background mode, or sensor firmware has been exercised. Web is a demo
 and UI-test surface, not a supported physical-CGM transport.
 
+The next BLE minor version adds nullable `BleScanResult.connectable` and
+optional `BleLocalConnectionLookup`. Existing adapters can omit both.
+Unknown availability remains selectable under the existing identity rules.
+Scan hints change no stored session format, platform floor or driver support.
+
 The repository contains an ad-hoc-signed, non-notarized Apple-silicon `arm64`
 macOS app with a macOS 11 deployment floor. The bundled `objective_c`
 asset targets macOS 13. We recommend macOS 13 or later. Compatibility

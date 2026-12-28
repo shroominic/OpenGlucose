@@ -71,7 +71,8 @@ void main() {
         calls.add(call);
         return switch (call.method) {
           'isAvailable' => true,
-          'scan' => scanResult(),
+          'canPickPhoto' => true,
+          'scan' || 'pickPhoto' => scanResult(),
           _ => null,
         };
       });
@@ -117,6 +118,78 @@ void main() {
   }
 
   const connect = ValueKey('connectPackageMatch');
+
+  flow('manual serial requires a full match and an explicit confirmation', (
+    tester,
+  ) async {
+    await tester.tap(find.byKey(const ValueKey('enterSensorSerial')));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'TIC1');
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.enterText(field, 'synthetic1');
+    await tester.pump();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    await answer(tester, [
+      _live('other', 'LinX-ANOTHETIC1'),
+      _live('mine', 'AiDEX-SYNTHETIC1'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.byKey(connect), findsOneWidget);
+    expect(radio.attempts, isEmpty);
+    expect(
+      calls.where((c) => ['scan', 'pickPhoto'].contains(c.method)),
+      isEmpty,
+    );
+    expect(find.textContaining('SYNTHETIC'), findsNothing);
+    await tester.tap(find.byKey(connect));
+    await tester.pump();
+    expect(radio.attempts, ['mine']);
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  flow(
+    'a photo starts no camera, and dismissal or unreadable photos start no scan',
+    (tester) async {
+      final pick = find.byKey(const ValueKey('pickSensorPhoto'));
+      scanResult = () => null;
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      scanResult = () => throw PlatformException(code: 'unreadable');
+      await tester.tap(pick);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Choose a photo with one'), findsOneWidget);
+      expect(radio.sources, isEmpty);
+      expect(calls.any((call) => call.method == 'scan'), isFalse);
+    },
+  );
+
+  flow(
+    'a saved label uses the same duplicate and transfer guards as the camera',
+    (tester) async {
+      await tester.tap(find.byKey(const ValueKey('pickSensorPhoto')));
+      await tester.pump();
+      await tester.pump();
+      expect(calls.last.method, 'pickPhoto');
+      await answer(tester, [
+        _live('a', 'AiDEX-SYNTHETIC1'),
+        _live('b', 'LinX-SYNTHETIC1'),
+      ]);
+      expect(find.byKey(connect), findsNothing);
+      expect(find.textContaining('Several devices match'), findsOneWidget);
+      expect(radio.attempts, isEmpty);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    },
+  );
 
   flow('a full serial separates two sensors with the same ending', (
     tester,

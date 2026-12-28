@@ -110,6 +110,9 @@ final class CgmDriverRegistry implements CgmDriver {
   final _conflicts = <String>{};
   final _observations = <String, String>{};
   final _advertisedSerials = <String, String>{};
+  final _unavailable = <String>{};
+  final _local = <String, BleLocalConnection>{};
+  int _lookupNumber = 0;
   final _pendingCleanup = <String>{};
   final _scanAge = Stopwatch();
   int _scanNumber = 0;
@@ -144,6 +147,8 @@ final class CgmDriverRegistry implements CgmDriver {
       _conflicts.clear();
       _observations.clear();
       _advertisedSerials.clear();
+      _unavailable.clear();
+      _local.clear();
       _scanAge
         ..reset()
         ..start();
@@ -202,7 +207,7 @@ final class CgmDriverRegistry implements CgmDriver {
               (unfiltered || entry.scanServiceUuids.length < services.length))
             entry: entry.scanServiceUuids.map(_serviceIdentity).toSet(),
       };
-      final seen = <(String, String), String>{};
+      final seen = <(String, String), (String, bool?)>{};
       final source = _transport.scan(
         timeout: timeout,
         allowDuplicates: true,
@@ -215,9 +220,9 @@ final class CgmDriverRegistry implements CgmDriver {
           if (sensor == null) return;
           if (!allowDuplicates) {
             final key = (sensor.driverId, sensor.deviceId);
-            final String signature;
+            final (String, bool?) signature;
             try {
-              signature = jsonEncode(sensor.toJson());
+              signature = (jsonEncode(sensor.toJson()), result.connectable);
             } on Object {
               // A malformed observation must not break the shared stream.
               return;
@@ -321,11 +326,20 @@ final class CgmDriverRegistry implements CgmDriver {
         return _discardConflict(id);
       }
     }
+    // A later packet may omit the name. Keep only the latest radio hint for
+    // exact scan identities. It cannot authorize a match or erase a conflict.
+    if (_observations.containsKey(id) && result.connectable == false) {
+      _unavailable.add(id);
+    } else {
+      _unavailable.remove(id);
+    }
     return match;
   }
 
   DiscoveredSensor? _discardConflict(String id) {
     _candidates.remove(id);
+    _unavailable.remove(id);
+    _local.remove(id);
     if (_conflicts.add(id) && _observations.containsKey(id)) {
       _active?.onConflict?.call(id);
     }
@@ -333,6 +347,40 @@ final class CgmDriverRegistry implements CgmDriver {
   }
 
   bool hasConflictingEvidence(String deviceId) => _conflicts.contains(deviceId);
+
+  bool isUnavailable(String deviceId) => _unavailable.contains(deviceId);
+  bool isPairedHere(String deviceId) =>
+      _local[deviceId] == BleLocalConnection.paired;
+  bool isConnectedHere(String deviceId) =>
+      _local[deviceId] == BleLocalConnection.connected;
+
+  /// Optional display evidence only. Never persist it in the selected sensor
+  /// or use a saved bond as a substitute for a fresh advertisement.
+  Future<void> refreshLocalConnections() async {
+    final scan = _scanNumber;
+    final lookup = ++_lookupNumber;
+    _local.clear();
+    final transport = _transport;
+    if (transport is! BleLocalConnectionLookup || !scanIsRecent) return;
+    final ids = Set<String>.unmodifiable(
+      _observations.keys.where((id) => !_conflicts.contains(id)),
+    );
+    if (ids.isEmpty) return;
+    try {
+      final hints = await transport
+          .localConnections(deviceIds: ids, withServices: scanServiceUuids)
+          .timeout(const Duration(seconds: 1));
+      if (scan != _scanNumber || lookup != _lookupNumber || !scanIsRecent) {
+        return;
+      }
+      for (final id in ids) {
+        final hint = hints[id];
+        if (hint != null && !_conflicts.contains(id)) _local[id] = hint;
+      }
+    } on Object {
+      // The scan remains usable when the system cannot provide this information.
+    }
+  }
 
   int get scanNumber => _scanNumber;
   bool get hasConflicts => _conflicts.isNotEmpty;
@@ -364,8 +412,12 @@ final class CgmDriverRegistry implements CgmDriver {
         number == _scanNumber &&
         _scanAge.elapsed < const Duration(minutes: 1) &&
         _candidates[id]?.driverId == sensor.driverId &&
+        !isUnavailable(id) &&
         !_candidates.values.any(
-          (other) => other.deviceId != id && other.driverId == sensor.driverId,
+          (other) =>
+              other.deviceId != id &&
+              other.driverId == sensor.driverId &&
+              !isUnavailable(other.deviceId),
         ) &&
         stillCurrent();
     if (family == null ||

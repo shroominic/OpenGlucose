@@ -1,9 +1,12 @@
 import AVFoundation
+import ImageIO
 import Vision
 
 #if os(iOS)
   import Flutter
+  import PhotosUI
   import UIKit
+  import UniformTypeIdentifiers
 #else
   import Cocoa
   import FlutterMacOS
@@ -11,7 +14,7 @@ import Vision
 
 /// Local package-label reader shared by the iOS and macOS apps.
 /// Frames are analyzed in memory, never saved, logged or sent anywhere.
-/// One attempt owns the camera. Leaving the app ends the attempt.
+/// One attempt owns the camera or the system picker. Leaving the app ends it.
 final class SensorQRChannel {
   private let channel: FlutterMethodChannel
   private var attempt: SensorQRAttempt?
@@ -24,22 +27,38 @@ final class SensorQRChannel {
       switch call.method {
       case "isAvailable":
         reply(AVCaptureDevice.default(for: .video) != nil)
+      case "canPickPhoto":
+        #if os(iOS)
+          reply(true)
+        #else
+          reply(false)
+        #endif
       case "cancel":
         self.attempt?.finish(nil)
         reply(nil)
       case "scan":
-        self.scan(call.arguments, reply)
+        guard let text = SensorQRText(call.arguments) else {
+          return reply(FlutterError(code: "failed", message: nil, details: nil))
+        }
+        self.start(reply)?.beginCamera(text)
+      case "pickPhoto":
+        #if os(iOS)
+          self.start(reply)?.beginPhoto()
+        #else
+          reply(FlutterError(code: "unavailable", message: nil, details: nil))
+        #endif
       default:
         reply(FlutterMethodNotImplemented)
       }
     }
   }
 
-  private func scan(_ arguments: Any?, _ reply: @escaping FlutterResult) {
-    guard attempt == nil, let text = SensorQRText(arguments) else {
-      return reply(FlutterError(code: "failed", message: nil, details: nil))
+  private func start(_ reply: @escaping FlutterResult) -> SensorQRAttempt? {
+    guard attempt == nil else {
+      reply(FlutterError(code: "failed", message: nil, details: nil))
+      return nil
     }
-    let next = SensorQRAttempt(text: text) { [weak self] result in
+    let next = SensorQRAttempt { [weak self] result in
       self?.attempt = nil
       switch result {
       case .success(let value): reply(value)
@@ -48,7 +67,7 @@ final class SensorQRChannel {
       }
     }
     attempt = next
-    next.begin()
+    return next
   }
 }
 
@@ -71,7 +90,7 @@ struct SensorQRText {
 }
 
 enum SensorQRFailure: String, Error {
-  case denied, unavailable, failed
+  case denied, unavailable, failed, unreadable
 }
 
 enum SensorQRCodes {
@@ -93,38 +112,59 @@ enum SensorQRCodes {
     let codes = request.results ?? []
     return single(codes.map { $0.payloadStringValue })
   }
+
+  /// Read one still image in the provider's callback, before the system
+  /// deletes its temporary file. Avoid loading a full-resolution bitmap.
+  static func photo(at url: URL) -> CGImage? {
+    guard url.isFileURL,
+      let file = try? FileManager.default.attributesOfItem(atPath: url.path),
+      file[.type] as? FileAttributeType == .typeRegular,
+      let size = file[.size] as? Int, (1...32 * 1024 * 1024).contains(size),
+      let source = CGImageSourceCreateWithURL(
+        url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+      CGImageSourceGetStatus(source) == .statusComplete, CGImageSourceGetCount(source) == 1,
+      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+      let height = properties[kCGImagePropertyPixelHeight] as? Int,
+      (1...16384).contains(width), (1...16384).contains(height), width * height <= 64_000_000
+    else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 2048,
+      kCGImageSourceShouldCacheImmediately: true,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+  }
 }
 
-/// All state except `decoding` and `session` configuration stays on main.
+/// Keep attempt state on main. Camera capture and image decoding run off main.
 private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-  private let text: SensorQRText
   private let completion: (Result<String?, SensorQRFailure>) -> Void
-  private let session = AVCaptureSession()
+  private var session: AVCaptureSession?
+  private var photoLoad: Progress?
   private let queue = DispatchQueue(label: "com.openglucose.app.sensor-qr")
   private var finished = false
   private var timeout: Timer?
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
-  /// Closes the camera view, then calls back exactly once.
+  /// Closes the active sheet, then calls back exactly once.
   private var close: ((@escaping () -> Void) -> Void)?
 
-  init(
-    text: SensorQRText,
-    completion: @escaping (Result<String?, SensorQRFailure>) -> Void
-  ) {
-    self.text = text
+  init(completion: @escaping (Result<String?, SensorQRFailure>) -> Void) {
     self.completion = completion
-  }
-
-  func begin() {
+    super.init()
     timeout = Timer.scheduledTimer(withTimeInterval: 90, repeats: false) { [weak self] _ in
       self?.fail(.failed)
     }
+  }
+
+  func beginCamera(_ text: SensorQRText) {
     switch AVCaptureDevice.authorizationStatus(for: .video) {
     case .authorized:
-      show()
+      show(text)
     case .notDetermined:
       AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
-        DispatchQueue.main.async { granted ? self?.show() : self?.fail(.denied) }
+        DispatchQueue.main.async { granted ? self?.show(text) : self?.fail(.denied) }
       }
     default:
       fail(.denied)
@@ -139,8 +179,10 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
     finished = true
     timeout?.invalidate()
     observers.forEach { center, observer in center.removeObserver(observer) }
-    let session = self.session
-    queue.async { if session.isRunning { session.stopRunning() } }
+    photoLoad?.cancel()
+    if let session {
+      queue.async { if session.isRunning { session.stopRunning() } }
+    }
     // Reply after the view is gone, so Flutter never shows a dialog behind it.
     let reply = { [completion] in completion(result) }
     guard let close = close else { return reply() }
@@ -149,14 +191,14 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
   }
 
   private func startCapture() {
-    guard !finished else { return }
-    let session = self.session
+    guard !finished, let session else { return }
     queue.async { session.startRunning() }
   }
 
-  private func show() {
+  private func show(_ text: SensorQRText) {
     guard !finished else { return }
     guard let camera = AVCaptureDevice.default(for: .video) else { return fail(.unavailable) }
+    let session = AVCaptureSession()
     let output = AVCaptureVideoDataOutput()
     output.alwaysDiscardsLateVideoFrames = true
     output.setSampleBufferDelegate(self, queue: queue)
@@ -165,7 +207,8 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
     else { return fail(.unavailable) }
     session.addInput(input)
     session.addOutput(output)
-    guard present() else { return fail(.failed) }
+    self.session = session
+    guard present(session, text: text) else { return fail(.failed) }
   }
 
   func captureOutput(
@@ -189,41 +232,49 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
   }
 
   #if os(iOS)
-    private func present() -> Bool {
+    private func present(_ session: AVCaptureSession, text: SensorQRText) -> Bool {
+      let controller = SensorQRViewController(session: session, text: text) { [weak self] in
+        self?.finish(nil)
+      }
+      return presentSheet(UINavigationController(rootViewController: controller)) {
+        self.startCapture()
+      }
+    }
+
+    private func presentSheet(_ sheet: UIViewController, ready: @escaping () -> Void) -> Bool {
       let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .filter { $0.activationState == .foregroundActive }
       guard
         var top = scenes.flatMap({ $0.windows }).first(where: { $0.isKeyWindow })?
           .rootViewController
       else { return false }
       while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-      let controller = SensorQRViewController(session: session, text: text) { [weak self] in
-        self?.finish(nil)
-      }
-      let navigation = UINavigationController(rootViewController: controller)
-      navigation.isModalInPresentation = true
+      guard top.presentedViewController == nil, !top.isBeingDismissed,
+        top.viewIfLoaded?.window != nil else { return false }
+      sheet.isModalInPresentation = true
       endWhen(UIApplication.didEnterBackgroundNotification)
       // UIKit ignores a dismissal while the presentation still animates. Hold
       // an early result until the view is up, then remove it.
       var presented = false
       var pending: (() -> Void)?
       close = { done in
-        if navigation.presentingViewController == nil { return done() }
-        let dismiss = { navigation.dismiss(animated: true, completion: done) }
+        if sheet.presentingViewController == nil { return done() }
+        let dismiss = { sheet.dismiss(animated: true, completion: done) }
         if presented { dismiss() } else { pending = dismiss }
       }
-      top.present(navigation, animated: true) {
+      top.present(sheet, animated: true) {
         presented = true
         if let dismiss = pending {
           pending = nil
           dismiss()
         } else {
-          self.startCapture()
+          ready()
         }
       }
       return true
     }
   #else
-    private func present() -> Bool {
+    private func present(_ session: AVCaptureSession, text: SensorQRText) -> Bool {
       guard let parent = NSApp.windows.first(where: { $0 is MainFlutterWindow }),
         parent.attachedSheet == nil
       else { return false }
@@ -261,6 +312,44 @@ private final class SensorQRAttempt: NSObject, AVCaptureVideoDataOutputSampleBuf
 }
 
 #if os(iOS)
+  extension SensorQRAttempt: PHPickerViewControllerDelegate {
+    func beginPhoto() {
+      // The default initializer grants access to the selection alone and
+      // omits library identifiers. Camera authorization is independent.
+      var configuration = PHPickerConfiguration()
+      configuration.filter = .images
+      configuration.selectionLimit = 1
+      configuration.preferredAssetRepresentationMode = .current
+      let picker = PHPickerViewController(configuration: configuration)
+      picker.delegate = self
+      if !presentSheet(picker, ready: {}) { fail(.failed) }
+    }
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+      guard !finished, let close else { return }
+      guard !results.isEmpty else { return finish(nil) }
+      guard results.count == 1 else { return fail(.unreadable) }
+      let provider = results[0].itemProvider
+      self.close = nil
+      close { [weak self] in
+        guard let self, !self.finished else { return }
+        self.photoLoad = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) {
+          [weak self] url, error in
+          // Item providers run this callback on their own queue. Only the
+          // single decoded string crosses back to the presentation thread.
+          guard self != nil else { return }
+          let code = autoreleasepool { () -> String? in
+            guard error == nil, let url, let image = SensorQRCodes.photo(at: url) else { return nil }
+            return try? SensorQRCodes.decode(VNImageRequestHandler(cgImage: image))
+          }
+          DispatchQueue.main.async { [weak self] in
+            if let code { self?.finish(code) } else { self?.fail(.unreadable) }
+          }
+        }
+      }
+    }
+  }
+
   private final class SensorQRViewController: UIViewController {
     private let preview: AVCaptureVideoPreviewLayer
     private let text: SensorQRText

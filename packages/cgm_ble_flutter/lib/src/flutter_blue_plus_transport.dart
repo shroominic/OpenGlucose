@@ -8,8 +8,9 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart' as fbp;
 
 import 'macos_peripheral_lookup.dart';
 import 'scan_cleanup.dart';
+import 'scan_hints.dart';
 
-class FlutterBluePlusTransport implements BleTransport {
+class FlutterBluePlusTransport implements BleLocalConnectionLookup {
   const FlutterBluePlusTransport({
     this.androidUsesFineLocation = true,
     this.androidCheckLocationServices = true,
@@ -116,7 +117,7 @@ class FlutterBluePlusTransport implements BleTransport {
           .map((entry) => '${entry.companyId}:${entry.bytes.join(",")}')
           .join('|');
       final signature =
-          '${result.rssi}|$manufacturer|${result.serviceUuids.join('|')}';
+          '${result.rssi}|${result.connectable}|$manufacturer|${result.serviceUuids.join('|')}';
       if (services.isNotEmpty) return signature;
       // A scan response can supply identity evidence missing in the first packet.
       return '$signature|${result.serviceData.keys.join(',')}|${result.deviceName}';
@@ -192,6 +193,25 @@ class FlutterBluePlusTransport implements BleTransport {
     }());
 
     return controller.stream;
+  }
+
+  @override
+  Future<Map<String, BleLocalConnection>> localConnections({
+    required Set<String> deviceIds,
+    required List<String> withServices,
+  }) async {
+    // Do not initialize the radio, present a power alert or request permission.
+    if (kIsWeb ||
+        fbp.FlutterBluePlus.adapterStateNow != fbp.BluetoothAdapterState.on) {
+      return const {};
+    }
+    return lookupScanHints(
+      platform: Platform.operatingSystem,
+      deviceIds: deviceIds,
+      withServices: withServices,
+      bonded: () => fbp.FlutterBluePlus.bondedDevices,
+      connected: fbp.FlutterBluePlus.systemDevices,
+    );
   }
 
   @override
@@ -335,6 +355,10 @@ class FlutterBluePlusTransport implements BleTransport {
       deviceId: result.device.remoteId.str,
       deviceName: name,
       rssi: result.rssi,
+      connectable: advertisedConnectability(
+        advertisement.connectable,
+        android: Platform.isAndroid,
+      ),
       serviceUuids: advertisement.serviceUuids
           .map((uuid) => _normalizeUuid(uuid.toString()))
           .toList(growable: false),

@@ -1,6 +1,7 @@
 import Cocoa
 import FlutterMacOS
 import CoreImage
+import ImageIO
 import Vision
 import XCTest
 @testable import OpenGlucose
@@ -438,8 +439,21 @@ class RunnerTests: XCTestCase {
     func decode(_ texts: [String]) throws -> String? {
       try SensorQRCodes.decode(VNImageRequestHandler(cgImage: image(texts)))
     }
+    func decodePhoto(_ texts: [String]) throws -> String? {
+      let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let png = try XCTUnwrap(
+        CGImageDestinationCreateWithURL(file as CFURL, "public.png" as CFString, 1, nil))
+      CGImageDestinationAddImage(png, try image(texts), nil)
+      XCTAssertTrue(CGImageDestinationFinalize(png))
+      let photo = try XCTUnwrap(SensorQRCodes.photo(at: file))
+      return try SensorQRCodes.decode(VNImageRequestHandler(cgImage: photo))
+    }
     XCTAssertEqual(try decode(["SYNTHETIC1"]), "SYNTHETIC1")
     XCTAssertNil(try decode(["SYNTHETIC1", "SYNTHETIC2"]))
     XCTAssertNil(try decode([]))
+    XCTAssertEqual(try decodePhoto(["SYNTHETIC1"]), "SYNTHETIC1")
+    XCTAssertNil(try decodePhoto(["SYNTHETIC1", "SYNTHETIC2"]))
+    XCTAssertNil(try decodePhoto([]))
   }
 }

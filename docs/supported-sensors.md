@@ -23,7 +23,7 @@ does not select a decoder from the language or region of your phone.
 After reconnecting, the chart can show saved history while **Now** waits
 for a fresh, confirmed reading.
 
-## Find the right sensor
+## Find the right sensor (next build)
 
 Open **Sensor compatibility** on the search screen or in Settings. Search
 by brand or model to see [what the app can do](images/glance-guide.png).
@@ -34,17 +34,25 @@ On [phone](images/glance-scan-phone.png) and [Mac](images/glance-scan-mac.png),
 the bars update with the latest Bluetooth signal during the search.
 More bars mean a stronger signal. A hollow icon means the signal is unknown.
 Hover, long-press or use a screen reader for the description.
-Sensors that can provide readings appear first. When several
-sensors are nearby, compare the last four characters on the card with your
-sensor or packaging. Tap **Connect** on the matching card. No typing is
-required. Signal strength does not prove identity. When several results
-share an ending, a result lacks a recognizable serial or Bluetooth
-advertisements conflict, move away from other sensors and search again.
+Look for **Previously connected**, **Paired with this phone** on Android,
+or **Connected to this device** on Apple devices. These hints depend on
+saved history or a local Bluetooth match. A reinstall can lose the history,
+and the system might have no match. Signal strength cannot identify a sensor.
+Android hides results that explicitly report they cannot connect. Bluetooth
+cannot reliably tell whether a different phone has paired with a sensor.
+
+Compare the last four characters with your sensor or packaging. Tap the
+eye to show the full serial if the sensor broadcasts one. Tap **Connect**
+on the matching card. For ambiguous endings, use **Enter serial number**
+or a code from the label. If the sensor sends no usable serial and has no
+unique local match, move away from other sensors and search again.
 A new search invalidates the previous results.
 Automatic reconnects use the saved sensor.
 
 To let the app compare the full serial for you, select **Scan package
 code** and point the camera at one QR or Data Matrix code on the package.
+On a phone, **Choose photo** can read a saved picture of that code.
+If the picture shows only printed text, enter the full serial by hand.
 The app then runs a new Bluetooth search and offers **Connect** only for one
 sensor with exactly the same serial. It never connects by itself. The offer
 expires after one minute or when you leave the app. Some packages carry a
