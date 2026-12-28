@@ -12,6 +12,10 @@ import 'health_chart_scope.dart';
 import 'dashboard_chart.dart';
 import 'design_preferences.dart';
 import 'display_preferences.dart';
+import 'experiments/experiment_controller.dart';
+import 'experiments/experiment_labels.dart';
+import 'experiments/experiment_preferences.dart';
+import 'experiments/experiments_page.dart';
 import 'fasting/fasting.dart';
 import 'fasting/fasting_controller.dart';
 import 'fasting/fasting_view.dart';
@@ -32,6 +36,8 @@ class GlanceDashboard extends StatefulWidget {
     required this.readings,
     required this.latest,
     required this.sample,
+    this.sampleEvents,
+    this.journal,
     this.snapshot,
     this.clock,
     this.scan,
@@ -53,6 +59,11 @@ class GlanceDashboard extends StatefulWidget {
   final CgmReading? latest;
   final CgmSessionSnapshot? snapshot;
   final bool sample;
+
+  /// Initial journal entries for an in-memory preview. A live journal never
+  /// reads this list.
+  final List<HealthEvent>? sampleEvents;
+  final JournalController? journal;
   final DateTime? clock;
   final Widget Function(GlanceLayout layout)? scan;
 
@@ -71,6 +82,10 @@ class GlanceDashboard extends StatefulWidget {
 class _GlanceDashboardState extends State<GlanceDashboard>
     with WidgetsBindingObserver {
   late final JournalController _journal;
+  late final bool _ownsJournal;
+  late final ExperimentController _experiments;
+  bool _guided = false;
+  final _sampleElapsed = Stopwatch();
   GlanceTab _tab = GlanceTab.now;
   CgmReading? _selected;
   DateTime? _gap;
@@ -83,6 +98,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     _select(null);
     _peakAt = peak?.highest.reading.recordedAt;
     _eventAt = _peakAt?.subtract(const Duration(minutes: 30));
+    if (peak != null && _eventAt!.isBefore(answersFrom(peak))) {
+      _eventAt = _peakAt;
+    }
   });
 
   void _select(CgmReading? reading, {DateTime? gap}) {
@@ -107,16 +125,27 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void initState() {
     super.initState();
     _journal = widget.sample
-        ? JournalController.sample(now: widget.clock)
-        : JournalController();
-    if (!widget.sample) unawaited(_journal.load());
+        ? JournalController.sample(
+            now: widget.clock,
+            events: widget.sampleEvents,
+          )
+        : widget.journal ?? JournalController();
+    _ownsJournal = !identical(_journal, widget.journal);
+    _experiments = ExperimentController(_journal);
+    _experiments.addListener(_scheduleTick);
+    _journal.addListener(_loadExperiments);
+    if (widget.clock != null) _sampleElapsed.start();
+    if (!widget.sample && !_journal.ready) unawaited(_journal.load());
     WidgetsBinding.instance.addObserver(this);
     _scheduleTick();
   }
 
   void _scheduleTick() {
     _timer?.cancel();
-    if (widget.clock != null || widget.scan != null) return;
+    if ((widget.clock != null || widget.scan != null) &&
+        (!_guided || _experiments.current == null)) {
+      return;
+    }
     // Redraw age without waiting for a BLE packet, including the first moment
     // a reading is too old to show as current.
     final now = DateTime.now();
@@ -156,6 +185,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final guided = ExperimentScope.maybeOf(context)?.value ?? false;
+    if (guided != _guided) {
+      _guided = guided;
+      _scheduleTick();
+    }
+    _loadExperiments();
     _notifySheet();
     final hours = DesignScope.of(context).hours;
     if (_initialHours != hours) {
@@ -203,7 +238,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void dispose() {
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _journal.dispose();
+    _journal.removeListener(_loadExperiments);
+    _experiments.removeListener(_scheduleTick);
+    _experiments.dispose();
+    if (_ownsJournal) _journal.dispose();
     _updates.dispose();
     super.dispose();
   }
@@ -257,6 +295,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                         widget.scan?.call(layout) ??
                             _now(context, now, warmup, design, phone: phone),
                       GlanceTab.trends => GlanceTrends(
+                        onExperiments: _guided ? _openExperiments : null,
                         initialTimeframe: _trendPeriod,
                         onTimeframeChanged: (value) => _trendPeriod = value,
                         // During warmup only the archive loader can supply
@@ -293,6 +332,73 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     preferences: widget.preferences,
     now: now,
   );
+
+  void _loadExperiments() {
+    if (_guided &&
+        _journal.ready &&
+        !_experiments.ready &&
+        !_experiments.failed) {
+      unawaited(_experiments.load());
+    }
+  }
+
+  DateTime get _trialClock =>
+      widget.clock?.add(_sampleElapsed.elapsed) ?? DateTime.now();
+
+  MealGlucoseData _trialData() {
+    final now = _trialClock;
+    final session = widget.snapshot;
+    final unavailable =
+        !widget.sample &&
+        (session == null ||
+            computeSensorLifecycle(
+              session,
+              latestReading: widget.latest,
+              now: now,
+            ).isWarmingUp);
+    return MealGlucoseData(
+      now: now,
+      preferences: widget.preferences,
+      readings: unavailable ? const [] : widget.readings,
+    );
+  }
+
+  /// Keep the activity timer in view when Now cannot show a live marker.
+  bool _canShowTrialChart() {
+    if (!mounted ||
+        widget.scan != null ||
+        !DesignScope.of(context).showEvents) {
+      return false;
+    }
+    final latest = widget.latest;
+    final session = widget.snapshot;
+    if (latest == null || widget.readings.isEmpty) return false;
+    if (widget.sample) return latest.recordedAt != null;
+    return session != null &&
+        currentReadingDeadline(
+              snapshot: session,
+              reading: latest,
+              preferences: widget.preferences,
+              now: _trialClock,
+            ) !=
+            null;
+  }
+
+  Future<void> _openExperiments({bool active = false}) async {
+    if (!_guided) return;
+    final showNow = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ExperimentsPage(
+          controller: _experiments,
+          updates: _updates,
+          data: _trialData,
+          canShowChart: _canShowTrialChart,
+          openActive: active,
+        ),
+      ),
+    );
+    if (mounted && showNow == true) _showTab(GlanceTab.now);
+  }
 
   void _showTab(GlanceTab tab) {
     setState(() {
@@ -529,10 +635,16 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }) {
     final snapshot = widget.snapshot;
     final chart = widget.sample ? null : HealthChartScope.maybeOf(context);
+    final periods = [
+      if (chart != null && design.showEvents)
+        for (final record in chart.events)
+          if (!record.kind.hasQuantity) record,
+    ];
     final showChart = !warmup && widget.readings.isNotEmpty;
     final hours = _nowHours ?? design.hours;
     List<HealthEvent> events() => [
       ..._journal.events,
+      if (_guided) ?_experiments.marker(_trialClock),
       if (design.showEvents && chart != null) ...chart.events,
     ];
     // The schedule needs recorded food even while its chart icon is hidden.
@@ -543,33 +655,42 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       context,
       _journal,
       events,
+      onLiveActivity: () => _openExperiments(active: true),
       eventColors: design.eventColors,
       mealGlucose: _mealGlucose(now),
     );
+
+    // The visible chart sets marker positions. Look up answers over the
+    // same period as fasting, even if the preceding rise is off screen.
+    List<ChartPeak> within(int minutes) => showChart
+        ? chartPeaks(
+            ChartSeries(
+              readings: widget.readings,
+              preferences: widget.preferences,
+              forDisplay: false,
+              minutes: minutes,
+              now: now,
+            ),
+            widget.preferences,
+          )
+        : const [];
+    late final history = within(FastingStatus.lookback.inMinutes);
+    late final byTime = {for (final p in history) p.highest.position: p};
+    ChartPeak review(ChartPeak visible) =>
+        byTime[visible.highest.position] ?? visible;
 
     // Keep only the selected instant between updates. Backfill can change
     // the maximum, split a run, or disqualify it altogether.
     final peakAt = _peakAt;
     if (peakAt != null) {
-      List<ChartPeak> within(int minutes) => showChart
-          ? chartPeaks(
-              ChartSeries(
-                readings: widget.readings,
-                preferences: widget.preferences,
-                minutes: minutes,
-                now: now,
-              ),
-              widget.preferences,
-            )
-          : const [];
       int find(List<ChartPeak> peaks) => peaks.indexWhere(
         (p) => p.highest.position == peakAt.microsecondsSinceEpoch,
       );
-      var peaks = within(hours * 60);
+      var peaks = within(hours * 60).map(review).toList();
       var index = find(peaks);
       if (index < 0) {
         // The fasting details can open a rise from before the chart window.
-        peaks = within(FastingStatus.lookback.inMinutes);
+        peaks = history;
         index = find(peaks);
       }
       if (index >= 0) {
@@ -600,11 +721,12 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               onAdd: (kind) => _addPeakEvent(design, kind),
               answers: answersFor(peaks[index], logged()),
               onNoFood:
-                  needsAnswer(
-                    peaks[index],
-                    logged(),
-                    widget.preferences,
-                  )
+                  byTime.containsKey(peaks[index].highest.position) &&
+                      needsAnswer(
+                        peaks[index],
+                        logged(),
+                        widget.preferences,
+                      )
                   ? () => _savePeakEvent(
                       JournalKind.note.create(
                         start: peakAt,
@@ -627,7 +749,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         // Reserve the complete time selector and bottom inset. If text or
         // feedback needs more room the whole pane can still scroll.
         const bottom = 20.0;
-        final available = box.maxHeight - bottom;
+        final available = box.maxHeight - bottom - (periods.isEmpty ? 0 : 48);
         final chartHeight = (available * (phone ? .54 : .61)).clamp(
           246.0,
           phone ? 396.0 : 560.0,
@@ -657,6 +779,20 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       onReturn: () => setState(() => _select(null)),
                       showRangeColors: design.showRangeColors,
                     ),
+                    if (_guided && _selected == null && _gap == null)
+                      ListenableBuilder(
+                        listenable: Listenable.merge([_journal, _experiments]),
+                        builder: (context, _) {
+                          final run = _experiments.current;
+                          if (run == null) return const SizedBox.shrink();
+                          return ExperimentPill(
+                            run: run,
+                            controller: _experiments,
+                            clock: () => _trialClock,
+                            open: () => _openExperiments(active: true),
+                          );
+                        },
+                      ),
                     if (fasting.enabled &&
                         !warmup &&
                         _selected == null &&
@@ -699,12 +835,21 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 ),
               ),
               if (widget.feedback != null) widget.feedback!,
+              if (periods.isNotEmpty)
+                TextButton.icon(
+                  key: const ValueKey('healthActivities'),
+                  onPressed: () => openEvents(periods),
+                  icon: const Icon(Icons.timeline_rounded, size: 20),
+                  label: Text(
+                    '${context.l10n.healthActivities} · ${periods.length}',
+                  ),
+                ),
               if (showChart)
                 SizedBox(
                   key: const ValueKey('dashboardHistorySection'),
                   height: chartHeight,
                   child: ListenableBuilder(
-                    listenable: _journal,
+                    listenable: Listenable.merge([_journal, _experiments]),
                     builder: (context, _) => CgmDashboardChart(
                       compact: true,
                       muted:
@@ -721,10 +866,14 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       preferences: widget.preferences,
                       historySync:
                           snapshot?.historySync ?? const CgmHistorySyncState(),
-                      now: now,
+                      now: _guided && _experiments.current != null
+                          ? _trialClock
+                          : now,
                       initialHours: hours,
-                      onInspectPeaks: _inspect,
-                      askAbout: (peak) => _asks(peak, logged(), now),
+                      onInspectPeaks: (peak) => _inspect(review(peak)),
+                      askAbout: (peak) =>
+                          byTime.containsKey(peak.highest.position) &&
+                          _asks(review(peak), logged(), now),
                       fasting: fasting,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),

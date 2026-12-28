@@ -18,11 +18,13 @@ import 'package:openglucose/src/archived_sensor_export_diagnostics.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/driver_factory.dart';
+import 'package:openglucose/src/experiments/experiment_preferences.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
+import 'package:openglucose/src/journal/journal_controller.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/fasting/fasting_controller.dart';
 import 'package:openglucose/src/fasting/fasting_view.dart';
@@ -45,11 +47,13 @@ import 'package:openglucose/src/sensor_handoff.dart';
 import 'package:openglucose/src/sensor_setup_tools.dart';
 import 'package:openglucose/src/sensor_compatibility.dart';
 import 'package:openglucose/src/sensor_archive.dart';
+import 'package:openglucose/src/sensor_activity_export.dart';
 import 'package:openglucose/src/sensor_archive_export.dart';
 import 'package:openglucose/src/sensor_archive_share_file.dart';
 import 'package:openglucose/src/sample_dashboard_screen.dart';
 import 'package:openglucose/src/session_presentation.dart';
 import 'package:openglucose/src/trends/daily_profile.dart';
+import 'package:openglucose/src/wear_glucose.dart';
 import 'package:openglucose/src/weekly_recap/weekly_recap_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -328,20 +332,25 @@ class HealthExportScope extends InheritedNotifier<HealthExportController> {
 typedef ArchivedSensorShareAction = Future<void> Function(ShareParams params);
 
 class _ArchivedSensorShareScope extends InheritedWidget {
-  const _ArchivedSensorShareScope({required this.share, required super.child});
+  const _ArchivedSensorShareScope({
+    required this.share,
+    required this.journal,
+    required super.child,
+  });
 
   final ArchivedSensorShareAction share;
+  final JournalController? journal;
 
-  static ArchivedSensorShareAction of(BuildContext context) {
+  static _ArchivedSensorShareScope of(BuildContext context) {
     final scope = context
         .dependOnInheritedWidgetOfExactType<_ArchivedSensorShareScope>();
     assert(scope != null, 'No archived-sensor share scope found in context');
-    return scope!.share;
+    return scope!;
   }
 
   @override
   bool updateShouldNotify(_ArchivedSensorShareScope oldWidget) =>
-      share != oldWidget.share;
+      share != oldWidget.share || journal != oldWidget.journal;
 }
 
 Future<void> _shareArchivedSensorFile(ShareParams params) async {
@@ -394,6 +403,7 @@ class OpenGlucoseApp extends StatefulWidget {
     this.messageController,
     this.archivedSensorShareAction,
     this.chartReader,
+    this.journal,
   });
 
   final CgmAppController controller;
@@ -401,6 +411,7 @@ class OpenGlucoseApp extends StatefulWidget {
   final SharedPreferences preferences;
   final AppLanguageController? languageController;
   final HealthChartReader? chartReader;
+  final JournalController? journal;
 
   /// Optional contextual-messaging engine. When null (e.g. in some tests) the
   /// dashboard simply renders no message host.
@@ -418,6 +429,11 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
       widget.languageController ??
       AppLanguageController(preferences: widget.preferences);
   late final _design = DesignController(widget.preferences);
+  late final _experiments = ExperimentPreferences(widget.preferences);
+  // Settings and the dashboard use one live journal. Demo data stays local
+  // to the sample dashboard and cannot appear in a real export.
+  late final JournalController? _journal;
+  late final bool _ownsJournal;
   late final FastingController _fasting = FastingController(widget.preferences);
   // The Mac menu bar outlives the window. A temporary key belongs to this
   // app session, never to a route, static variable or preferences file.
@@ -433,12 +449,22 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
     readsAllowed: !widget.controller.isMockDriver,
     reader: widget.chartReader,
   );
+  late final _watch = WearGlucoseController(
+    preferences: widget.preferences,
+    controller: widget.controller,
+    chart: _healthChart,
+  );
   late final bool _ownsLanguageController = widget.languageController == null;
 
   @override
   void initState() {
     super.initState();
+    _ownsJournal = widget.journal == null;
+    _journal = widget.controller.isMockDriver
+        ? null
+        : widget.journal ?? JournalController();
     _healthChart.initialize();
+    _watch.initialize();
     _languageController.addListener(_syncLiveSurfaceLanguage);
     _syncLiveSurfaceLanguage();
   }
@@ -452,8 +478,11 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
   @override
   void dispose() {
     _aiStore.dispose();
+    _watch.dispose();
     _healthChart.dispose();
+    if (_ownsJournal) _journal?.dispose();
     _design.dispose();
+    _experiments.dispose();
     _fasting.dispose();
     _languageController.removeListener(_syncLiveSurfaceLanguage);
     if (_ownsLanguageController) {
@@ -473,6 +502,7 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
           builder: (context, _) => AppLanguageScope(
             controller: _languageController,
             child: _ArchivedSensorShareScope(
+              journal: _journal,
               share:
                   widget.archivedSensorShareAction ?? _shareArchivedSensorFile,
               child: HealthExportScope(
@@ -498,7 +528,13 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                       ),
                       child: HealthChartScope(
                         controller: _healthChart,
-                        child: child!,
+                        child: ExperimentScope(
+                          controller: _experiments,
+                          child: WearGlucoseScope(
+                            controller: _watch,
+                            child: child!,
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -708,6 +744,9 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
           body: SafeArea(
             child: GlanceDashboard(
               sample: controller.isMockDriver,
+              journal: context
+                  .getInheritedWidgetOfExactType<_ArchivedSensorShareScope>()
+                  ?.journal,
               preferences: controller.displayPreferences,
               readings: history,
               loadTrendReadings:
@@ -1519,8 +1558,13 @@ class _DashboardFeedback extends StatelessWidget {
         kOgPrivateSupport && shouldOfferPrivateBleSupportCode(snapshot)
         ? privateBleSupportCodeForSnapshot(snapshot)
         : null;
-    final requiresAction = controller.connectionRequiresUserAction;
-    final details = ConnectionDiagnostics.fromSnapshot(snapshot);
+    final stopped =
+        snapshot.stage == CgmSyncStage.error ||
+        snapshot.stage == CgmSyncStage.disconnected;
+    final requiresAction = stopped && controller.connectionRequiresUserAction;
+    final details = requiresAction || error != null
+        ? ConnectionDiagnostics.fromSnapshot(snapshot)
+        : null;
     if (error == null &&
         supportCode == null &&
         !requiresAction &&
@@ -1825,6 +1869,7 @@ class _SettingsOverview extends StatelessWidget {
           ),
           builder: (_) => const _AppLanguagePane(),
         ),
+        const ExperimentSwitch(inSettings: true),
       ],
     );
     final privacy = _SettingsDestination(
@@ -2428,22 +2473,57 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
       });
     }
     final data = widget.capture();
-    final format = await _chooseSensorExportFormat(
+    final journal = _ArchivedSensorShareScope.of(context).journal;
+    final chart = HealthChartScope.maybeOf(context);
+    SensorExportSnapshot captureActivities() => data.withActivities(
+      sensorActivities(
+        journal:
+            journal != null &&
+                !journal.isSample &&
+                journal.ready &&
+                !journal.busy
+            ? journal.events
+            : const [],
+        chart: chart?.events ?? const [],
+        lastSyncedAt: chart?.lastSyncedAt,
+      ),
+    );
+    final preview = captureActivities();
+    final choice = await _chooseSensorExportFormat(
       context,
       data: data,
       warmupMinutes: widget.warmupMinutes,
+      activityCount: preview.activities.length,
     );
-    if (format == null || !checkSession() || !mounted || _stage != null) {
-      return;
+    if (choice == null || _stage != null) return;
+    final includeActivities =
+        choice.format == ArchivedSensorExportFormat.csv &&
+        choice.includeActivities;
+    // Recheck the approved fields before writing and handing off the file.
+    // A withdrawal, deletion or edit must invalidate the old preview.
+    bool checkPreview() {
+      if (!checkSession() || !mounted) return false;
+      if (!includeActivities ||
+          listEquals(preview.activities, captureActivities().activities)) {
+        return true;
+      }
+      if (messenger.mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(context.l10n.exportActivitiesChanged)),
+        );
+      }
+      return false;
     }
+
+    if (!checkPreview() || !mounted) return;
     setState(() => _stage = ArchivedSensorExportStage.preparing);
     String? failure;
     try {
       failure = await _exportSensorData(
         context,
-        format: format,
-        data: data,
-        checkSession: checkSession,
+        format: choice.format,
+        data: includeActivities ? preview : data,
+        checkSession: checkPreview,
         onStageChanged: (stage) {
           if (mounted && stage != _stage) setState(() => _stage = stage);
         },
@@ -2549,10 +2629,16 @@ String _exportDateRange(BuildContext context, DateTime? start, DateTime? end) {
   return '$first – $last';
 }
 
-Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
+typedef _SensorExportChoice = ({
+  ArchivedSensorExportFormat format,
+  bool includeActivities,
+});
+
+Future<_SensorExportChoice?> _chooseSensorExportFormat(
   BuildContext context, {
   required SensorExportSnapshot data,
   required int warmupMinutes,
+  required int activityCount,
 }) async {
   final readings = data.readings;
   final hiddenWarmupCount =
@@ -2562,27 +2648,14 @@ Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
         sessionStart: data.startedAt,
         warmupMinutes: warmupMinutes,
       ).length;
-  DateTime? firstReadingAt;
-  DateTime? lastReadingAt;
-  for (final reading in readings) {
-    final recordedAt = reading.recordedAt;
-    if (recordedAt == null) {
-      continue;
-    }
-    if (firstReadingAt == null || recordedAt.isBefore(firstReadingAt)) {
-      firstReadingAt = recordedAt;
-    }
-    if (lastReadingAt == null || recordedAt.isAfter(lastReadingAt)) {
-      lastReadingAt = recordedAt;
-    }
-  }
   final dateRange = _exportDateRange(
     context,
-    firstReadingAt ?? data.startedAt,
-    lastReadingAt ?? data.lastReadingAt ?? data.endedAt,
+    data.readingRange.first ?? data.startedAt,
+    data.readingRange.last ?? data.lastReadingAt ?? data.endedAt,
   );
 
-  return showDialog<ArchivedSensorExportFormat>(
+  var includeActivities = false;
+  return showDialog<_SensorExportChoice>(
     context: context,
     builder: (dialogContext) {
       final l10n = dialogContext.l10n;
@@ -2591,7 +2664,11 @@ Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
         color: theme.colorScheme.onSurfaceVariant,
       );
       void share(ArchivedSensorExportFormat format) =>
-          Navigator.of(dialogContext).pop(format);
+          Navigator.of(dialogContext).pop<_SensorExportChoice>((
+            format: format,
+            includeActivities:
+                format == ArchivedSensorExportFormat.csv && includeActivities,
+          ));
 
       final excel = OutlinedButton(
         key: const ValueKey('exportFormatXlsx'),
@@ -2688,6 +2765,20 @@ Future<ArchivedSensorExportFormat?> _chooseSensorExportFormat(
                   ),
                 ],
               ),
+              if (activityCount > 0)
+                StatefulBuilder(
+                  builder: (context, setState) => CheckboxListTile(
+                    key: const ValueKey('includeCsvActivities'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.exportIncludeActivities),
+                    subtitle: includeActivities
+                        ? Text(l10n.exportActivityDetails, style: secondary)
+                        : null,
+                    value: includeActivities,
+                    onChanged: (value) =>
+                        setState(() => includeActivities = value == true),
+                  ),
+                ),
               FilledButton.icon(
                 key: ValueKey(
                   data.isActive
@@ -2732,7 +2823,7 @@ Future<String?> _exportSensorData(
   String? preparedFilePath;
   var stage = ArchivedSensorExportStage.preparing;
   try {
-    final share = _ArchivedSensorShareScope.of(context);
+    final share = _ArchivedSensorShareScope.of(context).share;
     final localizedTitle = data.isActive
         ? context.l10n.exportCurrentSensorData
         : context.l10n.exportArchivedSensorData;

@@ -1,4 +1,5 @@
 <resources>
+    <string name="reminder_channel_name">Rappels</string>
     <string name="live_channel_name">Glucose en direct</string>
     <string name="live_channel_description">Affiche les mesures de glucose en direct pendant la session de mesure en continu.</string>
     <string name="live_open_app">Ouvrez l’app pour voir votre taux de glucose</string>

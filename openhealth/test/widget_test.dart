@@ -17,6 +17,64 @@ import 'package:openglucose/src/session_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('sync progress leaves the chart in place with no diagnostics', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'openHealth.onboarding.completed': true,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    final driver = _PrivateSupportDriver();
+    final controller = CgmAppController(
+      preferences: preferences,
+      driver: driver,
+    );
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    await controller.connect(driver.sensor);
+    final session = driver.session;
+    final at = DateTime.now();
+    final reading = CgmReading(
+      source: CgmRecordSource.vendor,
+      recordedAt: at,
+      valueMgdl: 101,
+    );
+    final ready = session.currentSnapshot.copyWith(
+      stage: CgmSyncStage.ready,
+      clearLastError: true,
+      metadata: const {},
+      history: [reading],
+      latestReading: reading,
+    );
+    session.changes.add(ready);
+    await tester.pumpWidget(
+      OpenGlucoseApp(
+        controller: controller,
+        preferences: preferences,
+        healthExport: HealthExportController(
+          preferences: preferences,
+          writesAllowed: false,
+        )..initialize(),
+      ),
+    );
+    await tester.pump();
+    final section = find.byKey(const ValueKey('dashboardHistorySection'));
+    final top = tester.getTopLeft(section).dy;
+    for (final stage in [CgmSyncStage.ready, CgmSyncStage.syncing]) {
+      session.changes.add(
+        ready.copyWith(
+          stage: stage,
+          historySync: const CgmHistorySyncState(inProgress: true),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Connection diagnostics'), findsNothing);
+      expect(tester.getTopLeft(section).dy, top);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('BLE support copy action is private-build gated', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'openHealth.onboarding.completed': true,
@@ -1168,6 +1226,7 @@ class _TransferWidgetSession implements CgmSession, CgmBondTransferSession {
 }
 
 class _PrivateSupportDriver implements CgmDriver {
+  late final session = _PrivateSupportSession(sensor);
   final DiscoveredSensor sensor = const DiscoveredSensor(
     driverId: 'private-support-test',
     deviceId: 'sensitive-device-id',
@@ -1182,7 +1241,7 @@ class _PrivateSupportDriver implements CgmDriver {
 
   @override
   Future<CgmSession> connect(DiscoveredSensor sensor) async {
-    return _PrivateSupportSession(sensor);
+    return session;
   }
 
   @override
@@ -1193,6 +1252,7 @@ class _PrivateSupportDriver implements CgmDriver {
 }
 
 class _PrivateSupportSession implements CgmSession {
+  final changes = StreamController<CgmSessionSnapshot>.broadcast();
   _PrivateSupportSession(this.sensor)
     : currentSnapshot = CgmSessionSnapshot(
         stage: CgmSyncStage.error,
@@ -1221,14 +1281,13 @@ class _PrivateSupportSession implements CgmSession {
   Stream<CgmLogEntry> get logs => const Stream<CgmLogEntry>.empty();
 
   @override
-  Stream<CgmSessionSnapshot> get snapshots =>
-      const Stream<CgmSessionSnapshot>.empty();
+  Stream<CgmSessionSnapshot> get snapshots => changes.stream;
 
   @override
   CgmUnsafeAdmin? get unsafeAdmin => null;
 
   @override
-  Future<void> disconnect() async {}
+  Future<void> disconnect() => changes.close();
 
   @override
   Future<List<CgmCalibrationEntry>> fetchCalibrations() async =>

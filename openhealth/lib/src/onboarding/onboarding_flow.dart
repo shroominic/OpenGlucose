@@ -5,6 +5,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 
+import '../experiments/experiment_preferences.dart';
 import 'onboarding_store.dart';
 
 /// Skippable first-run onboarding.
@@ -208,7 +209,7 @@ class _Footer extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
-                textStyle: const TextStyle(
+                textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -275,6 +276,7 @@ class _StepScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.bullets = const <_Bullet>[],
+    this.choice,
     this.footnote,
   });
 
@@ -282,6 +284,7 @@ class _StepScaffold extends StatelessWidget {
   final String title;
   final String body;
   final List<_Bullet> bullets;
+  final Widget? choice;
   final String? footnote;
 
   @override
@@ -319,6 +322,7 @@ class _StepScaffold extends StatelessWidget {
               height: 1.45,
             ),
           ),
+          ?choice,
           if (bullets.isNotEmpty) ...<Widget>[
             const SizedBox(height: 24),
             for (final bullet in bullets) ...<Widget>[
@@ -635,6 +639,7 @@ class _ConnectStep extends StatelessWidget {
       icon: Icons.bluetooth_searching_rounded,
       title: l10n.readyTitle,
       body: l10n.readyBody,
+      choice: const ExperimentSwitch(),
       bullets: <_Bullet>[
         _Bullet(
           icon: Icons.bluetooth_rounded,

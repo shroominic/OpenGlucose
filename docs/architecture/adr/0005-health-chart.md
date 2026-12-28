@@ -4,6 +4,9 @@
 - Date — 2026-12-14
 - Owner — `@shroominic`
 
+The chart reader remains read-only. [ADR 0010](0010-android-health-sharing.md)
+proposes independent opt-ins for Android glucose export and Wear OS display.
+
 ## Context
 
 People want to see food, activity, sleep and other records alongside
@@ -28,8 +31,10 @@ hourly value to a single glucose reading could imply false precision.
 Replace each category in full on a foreground refresh. Persist only
 switch choices. Clear chart records when the app becomes inactive, enters
 sample mode or stops reading a category. Leave editing to the provider.
-Keep the records out of the journal, analytics, AI, exports, network
-requests and live surfaces. See the
+Keep the records out of the journal, analytics, AI, network requests
+and live surfaces. From 0.2.1, a separate choice for each CSV can add
+available activities within the selected sensor window. This does not
+request permissions, query the provider or retain an import. See the
 [data flow and limits](../../privacy/data-handling.md#health-records-on-the-chart).
 
 ## Alternatives

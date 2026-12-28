@@ -10,6 +10,41 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.1] - Build 40
+
+### Added
+
+- Turn on [Guided experiments](docs/guided-experiments.md) to compare two
+  meals across different days. Choose from five plans in **Trends**, follow
+  the next step in **Now** and review the two curves together. **Morning
+  review** shows repeated dips during sleep you logged. Both are off by default.
+- **Now → Activities** shows the start and end times of sleep, workouts
+  and mindfulness sessions from Apple Health or Health Connect.
+- Android adds Samsung Health setup through Health Connect, manual
+  glucose export with separate permission and an optional Wear OS
+  complication for the current reading. Each option starts off.
+- **Include activities in CSV** adds time-matched journal entries and available
+  health activities to a current or archived sensor file. It starts off.
+- The first day of a sensor has a short reminder that readings can vary.
+
+### Changed
+
+- Sustained rises within the reference range can restart the optional fasting
+  estimate. The chart shows at most three questions. Answering is optional.
+- Nearby sleep stages appear as one session. Breaks do not add to sleep time.
+- We recommend macOS 13 or later on Apple silicon. macOS 11 and 12 remain
+  unverified.
+
+### Fixed
+
+- A second sustained rise can restart the fasting estimate even when the
+  readings stay above the upper limit between peaks.
+- Provisional backfill no longer hides confirmed rises at the same time.
+- Routine connection progress no longer inserts a diagnostics button.
+- Preserve a Bluetooth service match when optional device details are
+  unavailable. Recheck the selected sensor after a package scan.
+- Reuse the cleaned chart trace while inspecting an unchanged history.
+
 ## [0.2.0] - Build 39
 
 ### Added
@@ -397,7 +432,8 @@ The historical Git tag is named `v0.0.1+10`, while the tagged
 `openhealth/pubspec.yaml` declares `version: 0.0.1+9`. The tag is retained as
 published history; do not infer an app artifact build number of 10 from the tag.
 
-[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/shroominic/OpenGlucose/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/shroominic/OpenGlucose/compare/v0.1.8...v0.2.0
 [0.1.8]: https://github.com/shroominic/OpenGlucose/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/shroominic/OpenGlucose/compare/v0.1.6...v0.1.7

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -162,10 +161,8 @@ class _PackageMatch extends StatefulWidget {
 
 class _PackageMatchState extends State<_PackageMatch>
     with WidgetsBindingObserver {
-  bool _searching = true;
-  bool _expired = false;
   bool _connecting = false;
-  DiscoveredSensor? _match;
+  PackageMatchResult? _result;
   Timer? _expiry;
 
   @override
@@ -180,26 +177,28 @@ class _PackageMatchState extends State<_PackageMatch>
   Future<void> _find() async {
     final controller = widget.controller;
     if (!controller.canStartPackageScan) {
-      setState(() => _expired = true);
+      _expire();
       return;
     }
     _expiry = Timer(const Duration(minutes: 1), _expire);
     final pending = controller.scan();
     final generation = controller.scanGeneration;
     await pending;
-    if (!mounted || _expired) return;
+    if (!mounted || _result != null) return;
     if (controller.scanGeneration != generation) {
       _expire();
       return;
     }
-    setState(() {
-      _searching = false;
-      _match = controller.matchPackage(widget.label);
-    });
+    setState(() => _result = controller.resolvePackage(widget.label));
   }
 
   void _expire() {
-    if (mounted) setState(() => _expired = true);
+    // Expire the search or offer, never replace unpairing guidance with a
+    // prompt to retry.
+    if (!mounted || _result?.failure != null) return;
+    setState(() {
+      _result = const PackageMatchResult.blocked(PackageMatchFailure.expired);
+    });
   }
 
   @override
@@ -218,8 +217,8 @@ class _PackageMatchState extends State<_PackageMatch>
   }
 
   Future<void> _connect() async {
-    final sensor = _match;
-    if (_connecting || _expired || sensor == null) return;
+    final sensor = _result?.sensor;
+    if (_connecting || sensor == null) return;
     _connecting = true;
     final controller = widget.controller;
     if (!identical(controller.matchPackage(widget.label), sensor)) {
@@ -233,44 +232,58 @@ class _PackageMatchState extends State<_PackageMatch>
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final match = _match;
+    final match = _result?.sensor;
     final controller = widget.controller;
+    final (title, message) = switch (_result?.failure) {
+      PackageMatchFailure.conflict => (l.diagnosticVerify, l.sensorAmbiguous),
+      PackageMatchFailure.duplicate => (
+        l.diagnosticVerify,
+        l.betaMultipleNearby,
+      ),
+      PackageMatchFailure.unpairAccepted => (
+        l.reviewMove,
+        l.interruptedMoveAccepted,
+      ),
+      PackageMatchFailure.unpairUnknown => (
+        l.moveNeedsSupport,
+        l.interruptedMoveUnknown,
+      ),
+      PackageMatchFailure.unpairReview => (
+        l.reviewMove,
+        l.interruptedMoveReview,
+      ),
+      PackageMatchFailure.scanFailed => (
+        l.diagnosticScan,
+        controller.scanFailureMessage ?? l.scanFailed,
+      ),
+      PackageMatchFailure.expired => (l.sensorScanExpired, null),
+      PackageMatchFailure.missing => (l.sensorQrMissing, l.sensorQrNoMatch),
+      null when match != null => (
+        l.sensorQrMatched,
+        '${controller.scanFamilyName(match)}  ·  ••••${controller.serialSuffix(match)}\n\n${l.sensorQrConfirm}',
+      ),
+      null => (l.scanning, null),
+    };
     return AlertDialog(
       scrollable: true,
       constraints: const BoxConstraints(maxWidth: 430),
       icon: Icon(
-        match == null || _expired
-            ? Icons.qr_code_scanner
-            : Icons.verified_outlined,
-        color: match == null || _expired ? null : GlanceColors.good(context),
+        match == null ? Icons.qr_code_scanner : Icons.verified_outlined,
+        color: match == null ? null : GlanceColors.good(context),
       ),
-      title: Text(
-        _expired
-            ? l.sensorScanExpired
-            : _searching
-            ? l.scanning
-            : match == null
-            ? l.sensorQrMissing
-            : l.sensorQrMatched,
-      ),
-      content: _expired
-          ? null
-          : _searching
+      title: Text(title),
+      content: _result == null
           ? const LinearProgressIndicator()
-          : match == null
-          ? Text(controller.scanFailureMessage ?? l.sensorQrNoMatch)
-          : Text(
-              '${controller.scanFamilyName(match)}  ·  ••••${controller.serialSuffix(match)}\n\n${l.sensorQrConfirm}',
-            ),
+          : message == null
+          ? null
+          : Text(message),
       actions: [
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context),
-          child: Text(
-            match == null && !_searching || _expired ? l.close : l.cancel,
-          ),
+          child: Text(_result?.failure != null ? l.close : l.cancel),
         ),
-        if (match != null && !_expired)
+        if (match != null)
           FilledButton(
             key: const ValueKey('connectPackageMatch'),
             onPressed: _connect,

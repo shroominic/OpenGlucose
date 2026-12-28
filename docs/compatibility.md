@@ -33,7 +33,9 @@ stack, background mode, or sensor firmware has been exercised. Web is a demo
 and UI-test surface, not a supported physical-CGM transport.
 
 The repository contains an ad-hoc-signed, non-notarized Apple-silicon `arm64`
-macOS app with a macOS 11 deployment floor. The original bundle identifier
+macOS app with a macOS 11 deployment floor. The bundled `objective_c`
+asset targets macOS 13. We recommend macOS 13 or later. Compatibility
+with 11 and 12 is unverified. The original bundle identifier
 preserves local state on upgrade. Intel Macs are excluded because a locked
 native dependency does not produce a verified `x86_64` asset. One physical
 setup demonstrated reconnect, history recovery and live updates. Other
@@ -164,6 +166,27 @@ regain access to journal entries.
 The separate `openHealth.fasting.v1` preference holds an optional eating
 window. Missing or invalid data leaves the feature off. Older builds ignore it.
 
+### Guided experiments
+
+The [Guided experiments](guided-experiments.md) switch defaults to off.
+The app stores it in `openHealth.experiments.enabled.v1`. On first use, the native
+journal creates the optional `guided_experiments_v1` SQLite table without
+changing the database schema version. Its single row holds versioned JSON
+for the active plan and saved comparisons. A new journal entry and its
+progress update commit together. Unreadable progress blocks further updates.
+
+Only iOS and Android support reminders. Android uses an inexact alarm and
+drops a reminder if it arrives 30 minutes or more after the scheduled time.
+
+Before rollback, turn off guidance to cancel the reminder. Keep the journal
+and its sidecars intact. Earlier builds ignore the table and switch, and
+can show tagged activities as exercise. Return to a compatible build to
+resume. Changes to linked entries can invalidate a comparison.
+
+`@shroominic` owns this R2 change. Physical checks of notification
+permission, delivery, cancellation, lock-screen privacy and journal backup
+exclusion remain open. See [data handling](privacy/data-handling.md#guided-experiments).
+
 ### Local health repository
 
 The local health SQLite repository schema two adds nullable source-platform and
@@ -196,14 +219,29 @@ On Android 9 through 13, install or update the Health Connect app where
 available. Android 14 and later include it in the system. The app checks
 provider availability at runtime. Mindfulness also requires the provider's
 mindfulness session feature. These integrations are unavailable on macOS
-and web. They do not add direct connections to watches or sensors.
+and web. Galaxy Watch sessions reach the phone through Samsung Health
+and Health Connect. The chart does not connect directly to a watch.
 
 The 19 category switches use `openHealth.appleHealthChart.v1.<kind>` or
 `openHealth.healthConnectChart.v1.<kind>` boolean preferences, depending on
 the provider. Missing choices default to off. Earlier releases ignore
 these keys. Records, provider IDs and read positions stay out of app
-storage. The switches are independent of iPhone glucose export. Android
-access is read-only.
+storage. The switches are independent of glucose export on both platforms.
+
+Android glucose export uses a separate Health Connect write permission.
+The new `openHealth.healthConnectExport.enabled` and
+`openHealth.wearGlucose.enabled` preferences default to false. The
+restricted store holds `openHealth.healthConnectExport.progress.v1` and
+`openHealth.healthConnectExport.lastSyncedMs` in independent hashed files.
+Earlier builds ignore the files. The metadata schema stays unchanged.
+Android groups readings by epoch millisecond. Apple Health keeps its
+existing microsecond cursor and deferred timestamps.
+
+The optional watch app requires Wear OS 3 (API 30) or later, Google Play
+services, a paired Android phone, matching package and signing identity,
+and an active short or long text complication. It has no direct sensor
+connection. Older Tizen watches cannot run it. A Galaxy Watch hardware
+compatibility claim requires a paired-device test.
 
 | Category | Apple Health | Health Connect |
 | --- | --- | --- |
@@ -220,6 +258,10 @@ The chart uses kcal for energy, grams for nutrients, mL for water, mg for
 caffeine, km for distance, kg for weight and percentages for blood oxygen
 and body fat. It shows exercise duration in minutes, heart rate in beats
 per minute and breathing rate in breaths per minute.
+
+From 0.2.1, the display groups imported sleep intervals up to 30 minutes
+apart. Duration counts the union of the asleep intervals. Breaks remain
+excluded, overlapping stages count once and longer gaps split sessions.
 
 The rolling window covers 24 elapsed hours. Completed records can retain
 a start before the window. Duration bars are clipped to the displayed
@@ -250,6 +292,18 @@ and rounded to three decimal places.
 Archive files and saved history are unchanged. To withdraw current sensor
 export, remove its button and leave the history and archive in place.
 Copies already saved outside the app remain with the chosen destination.
+
+### Optional activity rows in 0.2.1
+
+The default CSV, TXT and Excel formats are unchanged. If you select
+**Include activities in CSV**, the app appends `row_type`, `activity_type`,
+`activity_source`, `activity_start_utc`, `activity_end_utc`, `meal_kcal`,
+`meal_carbs_g`, `meal_protein_g` and `meal_fat_g`. Use `row_type` to
+distinguish `reading` and `activity`. Each activity has its own row.
+Missing amounts are empty. Times use UTC. A source can be `journal`,
+`apple_health` or `health_connect`. See [data handling](privacy/data-handling.md#sensor-files)
+for scope. To read a file with an older parser, leave this option off.
+The choice resets on each preview. No stored history changes.
 
 ### Apple Health glucose export progress from 0.1.8
 

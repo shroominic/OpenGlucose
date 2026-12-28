@@ -99,8 +99,12 @@ or resumes, every five minutes while active and on manual refresh.
 **View records** shows the accessible records even outside a shorter chart
 window. Details identify the provider and distinguish hourly totals and
 averages from individual records. These data stay out of the editable
-journal, Trends and AI. Health Connect is read-only. Apple Health glucose
-export remains a separate manual action. See
+journal, Trends and AI.
+
+The development build adds **Now → Activities** for timed sessions from
+either provider, including Samsung Health sessions shared with Health
+Connect. Glucose export is a separate manual action on each platform.
+The optional Wear OS display has independent consent. See
 [privacy and data handling](privacy/data-handling.md#health-records-on-the-chart)
 and [proposed ADR 0005](architecture/adr/0005-health-chart.md).
 

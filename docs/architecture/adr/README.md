@@ -15,6 +15,7 @@ enforcement detail is already implemented.
 | [0007](0007-source-aware-import-identity.md) | Proposed | Reconcile source records and deletions locally while preserving older entries |
 | [0008](0008-additional-app-languages.md) | Proposed | Add Spanish, German and French with ordered device preferences and offline overrides |
 | [0009](0009-independent-signal-processing.md) | Proposed | Calibrate from meter checks and clean chart traces without vendor or GPL code |
+| [0010](0010-android-health-sharing.md) | Proposed | Separate chart reads, manual Android glucose export and Wear OS display |
 
 ## Adding an ADR
 

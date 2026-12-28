@@ -21,16 +21,24 @@ public final class MainActivity extends FlutterFragmentActivity {
 
   private boolean requestedNotificationPermission;
   private HealthConnectChartChannel healthChart;
+  private HealthConnectGlucoseChannel healthGlucose;
+  private WearGlucoseChannel wearGlucose;
   private SensorQrChannel sensorQr;
   private LibreNfcChannel libreNfc;
+  private ExperimentReminderChannel experimentReminder;
 
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
     super.configureFlutterEngine(flutterEngine);
     healthChart =
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    healthGlucose =
+        new HealthConnectGlucoseChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    wearGlucose = new WearGlucoseChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     sensorQr = new SensorQrChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     libreNfc = new LibreNfcChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+    experimentReminder =
+        new ExperimentReminderChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     new MethodChannel(
             flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL_NAME)
         .setMethodCallHandler(this::handleLiveUpdateCall);
@@ -62,9 +70,21 @@ public final class MainActivity extends FlutterFragmentActivity {
   @Override
   public void cleanUpFlutterEngine(FlutterEngine flutterEngine) {
     disposeScanners();
+    if (experimentReminder != null) {
+      experimentReminder.close();
+      experimentReminder = null;
+    }
     if (healthChart != null) {
       healthChart.close();
       healthChart = null;
+    }
+    if (healthGlucose != null) {
+      healthGlucose.close();
+      healthGlucose = null;
+    }
+    if (wearGlucose != null) {
+      wearGlucose.close();
+      wearGlucose = null;
     }
     super.cleanUpFlutterEngine(flutterEngine);
   }

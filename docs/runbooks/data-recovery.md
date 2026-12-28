@@ -35,6 +35,12 @@ dedicated application-support file and that startup confirms its
 backup-exclusion resource attribute. A failed migration or exclusion check is
 a release blocker.
 
+For [guided experiments](../compatibility.md#guided-experiments), preserve
+the journal and its sidecars together. An unreadable plan must not block
+access to the rest of the journal. Turn off guidance to cancel pending
+reminders before rollback. On a compatible build, check the linked entries
+and confirm that resuming an activity does not add a duplicate.
+
 ## Erasure
 
 Stop sensor/background writers first. Remove all sensor histories, selected

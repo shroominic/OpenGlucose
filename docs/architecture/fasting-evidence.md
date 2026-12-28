@@ -7,28 +7,46 @@ alerts and cannot confirm that someone fasted.
 
 ## Last food
 
-The start of a fast is the latest of these instants before now:
+The timer starts at the latest logged meal, enabled nutrition record or
+later unexplained rise on the selected sensor. A rise restarts the timer
+as a **possible meal**. It creates no journal entry. The app checks the
+last 48 hours of confirmed readings in the chosen display units, before
+optional chart cleanup.
 
-- a manual meal, or a nutrition record from an enabled health connection;
-- the last in-range reading before an unanswered rise to at least 10 mg/dL
-  above the user's upper reference limit, found in the last 48 hours of the
-  selected sensor. If a gap or a provisional reading cuts the rise off, its
-  highest reading counts instead.
+- A local climb can count within the reference range. Its baseline is the
+  lowest adjacent pair in the preceding hour, using the higher reading of
+  each pair. The climb must reach 15 mg/dL above baseline and stay at least
+  10 mg/dL above it for four minutes. A decline of 8 mg/dL closes the
+  rise for review. The estimate starts at the observed baseline.
+- A crossing that reaches at least 10 mg/dL above the upper limit can
+  also count. Use the last reading at or below the limit before the crossing.
+  Merge detections at the same maximum. If several sustained climbs
+  occur during one crossing, each keeps its own local baseline.
+  A high starting level alone has
+  no observed onset. Gaps can cut a rise short. An interrupted qualifying
+  rise uses the time of its observed maximum.
+- Provisional values never supply evidence. A provisional copy does not
+  invalidate a confirmed reading. Conflicting confirmed times or sensor
+  minutes interrupt the scan. For live broadcasts at most five minutes
+  apart, a numbered backfill can establish continuity between them.
 
-A rise is an estimate, and the app labels it. Coffee does not end a fast. A
-rise has an answer when the log holds a manual entry or recorded food in the
-two hours before the peak, or from one hour before the start of a slower
-rise. Sleep that covers the start of the rise also answers it. One entry can
-answer two close rises, so a snack soon after a logged meal can go unnoticed. An
-answer is bookkeeping. It does not claim a cause. **I didn’t eat** saves an
-ordinary note at the peak, with an undo action. It answers that peak only.
+These thresholds are product choices. A rise can have another cause.
+Meals can also produce no detected rise. A change in average glucose over
+the wear period does not establish sensor error. The first-day reminder
+uses sensor age alone and never changes values.
 
-The 10 mg/dL margin is a product choice that keeps small steps over the limit
-from raising questions. The chart asks about rises in the last 24 hours only.
+The chart shows at most three questions for recent rises within 24 hours.
+It selects peaks before checking answers. Answering one does not reveal
+another prompt. Other rings remain available. The user can ignore all
+questions. There are no reminders to label rises.
 
-Meals that stay below that level are not detected. Food eaten while glucose is
-already above the limit is not detected as a separate meal. A higher limit detects
-fewer meals. The settings state the limit and ask the user to log such meals.
+A manual entry or recorded food in the two hours before a peak can
+answer it. For a slow rise the window can extend to one hour before
+its start. A preceding notable peak cuts off the window. Manual sleep
+must cover the onset. Imported sleep and workouts are only context.
+**I didn’t eat** saves an ordinary note at that peak with an undo action.
+An exercise or other non-food answer restores the preceding start.
+The app cannot establish cause from timing.
 
 ## Withheld results
 

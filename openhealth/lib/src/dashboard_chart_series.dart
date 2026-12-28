@@ -20,20 +20,67 @@ class ChartSample {
   final double trace;
 }
 
+typedef _Trace = ({
+  DisplayPreferences preferences,
+  List<ChartSample> context,
+  List<ChartSample> samples,
+});
+
+/// A single cleaned trace, scoped to one chart's lifetime. The time axis and
+/// selection must still update when the clock advances between readings.
+final class ChartTraceCache {
+  _Trace? _entry;
+
+  List<ChartSample>? _lookup(
+    List<ChartSample> samples,
+    List<ChartSample> context,
+    DisplayPreferences preferences,
+  ) {
+    final cached = _entry;
+    if (cached != null &&
+        identical(cached.preferences, preferences) &&
+        _sameReadings(cached.context, context) &&
+        _sameReadings(cached.samples, samples)) {
+      return cached.samples;
+    }
+    return null;
+  }
+
+  // Histories may be rebuilt or updated in place. Check each immutable
+  // reading, including any backfill and the context just outside the window.
+  static bool _sameReadings(List<ChartSample> a, List<ChartSample> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i].reading, b[i].reading) ||
+          a[i].position != b[i].position) {
+        return false;
+      }
+    }
+    return true;
+  }
+}
+
 class ChartSeries {
   factory ChartSeries({
     required List<CgmReading> readings,
     required DisplayPreferences preferences,
     required int minutes,
     DateTime? now,
+    bool forDisplay = true,
+    ChartTraceCache? traceCache,
   }) {
     final usesClock =
         readings.isEmpty || readings.any((r) => r.recordedAt != null);
     final cutoff = usesClock ? now?.microsecondsSinceEpoch : null;
     final window = minutes * Duration.microsecondsPerMinute;
     final liveStart = cutoff == null || minutes == 0 ? null : cutoff - window;
+    final clean = forDisplay && _cleans(preferences);
+    final collectFrom = liveStart == null || !clean
+        ? liveStart
+        : liveStart - _maxContextSpan;
     int? first;
     final samples = <ChartSample>[];
+    final context = <ChartSample>[];
     var sorted = true;
     for (final reading in readings) {
       // Never invent a wall-clock timestamp for an unanchored sample. These
@@ -49,30 +96,58 @@ class ChartSeries {
       first = math.min(first ?? position, position);
       // A live session can contain weeks of history. Avoid allocating or
       // calibrating every old observation during each pointer movement.
-      if (liveStart != null && position < liveStart) continue;
+      if (collectFrom != null && position < collectFrom) continue;
       if (!reading.isChartReading(preferences)) continue;
-      final value = reading.displayValue(preferences);
+      final sample = ChartSample(
+        reading,
+        position,
+        reading.displayValue(preferences),
+      );
+      // Sort live context separately. A late backfill outside the window
+      // must not reorder visible readings that have the same timestamp.
+      if (liveStart != null && position < liveStart) {
+        context.add(sample);
+        continue;
+      }
       if (samples.isNotEmpty && samples.last.position > position) {
         sorted = false;
       }
-      samples.add(ChartSample(reading, position, value));
+      samples.add(sample);
     }
     if (!sorted) samples.sort((a, b) => a.position.compareTo(b.position));
     final end = cutoff ?? samples.lastOrNull?.position ?? 0;
     final earliest = first ?? end;
     final start = minutes == 0 ? earliest : end - window;
-    if (liveStart == null && minutes > 0) {
-      samples.removeWhere((s) => s.position < start);
+    // Only the filter can see earlier samples. In particular, cadence,
+    // selection, peaks and the chart scale use the same window as before.
+    if (context.isNotEmpty) {
+      context.sort((a, b) => a.position.compareTo(b.position));
+      if (context.length > _maxContext) {
+        context.removeRange(0, context.length - _maxContext);
+      }
+    } else if (liveStart == null && minutes > 0) {
+      // Archive windows end at the last eligible observation.
+      final hidden = samples.takeWhile((s) => s.position < start).length;
+      if (clean && hidden < samples.length) {
+        context.addAll(
+          samples.getRange(math.max(0, hidden - _maxContext), hidden),
+        );
+      }
+      samples.removeRange(0, hidden);
     }
     final cadence = _samplingInterval(samples);
+    final isCleaned = clean && samples.isNotEmpty;
+    if (!isCleaned) traceCache?._entry = null;
     return ChartSeries._(
-      samples: _traced(samples, preferences, cadence),
+      samples: isCleaned
+          ? _traced(samples, context, preferences, cadence, traceCache)
+          : samples,
       start: start,
       end: end,
       usesClock: usesClock,
       historyMinutes: (end - earliest) ~/ Duration.microsecondsPerMinute,
       cadence: cadence,
-      isCleaned: samples.isNotEmpty && _cleans(preferences),
+      isCleaned: isCleaned,
     );
   }
 
@@ -82,35 +157,67 @@ class ChartSeries {
       // Candles already summarize observed highs and lows. Keep them exact.
       preferences.chartStyle != ChartStyle.candles;
 
+  // The smoother reaches ten minutes at one-minute cadence. Spike detection
+  // needs three additional neighbours. Bound the live scan even at the
+  // slowest supported cadence (15 minutes).
+  static const int _maxContext = 10 + 3;
+  static final int _maxContextSpan =
+      _maxContext * _maxStep(15 * Duration.microsecondsPerMinute);
+
+  static bool _sameRun(CgmReading before, CgmReading after) {
+    if (before.isDisplayProvisional != after.isDisplayProvisional) return false;
+    // A reset of the sensor clock can mark a different wear session.
+    final a = before.sensorMinute;
+    final b = after.sensorMinute;
+    return a == null || b == null ? a == b : a <= b;
+  }
+
   static List<ChartSample> _traced(
     List<ChartSample> samples,
+    List<ChartSample> context,
     DisplayPreferences preferences,
     int cadence,
+    ChartTraceCache? cache,
   ) {
-    if (!_cleans(preferences)) return samples;
+    final cached = cache?._lookup(samples, context, preferences);
+    if (cached != null) return cached;
+    final points = <SignalPoint>[];
+    CgmReading? previous;
+    var run = 0;
+    for (final sample in context.followedBy(samples)) {
+      final reading = sample.reading;
+      if (previous != null && !_sameRun(previous, reading)) run++;
+      points.add(
+        SignalPoint(
+          time: sample.position,
+          mgdl: preferences.calibrate(reading.valueMgdl),
+          run: run,
+        ),
+      );
+      previous = reading;
+    }
     final clean = cleanSignal(
-      [
-        for (final sample in samples)
-          SignalPoint(
-            time: sample.position,
-            mgdl: preferences.calibrate(sample.reading.valueMgdl),
-            run: sample.reading.isDisplayProvisional ? 1 : 0,
-          ),
-      ],
+      points,
       mode: preferences.signalCleanup,
       maxGap: Duration(microseconds: _maxStep(cadence)),
       // A higher personal limit protects more values, never fewer.
       protectBelow: math.max(70, preferences.targetLowMgdl),
     );
-    return [
+    final traced = List<ChartSample>.unmodifiable([
       for (final (i, sample) in samples.indexed)
         ChartSample(
           sample.reading,
           sample.position,
           sample.value,
-          preferences.unit.convertFromMgdl(clean.values[i]),
+          preferences.unit.convertFromMgdl(clean.values[context.length + i]),
         ),
-    ];
+    ]);
+    cache?._entry = (
+      preferences: preferences,
+      context: context,
+      samples: traced,
+    );
+    return traced;
   }
 
   static int _maxStep(int cadence) => cadence * 3 ~/ 2;

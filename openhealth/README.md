@@ -13,7 +13,7 @@ package name are OpenGlucose and `openglucose`.
 Update the existing installation. **Do not uninstall or clear app data**
 if an update fails. Keep the old app, especially on Android builds signed
 with a different key such as `v0.0.1+10`. See the
-[upgrade and recovery instructions](../docs/release-notes/v0.2.0.md#keep-your-sensor-history).
+[upgrade and recovery instructions](../docs/release-notes/v0.2.1.md#keep-your-sensor-history).
 
 Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
@@ -36,6 +36,10 @@ the most complete file.
 
 For a previous sensor, open **Settings → Sensor archive**, select a session
 and tap **Export data**. Both exports contain private glucose data.
+When matching activities are available, select **Include activities in CSV**
+to add the activity types, times, sources and available meal amounts. This
+uses the Log and the current 24-hour health chart. Older sessions may have
+only Log entries. Names and note text stay out. The option resets for each file.
 See [which fields are included](../docs/privacy/data-handling.md#sensor-files).
 
 | Settings | File preview |
@@ -128,17 +132,16 @@ below use an iOS layout without the system status bar.
 - Select **Add event** or **+** to log an event at the selected time or the
   current time. Check dates and times for sleep or exercise. Vertical bands
   and matching bars show the part of each activity in the chart window.
-- Tap the **?** above a rise on **Now** to log what happened. It appears for
-  rises in the last 24 hours that go at least 10 mg/dL (0.6 mmol/L) over your
-  limit and have no entry from about two hours before the peak. Tap the ring of
-  any other peak to see its entries or add one. If there is more than one
+- Tap **?** above a rise on **Now** to log what happened. This is optional.
+  The chart shows up to three questions for the last day. Tap another
+  ring to see its entries or add one. If there is more than one
   peak, use the arrows to move between them. The peak chart always uses a
   line. It widens to keep the event time in view, and you can pinch to zoom.
-- A peak is the highest confirmed reading in a continuous rise above your
-  upper reference limit. The chart needs readings at or below the limit on
-  both sides within the selected window. The change starts at the last such
-  reading before the rise. A gap, provisional reading or duplicate time
-  interrupts the calculation. As history syncs, peaks can change or disappear.
+- A rise can stay in range. The chart checks confirmed readings for a
+  sustained climb and decline, and also marks excursions over your limit.
+  Missing or conflicting readings can interrupt detection. Backfill can
+  change the result. A first-day note flags possible variation. It never
+  changes the readings.
 - The time starts 30 minutes before the peak. Use **−** and **+**, or drag the
   marker on the chart, to change it in five-minute steps up to the peak. Then
   choose what happened. **Coffee** and **I didn’t eat** save at once, with
@@ -219,7 +222,8 @@ independently.
 Movement and energy show hourly totals. Heart rate and breathing rate show
 hourly averages. Their icons have no dotted guide because a whole period
 cannot be assigned to one glucose reading. The first and last hours can
-be partial. Sleep, workouts and mindfulness show duration bars.
+be partial. Sleep, workouts and mindfulness show duration bars. Sleep
+stages up to 30 minutes apart share one bar. Breaks do not add to sleep time.
 
 If a record is missing, check the time window and **Settings → Design →
 Show events on chart**. Check the source app and its permissions. HealthKit
@@ -231,12 +235,54 @@ Hiding events changes only the display. To stop reads and remove a category,
 turn it off in the integration settings. Edit or delete source records and
 manage system access in Health or Health Connect. These records stay in
 memory and out of **Log**. The app clears them when it leaves the foreground
-or opens the sample dashboard. OpenGlucose never writes to Health Connect.
-Apple Health glucose export requires a separate opt-in and **Sync now**.
+or opens the sample dashboard. On either phone, open **Now → Activities**
+to see start and end times for sleep, workouts and mindfulness. The button
+appears when events are visible and at least one session is available.
+Glucose export has a separate switch and requires **Sync now**.
 
 See [platform differences](../docs/compatibility.md#health-records-on-the-chart)
 and [privacy and data handling](../docs/privacy/data-handling.md#health-records-on-the-chart)
 for limits on availability, data access and retention.
+
+### Samsung Health and Galaxy Watch
+
+The setup guide, **Activities** list, Android glucose export and watch
+companion are in the development build. Build 39 supports chart reads.
+
+1. In **Samsung Health → Settings → Health Connect** on the Android phone,
+   allow Samsung Health to write **Sleep** and **Exercise**.
+2. In **OpenGlucose → Settings → Health Connect**, turn on **Sleep** and
+   **Workouts**. Allow read access. Open **Now → Activities**.
+
+If a watch session is missing, pull down in Samsung Health to sync the
+watch. Then tap **Refresh chart** in OpenGlucose. Other apps can also
+contribute records through Health Connect. See the
+[Samsung sync instructions](https://developer.samsung.com/health/health-connect-faq.html).
+
+| Setup | Now | Activities |
+| --- | --- | --- |
+| ![Samsung Health setup](../docs/images/samsung-health-setup.png) | ![Activities on Now](../docs/images/health-activities-now.png) | ![Sleep and exercise times](../docs/images/health-activities-list.png) |
+
+These screenshots use synthetic sessions.
+
+To share glucose in the other direction, enable **Export to Health Connect**
+and allow glucose writes. Tap **Sync now** to send confirmed readings.
+Allow Samsung Health to read blood glucose in Health Connect if you want
+it to receive those records. Access and display depend on Samsung Health.
+
+#### Optional Wear OS complication
+
+Install matching OpenGlucose builds on the Android phone and a paired
+Wear OS 3 or later watch. Add OpenGlucose to a short or long text slot
+on the watch face. Turn on **Glucose on Wear OS** in the phone's
+**Settings → Health Connect**. This works independently of health records.
+
+While running, the phone can send the current display value, unit, trend
+and times to all nearby paired watches with an active slot. Google Play
+services may relay messages through Google servers. A face can keep a
+reading visible for up to ten minutes from the reading time, even while
+locked or disconnected. Remove the complication to hide it immediately.
+Physical Galaxy Watch and Samsung Health verification is still pending.
 
 ### Optional cloud AI
 
@@ -291,9 +337,29 @@ keys, `.env` files, sensor exports, or identifiers to the repository.
 For Mac installation and hardware limitations, see
 [`docs/macos-preview.md`](../docs/macos-preview.md).
 
+### Replay local CSV files privately
+
+For chart review, select OpenGlucose sensor CSV files outside the checkout.
+Set `OPENGLUCOSE_REPLAY_CSV` in your local shell to their absolute paths,
+one per line. Run the following from the repository root after bootstrap.
+Never put paths or data in build arguments, CI, screenshots or commits.
+
+```sh
+(cd openhealth && flutter test --no-pub test/export_replay_test.dart)
+bash openhealth/tool/replay_macos.sh
+unset OPENGLUCOSE_REPLAY_CSV
+```
+
+The Mac tool uses an isolated sandbox and an in-memory journal. Each file
+opens separately. Times shift together so the chart ends at the replay
+clock. The tool skips warmup, untimed and diagnostic rows. Activity rows
+are ignored. There are no generated meals or sleep entries. Only the
+explicit local replay receives these files. Public examples and CI use
+nonpersonal fixtures for repeatable checks.
+
 ### Find and reconnect a sensor
 
-Version 0.2.0 supports one active glucose session with AiDEX/LinX. It
+Version 0.2.1 supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
 SIBIONICS and Anytime services after confirmation. On Android phones with

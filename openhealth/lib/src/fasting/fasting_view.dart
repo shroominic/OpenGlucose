@@ -367,7 +367,12 @@ class _Details extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        Text(l.fastingSince(since), style: theme.textTheme.titleMedium),
+        Text(
+          status.estimated
+              ? '${l.fastingPossibleMeal} · $since'
+              : l.fastingSince(since),
+          style: theme.textTheme.titleMedium,
+        ),
         if (status.estimated) Text(l.fastingGuess, style: muted),
         if (status.rise case final rise?)
           TextButton(

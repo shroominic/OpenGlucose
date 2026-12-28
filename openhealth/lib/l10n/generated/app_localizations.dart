@@ -104,6 +104,36 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @experimentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Experiments'**
+  String get experimentsTitle;
+
+  /// No description provided for @experimentsGuided.
+  ///
+  /// In en, this message translates to:
+  /// **'Guided experiments'**
+  String get experimentsGuided;
+
+  /// No description provided for @experimentsPreferenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare meals or try a walk after lunch. Start in Trends.'**
+  String get experimentsPreferenceHint;
+
+  /// No description provided for @experimentsDisableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning this off pauses guidance and cancels reminders. Your log entries stay in place.'**
+  String get experimentsDisableHint;
+
+  /// No description provided for @experimentsPreferenceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this choice. Try again.'**
+  String get experimentsPreferenceError;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -467,7 +497,7 @@ abstract class AppLocalizations {
   /// No description provided for @sensorGuideRequirements.
   ///
   /// In en, this message translates to:
-  /// **'Android 8+, iOS or iPadOS 14+, or an Apple silicon Mac with macOS 11+.'**
+  /// **'Android 8+, iOS or iPadOS 14+, or a Mac with Apple silicon. We recommend macOS 13 or later. Compatibility with macOS 11 and 12 is unverified.'**
   String get sensorGuideRequirements;
 
   /// No description provided for @sensorGuideVariants.
@@ -977,7 +1007,7 @@ abstract class AppLocalizations {
   /// No description provided for @storedLocallyBody.
   ///
   /// In en, this message translates to:
-  /// **'History stays on this device. Optional integrations and AI features share data only with your permission.'**
+  /// **'History is stored on this device. You choose whether to export data or enable integrations and AI features.'**
   String get storedLocallyBody;
 
   /// No description provided for @openSourceTitle.
@@ -1255,6 +1285,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the app to view your glucose'**
   String get openAppToViewGlucose;
+
+  /// No description provided for @sensorFirstDayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'First day · readings may vary'**
+  String get sensorFirstDayHint;
 
   /// No description provided for @sensorWarmingUp.
   ///
@@ -1970,6 +2006,24 @@ abstract class AppLocalizations {
   /// **'• Session start and last reading time'**
   String get exportIncludesSession;
 
+  /// No description provided for @exportIncludeActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Include activities in CSV'**
+  String get exportIncludeActivities;
+
+  /// No description provided for @exportActivityDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Times, types and nutrition from Log and health apps. No names or note text.'**
+  String get exportActivityDetails;
+
+  /// No description provided for @exportActivitiesChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities changed. Review the export again.'**
+  String get exportActivitiesChanged;
+
   /// No description provided for @exportExcludesIdentity.
   ///
   /// In en, this message translates to:
@@ -2039,13 +2093,13 @@ abstract class AppLocalizations {
   /// No description provided for @localDataMacDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sensor identity and glucose history remain local. Backup exclusion is not verified for this preview; check this Mac\'s backup policy.'**
+  /// **'The app stores sensor identity and glucose history on this Mac. Backup exclusion is not verified for this preview. Check this Mac’s backup settings.'**
   String get localDataMacDescription;
 
   /// No description provided for @localDataDeviceDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sensor identity and glucose history remain local and are excluded from device backups.'**
+  /// **'The app stores sensor identity and glucose history locally and excludes these records from device backups.'**
   String get localDataDeviceDescription;
 
   /// No description provided for @noOpenGlucoseCloud.
@@ -2057,7 +2111,7 @@ abstract class AppLocalizations {
   /// No description provided for @noOpenGlucoseCloudDescription.
   ///
   /// In en, this message translates to:
-  /// **'Data leaves the app only when you explicitly enable an integration.'**
+  /// **'You control integrations and file exports. Each CSV includes activities only if you select that option.'**
   String get noOpenGlucoseCloudDescription;
 
   /// No description provided for @appVersion.
@@ -3262,8 +3316,116 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectIntro.
   ///
   /// In en, this message translates to:
-  /// **'Choose which Health Connect records to show on your chart. Only read access is requested.'**
+  /// **'Show activity on your chart or share glucose with Health Connect.'**
   String get healthConnectIntro;
+
+  /// No description provided for @healthActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Activities'**
+  String get healthActivities;
+
+  /// No description provided for @samsungHealthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Samsung Health & Galaxy Watch'**
+  String get samsungHealthTitle;
+
+  /// No description provided for @samsungHealthSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'In Samsung Health → Settings → Health Connect, allow Samsung Health to write sleep and exercise data. Turn on Sleep and Workouts here to see them on the Now chart.'**
+  String get samsungHealthSetup;
+
+  /// No description provided for @samsungHealthSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull down in Samsung Health to sync your watch, then refresh the chart here.'**
+  String get samsungHealthSync;
+
+  /// No description provided for @healthConnectExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to Health Connect'**
+  String get healthConnectExportTitle;
+
+  /// No description provided for @healthConnectExportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Sync now to share confirmed sensor glucose readings and times. Samsung Health can read them if you allow it in Health Connect.'**
+  String get healthConnectExportDescription;
+
+  /// No description provided for @healthConnectEnableFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Health Connect export before syncing.'**
+  String get healthConnectEnableFirst;
+
+  /// No description provided for @healthConnectGlucoseDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow glucose writes in Health Connect, then try again.'**
+  String get healthConnectGlucoseDenied;
+
+  /// No description provided for @healthConnectGlucoseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sync glucose. Check Health Connect and try again.'**
+  String get healthConnectGlucoseFailed;
+
+  /// No description provided for @wearGlucoseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose on Wear OS'**
+  String get wearGlucoseTitle;
+
+  /// No description provided for @wearGlucoseSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Install OpenGlucose and add its complication to your watch face. All nearby paired watches with this complication can show each glucose reading for up to 10 minutes, even when locked or disconnected. Google Play services may relay readings through Google’s servers.'**
+  String get wearGlucoseSetup;
+
+  /// No description provided for @wearGlucoseDisableFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing stopped. It may resume after restart. Retry turning it off.'**
+  String get wearGlucoseDisableFailed;
+
+  /// No description provided for @wearGlucoseRetryDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry turning off'**
+  String get wearGlucoseRetryDisable;
+
+  /// No description provided for @wearGlucoseUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach your watch. Check the watch app and connection.'**
+  String get wearGlucoseUnavailable;
+
+  /// No description provided for @wearGlucoseWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a recent reading.'**
+  String get wearGlucoseWaiting;
+
+  /// No description provided for @wearGlucoseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your watch preference.'**
+  String get wearGlucoseFailed;
+
+  /// No description provided for @wearGlucoseSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to watch'**
+  String get wearGlucoseSent;
+
+  /// No description provided for @wearGlucoseRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get wearGlucoseRetry;
 
   /// No description provided for @healthConnectPermissions.
   ///
@@ -3298,7 +3460,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthConnectSleepDetail.
   ///
   /// In en, this message translates to:
-  /// **'Asleep stages appear together. A session with no stage data shows its recorded duration.'**
+  /// **'Sleep stages up to 30 minutes apart form one session. Breaks don’t count toward sleep. Without stage data, the full recorded time counts.'**
   String get healthConnectSleepDetail;
 
   /// No description provided for @healthChartDemo.
@@ -3616,7 +3778,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthChartSleepDetail.
   ///
   /// In en, this message translates to:
-  /// **'Adjacent or overlapping sleep stages appear as one period. Awake and in-bed records are excluded.'**
+  /// **'Sleep stages up to 30 minutes apart form one session. Breaks and time marked as in bed don’t count toward sleep.'**
   String get healthChartSleepDetail;
 
   /// No description provided for @healthChartWorkoutDetail.
@@ -4213,6 +4375,12 @@ abstract class AppLocalizations {
   /// **'For sleep and exercise, this is the end time.'**
   String get peakIntervalEndHint;
 
+  /// No description provided for @peakUnlabeledRise.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlabeled rise'**
+  String get peakUnlabeledRise;
+
   /// No description provided for @peakRise.
   ///
   /// In en, this message translates to:
@@ -4351,10 +4519,16 @@ abstract class AppLocalizations {
   /// **'Opens at'**
   String get fastingStarts;
 
+  /// No description provided for @fastingPossibleMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Possible meal'**
+  String get fastingPossibleMeal;
+
   /// No description provided for @fastingDetect.
   ///
   /// In en, this message translates to:
-  /// **'A rise above {limit} counts as food until you answer its question mark. Coffee doesn’t end a fast. Log meals that cause no rise.'**
+  /// **'A clear rise can change the fasting estimate even below {limit}. Tap ? to confirm or rule out a meal. Log meals that cause no rise.'**
   String fastingDetect(String limit);
 
   /// No description provided for @fastingSafety.
@@ -5082,6 +5256,444 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cleaned line. Readings are unchanged.'**
   String get signalCleanupActive;
+
+  /// No description provided for @trialUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A meal is missing or has an invalid time. Check the entries in Log.'**
+  String get trialUnavailable;
+
+  /// No description provided for @trialSeparateDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Use meals from separate days with no overlap between their reading windows.'**
+  String get trialSeparateDays;
+
+  /// No description provided for @trialMixedSources.
+  ///
+  /// In en, this message translates to:
+  /// **'These meals use different reading sources. Choose meals from the same source.'**
+  String get trialMixedSources;
+
+  /// No description provided for @trialChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change from the 30-minute pre-meal average'**
+  String get trialChartTitle;
+
+  /// No description provided for @trialFirstBite.
+  ///
+  /// In en, this message translates to:
+  /// **'First bite'**
+  String get trialFirstBite;
+
+  /// No description provided for @trialPeakChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak change in the first two hours'**
+  String get trialPeakChange;
+
+  /// No description provided for @trialDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference in peak change (B − A)'**
+  String get trialDifference;
+
+  /// No description provided for @trialRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparable pairs'**
+  String get trialRepeats;
+
+  /// No description provided for @trialAverageDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Average difference (B − A)'**
+  String get trialAverageDifference;
+
+  /// No description provided for @trialSmallerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairs with a smaller change for B'**
+  String get trialSmallerCount;
+
+  /// No description provided for @trialNoCause.
+  ///
+  /// In en, this message translates to:
+  /// **'Other differences between days can affect the readings. Repeat both meals to see if the pattern holds.'**
+  String get trialNoCause;
+
+  /// No description provided for @sleepReviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Log sleep on at least two days in the last 14 days. Each entry needs at least three hours of sleep and confirmed readings with no gaps over 15 minutes. Each night also needs 10 minutes of readings no more than five minutes apart.'**
+  String get sleepReviewEmpty;
+
+  /// No description provided for @sleepReviewRepeated.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings below your range on multiple nights'**
+  String get sleepReviewRepeated;
+
+  /// No description provided for @sleepReviewNoPattern.
+  ///
+  /// In en, this message translates to:
+  /// **'No repeated dips in the available sleep entries'**
+  String get sleepReviewNoPattern;
+
+  /// No description provided for @sleepReviewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Nights with a dip / nights compared'**
+  String get sleepReviewCount;
+
+  /// No description provided for @sleepReviewRule.
+  ///
+  /// In en, this message translates to:
+  /// **'A dip means readings stayed below your lower reference limit for at least 10 minutes during logged sleep.'**
+  String get sleepReviewRule;
+
+  /// No description provided for @sleepReviewCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressure on a sensor during sleep can affect readings. A dip alone cannot explain what happened.'**
+  String get sleepReviewCaution;
+
+  /// No description provided for @sleepReviewChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Time since sleep started'**
+  String get sleepReviewChart;
+
+  /// No description provided for @sleepReviewMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest reading'**
+  String get sleepReviewMinimum;
+
+  /// No description provided for @experimentReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your next step is ready.'**
+  String get experimentReminderBody;
+
+  /// No description provided for @expWalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk after lunch'**
+  String get expWalk;
+
+  /// No description provided for @expOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Same plate, different order'**
+  String get expOrder;
+
+  /// No description provided for @expBreakfast.
+  ///
+  /// In en, this message translates to:
+  /// **'Two breakfasts'**
+  String get expBreakfast;
+
+  /// No description provided for @expMeditate.
+  ///
+  /// In en, this message translates to:
+  /// **'A quiet five minutes'**
+  String get expMeditate;
+
+  /// No description provided for @expSquats.
+  ///
+  /// In en, this message translates to:
+  /// **'Squats before lunch'**
+  String get expSquats;
+
+  /// No description provided for @expMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning review'**
+  String get expMorning;
+
+  /// No description provided for @expSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested for you'**
+  String get expSuggested;
+
+  /// No description provided for @expMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More to try'**
+  String get expMore;
+
+  /// No description provided for @expSeePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'See the plan'**
+  String get expSeePlan;
+
+  /// No description provided for @expUsual.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual routine'**
+  String get expUsual;
+
+  /// No description provided for @expTogether.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed bites'**
+  String get expTogether;
+
+  /// No description provided for @expLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Carbs last'**
+  String get expLast;
+
+  /// No description provided for @expBreakfastA.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual breakfast'**
+  String get expBreakfastA;
+
+  /// No description provided for @expBreakfastB.
+  ///
+  /// In en, this message translates to:
+  /// **'Another breakfast'**
+  String get expBreakfastB;
+
+  /// No description provided for @expQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'5 minutes of meditation'**
+  String get expQuiet;
+
+  /// No description provided for @expReps.
+  ///
+  /// In en, this message translates to:
+  /// **'10 squats'**
+  String get expReps;
+
+  /// No description provided for @expStroll.
+  ///
+  /// In en, this message translates to:
+  /// **'10-minute walk'**
+  String get expStroll;
+
+  /// No description provided for @expWalkHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat lunch on another day. If it suits you, take a 10-minute walk after the second lunch.'**
+  String get expWalkHelp;
+
+  /// No description provided for @expOrderHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the portions the same. Eat the foods together one day. On another day, start with vegetables and protein, then eat the starchy food.'**
+  String get expOrderHelp;
+
+  /// No description provided for @expBreakfastHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare two familiar breakfasts on different days. Keep the time and your other routines similar.'**
+  String get expBreakfastHelp;
+
+  /// No description provided for @expMeditateHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the same meal another day. After the second meal, try five minutes of seated meditation.'**
+  String get expMeditateHelp;
+
+  /// No description provided for @expSquatsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat lunch on another day. If you already do squats comfortably, try 10 just before the second lunch.'**
+  String get expSquatsHelp;
+
+  /// No description provided for @expRepeatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ve logged this meal more than once.'**
+  String get expRepeatHint;
+
+  /// No description provided for @expPlanStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start experiment'**
+  String get expPlanStart;
+
+  /// No description provided for @expUseMeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a previous meal'**
+  String get expUseMeal;
+
+  /// No description provided for @expConfirmA.
+  ///
+  /// In en, this message translates to:
+  /// **'This meal matches A.'**
+  String get expConfirmA;
+
+  /// No description provided for @expNoActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'I did not do this activity with that meal.'**
+  String get expNoActivity;
+
+  /// No description provided for @expLogA.
+  ///
+  /// In en, this message translates to:
+  /// **'Log first meal'**
+  String get expLogA;
+
+  /// No description provided for @expLogB.
+  ///
+  /// In en, this message translates to:
+  /// **'Log second meal'**
+  String get expLogB;
+
+  /// No description provided for @expFirstHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Log the time of your first bite. Use the same meal name when repeating a meal.'**
+  String get expFirstHint;
+
+  /// No description provided for @expMealMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the meal name and portions against your plan.'**
+  String get expMealMismatch;
+
+  /// No description provided for @expNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back on another day for meal B.'**
+  String get expNextDay;
+
+  /// No description provided for @expStartActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Start activity'**
+  String get expStartActivity;
+
+  /// No description provided for @expFinishActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish and log'**
+  String get expFinishActivity;
+
+  /// No description provided for @expActive.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get expActive;
+
+  /// No description provided for @expActivityLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This activity is outside the planned time. Repeat B and keep the existing log entries.'**
+  String get expActivityLimit;
+
+  /// No description provided for @expNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next step'**
+  String get expNext;
+
+  /// No description provided for @expReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me 20 minutes after the first bite'**
+  String get expReminder;
+
+  /// No description provided for @expReminderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not set the reminder. Open Now to continue.'**
+  String get expReminderFailed;
+
+  /// No description provided for @expReminderCancelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not cancel the reminder. Try again.'**
+  String get expReminderCancelFailed;
+
+  /// No description provided for @expStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop experiment'**
+  String get expStop;
+
+  /// No description provided for @expKeepLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Meals and completed activities will stay in Log.'**
+  String get expKeepLog;
+
+  /// No description provided for @expRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat this pair'**
+  String get expRepeat;
+
+  /// No description provided for @expRetryB.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat B'**
+  String get expRetryB;
+
+  /// No description provided for @expResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparisons'**
+  String get expResults;
+
+  /// No description provided for @expCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'View comparison'**
+  String get expCompare;
+
+  /// No description provided for @expForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove comparison'**
+  String get expForget;
+
+  /// No description provided for @expChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'A linked entry is missing or has changed. Check the log before repeating the experiment.'**
+  String get expChanged;
+
+  /// No description provided for @expTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same time of day when possible. The chart compares two hours after each meal.'**
+  String get expTiming;
+
+  /// No description provided for @expPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep for later'**
+  String get expPause;
+
+  /// No description provided for @expMindfulness.
+  ///
+  /// In en, this message translates to:
+  /// **'Meditation'**
+  String get expMindfulness;
+
+  /// No description provided for @expWalking.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk'**
+  String get expWalking;
+
+  /// No description provided for @expSquatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Squats'**
+  String get expSquatting;
 }
 
 class _AppLocalizationsDelegate

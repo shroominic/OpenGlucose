@@ -34,6 +34,9 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // Compile the same small, platform-independent message contract on both ends.
+    sourceSets["main"].java.srcDir("../wear/src/shared/kotlin")
+
     // Manual language changes must work offline even when Play installs
     // the bundle on a device with a different system language.
     bundle {
@@ -98,5 +101,6 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.2.0-alpha02")
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
 }

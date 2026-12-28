@@ -9,6 +9,24 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get experimentsTitle => 'Experimentos';
+
+  @override
+  String get experimentsGuided => 'Experimentos guiados';
+
+  @override
+  String get experimentsPreferenceHint =>
+      'Compara comidas o prueba a caminar después de comer. Empieza en Tendencias.';
+
+  @override
+  String get experimentsDisableHint =>
+      'Si desactivas esta opción, se pausa la guía y se cancelan los recordatorios. Se conservan tus registros.';
+
+  @override
+  String get experimentsPreferenceError =>
+      'No se pudo guardar tu elección. Vuelve a intentarlo.';
+
+  @override
   String get appTitle => 'OpenGlucose';
 
   @override
@@ -210,7 +228,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorGuideRequirements =>
-      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple y macOS 11 o posterior.';
+      'Android 8 o posterior, iOS o iPadOS 14 o posterior, o un Mac con chip de Apple. Recomendamos macOS 13 o posterior. No se ha verificado la compatibilidad con macOS 11 y 12.';
 
   @override
   String get sensorGuideVariants =>
@@ -498,7 +516,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get storedLocallyBody =>
-      'El historial se guarda en este dispositivo. Las integraciones y funciones de IA opcionales solo comparten datos con tu permiso.';
+      'El historial se guarda en este dispositivo. Tú decides si exportas datos o activas las integraciones y las funciones de IA.';
 
   @override
   String get openSourceTitle => 'Código abierto y personalizable';
@@ -684,6 +702,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get openAppToViewGlucose => 'Abre la aplicación para ver tu glucosa';
+
+  @override
+  String get sensorFirstDayHint => 'Primer día · las lecturas pueden variar';
 
   @override
   String get sensorWarmingUp => 'Sensor en calentamiento';
@@ -1136,6 +1157,17 @@ class AppLocalizationsEs extends AppLocalizations {
       '• Inicio de la sesión y hora de la última lectura';
 
   @override
+  String get exportIncludeActivities => 'Incluir actividades en el CSV';
+
+  @override
+  String get exportActivityDetails =>
+      'Horarios, tipos y nutrientes del Registro y las apps de salud. Sin nombres ni texto de notas.';
+
+  @override
+  String get exportActivitiesChanged =>
+      'Las actividades han cambiado. Vuelve a revisar la exportación.';
+
+  @override
   String get exportExcludesIdentity =>
       'Sin identificadores del sensor ni del dispositivo';
 
@@ -1174,18 +1206,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get localDataMacDescription =>
-      'La identidad del sensor y el historial de glucosa se guardan de forma local. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Consulta la política de copias de seguridad de este Mac.';
+      'La app guarda la identidad del sensor y el historial de glucosa en este Mac. En esta versión preliminar no se ha verificado si se excluyen de las copias de seguridad. Revisa los ajustes de copias de seguridad del Mac.';
 
   @override
   String get localDataDeviceDescription =>
-      'La identidad del sensor y el historial de glucosa se guardan de forma local y se excluyen de las copias de seguridad del dispositivo.';
+      'La app guarda la identidad del sensor y el historial de glucosa en el dispositivo y excluye estos datos de las copias de seguridad.';
 
   @override
   String get noOpenGlucoseCloud => 'OpenGlucose no usa una nube propia';
 
   @override
   String get noOpenGlucoseCloudDescription =>
-      'Los datos solo salen de la aplicación cuando activas expresamente una integración.';
+      'Tú controlas las integraciones y la exportación de archivos. Las actividades solo se incluyen si marcas la opción en cada CSV.';
 
   @override
   String appVersion(String version) {
@@ -1999,7 +2031,71 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthConnectIntro =>
-      'Elige qué registros de Health Connect quieres ver en el gráfico. Solo se solicita permiso de lectura.';
+      'Muestra tu actividad en el gráfico o comparte tus lecturas de glucosa con Health Connect.';
+
+  @override
+  String get healthActivities => 'Actividades';
+
+  @override
+  String get samsungHealthTitle => 'Samsung Health y Galaxy Watch';
+
+  @override
+  String get samsungHealthSetup =>
+      'En Samsung Health → Ajustes → Health Connect, permite que Samsung Health escriba datos de sueño y ejercicio. Activa aquí Sueño y Entrenamientos para verlos en el gráfico de Ahora.';
+
+  @override
+  String get samsungHealthSync =>
+      'Desliza hacia abajo en Samsung Health para sincronizar el reloj. Después, actualiza el gráfico aquí.';
+
+  @override
+  String get healthConnectExportTitle => 'Exportar a Health Connect';
+
+  @override
+  String get healthConnectExportDescription =>
+      'Pulsa Sincronizar ahora para compartir las lecturas de glucosa confirmadas del sensor con su fecha y hora. Samsung Health puede leerlas si lo permites en Health Connect.';
+
+  @override
+  String get healthConnectEnableFirst =>
+      'Activa la exportación a Health Connect antes de sincronizar.';
+
+  @override
+  String get healthConnectGlucoseDenied =>
+      'Permite escribir datos de glucosa en Health Connect y vuelve a intentarlo.';
+
+  @override
+  String get healthConnectGlucoseFailed =>
+      'No se pudieron sincronizar los datos de glucosa. Revisa Health Connect y vuelve a intentarlo.';
+
+  @override
+  String get wearGlucoseTitle => 'Glucosa en Wear OS';
+
+  @override
+  String get wearGlucoseSetup =>
+      'Instala OpenGlucose y añade su complicación a la esfera. Todos los relojes vinculados cercanos con esta complicación pueden mostrar cada lectura de glucosa hasta 10 minutos, incluso si se bloquean o desconectan. Los Servicios de Google Play pueden transmitir las lecturas a través de los servidores de Google.';
+
+  @override
+  String get wearGlucoseDisableFailed =>
+      'Se ha detenido el envío. Podría reanudarse al reiniciar. Intenta desactivarlo de nuevo.';
+
+  @override
+  String get wearGlucoseRetryDisable => 'Reintentar la desactivación';
+
+  @override
+  String get wearGlucoseUnavailable =>
+      'No se pudo contactar con el reloj. Revisa la aplicación del reloj y la conexión.';
+
+  @override
+  String get wearGlucoseWaiting => 'Esperando una lectura reciente.';
+
+  @override
+  String get wearGlucoseFailed =>
+      'No se pudo guardar la preferencia del reloj.';
+
+  @override
+  String get wearGlucoseSent => 'Enviado al reloj';
+
+  @override
+  String get wearGlucoseRetry => 'Volver a enviar';
 
   @override
   String get healthConnectPermissions =>
@@ -2022,7 +2118,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthConnectSleepDetail =>
-      'Las fases del sueño se muestran juntas. Si una sesión no tiene datos de fases, se muestra la duración registrada.';
+      'Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas no cuentan como sueño. Si no hay datos de fases, se cuenta todo el tiempo registrado.';
 
   @override
   String get healthChartDemo =>
@@ -2193,7 +2289,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthChartSleepDetail =>
-      'Las fases de sueño contiguas o superpuestas se muestran como un solo periodo. Se excluyen los registros de vigilia y de tiempo en cama.';
+      'Las fases de sueño separadas por hasta 30 minutos forman una sola sesión. Las pausas y los registros de tiempo en cama no cuentan como sueño.';
 
   @override
   String get healthChartWorkoutDetail =>
@@ -2550,6 +2646,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Para el sueño y el ejercicio, esta es la hora de finalización.';
 
   @override
+  String get peakUnlabeledRise => 'Subida sin etiquetar';
+
+  @override
   String peakRise(String change, String duration) {
     return '$change en $duration';
   }
@@ -2639,8 +2738,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fastingStarts => 'Empieza a las';
 
   @override
+  String get fastingPossibleMeal => 'Posible comida';
+
+  @override
   String fastingDetect(String limit) {
-    return 'Una subida por encima de $limit cuenta como comida hasta que respondas a su signo de interrogación. El café no rompe el ayuno. Registra las comidas que no causen una subida.';
+    return 'Una subida clara puede cambiar la estimación del ayuno incluso por debajo de $limit. Toca «?» para confirmar o descartar una comida. Registra las comidas que no causen una subida.';
   }
 
   @override
@@ -3067,4 +3169,246 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get signalCleanupActive => 'Línea procesada. Las lecturas no cambian.';
+
+  @override
+  String get trialUnavailable =>
+      'Falta una comida o la hora no es válida. Revisa el registro.';
+
+  @override
+  String get trialSeparateDays =>
+      'Usa comidas de días distintos sin solapamiento entre los periodos de lectura.';
+
+  @override
+  String get trialMixedSources =>
+      'Las lecturas proceden de fuentes distintas. Elige comidas con la misma fuente.';
+
+  @override
+  String get trialChartTitle =>
+      'Cambio respecto a la media de los 30 minutos previos a la comida';
+
+  @override
+  String get trialFirstBite => 'Primer bocado';
+
+  @override
+  String get trialPeakChange => 'Cambio máximo en las dos primeras horas';
+
+  @override
+  String get trialDifference => 'Diferencia entre los cambios máximos (B − A)';
+
+  @override
+  String get trialRepeats => 'Pares comparables';
+
+  @override
+  String get trialAverageDifference => 'Diferencia media (B − A)';
+
+  @override
+  String get trialSmallerCount => 'Pares con menor cambio en B';
+
+  @override
+  String get trialNoCause =>
+      'Otras diferencias entre días pueden influir en las lecturas. Repite ambas comidas para ver si se mantiene el patrón.';
+
+  @override
+  String get sleepReviewEmpty =>
+      'Registra el sueño en al menos dos días de los últimos 14. Cada registro necesita al menos tres horas de sueño y lecturas confirmadas sin pausas de más de 15 minutos. En cada noche también hacen falta 10 minutos de lecturas con intervalos de cinco minutos como máximo.';
+
+  @override
+  String get sleepReviewRepeated =>
+      'Lecturas por debajo de tu intervalo en varias noches';
+
+  @override
+  String get sleepReviewNoPattern =>
+      'Sin bajadas repetidas en los registros de sueño disponibles';
+
+  @override
+  String get sleepReviewCount => 'Noches con bajada / noches comparadas';
+
+  @override
+  String get sleepReviewRule =>
+      'Una bajada indica lecturas por debajo de tu límite inferior de referencia durante al menos 10 minutos del sueño registrado.';
+
+  @override
+  String get sleepReviewCaution =>
+      'La presión sobre el sensor al dormir puede afectar a las lecturas. Una bajada por sí sola no explica la causa.';
+
+  @override
+  String get sleepReviewChart => 'Tiempo desde el inicio del sueño';
+
+  @override
+  String get sleepReviewMinimum => 'Lectura mínima';
+
+  @override
+  String get experimentReminderBody => 'Tu próximo paso está listo.';
+
+  @override
+  String get expWalk => 'Paseo después de comer';
+
+  @override
+  String get expOrder => 'Mismo plato, distinto orden';
+
+  @override
+  String get expBreakfast => 'Dos desayunos';
+
+  @override
+  String get expMeditate => 'Cinco minutos de calma';
+
+  @override
+  String get expSquats => 'Sentadillas antes de comer';
+
+  @override
+  String get expMorning => 'Resumen matutino';
+
+  @override
+  String get expSuggested => 'Sugerencia para ti';
+
+  @override
+  String get expMore => 'Más ideas';
+
+  @override
+  String get expSeePlan => 'Ver plan';
+
+  @override
+  String get expUsual => 'Rutina habitual';
+
+  @override
+  String get expTogether => 'Todo junto';
+
+  @override
+  String get expLast => 'Carbohidratos al final';
+
+  @override
+  String get expBreakfastA => 'Desayuno habitual';
+
+  @override
+  String get expBreakfastB => 'Otro desayuno';
+
+  @override
+  String get expQuiet => '5 minutos de meditación';
+
+  @override
+  String get expReps => '10 sentadillas';
+
+  @override
+  String get expStroll => 'Paseo de 10 minutos';
+
+  @override
+  String get expWalkHelp =>
+      'Repite la comida otro día. Si te resulta cómodo, camina 10 minutos después de la segunda comida.';
+
+  @override
+  String get expOrderHelp =>
+      'Mantén las mismas porciones. Un día come todo junto. Otro día empieza con verduras y proteínas y deja los alimentos con almidón para el final.';
+
+  @override
+  String get expBreakfastHelp =>
+      'Compara dos desayunos habituales en días distintos. Mantén horarios y rutinas similares.';
+
+  @override
+  String get expMeditateHelp =>
+      'Repite la misma comida otro día. Después de la segunda comida, prueba a meditar cinco minutos en posición sentada.';
+
+  @override
+  String get expSquatsHelp =>
+      'Repite la comida otro día. Si ya haces sentadillas con comodidad, prueba a hacer 10 justo antes de la segunda comida.';
+
+  @override
+  String get expRepeatHint => 'Has registrado esta comida varias veces.';
+
+  @override
+  String get expPlanStart => 'Iniciar experimento';
+
+  @override
+  String get expUseMeal => 'Usar una comida anterior';
+
+  @override
+  String get expConfirmA => 'Esta comida corresponde a A.';
+
+  @override
+  String get expNoActivity => 'No hice esta actividad con esa comida.';
+
+  @override
+  String get expLogA => 'Registrar primera comida';
+
+  @override
+  String get expLogB => 'Registrar segunda comida';
+
+  @override
+  String get expFirstHint =>
+      'Registra la hora del primer bocado. Usa el mismo nombre cuando repitas una comida.';
+
+  @override
+  String get expMealMismatch =>
+      'Comprueba el nombre y las porciones con el plan.';
+
+  @override
+  String get expNextDay => 'Vuelve otro día para la comida B.';
+
+  @override
+  String get expStartActivity => 'Iniciar actividad';
+
+  @override
+  String get expFinishActivity => 'Finalizar y guardar';
+
+  @override
+  String get expActive => 'En curso';
+
+  @override
+  String get expActivityLimit =>
+      'La actividad queda fuera del horario previsto. Repite B y conserva los registros.';
+
+  @override
+  String get expNext => 'Siguiente paso';
+
+  @override
+  String get expReminder => 'Recordarme 20 minutos después del primer bocado';
+
+  @override
+  String get expReminderFailed =>
+      'No se pudo programar el aviso. Abre Ahora para continuar.';
+
+  @override
+  String get expReminderCancelFailed =>
+      'No se pudo cancelar el aviso. Inténtalo de nuevo.';
+
+  @override
+  String get expStop => 'Detener experimento';
+
+  @override
+  String get expKeepLog =>
+      'Las comidas y actividades completadas seguirán en el registro.';
+
+  @override
+  String get expRepeat => 'Repetir este par';
+
+  @override
+  String get expRetryB => 'Repetir B';
+
+  @override
+  String get expResults => 'Comparaciones';
+
+  @override
+  String get expCompare => 'Ver comparación';
+
+  @override
+  String get expForget => 'Quitar comparación';
+
+  @override
+  String get expChanged =>
+      'Falta una entrada vinculada o se ha modificado. Revisa el registro antes de repetir el experimento.';
+
+  @override
+  String get expTiming =>
+      'Intenta comer a la misma hora. El gráfico compara las dos horas posteriores a cada comida.';
+
+  @override
+  String get expPause => 'Guardar para después';
+
+  @override
+  String get expMindfulness => 'Meditación';
+
+  @override
+  String get expWalking => 'Paseo';
+
+  @override
+  String get expSquatting => 'Sentadillas';
 }

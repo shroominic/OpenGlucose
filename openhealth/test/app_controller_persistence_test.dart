@@ -19,6 +19,7 @@ import 'package:openglucose/src/display_preferences.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/ios_export_share.dart';
+import 'package:openglucose/src/journal/journal.dart';
 import 'package:openglucose/src/messaging/message_context_builder.dart';
 import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:openglucose/src/sensor_archive.dart';
@@ -1452,11 +1453,16 @@ void main() {
     final export = find.byKey(const ValueKey('exportCurrentSensorData'));
     final shortcut = find.byKey(const ValueKey('exportCurrentSensorShortcut'));
     final confirm = find.byKey(const ValueKey('confirmCurrentSensorExport'));
+    final activities = find.byKey(const ValueKey('includeCsvActivities'));
+    final meal = JournalKind.meal.create(
+      start: start.add(const Duration(minutes: 31)),
+    );
 
-    Future<void> openSettings(
+    Future<JournalController?> openSettings(
       WidgetTester tester,
-      List<CgmReading> rows,
-    ) async {
+      List<CgmReading> rows, {
+      List<HealthEvent> events = const [],
+    }) async {
       SharedPreferences.setMockInitialValues({
         'openHealth.onboarding.completed': true,
       });
@@ -1480,9 +1486,18 @@ void main() {
       await controller.updateDisplayPreferences(
         const DisplayPreferences(calibrationOffset: 10, cropFirstSamples: 1),
       );
+      JournalController? journal;
+      if (events.isNotEmpty) {
+        final repository = InMemoryHealthRepository();
+        await repository.upsertEvents(events);
+        journal = JournalController(open: () async => repository);
+        addTearDown(journal.dispose);
+        await journal.load();
+      }
       await tester.pumpWidget(
         OpenGlucoseApp(
           controller: controller,
+          journal: journal,
           healthExport: HealthExportController(
             preferences: prefs,
             writesAllowed: false,
@@ -1494,6 +1509,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
+      return journal;
     }
 
     Future<void> openSensor(WidgetTester tester) async {
@@ -1554,15 +1570,19 @@ void main() {
       tester,
     ) async {
       final share = mockIosShare(tester);
-      await openSettings(tester, [reading(31)]);
+      await openSettings(tester, [reading(31)], events: [meal]);
       await preview(tester, shortcut);
       expect(find.text('1 glucose reading'), findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
       // Changing Settings from two columns to one must preserve the preview.
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(activities).value, isTrue);
       expect(
         find.byKey(const ValueKey('archivedExportWarmupDisclosure')),
         findsNothing,
@@ -1582,6 +1602,8 @@ void main() {
       );
       expect(sheet, contains('>session_status</t>'));
       expect(sheet, contains('>active</t>'));
+      expect(sheet, isNot(contains('activity_type')));
+      expect(sheet, isNot(contains('>meal</t>')));
       for (final id in [
         sensor.deviceId,
         sensor.storageKey,
@@ -1603,15 +1625,84 @@ void main() {
       await session.close();
     });
 
+    testWidgets('current CSV shares activities only for the selected file', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      await openSettings(tester, [reading(30), reading(32)], events: [meal]);
+      await preview(tester, shortcut);
+      expect(find.text('Include activities in CSV'), findsOneWidget);
+      final privacy = find.textContaining('No names or note text.');
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      expect(privacy, findsNothing);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(activities).value, isTrue);
+      expect(privacy, findsOneWidget);
+      await tester.tap(confirm);
+      await tester.pump();
+      await waitFor(tester, () => share.calls.isNotEmpty);
+      final args = share.calls.single.arguments as Map<Object?, Object?>;
+      final file = File(args['filePath']! as String);
+      final csv = file.readAsStringSync();
+      expect(csv, contains('activity_type'));
+      expect(csv, contains(',meal,'));
+      expect(csv, isNot(contains(meal.id)));
+      share.finish.complete('dismissed');
+      await waitFor(
+        tester,
+        () => find.text('Export raw readings').evaluate().isNotEmpty,
+      );
+      expect(file.existsSync(), isFalse);
+      await tester.pumpAndSettle();
+      await preview(tester, shortcut);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(share.calls, hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    testWidgets('deletion during preview blocks the activity export', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      final journal = await openSettings(tester, [reading(31)], events: [meal]);
+      await preview(tester, shortcut);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
+      expect(await journal!.delete(meal), isTrue);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Activities changed. Review the export again.'),
+        findsOneWidget,
+      );
+      expect(share.calls, isEmpty);
+      expect(share.temp.listSync(), isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
     testWidgets('iOS shares the reviewed rows while new data arrives', (
       tester,
     ) async {
       final (:temp, :calls, :finish) = mockIosShare(tester);
-      await openSettings(tester, [
-        reading(29).copyWith(rawValue: 123, qualifier: 2),
-        reading(30).copyWith(isDisplayProvisional: true),
-        reading(31),
-      ]);
+      await openSettings(
+        tester,
+        [
+          reading(29).copyWith(rawValue: 123, qualifier: 2),
+          reading(30).copyWith(isDisplayProvisional: true),
+          reading(31),
+        ],
+        events: [meal],
+      );
       expect(controller.visibleHistory, hasLength(1));
       expect(find.text('Export raw readings').hitTestable(), findsOneWidget);
       await preview(tester, shortcut);
@@ -1642,6 +1733,7 @@ void main() {
 
       await openSensor(tester);
       await preview(tester, export);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
       session.emit(session.currentSnapshot.copyWith(history: [reading(32)]));
       await tester.pumpAndSettle();
       expect(controller.snapshot!.history, hasLength(4));
@@ -1692,7 +1784,7 @@ void main() {
     testWidgets('preview scrolls at large text sizes in landscape', (
       tester,
     ) async {
-      await openSettings(tester, [reading(29)]);
+      await openSettings(tester, [reading(31)], events: [meal]);
       await preview(tester, shortcut);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(650, 320);
@@ -1705,6 +1797,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('File details'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(activities);
+      await tester.pumpAndSettle();
+      expect(activities.hitTestable(), findsOneWidget);
       await tester.ensureVisible(find.text('Share Excel'));
       await tester.pumpAndSettle();
       expect(find.text('Share Excel').hitTestable(), findsOneWidget);

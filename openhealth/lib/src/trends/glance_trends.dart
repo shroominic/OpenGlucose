@@ -26,6 +26,7 @@ class GlanceTrends extends StatefulWidget {
     this.showRangeColors = true,
     this.showRangeBand = true,
     this.onEditRange,
+    this.onExperiments,
     super.key,
   });
 
@@ -38,6 +39,7 @@ class GlanceTrends extends StatefulWidget {
   final bool showRangeColors;
   final bool showRangeBand;
   final VoidCallback? onEditRange;
+  final VoidCallback? onExperiments;
 
   @override
   State<GlanceTrends> createState() => _GlanceTrendsState();
@@ -227,26 +229,37 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                     ),
                   ),
                 ),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (context) => _TrendDetails(
-                          readings: readings,
-                          preferences: prefs,
-                          now: now,
-                          isSampleData: sample,
-                          showRangeColors: showRangeColors,
-                          stats: stats,
-                          coverage: coverage,
-                          adjusted: adjusted,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 12,
+                  children: [
+                    if (widget.onExperiments != null)
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('trends-experiments'),
+                        onPressed: widget.onExperiments,
+                        label: Text(l10n.experimentsTitle),
+                        icon: const Icon(Icons.science_outlined, size: 20),
+                      ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (context) => _TrendDetails(
+                            readings: readings,
+                            preferences: prefs,
+                            now: now,
+                            isSampleData: sample,
+                            showRangeColors: showRangeColors,
+                            stats: stats,
+                            coverage: coverage,
+                            adjusted: adjusted,
+                          ),
                         ),
                       ),
+                      label: Text(l10n.trendsDetails),
+                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                      iconAlignment: IconAlignment.end,
                     ),
-                    label: Text(l10n.trendsDetails),
-                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    iconAlignment: IconAlignment.end,
-                  ),
+                  ],
                 ),
               ],
             ),

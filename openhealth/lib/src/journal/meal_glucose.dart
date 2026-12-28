@@ -5,6 +5,13 @@ import '../app_localizations_extension.dart';
 import '../display_preferences.dart';
 import 'journal_event.dart';
 
+/// Only the samples accepted by the same calculation as the journal card.
+typedef MealObservation = ({
+  MealResponse response,
+  List<CgmReading> postMeal,
+  bool overlap,
+});
+
 /// The same single-session snapshot the user can inspect in Now. This never
 /// opens the archive or requests provider data to resolve a logged meal.
 class MealGlucoseData {
@@ -18,54 +25,59 @@ class MealGlucoseData {
   final DisplayPreferences preferences;
   final DateTime now;
 
-  static const _policy = MealResponsePolicy(
+  static const policy = MealResponsePolicy(
     minimumBaselineReadings: 3,
     minimumPostMealReadings: 9,
     minimumCoverage: .75,
     maximumGap: Duration(minutes: 15),
   );
 
-  /// Run only when a saved meal is opened, never for a scrolling list.
-  Widget? detailsFor(HealthEvent meal, List<HealthEvent> journal) {
-    if (meal.source != DataSource.manual ||
-        JournalKind.of(meal) != JournalKind.meal ||
-        meal.id.trim().isEmpty ||
-        meal.timestamp.isAfter(now) ||
-        !journal.contains(meal)) {
-      return null;
-    }
-    final start = meal.timestamp.subtract(_policy.baselineWindow);
-    final end = meal.timestamp.add(_policy.responseWindow);
-    if (now.isBefore(end)) {
-      return _MealGlucoseCard(preferences: preferences);
-    }
-
-    final samples = <IdentifiedGlucoseReading>[];
-    for (final (index, reading) in readings.indexed) {
+  /// Keep provisional samples flagged so that coverage policies can exclude
+  /// them and record the exclusion. Never change the underlying readings.
+  Iterable<CgmReading> samplesBetween(DateTime start, DateTime end) sync* {
+    for (final reading in readings) {
       final time = reading.recordedAt;
       if (time == null ||
           time.isBefore(start) ||
           time.isAfter(end) ||
+          time.isAfter(now) ||
           !reading.isChartReading(preferences)) {
         continue;
       }
-      samples.add(
+      yield preferences.adjusted
+          ? reading.copyWith(
+              valueMgdl: preferences.calibrate(reading.valueMgdl),
+            )
+          : reading;
+    }
+  }
+
+  bool isSavedMeal(HealthEvent meal, List<HealthEvent> journal) =>
+      meal.source == DataSource.manual &&
+      JournalKind.of(meal) == JournalKind.meal &&
+      meal.id.trim().isNotEmpty &&
+      !meal.timestamp.isAfter(now) &&
+      journal.contains(meal);
+
+  /// Run only on demand, never for a scrolling list.
+  MealObservation? observe(HealthEvent meal, List<HealthEvent> journal) {
+    if (!isSavedMeal(meal, journal)) return null;
+    final start = meal.timestamp.subtract(policy.baselineWindow);
+    final end = meal.timestamp.add(policy.responseWindow);
+    if (now.isBefore(end)) return null;
+    final samples = [
+      for (final (index, reading) in samplesBetween(start, end).indexed)
         IdentifiedGlucoseReading(
           // An in-memory position identifies this input, including duplicate
           // timestamps. Neither the IDs nor the calculation are persisted.
           id: 'sample-$index',
-          reading: preferences.adjusted
-              ? reading.copyWith(
-                  valueMgdl: preferences.calibrate(reading.valueMgdl),
-                )
-              : reading,
+          reading: reading,
         ),
-      );
-    }
+    ];
     final response = MealResponseAnalytics.analyze(
       events: [meal],
       readings: samples,
-      policy: _policy,
+      policy: policy,
       now: now,
     ).responses.single;
     final overlap = journal.any(
@@ -76,11 +88,43 @@ class MealGlucoseData {
           !other.timestamp.isBefore(start) &&
           !other.timestamp.isAfter(end),
     );
-    return _MealGlucoseCard(
-      preferences: preferences,
+    final byId = {for (final sample in samples) sample.id: sample.reading};
+    return (
       response: response,
+      postMeal: [
+        for (final id in response.evidence.postMealSampleIds) byId[id]!,
+      ],
       overlap: overlap,
     );
+  }
+
+  Widget? detailsFor(HealthEvent meal, List<HealthEvent> journal) {
+    final result = observe(meal, journal);
+    if (result == null && !isSavedMeal(meal, journal)) return null;
+    return _MealGlucoseCard(
+      preferences: preferences,
+      response: result?.response,
+      overlap: result?.overlap ?? false,
+    );
+  }
+}
+
+extension MealDisplay on DisplayPreferences {
+  String mealValue(
+    BuildContext context,
+    double mgdl, {
+    bool signed = false,
+    bool showUnit = true,
+  }) {
+    final magnitude = formatDisplayValue(unit.convertFromMgdl(mgdl.abs()));
+    final prefix = double.parse(magnitude) == 0
+        ? ''
+        : mgdl < 0
+        ? '−'
+        : signed
+        ? '+'
+        : '';
+    return '$prefix${context.localizeDecimal(magnitude)}${showUnit ? ' ${unit.label}' : ''}';
   }
 }
 
@@ -94,19 +138,6 @@ class _MealGlucoseCard extends StatelessWidget {
   final DisplayPreferences preferences;
   final MealResponse? response;
   final bool overlap;
-
-  String _value(BuildContext context, double mgdl, {bool signed = false}) {
-    final unit = preferences.unit;
-    final magnitude = preferences.formatDisplayValue(
-      unit.convertFromMgdl(mgdl.abs()),
-    );
-    final prefix = !signed || double.parse(magnitude) == 0
-        ? ''
-        : mgdl < 0
-        ? '−'
-        : '+';
-    return '$prefix${context.localizeDecimal(magnitude)} ${unit.label}';
-  }
 
   String _peakTime(BuildContext context, MealResponse result) {
     final meal = result.mealAt.toLocal();
@@ -164,12 +195,19 @@ class _MealGlucoseCard extends StatelessWidget {
             const SizedBox(height: 8),
             metric(
               l.mealGlucoseBaseline,
-              _value(context, result.baselineMgdl!),
+              preferences.mealValue(context, result.baselineMgdl!),
             ),
-            metric(l.mealGlucosePeak, _value(context, result.peakMgdl!)),
+            metric(
+              l.mealGlucosePeak,
+              preferences.mealValue(context, result.peakMgdl!),
+            ),
             metric(
               l.mealGlucoseChange,
-              _value(context, result.peakDeltaMgdl!, signed: true),
+              preferences.mealValue(
+                context,
+                result.peakDeltaMgdl!,
+                signed: true,
+              ),
             ),
             metric(l.mealGlucoseAtPeak, _peakTime(context, result)),
             const SizedBox(height: 8),

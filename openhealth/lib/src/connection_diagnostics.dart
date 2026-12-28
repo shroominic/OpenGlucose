@@ -9,7 +9,7 @@ import 'package:openglucose/l10n/generated/app_localizations.dart';
 import 'app_localizations_extension.dart';
 import 'glance_settings.dart';
 
-enum _Phase { scan, connect, pair, services, updates, verify, setup, history }
+enum _Phase { scan, connect, pair, services, updates, verify, setup }
 
 /// A point-in-time summary. Discard the original snapshot and failure before
 /// constructing the sheet, including any diagnostic code or free-form text.
@@ -25,7 +25,7 @@ final class ConnectionDiagnostics {
     : this._(_Phase.scan, failure);
 
   final _Phase _phase;
-  final BleFailureKind? _failure;
+  final BleFailureKind _failure;
   final bool _unsupportedRevision;
 
   static ConnectionDiagnostics? fromSnapshot(CgmSessionSnapshot snapshot) {
@@ -36,20 +36,12 @@ final class ConnectionDiagnostics {
       return null;
     }
     final stage = snapshot.stage;
-    final stopped =
-        stage == CgmSyncStage.error || stage == CgmSyncStage.disconnected;
-    // A reconnect can retain the previous failure until the next packet.
-    // Only use failure metadata while the session is actually stopped.
-    if (stage == CgmSyncStage.connecting &&
-        metadata.containsKey(bleFailureKindMetadataKey)) {
-      return const ConnectionDiagnostics._(_Phase.connect, null);
+    // Reconnecting and syncing can carry stale failure metadata. Progress
+    // belongs in the readout and must never insert a button above the chart.
+    if (stage != CgmSyncStage.error && stage != CgmSyncStage.disconnected) {
+      return null;
     }
-    final failure = stopped ? BleFailure.fromMetadata(metadata) : null;
-    if (!stopped &&
-        (stage == CgmSyncStage.syncing || snapshot.historySync.inProgress)) {
-      return const ConnectionDiagnostics._(_Phase.history, null);
-    }
-    if (stage == CgmSyncStage.ready) return null;
+    final failure = BleFailure.fromMetadata(metadata);
     final phase = switch (metadata[aidexSetupPhaseMetadataKey]) {
       AidexSetupPhase.connect || AidexSetupPhase.reconnect => _Phase.connect,
       AidexSetupPhase.bond || AidexSetupPhase.vendorPair => _Phase.pair,
@@ -64,22 +56,15 @@ final class ConnectionDiagnostics {
         BleOperation.discoverServices => _Phase.services,
         BleOperation.subscribe => _Phase.updates,
         BleOperation.bond => _Phase.pair,
-        _ => switch (stage) {
-          CgmSyncStage.scanning => _Phase.scan,
-          CgmSyncStage.bonding || CgmSyncStage.pairing => _Phase.pair,
-          CgmSyncStage.activating => _Phase.setup,
-          _ => _Phase.connect,
-        },
+        _ => _Phase.connect,
       },
     };
     return ConnectionDiagnostics._(
       phase,
       failure?.kind ??
-          switch (stage) {
-            CgmSyncStage.disconnected => BleFailureKind.deviceDisconnected,
-            CgmSyncStage.error => BleFailureKind.unexpected,
-            _ => null,
-          },
+          (stage == CgmSyncStage.disconnected
+              ? BleFailureKind.deviceDisconnected
+              : BleFailureKind.unexpected),
       unsupportedRevision:
           failure?.diagnosticCode == aidexUnsupportedRevisionCode,
     );
@@ -93,7 +78,6 @@ final class ConnectionDiagnostics {
     _Phase.updates => l.diagnosticUpdates,
     _Phase.verify => l.diagnosticVerify,
     _Phase.setup => l.diagnosticSetup,
-    _Phase.history => l.diagnosticHistory,
   };
 
   String _status(AppLocalizations l) => switch (_failure) {
@@ -106,7 +90,6 @@ final class ConnectionDiagnostics {
     BleFailureKind.sensorPossiblyInUse => l.diagnosticInUse,
     BleFailureKind.deviceDisconnected => l.stageDisconnected,
     BleFailureKind.unexpected => l.diagnosticIncomplete,
-    null => l.diagnosticWorking,
   };
 
   String _guidance(AppLocalizations l) => switch (_failure) {
@@ -117,7 +100,6 @@ final class ConnectionDiagnostics {
     BleFailureKind.bondRejected ||
     BleFailureKind.bondTimedOut ||
     BleFailureKind.sensorPossiblyInUse => l.diagnosticPairHelp,
-    null => _phase == _Phase.pair ? l.diagnosticPairHelp : l.diagnosticWait,
     _ => _phase == _Phase.scan ? l.scanSensorHelp : l.diagnosticRetry,
   };
 

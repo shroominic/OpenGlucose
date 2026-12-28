@@ -29,6 +29,27 @@ export 'cgm_driver_registry.dart' show BetaCheckResult;
 
 enum ScanSelection { unavailable, direct, ambiguous }
 
+enum PackageMatchFailure {
+  missing,
+  conflict,
+  duplicate,
+  unpairAccepted,
+  unpairUnknown,
+  unpairReview,
+  scanFailed,
+  expired,
+}
+
+final class PackageMatchResult {
+  const PackageMatchResult._matched(DiscoveredSensor this.sensor)
+    : failure = null;
+  const PackageMatchResult.blocked(PackageMatchFailure this.failure)
+    : sensor = null;
+
+  final DiscoveredSensor? sensor;
+  final PackageMatchFailure? failure;
+}
+
 typedef LiveActivityPrivacySetter =
     Future<void> Function({required bool enabled});
 
@@ -208,51 +229,26 @@ class CgmAppController extends ChangeNotifier {
         : serial.substring(serial.length - 4);
   }
 
-  ScanSelection scanSelection(DiscoveredSensor sensor) =>
-      _scanSelection(sensor, null);
-
-  /// Only a complete, freshly scanned identity can disambiguate equal endings.
-  /// Keep all other transfer, conflict, freshness and registry guards intact.
-  ScanSelection _scanSelection(DiscoveredSensor sensor, SensorLabel? label) {
+  bool _canSelect(DiscoveredSensor sensor) {
     final registry = _driver;
-    if (_disposed ||
-        !_completedScan ||
-        _scanning ||
-        _checkingBetaSensor ||
-        _connectInProgress ||
-        _session != null ||
-        _selectedSensor != null ||
-        _disconnectsInProgress != 0 ||
-        _bondTransferInFlight ||
-        !sensor.capabilities.supportsDirectBle ||
-        _policy(sensor.driverId) == null ||
-        !identical(_sensorsById[(sensor.driverId, sensor.deviceId)], sensor) ||
-        (registry is CgmDriverRegistry &&
-            (_registryScan != registry.scanNumber ||
-                !registry.permitsSession(sensor.deviceId)))) {
-      return ScanSelection.unavailable;
-    }
+    return canStartPackageScan &&
+        _completedScan &&
+        sensor.capabilities.supportsDirectBle &&
+        _policy(sensor.driverId) != null &&
+        identical(_sensorsById[(sensor.driverId, sensor.deviceId)], sensor) &&
+        (registry is! CgmDriverRegistry ||
+            (_registryScan == registry.scanNumber &&
+                registry.permitsSession(sensor.deviceId)));
+  }
+
+  ScanSelection scanSelection(DiscoveredSensor sensor) {
+    if (!_canSelect(sensor)) return ScanSelection.unavailable;
+    final registry = _driver;
     // A discarded peripheral may have claimed another result's serial.
     // Only a clean scan can authorize a new live session.
     if ((registry is CgmDriverRegistry && registry.hasConflicts) ||
         _hasConflictingTransferIdentity(sensor)) {
       return ScanSelection.ambiguous;
-    }
-    if (label != null) {
-      final serial = _serialFor(sensor);
-      if (serial == null ||
-          !label.matches(serial, scanFamilyName(sensor)) ||
-          (registry is CgmDriverRegistry &&
-              (!registry.scanIsRecent ||
-                  registry.suffixSeenElsewhere(sensor.deviceId, serial))) ||
-          _sensorsById.values.any(
-            (other) =>
-                !identical(other, sensor) &&
-                other.metadata['serial']?.trim().toUpperCase() == serial,
-          )) {
-        return ScanSelection.ambiguous;
-      }
-      return ScanSelection.direct;
     }
     if (_sensorsById.length == 1) return ScanSelection.direct;
     final suffix = serialSuffix(sensor);
@@ -270,15 +266,57 @@ class CgmAppController extends ChangeNotifier {
     return ScanSelection.direct;
   }
 
-  /// Resolve a package locally. Never save the label or choose by RSSI.
-  DiscoveredSensor? matchPackage(SensorLabel label) {
-    final eligible = sensors.where(
-      (s) =>
-          _scanSelection(s, label) == ScanSelection.direct &&
-          !sensorHasInterruptedTransfer(s),
-    );
-    return eligible.length == 1 ? eligible.single : null;
+  /// Only a complete, freshly scanned identity can disambiguate equal endings.
+  /// Keep the label transient and return no sensor for a blocked selection.
+  PackageMatchResult resolvePackage(SensorLabel label) {
+    const blocked = PackageMatchResult.blocked;
+    final registry = _driver;
+    if (_scanFailed) return blocked(PackageMatchFailure.scanFailed);
+    if (!_completedScan ||
+        !canStartPackageScan ||
+        (registry is CgmDriverRegistry &&
+            (_registryScan != registry.scanNumber || !registry.scanIsRecent))) {
+      return blocked(PackageMatchFailure.expired);
+    }
+    if (scanHasConflicts) return blocked(PackageMatchFailure.conflict);
+
+    DiscoveredSensor? match;
+    for (final sensor in _sensorsById.values) {
+      final identity = _policy(sensor.driverId)?.labelIdentity?.call(sensor);
+      if (identity == null ||
+          !label.matches(identity.serial, identity.family)) {
+        continue;
+      }
+      if (!_canSelect(sensor)) return blocked(PackageMatchFailure.expired);
+      if (_hasConflictingTransferIdentity(sensor)) {
+        return blocked(PackageMatchFailure.unpairReview);
+      }
+      if (sensorHasInterruptedTransfer(sensor)) {
+        return blocked(
+          canAcknowledgeInterruptedSensorTransfer(sensor)
+              ? PackageMatchFailure.unpairAccepted
+              : PackageMatchFailure.unpairUnknown,
+        );
+      }
+      if (match != null ||
+          (registry is CgmDriverRegistry &&
+              registry.suffixSeenElsewhere(sensor.deviceId, identity.serial)) ||
+          _sensorsById.values.any(
+            (other) =>
+                !identical(other, sensor) &&
+                other.metadata['serial']?.trim().toUpperCase() ==
+                    identity.serial,
+          )) {
+        return blocked(PackageMatchFailure.duplicate);
+      }
+      match = sensor;
+    }
+    if (match == null) return blocked(PackageMatchFailure.missing);
+    return PackageMatchResult._matched(match);
   }
+
+  DiscoveredSensor? matchPackage(SensorLabel label) =>
+      resolvePackage(label).sensor;
 
   /// This guard is only for new selections. Saved reconnects already have
   /// a verified identity and must never select a nearby replacement.
@@ -287,9 +325,10 @@ class CgmAppController extends ChangeNotifier {
     SensorLabel? label,
   }) async {
     final registry = _driver;
-    if (_scanSelection(sensor, label) != ScanSelection.direct ||
-        (label != null && !identical(matchPackage(label), sensor)) ||
-        (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
+    final allowed = label == null
+        ? scanSelection(sensor) == ScanSelection.direct
+        : identical(matchPackage(label), sensor);
+    if (!allowed || (registry is CgmDriverRegistry && !registry.scanIsRecent)) {
       return false;
     }
     await connect(sensor);

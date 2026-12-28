@@ -411,15 +411,29 @@ final class CgmDriverRegistry implements CgmDriver {
           final plan = family.deviceInformation(services);
           if (plan == null) return BetaCheckResult.matched;
 
-          // Only read recognized, unique standard attributes from this link.
-          // Stop on the first error, stale approval or changed peer.
-          Future<List<int>> read(BleCharacteristicRef ref) =>
-              connection.read(ref).timeout(const Duration(seconds: 3));
+          // Device Information is optional. An unreadable attribute must not
+          // erase the service match or authorize more reads on this link.
+          Future<List<int>?> read(BleCharacteristicRef ref) async {
+            try {
+              return await connection
+                  .read(ref)
+                  .timeout(
+                    const Duration(seconds: 3),
+                  );
+            } on Object {
+              return null;
+            }
+          }
+
           final model = await read(plan.model);
           if (!current()) return BetaCheckResult.unavailable;
+          if (model == null) return BetaCheckResult.matched;
           final maker = plan.manufacturer;
           final manufacturer = maker == null ? null : await read(maker);
           if (!current()) return BetaCheckResult.unavailable;
+          if (maker != null && manufacturer == null) {
+            return BetaCheckResult.matched;
+          }
           final reported = plan.classify(
             modelBytes: model,
             manufacturerBytes: manufacturer,

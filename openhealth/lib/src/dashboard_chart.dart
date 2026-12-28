@@ -97,6 +97,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   late int _minutes = widget.initialHours * 60;
   CgmReading? _tooltip;
   final _chartFocus = FocusNode();
+  final _traceCache = ChartTraceCache();
 
   @override
   void dispose() {
@@ -131,6 +132,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       preferences: widget.preferences,
       minutes: _minutes,
       now: cutoff,
+      traceCache: _traceCache,
     );
     if (focus != null) return _plot(series, const []);
     final peaks = widget.onInspectPeaks == null
@@ -788,10 +790,34 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     if (ask == null) return const [];
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const radius = 12.0;
+    const radius = 10.0;
     const target = 44.0;
-    final placed = <Rect>[];
+    final candidates = <int, Offset>{};
     final tags = <Widget>[];
+    // On a day view multiple questions can cover each other or the trace.
+    // Give the highest visible peak in a cluster the label. The others
+    // keep their tap targets and remain reachable with the review arrows.
+    final ordered = anchors.entries.toList()
+      ..sort((a, b) {
+        final height = a.value.dy.compareTo(b.value.dy);
+        return height != 0 ? height : b.key.compareTo(a.key);
+      });
+    for (final entry in ordered) {
+      if (!isNotableRise(peaks[entry.key], widget.preferences)) continue;
+      final ring = entry.value;
+      final center = Offset(
+        ring.dx.clamp(radius, math.max(radius, bounds - radius)),
+        math.max(radius, ring.dy - 9 - radius),
+      );
+      if (endpoint != null && (endpoint - center).distance < 22) continue;
+      if (candidates.values.any((p) => (p.dx - center.dx).abs() < 32)) continue;
+      candidates[entry.key] = center;
+    }
+    // Choose the three most recent clusters *before* checking the journal.
+    // Logging a rise removes a question without surfacing another one.
+    final featured = (candidates.keys.toList()..sort((a, b) => b.compareTo(a)))
+        .take(3)
+        .toSet();
     for (final entry in anchors.entries.toList().reversed) {
       final peak = peaks[entry.key];
       final ring = entry.value;
@@ -813,17 +839,11 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         tags.add(ringOnly('${context.l10n.peakTitle}, $label'));
         continue;
       }
-      final center = Offset(
-        ring.dx.clamp(radius, math.max(radius, bounds - radius)),
-        math.max(radius, ring.dy - 9 - radius),
-      );
-      final visible = Rect.fromCircle(center: center, radius: radius);
-      if ((endpoint != null && visible.inflate(10).contains(endpoint)) ||
-          placed.any((other) => other.inflate(3).overlaps(visible))) {
+      if (!featured.contains(entry.key)) {
         tags.add(ringOnly(context.l10n.peakAsk(label)));
         continue;
       }
-      placed.add(visible);
+      final center = candidates[entry.key]!;
       tags.add(
         Positioned(
           left: center.dx - target / 2,
@@ -843,12 +863,10 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                   child: Center(
                     child: CircleAvatar(
                       radius: radius,
-                      backgroundColor: widget.showRangeColors
-                          ? GlanceColors.high(context)
-                          : scheme.onSurface,
+                      backgroundColor: scheme.onSurfaceVariant,
                       child: Icon(
                         Icons.question_mark_rounded,
-                        size: 15,
+                        size: 14,
                         color: scheme.surface,
                       ),
                     ),
@@ -910,8 +928,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
 /// Preserve the time and height of a real maximum. A candle represents
 /// several readings, so only its actual wick high can carry a marker.
 ///
-/// Optional cleanup can draw a brief spike inside the range. A marker there
-/// would have nothing to point at.
+/// Anchor line and dot markers to the actual sample even if the dots were
+/// thinned. A removed spike must not float over an otherwise flat trace.
 Map<int, Offset> _peakAnchors(
   ChartMarks marks,
   List<ChartPeak> peaks,
@@ -921,14 +939,23 @@ Map<int, Offset> _peakAnchors(
   if (peaks.isEmpty) return result;
   final endpoint = marks.anchor(marks.length - 1);
   var next = 0;
-  for (var mark = 0; mark < marks.length; mark++) {
-    final index = marks.candles?[mark].high ?? marks.sampleFor(mark);
+  final candles = marks.candles;
+  final count = candles?.length ?? marks.series.samples.length;
+  for (var mark = 0; mark < count; mark++) {
+    final index = candles?[mark].high ?? mark;
     final point = marks.series.samples[index];
     while (peaks[next].highest.position < point.position) {
       if (++next == peaks.length) return result;
     }
-    if (point == peaks[next].highest && point.trace > high) {
-      final anchor = Offset(marks.anchor(mark).dx, marks.points[index].dy);
+    final peak = peaks[next];
+    if (point != peak.highest) continue;
+    final visible = peak.sustained
+        ? point.trace > peak.before.trace
+        : point.trace > high;
+    if (visible) {
+      final anchor = candles == null
+          ? marks.points[index]
+          : Offset(marks.anchor(mark).dx, marks.points[index].dy);
       if ((anchor - endpoint).distance > chartEndpointHaloRadius + 5) {
         result[next] = anchor;
       }
@@ -1124,7 +1151,10 @@ class _ChartPainter extends CustomPainter {
       canvas.drawCircle(
         peak,
         5,
-        paint..color = muted ? scheme.onSurfaceVariant : highColor,
+        paint
+          ..color = muted || peak.dy >= top
+              ? scheme.onSurfaceVariant
+              : highColor,
       );
       canvas.drawCircle(peak, 2.8, paint..color = scheme.surface);
     }

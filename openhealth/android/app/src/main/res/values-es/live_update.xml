@@ -1,4 +1,5 @@
 <resources>
+    <string name="reminder_channel_name">Recordatorios</string>
     <string name="live_channel_name">Glucosa en directo</string>
     <string name="live_channel_description">Muestra las actualizaciones de glucosa en directo mientras la sesión de MCG está activa.</string>
     <string name="live_open_app">Abre la aplicación para ver tu glucosa</string>

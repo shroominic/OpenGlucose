@@ -46,7 +46,8 @@ make check
 `make hooks` installs the pinned repository hooks in the current worktree.
 Hooks are fast local feedback; `make check` and CI remain authoritative.
 
-On an Apple Silicon Mac, run `make run-macos` after bootstrap to build and
+On an Apple Silicon Mac, we recommend macOS 13 or later. Compatibility with
+macOS 11 and 12 is unverified. Run `make run-macos` after bootstrap to build and
 open OpenGlucose. Choose **Explore sample data** on first launch to
 try the dashboard without a sensor. Click the menu-bar item to see the
 reading, its age and a recent trend when available. Choose **Open app**
@@ -104,8 +105,11 @@ Open **Settings → Apple Health** on iPhone or **Settings → Health Connect**
 on Android to show sleep, workouts, meals, calories and other records beside
 glucose. Choose from [19 optional categories](openhealth/README.md#show-health-records-on-the-chart).
 OpenGlucose refreshes the last 24 hours while active and keeps the records
-in memory. Health Connect access is read-only. Exporting glucose to Apple
-Health requires separate permission and a manual sync.
+in memory. In the development build, open **Now → Activities** for
+times and details. For a Galaxy
+Watch, [connect Samsung Health](openhealth/README.md#samsung-health-and-galaxy-watch)
+on the phone. Glucose export requires separate permission and a manual
+sync. The optional Wear OS complication has its own switch.
 
 ## Product boundaries
 

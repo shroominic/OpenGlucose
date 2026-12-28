@@ -145,6 +145,56 @@ feature, remove the two native channels, the setup buttons, these pins,
 permissions, purpose strings and the entitlement together. No stored data needs
 conversion.
 
+## Wear OS complication
+
+Health Connect does not publish watch face complications. The Android phone
+and the separate Wear OS 3+ app (API 30+) use the following stable Google
+Maven releases. The phone floor stays at API 26. The watch uses the existing
+Android and Kotlin plugins and JUnit 4.13.2 for local tests only. It adds no
+Flutter plugin, code generator or runtime permission request.
+
+| Direct runtime pin | Where | Purpose | Terms |
+| --- | --- | --- | --- |
+| [`com.google.android.gms:play-services-wearable:20.0.1`](https://developers.google.com/android/guides/releases) | Phone and watch | Data Layer discovery and messages | Android SDK license |
+| [`androidx.wear.watchface:watchface-complications-data-source:1.3.0`](https://developer.android.com/jetpack/androidx/releases/wear-watchface#1.3.0) | Watch | System complication provider | Apache 2.0 |
+
+The phone Gradle debug runtime graph gained four Play services artifacts,
+including `play-services-base` 18.5.0, `play-services-basement` 18.9.0 and
+`play-services-tasks` 18.2.0. The watch resolves the same four, plus AndroidX
+`watchface-complications` and `watchface-complications-data` 1.3.0,
+`protolayout-expression`, `protolayout-expression-pipeline` and
+`protolayout-proto` 1.0.0 alongside the provider. A Maven
+[OSV](https://osv.dev/) query on 2026-12-26 returned no listed advisories
+for these ten versions. This check excludes other dependencies and the
+device's Play services installation.
+
+The phone switch and an active complication slot are both required. Both
+apps check for a nearby connected peer. The unlocked watch must acknowledge
+readiness before the phone sends the current display value, unit, trend and
+timestamps. There is no history, sensor identifier, API key or new backend.
+Google Play services controls [Data Layer routing](https://developer.android.com/training/wearables/data/overview)
+and may relay end-to-end encrypted traffic through Google servers. The
+[message API](https://developer.android.com/training/wearables/data/messages)
+uses no persistent data item or offline retry queue. Missing services,
+timeout or rejection count as failed delivery.
+
+Background messages and connection changes can wake the watch and consume
+battery. The watch app saves only slot registrations, excluded from backup.
+It keeps the reading in memory. The system or watch face may keep a cached
+value after lock or disconnection until the supplied expiry, at most ten
+minutes from the sample and never past the sensor deadline.
+
+Review Google Play services and AndroidX releases independently. Before
+distribution, repeat the advisory and [notice review](../NOTICE.md) for both
+release graphs, obtain platform and privacy review, and test pairing, lock,
+disconnect and expiry on hardware. The [separate Wear OS build](https://developer.android.com/training/wearables/packaging)
+requires the phone package and signing key. `:wear:bundleRelease` fails if
+signing credentials are absent. The watch version code is 1,000,000,000
+plus the phone code (1–999,999,999). Flutter phone builds stay separate.
+To withdraw support, disable sharing, remove the complication and companion,
+and revert the phone integration, Gradle pins, watch module and build tasks
+together. No readings need migration.
+
 ## Automated updates and advisories
 
 Automated dependency pull requests are review prompts, not automatic approval.

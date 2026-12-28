@@ -124,16 +124,29 @@ class HealthChartEvent extends HealthEvent {
     required this.kind,
     required this.end,
     this.food,
+    List<HealthChartSample> sleepIntervals = const [],
     List<HealthChartSample> samples = const [],
     super.payload,
     List<String> tags = const [],
-  }) : samples = List.unmodifiable(samples),
+  }) : sleepIntervals = List.unmodifiable(sleepIntervals),
+       samples = List.unmodifiable(samples),
        super(tags: List.unmodifiable(tags));
 
   final HealthChartKind kind;
   final DateTime end;
   final List<HealthChartSample> samples;
   final String? food;
+
+  /// Union of recorded sleep intervals, excluding breaks in the display span.
+  /// Health Connect supplies the whole session when there are no stages.
+  final List<HealthChartSample> sleepIntervals;
+
+  late final Duration? sleepDuration = sleepIntervals.isEmpty
+      ? null
+      : sleepIntervals.fold<Duration>(
+          Duration.zero,
+          (sum, interval) => sum + interval.end.difference(interval.start),
+        );
 }
 
 bool isHealthChartEvent(HealthEvent event) => event is HealthChartEvent;

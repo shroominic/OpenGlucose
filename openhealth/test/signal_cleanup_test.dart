@@ -113,6 +113,168 @@ void main() {
     expect(series.samples.every((s) => s.trace == s.value), isTrue);
   });
 
+  test('cleanup uses context before the window without exposing it', () {
+    for (final mode in [SignalCleanup.spikes, SignalCleanup.smooth]) {
+      final prefs = DisplayPreferences(signalCleanup: mode);
+      final full = _series(prefs);
+      for (final untimed in [false, true]) {
+        final readings = [
+          for (final reading in _readings())
+            if (untimed)
+              CgmReading(
+                valueMgdl: reading.valueMgdl,
+                sensorMinute: reading.sensorMinute,
+                source: reading.source,
+              )
+            else
+              reading,
+        ];
+        for (final now in [null, if (!untimed) readings.last.recordedAt]) {
+          final series = ChartSeries(
+            readings: readings.reversed.toList(),
+            preferences: prefs,
+            now: now,
+            minutes: 25,
+          );
+          expect(series.samples.map((s) => s.reading), readings.skip(3));
+          expect(series.samples.first.position, series.start);
+          expect(
+            series.samples.first.trace,
+            closeTo(full.samples[3].trace, 1e-8),
+          );
+          expect(series.samples[series.nearest(0)!].reading, same(readings[3]));
+          expect(series.samples.first.value, 180);
+          expect(series.samples.last.trace, readings.last.valueMgdl);
+          expect(series.historyMinutes, 40);
+          expect(series.cadence, full.cadence);
+        }
+      }
+    }
+  });
+
+  test('cleanup stops at an outage, provisional change or sensor reset', () {
+    final readings = _readings();
+    for (final earlier in [
+      for (final reading in [
+        readings[2].copyWith(isDisplayProvisional: true),
+        readings[2].copyWith(sensorMinute: 900),
+      ])
+        [readings[0], readings[1], reading],
+      readings.take(2),
+    ]) {
+      final series = ChartSeries(
+        readings: [...earlier, ...readings.skip(3)],
+        preferences: const DisplayPreferences(
+          signalCleanup: SignalCleanup.spikes,
+        ),
+        minutes: 25,
+        now: readings.last.recordedAt,
+      );
+      expect(series.samples.first.trace, 180);
+    }
+  });
+
+  test('context does not reorder readings with matching timestamps', () {
+    final readings = [
+      for (var i = 0; i < 100; i++)
+        CgmReading(
+          source: CgmRecordSource.vendor,
+          sensorMinute: i ~/ 2,
+          recordedAt: _start.add(Duration(minutes: i ~/ 2)),
+          valueMgdl: 100.0 + i % 9,
+        ),
+    ];
+    // Out-of-order backfill strictly before a sorted live window.
+    readings[0] = readings[10];
+    ChartSeries series(SignalCleanup mode) => ChartSeries(
+      readings: readings,
+      preferences: DisplayPreferences(signalCleanup: mode),
+      now: readings.last.recordedAt,
+      minutes: 35,
+    );
+    final original = series(SignalCleanup.off);
+    final cleaned = series(SignalCleanup.smooth);
+    expect(
+      cleaned.samples.map((s) => s.reading),
+      original.samples.map((s) => s.reading),
+    );
+  });
+
+  test('reuses a trace while time advances, but never reuses stale values', () {
+    const prefs = DisplayPreferences(signalCleanup: SignalCleanup.spikes);
+    final cache = ChartTraceCache();
+    final readings = _readings();
+    final end = readings.last.recordedAt!;
+    ChartSeries build({
+      int seconds = 0,
+      DisplayPreferences preferences = prefs,
+      bool forDisplay = true,
+    }) => ChartSeries(
+      readings: readings,
+      preferences: preferences,
+      minutes: 26,
+      now: end.add(Duration(seconds: seconds)),
+      forDisplay: forDisplay,
+      traceCache: cache,
+    );
+
+    final first = build();
+    expect(first.samples.first.trace, 103);
+    final shifted = build(seconds: 30);
+    expect(shifted.samples, same(first.samples));
+    expect(shifted.start, first.start + Duration.microsecondsPerSecond * 30);
+    expect(shifted.end, first.end + Duration.microsecondsPerSecond * 30);
+    expect(build(seconds: 61).samples.first.reading, same(readings[4]));
+
+    // Replace observations in the same list, without changing time or length.
+    expect(build().samples.first.trace, 103);
+    readings[2] = readings[2].copyWith(valueMgdl: 104);
+    expect(build().samples.first.trace, 104, reason: 'earlier context changed');
+    readings[4] = readings[4].copyWith(valueMgdl: 106);
+    final corrected = build();
+    expect(corrected.samples.first.trace, 105);
+    expect(corrected.samples[1].reading, same(readings[4]));
+    expect(
+      build(
+        preferences: prefs.copyWith(calibrationOffset: 4),
+      ).samples.first.trace,
+      109,
+    );
+    expect(
+      build(
+        preferences: prefs.copyWith(unit: GlucoseUnit.mmolL),
+      ).samples.first.trace,
+      GlucoseUnit.mmolL.convertFromMgdl(105),
+    );
+    expect(
+      build(
+        preferences: prefs.copyWith(targetLowMgdl: 110),
+      ).samples.first.trace,
+      180,
+      reason: 'the replacement would now draw a low',
+    );
+    final analysis = build(forDisplay: false);
+    expect(analysis.isCleaned, isFalse);
+    expect(analysis.samples.first.trace, 180);
+    final empty = build(seconds: 27 * 60);
+    expect(empty.isCleaned, isFalse);
+    expect(empty.samples, isEmpty);
+  });
+
+  test('future data cannot clean the newest visible sample', () {
+    final readings = _readings();
+    final series = ChartSeries(
+      readings: readings,
+      preferences: const DisplayPreferences(
+        signalCleanup: SignalCleanup.smooth,
+      ),
+      minutes: 5,
+      now: readings[3].recordedAt,
+    );
+    expect(series.samples.last.reading, same(readings[3]));
+    expect(series.samples.last.trace, 180);
+  });
+
   testWidgets('the chart labels a cleaned line and selects the original', (
     tester,
   ) async {

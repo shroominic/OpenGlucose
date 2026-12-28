@@ -52,6 +52,27 @@ Widget _readout(
 void main() {
   final progress = find.byType(CircularProgressIndicator);
 
+  testWidgets(
+    'first-day context follows the displayed point without adjusting it',
+    (tester) async {
+      final late = _reading.copyWith(sensorMinute: Duration.minutesPerDay);
+      final hint = find.byKey(const ValueKey('sensorFirstDayHint'));
+      await tester.pumpWidget(_readout(_sync, latest: _reading));
+      expect(hint, findsOneWidget);
+      expect(find.text('108'), findsOneWidget);
+      await tester.pumpWidget(_readout(_sync, latest: late));
+      expect(hint, findsNothing);
+      await tester.pumpWidget(
+        _readout(_sync, latest: late, selected: _reading),
+      );
+      expect(hint, findsOneWidget);
+      await tester.pumpWidget(
+        _readout(_sync.copyWith(stage: CgmSyncStage.error), latest: _reading),
+      );
+      expect(hint, findsNothing);
+    },
+  );
+
   testWidgets('only the unavailable status is announced as a live region', (
     tester,
   ) async {
