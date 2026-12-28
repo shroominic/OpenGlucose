@@ -3,8 +3,10 @@ package com.aidex.aidex_flutter
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import java.nio.ByteBuffer
+import java.util.concurrent.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class SensorQrDecoderTest {
@@ -44,5 +46,47 @@ class SensorQrDecoderTest {
         assertNull(SensorQrDecoder.decode(frame(), 512, 256, 528))
         assertNull(SensorQrDecoder.decode(frame(BarcodeFormat.QR_CODE), 512, 257, 528))
         assertNull(SensorQrDecoder.decode(frame(), 512, 256, 511))
+    }
+
+    @Test fun photoPreservesExactTextAndRejectsAmbiguousOrEmptySelections() {
+        val payload = "AiDeX-SaMpLe0123X"
+        for (format in listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX)) {
+            val code = MultiFormatWriter().encode(payload, format, 224, 224)
+            val value = SensorQrDecoder.decodePhoto(256, 256) { y, row ->
+                row.fill(0) // Transparent background.
+                if (y in 16..239) {
+                    for (x in 16..239) if (code[x - 16, y - 16]) row[x] = 0xff000000.toInt()
+                }
+            }
+            assertEquals(payload, value)
+        }
+        val pair = frame(BarcodeFormat.QR_CODE, BarcodeFormat.QR_CODE)
+        assertNull(SensorQrDecoder.decodePhoto(512, 256) { y, row ->
+            for (x in row.indices) row[x] = if (pair[1 + y * 528 + x].toInt() == 0) 0xff000000.toInt() else -1
+        })
+        assertNull(SensorQrDecoder.decodePhoto(256, 256) { _, row -> row.fill(-1) })
+    }
+
+    @Test fun boundsEncodedInputEvenWhenTheProviderDoesNotSupplyASize() {
+        val bytes = ByteArray(3)
+        assertEquals(3, SensorQrPhoto.readBounded("abc".byteInputStream(), bytes) {})
+        assertEquals(2, SensorQrPhoto.readBounded("ab".byteInputStream(), bytes) {})
+        assertNull(SensorQrPhoto.readBounded("".byteInputStream(), bytes) {})
+        assertNull(SensorQrPhoto.readBounded("abcd".byteInputStream(), bytes) {})
+        assertThrows(CancellationException::class.java) {
+            SensorQrPhoto.readBounded("abc".byteInputStream(), bytes) { throw CancellationException() }
+        }
+    }
+
+    @Test fun downsamplesBeforeBitmapAllocationAndChecksTheActualDecodedDimensions() {
+        assertEquals(1, SensorQrPhoto.sampleSize(2048, 2048))
+        assertEquals(2, SensorQrPhoto.sampleSize(2049, 2048))
+        assertEquals(2, SensorQrPhoto.sampleSize(4032, 3024))
+        assertEquals(4, SensorQrPhoto.sampleSize(6048, 8064))
+        assertNull(SensorQrPhoto.sampleSize(12000, 12000))
+        assertNull(SensorQrPhoto.sampleSize(1, Int.MAX_VALUE))
+        assertNull(SensorQrPhoto.sampleSize(0, 100))
+        assertNull(SensorQrDecoder.decodePhoto(3000, 3000) { _, _ -> error("oversize") })
+        assertNull(SensorQrDecoder.decodePhoto(Int.MAX_VALUE, 100) { _, _ -> error("overflow") })
     }
 }

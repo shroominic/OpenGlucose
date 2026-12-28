@@ -1,5 +1,48 @@
 {
   "@@locale": "fr",
+  "healthSleepGaps": "Pauses",
+  "journalDuration": "Durée",
+  "peakMore": "Plus",
+  "peakLess": "Moins d’options",
+  "peakMatchTime": "Choisissez une heure plus proche de cette hausse.",
+  "apkCheck": "Rechercher des mises à jour",
+  "apkOffer": "Télécharger la mise à jour depuis GitHub ({mb} Mo) ?",
+  "@apkOffer": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "apkAllow": "Autorisez les installations depuis OpenGlucose dans les paramètres Android.",
+  "apkCurrent": "OpenGlucose est à jour.",
+  "apkDenied": "Installation désactivée pour OpenGlucose. Appuyez sur Mettre à jour pour l’autoriser.",
+  "apkCheckFailed": "Impossible de rechercher des mises à jour sur GitHub.",
+  "apkFailed": "Échec de la mise à jour. L’app actuelle reste inchangée.",
+  "apkDownloading": "Téléchargement · {percent} %",
+  "@apkDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "apkVerifying": "Vérification de la mise à jour…",
+  "apkAutomatic": "Vérifier GitHub chaque jour",
+  "apkUpdate": "Mettre à jour",
+  "apkLater": "Plus tard",
+  "sensorEnterSerial": "Saisir le numéro de série",
+  "sensorSerialHint": "10 lettres ou chiffres",
+  "sensorPickLabel": "Choisir une photo",
+  "sensorPhotoFailed": "Choisissez une photo avec un seul code ou saisissez le numéro de série.",
+  "sensorKnown": "Déjà connecté",
+  "sensorLocalPair": "Associé à ce téléphone",
+  "sensorLocalConnection": "Connecté à cet appareil",
+  "sensorUnavailableNow": "Indisponible pour le moment",
+  "sensorUnknownSerial": "Numéro de série indisponible",
+  "sensorMatchOptions": "Saisissez le numéro de série complet ou utilisez une photo de l’étiquette.",
+  "sensorShowSerial": "Afficher le numéro de série",
+  "sensorHideSerial": "Masquer le numéro de série",
   "experimentsTitle": "Expériences",
   "experimentsGuided": "Expériences guidées",
   "experimentsPreferenceHint": "Comparez des repas ou essayez de marcher après le déjeuner. Commencez dans Tendances.",
@@ -1403,8 +1446,8 @@
   "sensorQrFailed": "Le code n’a pas pu être scanné. Réessayez ou comparez l’étiquette vous-même.",
   "sensorQrMissing": "Capteur introuvable",
   "sensorQrMatched": "Capteur trouvé",
-  "sensorQrNoMatch": "Aucun capteur à proximité ne correspond à cet emballage. Gardez le capteur près de vous et vérifiez qu’aucune autre app n’y est connectée.",
-  "sensorQrConfirm": "Le numéro de série complet correspond à l’emballage. Se connecter à ce capteur ?",
+  "sensorQrNoMatch": "Aucun capteur à proximité ne correspond à ce numéro de série. Rapprochez-le et réessayez.",
+  "sensorQrConfirm": "Le numéro de série correspond. Se connecter à ce capteur ?",
   "libreNfcAction": "Vérifier un capteur Libre",
   "libreNfcHold": "Placez le haut du téléphone contre le capteur et ne bougez plus.",
   "libreNfcFound": "C’est un capteur FreeStyle Libre 2 (Gen1). OpenGlucose ne peut pas encore lire sa glycémie.",

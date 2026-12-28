@@ -6,6 +6,24 @@ import 'app_localizations_extension.dart';
 import 'health_chart_reader.dart';
 import 'glance_theme.dart';
 
+String activityDurationLabel(
+  BuildContext context,
+  Duration duration, {
+  bool compact = false,
+}) {
+  final l = context.l10n;
+  final hoursLabel = compact ? l.timeframeHoursShort : l.durationHours;
+  final minutesLabel = compact
+      ? l.timeframeMinutesShort
+      : l.trendsCoverageMinutes;
+  final minutes = duration.inMinutes % Duration.minutesPerHour;
+  if (duration.inMinutes == 0) return '< ${minutesLabel(1)}';
+  return [
+    if (duration.inHours > 0) hoursLabel(duration.inHours),
+    if (minutes > 0) minutesLabel(minutes),
+  ].join(' ');
+}
+
 extension ChartCategoryPresentation on HealthChartKind {
   String label(BuildContext context, DataSource source) {
     final l = context.l10n;

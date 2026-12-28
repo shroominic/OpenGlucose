@@ -24,7 +24,11 @@ String _title(BuildContext context, FastingStatus status) {
   final elapsed = status.elapsed;
   if (status.belowRange) return l.fastingLow;
   if (elapsed == null) return l.fastingUnknown;
-  if (status.eating) return l.fastingEatingWindow;
+  if (status.eating) {
+    return status.estimated
+        ? '${l.fastingPossibleMeal} · ${_clock(context, status.foodAt!.toLocal())}'
+        : l.fastingEatingWindow;
+  }
   final time = fastingDuration(context, elapsed);
   return status.missingReadings
       ? l.fastingUpTo(time)
@@ -294,7 +298,10 @@ class _Details extends StatelessWidget {
     final elapsed = status.elapsed;
     final food = status.foodAt?.toLocal();
     final fat = status.fatBurning;
-    if (status.belowRange || status.eating || elapsed == null || food == null) {
+    if (status.belowRange ||
+        (status.eating && !status.estimated) ||
+        elapsed == null ||
+        food == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 20),
         child: Column(

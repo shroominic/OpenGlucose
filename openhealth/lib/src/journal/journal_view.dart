@@ -2,6 +2,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import '../app_localizations_extension.dart';
+import '../glance_theme.dart';
 import '../health_chart_scope.dart';
 import '../health_chart.dart';
 import '../health_chart_presentation.dart';
@@ -11,6 +12,7 @@ import 'journal_event_list.dart';
 import 'meal_editor.dart';
 import 'meal_glucose.dart';
 import 'previous_meal_button.dart';
+import 'sleep_summary.dart';
 
 class JournalView extends StatelessWidget {
   const JournalView({
@@ -65,16 +67,6 @@ class JournalView extends StatelessWidget {
       },
     );
   }
-}
-
-String _sleepDuration(BuildContext context, Duration duration) {
-  final l = context.l10n;
-  final minutes = duration.inMinutes % Duration.minutesPerHour;
-  if (duration.inMinutes == 0) return '< ${l.trendsCoverageMinutes(1)}';
-  return [
-    if (duration.inHours > 0) l.durationHours(duration.inHours),
-    if (minutes > 0) l.trendsCoverageMinutes(minutes),
-  ].join(' ');
 }
 
 class JournalEventRow extends StatelessWidget {
@@ -140,9 +132,11 @@ class JournalEventRow extends StatelessWidget {
           if (record != null && record.samples.isNotEmpty)
             record.preview(context),
           if (record?.sleepDuration case final duration?)
-            _sleepDuration(context, duration),
+            activityDurationLabel(context, duration),
           if (record != null) record.sourceLabel(context),
           time,
+          if (event.source == DataSource.manual && end != null)
+            activityDurationLabel(context, end.difference(start)),
           if (nutrition.isNotEmpty) nutrition,
         ].join(' · '),
       ),
@@ -338,48 +332,108 @@ Future<HealthEvent?> showJournalQuickAdd(
   JournalController controller, {
   DateTime? timestamp,
   bool eventColors = true,
-}) async {
-  final kind = await _sheet<JournalKind>(
-    context,
-    (context) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+}) => _sheet<HealthEvent>(
+  context,
+  (_) => _QuickAdd(
+    controller: controller,
+    anchor: (timestamp ?? DateTime.now()).toLocal(),
+    eventColors: eventColors,
+  ),
+);
+
+/// Show the chosen time even for one-tap entries. Keep the editor in the
+/// same sheet so selecting an activity doesn't dismiss and reopen the sheet.
+class _QuickAdd extends StatefulWidget {
+  const _QuickAdd({
+    required this.controller,
+    required this.anchor,
+    required this.eventColors,
+  });
+
+  final JournalController controller;
+  final DateTime anchor;
+  final bool eventColors;
+
+  @override
+  State<_QuickAdd> createState() => _QuickAddState();
+}
+
+class _QuickAddState extends State<_QuickAdd> {
+  late DateTime _anchor = widget.anchor;
+  JournalKind? _kind;
+  bool _saving = false;
+  bool _invalid = false;
+  bool _failed = false;
+
+  Future<void> _select(JournalKind kind) async {
+    if (_saving || _invalid || _kind != null) return;
+    if (kind != JournalKind.coffee || _anchor.isAfter(DateTime.now())) {
+      setState(() => _kind = kind);
+      return;
+    }
+    setState(() => _saving = true);
+    final event = kind.create(start: _anchor);
+    final saved = await widget.controller.save(event);
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    if (saved) {
+      Navigator.pop(context, event);
+    } else {
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kind = _kind;
+    if (kind != null) {
+      return _Editor(
+        controller: widget.controller,
+        kind: kind,
+        anchor: _anchor,
+        eventColors: widget.eventColors,
+      );
+    }
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SheetHeader(context.l10n.journalAddEvent),
-        if (controller.isSample)
-          Text(
-            context.l10n.journalSample,
-            style: Theme.of(context).textTheme.bodySmall,
+        _SheetHeader(l.journalAddEvent),
+        if (widget.controller.isSample)
+          Text(l.journalSample, style: Theme.of(context).textTheme.bodySmall),
+        _TimeRow(
+          label: l.journalTime,
+          name: 'journalQuick',
+          value: _anchor,
+          enabled: !_saving,
+          onChanged: (value) => setState(() {
+            _invalid = value == null;
+            _anchor = value ?? _anchor;
+            _failed = false;
+          }),
+        ),
+        if (_invalid || _failed)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              _invalid ? l.journalInvalidTime : l.journalSaveError,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
-        const SizedBox(height: 16),
-        JournalKindPicker(
-          eventColors: eventColors,
-          onSelected: (kind) => Navigator.pop(context, kind),
+        const SizedBox(height: 12),
+        AbsorbPointer(
+          absorbing: _saving || _invalid,
+          child: JournalKindPicker(
+            eventColors: widget.eventColors,
+            intervalHint: l.peakIntervalEndHint,
+            onSelected: _select,
+          ),
         ),
       ],
-    ),
-  );
-  if (!context.mounted || kind == null) return null;
-  final anchor = (timestamp ?? DateTime.now()).toLocal();
-  if (kind == JournalKind.meal ||
-      kind.hasInterval ||
-      kind.hasText ||
-      anchor.isAfter(DateTime.now())) {
-    return showJournalEditor(
-      context,
-      controller,
-      kind,
-      anchor: anchor,
-      eventColors: eventColors,
     );
   }
-  final event = kind.create(start: anchor);
-  if (await controller.save(event)) return event;
-  if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.journalSaveError)),
-    );
-  }
-  return null;
 }
 
 /// Review a new event before saving. [anchor] is the time of a point event
@@ -390,12 +444,14 @@ Future<HealthEvent?> showJournalEditor(
   JournalKind kind, {
   required DateTime anchor,
   bool eventColors = true,
+  String? Function(HealthEvent)? validate,
 }) => _sheet<HealthEvent>(
   context,
   (_) => _Editor(
     controller: controller,
     kind: kind,
     anchor: anchor.toLocal(),
+    validate: validate,
     eventColors: eventColors,
   ),
 );
@@ -470,14 +526,14 @@ Future<void> showJournalEvents(
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            '${end == null ? l.journalTime : l.journalStart} · ${stamp(event.timestamp)}',
-          ),
-          if (end != null) Text('${l.journalEnd} · ${stamp(end)}'),
-          if (event.sleepDuration case final duration?)
+          if (event.sleepDuration != null)
+            SleepSummary(event: event, eventColors: eventColors)
+          else ...[
             Text(
-              '${l.healthChartSleep} · ${_sleepDuration(context, duration)}',
+              '${end == null ? l.journalTime : l.journalStart} · ${stamp(event.timestamp)}',
             ),
+            if (end != null) Text('${l.journalEnd} · ${stamp(end)}'),
+          ],
           const SizedBox(height: 12),
           for (final sample in event.samples)
             Padding(
@@ -674,7 +730,7 @@ class _EditorState extends State<_Editor> {
     if (!mounted || confirmed != true) return;
     setState(() => _saving = true);
     final success = await widget.controller.delete(widget.existing!);
-    if (!mounted) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     _showReminderError();
     if (success) {
       Navigator.pop(context);
@@ -703,6 +759,18 @@ class _EditorState extends State<_Editor> {
           if (meal.favorite && payload != null) favoriteMealTag,
         ],
       );
+    } else if (existing != null && widget.kind == JournalKind.exercise) {
+      final original = existing.payload;
+      final activity = original is ExercisePayload ? original : null;
+      event = existing.copyWith(
+        timestamp: _start.toUtc(),
+        payload: ExercisePayload(
+          activity: activity?.activity,
+          duration: _end!.difference(_start),
+          intensity: activity?.intensity,
+          energyKcal: activity?.energyKcal,
+        ),
+      );
     } else {
       event = widget.kind.create(
         start: _start,
@@ -717,14 +785,11 @@ class _EditorState extends State<_Editor> {
       return;
     }
     setState(() => _saving = true);
-    final updated = existing != null && widget.kind == JournalKind.exercise
-        ? event.copyWith(tags: existing.tags)
-        : event;
-    final saved = await (widget.onSave ?? widget.controller.save)(updated);
-    if (!mounted) return;
+    final saved = await (widget.onSave ?? widget.controller.save)(event);
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     _showReminderError();
     if (saved) {
-      Navigator.pop(context, updated);
+      Navigator.pop(context, event);
     } else {
       setState(() {
         _saving = false;
@@ -741,81 +806,68 @@ class _EditorState extends State<_Editor> {
     );
   }
 
-  Future<void> _pick(
-    DateTime value, {
-    required bool date,
-    required bool start,
-  }) async {
-    var day = value;
-    var time = TimeOfDay.fromDateTime(value);
-    if (date) {
-      final now = DateTime.now();
-      final selected = await showDatePicker(
-        context: context,
-        initialDate: value,
-        firstDate: DateTime(value.year < 1900 ? value.year : 1900),
-        lastDate: value.isAfter(now) ? value : now,
-      );
-      if (selected == null) return;
-      day = selected;
-    } else {
-      final selected = await showTimePicker(
-        context: context,
-        initialTime: time,
-      );
-      if (selected == null) return;
-      time = selected;
-    }
-    if (!mounted) return;
-    final selected = DateTime(
-      day.year,
-      day.month,
-      day.day,
-      time.hour,
-      time.minute,
-    );
-    // A local clock can skip an hour during a daylight-saving transition.
-    if (!DateUtils.isSameDay(selected, day) ||
-        TimeOfDay.fromDateTime(selected) != time) {
-      setState(() {
-        if (start) {
-          _invalidStart = true;
-        } else {
-          _invalidEnd = true;
-        }
-      });
-      return;
-    }
+  void _setTime(DateTime? value, {required bool start}) {
     setState(() {
       _error = null;
       if (start) {
-        _invalidStart = false;
-        _start = selected;
+        _invalidStart = value == null;
+        _start = value ?? _start;
       } else {
-        _invalidEnd = false;
-        _end = selected;
+        _invalidEnd = value == null;
+        _end = value ?? _end;
       }
     });
   }
 
-  Widget _timeRow(String label, DateTime value, {required bool start}) {
+  Widget _presets(DateTime end) {
+    final l = context.l10n;
+    final minutes = widget.kind == JournalKind.sleep
+        ? const [30, 360, 420, 480, 540]
+        : const [15, 30, 45, 60];
+    final elapsed = _invalidStart || _invalidEnd || !end.isAfter(_start)
+        ? Duration.zero
+        : end.difference(_start);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
+      padding: const EdgeInsets.only(top: 12, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: Theme.of(context).textTheme.titleSmall),
-          TextButton(
-            key: ValueKey(start ? 'journalStartDate' : 'journalEndDate'),
-            onPressed: () => _pick(value, date: true, start: start),
-            child: Text(
-              MaterialLocalizations.of(context).formatShortDate(value),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            children: [
+              Text(
+                l.journalDuration,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              if (elapsed > Duration.zero)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(activityDurationLabel(context, elapsed)),
+                ),
+            ],
           ),
-          TextButton(
-            key: ValueKey(start ? 'journalStartTime' : 'journalEndTime'),
-            onPressed: () => _pick(value, date: false, start: start),
-            child: Text(TimeOfDay.fromDateTime(value).format(context)),
+          const SizedBox(height: 8),
+          AbsorbPointer(
+            absorbing: _saving || _invalidEnd,
+            child: GlanceSegments<Duration>(
+              key: const ValueKey('journalDuration'),
+              values: {
+                for (final n in minutes)
+                  Duration(minutes: n): n % 60 == 0
+                      ? l.timeframeHoursShort(n ~/ 60)
+                      : l.timeframeMinutesShort(n),
+              },
+              selected: elapsed,
+              describe: (duration) => activityDurationLabel(context, duration),
+              overflowLabel: l.journalDuration,
+              // The chart cursor or quick-add time is always the end.
+              onChanged: (duration) {
+                if (!_saving && !_invalidEnd) {
+                  _setTime(end.subtract(duration), start: true);
+                }
+              },
+            ),
           ),
         ],
       ),
@@ -875,12 +927,23 @@ class _EditorState extends State<_Editor> {
             ),
             onChanged: (text) => setState(() => _text = text),
           ),
-        _timeRow(
-          end == null ? l10n.journalTime : l10n.journalStart,
-          _start,
-          start: true,
+        _TimeRow(
+          label: end == null ? l10n.journalTime : l10n.journalStart,
+          name: 'journalStart',
+          value: _start,
+          enabled: !_saving,
+          onChanged: (value) => _setTime(value, start: true),
         ),
-        if (end != null) _timeRow(l10n.journalEnd, end, start: false),
+        if (end != null) ...[
+          _TimeRow(
+            label: l10n.journalEnd,
+            name: 'journalEnd',
+            value: end,
+            enabled: !_saving,
+            onChanged: (value) => _setTime(value, start: false),
+          ),
+          _presets(end),
+        ],
         if (_start.isAtSameMomentAs(widget.anchor) && !_invalidStart)
           ?widget.mealDetails,
         if (_meal case final meal?) ...[
@@ -907,9 +970,12 @@ class _EditorState extends State<_Editor> {
           ),
         ],
         if (validation != null || _error != null)
-          Text(
-            validation ?? _error!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              validation ?? _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         const SizedBox(height: 12),
         FilledButton(
@@ -925,6 +991,105 @@ class _EditorState extends State<_Editor> {
             child: Text(l10n.journalDelete),
           ),
       ],
+    );
+  }
+}
+
+class _TimeRow extends StatelessWidget {
+  const _TimeRow({
+    required this.label,
+    required this.name,
+    required this.value,
+    required this.onChanged,
+    required this.enabled,
+  });
+
+  final String label;
+  final String name;
+  final DateTime value;
+  final ValueChanged<DateTime?> onChanged;
+  final bool enabled;
+
+  Future<void> _pick(BuildContext context, {required bool date}) async {
+    var day = value;
+    var time = TimeOfDay.fromDateTime(value);
+    if (date) {
+      final now = DateTime.now();
+      final selected = await showDatePicker(
+        context: context,
+        initialDate: value,
+        firstDate: DateTime(value.year < 1900 ? value.year : 1900),
+        lastDate: value.isAfter(now) ? value : now,
+      );
+      if (selected == null) return;
+      day = selected;
+    } else {
+      final selected = await showTimePicker(
+        context: context,
+        initialTime: time,
+      );
+      if (selected == null) return;
+      time = selected;
+    }
+    if (!context.mounted) return;
+    final selected = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    );
+    // A local clock can skip an hour during a daylight-saving transition.
+    if (!DateUtils.isSameDay(selected, day) ||
+        TimeOfDay.fromDateTime(selected) != time) {
+      onChanged(null);
+      return;
+    }
+    onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final date = DateUtils.isSameDay(value, DateTime.now())
+        ? context.l10n.journalToday
+        : MaterialLocalizations.of(context).formatShortDate(value);
+    final time = TimeOfDay.fromDateTime(value).format(context);
+    final style = TextButton.styleFrom(
+      backgroundColor: theme.colorScheme.surfaceContainerHigh,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          Text(label, style: theme.textTheme.titleSmall),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                key: ValueKey('${name}Date'),
+                style: style,
+                onPressed: enabled ? () => _pick(context, date: true) : null,
+                child: Text(date, semanticsLabel: '$label, $date'),
+              ),
+              TextButton(
+                key: ValueKey('${name}Time'),
+                style: style,
+                onPressed: enabled ? () => _pick(context, date: false) : null,
+                child: Text(time, semanticsLabel: '$label, $time'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

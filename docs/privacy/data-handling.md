@@ -39,8 +39,12 @@ Activation permission and the resume buffer stay out of the saved selection.
 
 The optional package scan uses the camera only while its window is open. The
 app analyzes frames in memory and does not save, log or send images or codes.
-A scanned serial selects one sensor from a new search and is then discarded.
-Without camera access, compare the label manually. The Android NFC model check
+On Android and iOS the system photo picker can supply one image for local
+decoding without access to the whole library. The selected provider may
+retrieve a cloud photo. OpenGlucose neither uploads nor retains the photo.
+A scanned or typed serial selects one sensor from a new search and is then
+discarded. Manual entry masks the serial by default. If you reveal it,
+the app masks it again when it loses focus. The Android NFC model check
 runs only after the user starts it. No tag identifier or response leaves the
 Android layer. Dart receives a fixed result such as "Libre 2 Gen1".
 
@@ -53,13 +57,28 @@ model, manufacturer and firmware fields before disconnecting. An unavailable
 optional field leaves the service match intact. The app does not copy candidate data to the archive, health
 stores, menu bar, notifications, exports, AI summaries or a server.
 
-The live sensor search shows only the last four characters of a recognized
-serial. Select the matching result directly or start a separate package
-scan. Normal storage of the selected sensor identity still applies. The offline
+The live search masks a recognized serial except for the last four characters.
+The user can reveal it on the card. It is masked again when the app leaves
+the foreground. During discovery the app compares results with prior
+disconnected sessions, system pairings on Android or devices connected to
+the sensor service on Apple platforms. System hints stay in memory for the
+current scan. Normal storage of the selected sensor identity still applies. The offline
 compatibility guide does not send searches anywhere. **Connection diagnostics**
 previews the app version, platform, setup phase and status. Only **Copy
 summary** puts these fields on the system clipboard, which other apps may
 be able to read. The summary excludes raw errors, logs, identifiers and readings.
+
+Only the GitHub Android APK checks for updates. After onboarding it can
+request the public latest release from `api.github.com` on opening the app,
+at most once a day. **Settings → Check for updates** allows manual checks
+and turning off daily checks. Tapping **Update** can download the selected
+APK from `github.com` and `release-assets.githubusercontent.com`. HTTPS
+requests reveal the network address and use the fixed user agent
+`OpenGlucose`. The app sends no installed version, credentials, readings,
+identifiers or diagnostics. Preferences store the last check time, automatic
+check setting and skipped version. The temporary APK is removed after
+verification and staging or failure. A later attempt clears partial files
+left in the private cache after process termination.
 
 iOS-native background sensor state and the redacted Live Activity payload use
 a separate excluded directory/file instead of

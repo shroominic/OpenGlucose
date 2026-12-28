@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:cgm_core/cgm_core.dart';
 import 'package:cgm_signal/cgm_signal.dart' show SignalCleanup;
 import 'package:flutter/material.dart';
@@ -67,6 +70,8 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
   static const List<int> _hours = DesignPreferences.windows;
   int _zoom = 0;
   bool _addMore = false;
+  bool _showAllKinds = false;
+  final GlobalKey _lastChoice = GlobalKey();
 
   bool get _adding => _addMore || widget.answers.isEmpty;
 
@@ -86,11 +91,32 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
   @override
   void didUpdateWidget(ChartPeakInspector oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.peaks[oldWidget.index].highest.position !=
-        widget.peaks[widget.index].highest.position) {
+    final old = oldWidget.peaks[oldWidget.index];
+    final current = widget.peaks[widget.index];
+    if (old.highest.position != current.highest.position &&
+        old.before.position != current.before.position) {
       _addMore = false;
+      _showAllKinds = false;
       _zoom = 0;
     }
+  }
+
+  void _toggleKinds() {
+    setState(() => _showAllKinds = !_showAllKinds);
+    if (!_showAllKinds) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final last = _lastChoice.currentContext;
+      if (last == null) return;
+      unawaited(
+        Scrollable.ensureVisible(
+          last,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          duration: MediaQuery.disableAnimationsOf(last)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+        ),
+      );
+    });
   }
 
   final _touches = <int, Offset>{};
@@ -152,6 +178,15 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final theme = Theme.of(context);
+    // Reserve space for the event row, time axis and movable marker
+    // without squeezing the trace away when text is enlarged.
+    final scaler = MediaQuery.textScalerOf(context);
+    final tickHeight =
+        scaler.scale(theme.textTheme.labelMedium!.fontSize!) * 1.5;
+    final chartHeight = math.max(
+      176 + tickHeight * 2.5,
+      math.min<double>(MediaQuery.sizeOf(context).height * .30, 400),
+    );
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -308,12 +343,9 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   style: muted,
                 ),
               ?widget.feedback,
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               SizedBox(
-                height: (MediaQuery.sizeOf(context).height * .34).clamp(
-                  240.0,
-                  440.0,
-                ),
+                height: chartHeight,
                 child: Listener(
                   onPointerDown: _touch,
                   onPointerMove: _moveTouch,
@@ -346,7 +378,7 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               if (!_adding) ...[
                 for (final event in widget.answers)
                   JournalEventRow(
@@ -419,20 +451,15 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                JournalKindPicker(
-                  compact: true,
-                  eventColors: design.eventColors,
-                  intervalHint: l.peakIntervalEndHint,
-                  onSelected: widget.onAdd,
-                ),
+                const SizedBox(height: 12),
                 if (widget.onNoFood case final onNoFood?)
-                  Center(
-                    child: TextButton(
-                      key: const ValueKey('peak-no-food'),
-                      onPressed: onNoFood,
-                      child: Text(l.peakNotFood),
-                    ),
+                  _riseChoices(onNoFood)
+                else
+                  JournalKindPicker(
+                    compact: true,
+                    eventColors: design.eventColors,
+                    intervalHint: l.peakIntervalEndHint,
+                    onSelected: widget.onAdd,
                   ),
               ],
               ?widget.messages,
@@ -440,6 +467,88 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Give the two meal answers equal weight. Keep the common activity
+  /// visible too. Secondary choices expand in place without losing the time.
+  Widget _riseChoices(VoidCallback onNoFood) {
+    final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    Widget choice(
+      Key key,
+      IconData icon,
+      String label,
+      VoidCallback action, {
+      Color? tint,
+      bool interval = false,
+    }) => FilledButton.tonalIcon(
+      key: key,
+      onPressed: action,
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        backgroundColor:
+            tint?.withValues(alpha: .12) ?? colors.surfaceContainer,
+        foregroundColor: colors.onSurface,
+      ),
+      icon: Icon(icon, color: tint ?? colors.onSurfaceVariant, size: 20),
+      label: Text(
+        label,
+        textAlign: TextAlign.center,
+        semanticsLabel: interval ? '$label. ${l.peakIntervalEndHint}' : null,
+      ),
+    );
+    Widget kind(JournalKind type) => choice(
+      ValueKey('journal-kind-${type.name}'),
+      type.icon,
+      type.label(context),
+      () => widget.onAdd(type),
+      tint: widget.design.eventColors ? type.color(context) : null,
+      interval: type.hasInterval,
+    );
+    final items = [
+      kind(JournalKind.meal),
+      choice(
+        const ValueKey('peak-no-food'),
+        Icons.no_meals_outlined,
+        l.peakNotFood,
+        onNoFood,
+      ),
+      kind(JournalKind.exercise),
+      Semantics(
+        expanded: _showAllKinds,
+        child: choice(
+          const ValueKey('peak-more'),
+          _showAllKinds ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+          _showAllKinds ? l.peakLess : l.peakMore,
+          _toggleKinds,
+        ),
+      ),
+      if (_showAllKinds) ...[
+        kind(JournalKind.coffee),
+        kind(JournalKind.sleep),
+        kind(JournalKind.mood),
+        KeyedSubtree(key: _lastChoice, child: kind(JournalKind.note)),
+      ],
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= MediaQuery.textScalerOf(context).scale(14) * 20
+            ? (width >= 640 ? 4 : 2)
+            : 1;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: (width - 8 * (columns - 1)) / columns,
+                child: item,
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -29,10 +29,12 @@ class ChartEventLayout {
       final left = x(math.max(start, series.start));
       final right = x(math.min(end, series.end));
       // Point events and intervals attach at the start. For an interval
-      // already underway, use its visible end. Center the badge for a full
-      // window or hourly aggregate without implying a single reading.
-      final bucket = event is HealthChartEvent && event.kind.isHourly;
-      final anchor = bucket
+      // already underway, use its visible end. Center an imported sleep
+      // session on its visible band to leave room for morning activities.
+      final centered =
+          event is HealthChartEvent &&
+          (event.kind.isHourly || event.kind == HealthChartKind.sleep);
+      final anchor = centered
           ? null
           : start >= series.start
           ? start
@@ -239,6 +241,8 @@ class DashboardChartEvents extends StatelessWidget {
             journalEventLabel(context, event),
             if (event is HealthChartEvent) ...[
               event.sourceLabel(context),
+              if (event.sleepDuration case final duration?)
+                activityDurationLabel(context, duration),
               if (event.samples.isNotEmpty) event.preview(context),
             ],
             time.format(event.timestamp.toLocal()),

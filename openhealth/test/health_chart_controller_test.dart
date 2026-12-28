@@ -196,6 +196,7 @@ void main() {
       expect(events.first.timestamp, _past(500, 300).start);
       expect(journalEventEnd(events.first), _past(500, 300).end);
       expect(events.first.sleepDuration, const Duration(minutes: 200));
+      expect(events.first.sleepGaps, Duration.zero);
       expect(events.first.sleepIntervals, [_past(500, 300)]);
       expect(events.last.timestamp, _past(180, 160).start);
       expect(journalEventEnd(events.last), _past(180, 160).end);
@@ -236,6 +237,8 @@ void main() {
         expect(night.end, stages[5].end);
         expect(night.sleepDuration, const Duration(minutes: 305));
         expect(nap.sleepDuration, const Duration(minutes: 34));
+        expect(night.sleepGaps, const Duration(minutes: 35));
+        expect(nap.sleepGaps, Duration.zero);
         expect(night.source, provider);
         expect(night.samples, isEmpty);
         expect(night.sleepIntervals, [
@@ -254,6 +257,7 @@ void main() {
         await chart.refresh();
         expect(chart.eventById(night.id), isNull);
         expect(chart.events.first.sleepDuration, const Duration(minutes: 310));
+        expect(chart.events.first.sleepGaps, const Duration(minutes: 30));
         expect(chart.events.first.sleepIntervals, [
           _past(1180, 1020),
           _past(990, 840),

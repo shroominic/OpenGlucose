@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Keep connectability changes when suppressing duplicate advertisements.
+  The optional `BleLocalConnectionLookup` reports Android bonds or Apple
+  system connections only for exact scan matches. It initiates no connection.
+
 - Opt iOS and macOS into sensor-side bond release with manual system
   cleanup. Report an unknown local bond on unsupported hosts. Reject
   characteristic handles that belong to another service or peer and

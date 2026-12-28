@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cgm_core/cgm_core.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 
 import 'app_localizations_extension.dart';
@@ -90,6 +91,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   CgmReading? _selected;
   DateTime? _gap;
   DateTime? _peakAt;
+  int? _riseStart;
 
   /// Where the marker sits on the peak chart. New events get this time.
   DateTime? _eventAt;
@@ -97,6 +99,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   void _inspect(ChartPeak? peak) => setState(() {
     _select(null);
     _peakAt = peak?.highest.reading.recordedAt;
+    _riseStart = peak != null && isNotableRise(peak, widget.preferences)
+        ? peak.before.position
+        : null;
     _eventAt = _peakAt?.subtract(const Duration(minutes: 30));
     if (peak != null && _eventAt!.isBefore(answersFrom(peak))) {
       _eventAt = _peakAt;
@@ -210,9 +215,11 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final sourceChanged =
         oldSensor?.driverId != sensor?.driverId ||
         oldSensor?.storageKey != sensor?.storageKey;
-    if (sourceChanged ||
-        oldWidget.preferences != widget.preferences ||
-        widget.scan != null) {
+    final preferencesChanged = !mapEquals(
+      oldWidget.preferences.toJson(),
+      widget.preferences.toJson(),
+    );
+    if (sourceChanged || preferencesChanged || widget.scan != null) {
       _peakAt = null;
     }
     if ((_selected != null && !widget.readings.contains(_selected)) ||
@@ -220,7 +227,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         sourceChanged ||
         oldWidget.snapshot?.stage != widget.snapshot?.stage ||
         oldWidget.latest?.recordedAt != widget.latest?.recordedAt ||
-        oldWidget.preferences != widget.preferences) {
+        preferencesChanged) {
       _select(null);
       if (sourceChanged) {
         _tab = GlanceTab.now;
@@ -429,12 +436,14 @@ class _GlanceDashboardState extends State<GlanceDashboard>
   }
 
   /// Return to Now, where the question mark has turned into the new entry.
-  void _confirmPeakEvent(HealthEvent event) {
+  void _confirmPeakEvent(HealthEvent event, {bool noMeal = false}) {
     _inspect(null);
     final l = context.l10n;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(l.peakEventSaved),
+        content: Text(noMeal ? l.peakNotFoodNote : l.peakEventSaved),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
         persist: false,
         action: SnackBarAction(
           label: l.peakUndo,
@@ -455,10 +464,21 @@ class _GlanceDashboardState extends State<GlanceDashboard>
 
   /// The peak screen already asks what happened and when. Save an entry that
   /// has nothing else to fill in, and review the others.
-  Future<void> _addPeakEvent(DesignPreferences design, JournalKind kind) async {
+  Future<void> _addPeakEvent(
+    DesignPreferences design,
+    JournalKind kind,
+    ChartPeak peak,
+  ) async {
     final at = _eventAt;
     if (!_journal.ready || at == null) {
       _showTab(GlanceTab.log);
+      return;
+    }
+    final message = context.l10n.peakMatchTime;
+    if (kind != JournalKind.meal && at.isBefore(nonFoodAnswersFrom(peak))) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
       return;
     }
     if (kind == JournalKind.coffee) {
@@ -469,12 +489,13 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       _journal,
       kind,
       anchor: at,
+      validate: (event) => answersFor(peak, [event]).isEmpty ? message : null,
       eventColors: design.eventColors,
     );
     if (mounted && event != null) _confirmPeakEvent(event);
   }
 
-  Future<void> _savePeakEvent(HealthEvent event) async {
+  Future<void> _savePeakEvent(HealthEvent event, {bool noMeal = false}) async {
     if (!_journal.ready) {
       _showTab(GlanceTab.log);
       return;
@@ -482,7 +503,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     final saved = await _journal.save(event);
     if (!mounted) return;
     if (saved) {
-      _confirmPeakEvent(event);
+      _confirmPeakEvent(event, noMeal: noMeal);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.journalSaveError)),
@@ -660,8 +681,8 @@ class _GlanceDashboardState extends State<GlanceDashboard>
       mealGlucose: _mealGlucose(now),
     );
 
-    // The visible chart sets marker positions. Look up answers over the
-    // same period as fasting, even if the preceding rise is off screen.
+    // Detect before cropping. The start of a visible climb can be off
+    // screen, and a gap or a still-rising endpoint can already affect fasting.
     List<ChartPeak> within(int minutes) => showChart
         ? chartPeaks(
             ChartSeries(
@@ -672,21 +693,44 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               now: now,
             ),
             widget.preferences,
+            includeUnfinished: true,
           )
         : const [];
     late final history = within(FastingStatus.lookback.inMinutes);
-    late final byTime = {for (final p in history) p.highest.position: p};
-    ChartPeak review(ChartPeak visible) =>
-        byTime[visible.highest.position] ?? visible;
+    final cutoff = now.subtract(Duration(hours: hours));
+    final reviewStart = now.subtract(FastingStatus.lookback);
+    late final visible = [
+      if (hours == 0 || cutoff.isBefore(reviewStart))
+        for (final peak in within(hours * 60))
+          if (peak.highest.reading.recordedAt!.isBefore(reviewStart)) peak,
+      for (final peak in history)
+        if (hours == 0 || !peak.highest.reading.recordedAt!.isBefore(cutoff))
+          peak,
+    ];
 
-    // Keep only the selected instant between updates. Backfill can change
-    // the maximum, split a run, or disqualify it altogether.
+    // A live maximum can move. Follow it only if the observed onset is
+    // unchanged and the original top still occurs inside this climb.
     final peakAt = _peakAt;
     if (peakAt != null) {
-      int find(List<ChartPeak> peaks) => peaks.indexWhere(
-        (p) => p.highest.position == peakAt.microsecondsSinceEpoch,
-      );
-      var peaks = within(hours * 60).map(review).toList();
+      int find(List<ChartPeak> peaks) {
+        final time = peakAt.microsecondsSinceEpoch;
+        final exact = peaks.indexWhere((p) => p.highest.position == time);
+        if (_riseStart == null ||
+            (exact >= 0 && isNotableRise(peaks[exact], widget.preferences))) {
+          return exact;
+        }
+        // The old maximum may still be a minor ring after a brief dip.
+        // Keep the review action on the developing rise in that case.
+        final continued = peaks.indexWhere(
+          (p) =>
+              p.before.position == _riseStart &&
+              p.highest.position > time &&
+              isNotableRise(p, widget.preferences),
+        );
+        return continued >= 0 ? continued : exact;
+      }
+
+      var peaks = visible;
       var index = find(peaks);
       if (index < 0) {
         // The fasting details can open a rise from before the chart window.
@@ -718,10 +762,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                 final first = answersFrom(peaks[index]);
                 _eventAt = at.isBefore(first) ? first : at;
               }),
-              onAdd: (kind) => _addPeakEvent(design, kind),
+              onAdd: (kind) => _addPeakEvent(design, kind, peaks[index]),
               answers: answersFor(peaks[index], logged()),
               onNoFood:
-                  byTime.containsKey(peaks[index].highest.position) &&
+                  history.contains(peaks[index]) &&
                       needsAnswer(
                         peaks[index],
                         logged(),
@@ -729,9 +773,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                       )
                   ? () => _savePeakEvent(
                       JournalKind.note.create(
-                        start: peakAt,
+                        start: peaks[index].highest.reading.recordedAt!,
                         text: context.l10n.peakNotFoodNote,
                       ),
+                      noMeal: true,
                     )
                   : null,
               feedback: widget.feedback,
@@ -750,14 +795,18 @@ class _GlanceDashboardState extends State<GlanceDashboard>
         // feedback needs more room the whole pane can still scroll.
         const bottom = 20.0;
         final available = box.maxHeight - bottom - (periods.isEmpty ? 0 : 48);
-        final chartHeight = (available * (phone ? .54 : .61)).clamp(
-          246.0,
-          phone ? 396.0 : 560.0,
+        final inset = box.maxWidth < 350 ? 12.0 : 24.0;
+        final chartHeight = math.max<double>(
+          CgmDashboardChart.minimumNowHeight(
+            context,
+            widget.preferences,
+            box.maxWidth - inset * 2,
+          ),
+          math.min(available * (phone ? .54 : .61), phone ? 396 : 560),
         );
         final readoutHeight = showChart
             ? math.max<double>(172, available - chartHeight)
             : available.clamp(0, 720).toDouble() * .86;
-        final inset = box.maxWidth < 350 ? 12.0 : 24.0;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(inset, 0, inset, bottom),
@@ -870,10 +919,9 @@ class _GlanceDashboardState extends State<GlanceDashboard>
                           ? _trialClock
                           : now,
                       initialHours: hours,
-                      onInspectPeaks: (peak) => _inspect(review(peak)),
-                      askAbout: (peak) =>
-                          byTime.containsKey(peak.highest.position) &&
-                          _asks(review(peak), logged(), now),
+                      reviewPeaks: visible,
+                      onInspectPeaks: _inspect,
+                      askAbout: (peak) => _asks(peak, logged(), now),
                       fasting: fasting,
                       onHoursChanged: (hours) =>
                           setState(() => _nowHours = hours),

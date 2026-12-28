@@ -10,6 +10,7 @@ import 'package:openglucose/src/ai/ai_summary_readings.dart';
 import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 import 'package:openglucose/src/app_controller.dart';
+import 'package:openglucose/src/android_updates.dart';
 import 'package:openglucose/src/beta_sensor_card.dart';
 import 'package:openglucose/src/connection_diagnostics.dart';
 import 'package:openglucose/src/health_chart_scope.dart';
@@ -547,10 +548,13 @@ class _OpenGlucoseAppState extends State<OpenGlucoseApp> {
                     store: OnboardingStore(widget.preferences),
                     controller: widget.controller,
                     unit: widget.controller.displayPreferences.unit,
-                    home: CgmHomePage(
-                      controller: widget.controller,
-                      aiStore: _aiStore,
-                      messageController: widget.messageController,
+                    home: AndroidUpdatePrompt(
+                      preferences: widget.preferences,
+                      child: CgmHomePage(
+                        controller: widget.controller,
+                        aiStore: _aiStore,
+                        messageController: widget.messageController,
+                      ),
                     ),
                   ),
                   // --- end TASK-007 onboarding gate ---
@@ -848,11 +852,20 @@ class _ScanView extends StatelessWidget {
     final found = controller.sensors;
     // Keep the most useful actions first. Signal strength never selects a device.
     final live = found
-        .where((s) => controller.betaFamilyFor(s) == null)
+        .where(
+          (s) =>
+              controller.betaFamilyFor(s) == null &&
+              (!controller.unavailableNow(s) ||
+                  controller.sensorHasInterruptedTransfer(s)),
+        )
         .toList();
     final sensors = [
       ...live,
-      ...found.where((s) => controller.betaFamilyFor(s) != null),
+      ...found.where(
+        (s) =>
+            controller.betaFamilyFor(s) != null &&
+            !controller.unavailableNow(s),
+      ),
     ];
     final checking = controller.checkingBetaSensor;
     final searching = controller.scanning;
@@ -1064,6 +1077,8 @@ class _ScanView extends StatelessWidget {
                       Text(
                         controller.scanHasConflicts
                             ? l10n.sensorAmbiguous
+                            : found.isNotEmpty
+                            ? l10n.sensorUnavailableNow
                             : l10n.noSensorsFound,
                         textAlign: TextAlign.center,
                         style: hint,
@@ -1139,13 +1154,23 @@ class _ScanView extends StatelessWidget {
                       key: _SensorCandidateKey(sensor),
                       title: title,
                       rssi: sensor.rssi,
-                      detail: suffix != null
-                          ? '${l10n.serial} ••••$suffix'
-                          : controller.isMockDriver
-                          ? l10n.sampleDataNotSensor
-                          : null,
+                      serial: controller.scanSerial(sensor),
+                      detail: switch (controller.recognition(sensor)) {
+                        SensorRecognition.paired => l10n.sensorLocalPair,
+                        SensorRecognition.connected =>
+                          l10n.sensorLocalConnection,
+                        SensorRecognition.previous => l10n.sensorKnown,
+                        null when controller.isMockDriver =>
+                          l10n.sampleDataNotSensor,
+                        null when suffix == null => l10n.sensorUnknownSerial,
+                        null => null,
+                      },
                       feedback: interrupted && !canReview
                           ? l10n.interruptedMoveUnknown
+                          : selection == ScanSelection.ambiguous &&
+                                !controller.scanHasConflicts &&
+                                suffix != null
+                          ? l10n.sensorMatchOptions
                           : selection == ScanSelection.ambiguous
                           ? l10n.sensorAmbiguous
                           : null,
@@ -1960,6 +1985,7 @@ class _SettingsOverview extends StatelessWidget {
                               data,
                               const SizedBox(height: 26),
                               app,
+                              const AndroidUpdateRow(),
                             ],
                           ),
                         ),
@@ -1973,6 +1999,7 @@ class _SettingsOverview extends StatelessWidget {
                     data,
                     const SizedBox(height: 20),
                     app,
+                    const AndroidUpdateRow(),
                   ],
                 ],
               ),

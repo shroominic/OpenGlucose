@@ -7,6 +7,155 @@ import 'package:openglucose/src/cgm_driver_registry.dart';
 import 'package:openglucose/src/sensor_driver_policy.dart';
 
 void main() {
+  group('scan hints', () {
+    (_HintTransport, CgmDriverRegistry) fixture() {
+      final transport = _HintTransport();
+      final registry = CgmDriverRegistry(
+        transport: transport,
+        registrations: [
+          CgmDriverRegistration(
+            driver: _FakeDriver('fixture'),
+            scanServiceUuids: const ['181F'],
+            discover: (r) =>
+                r.deviceName.isEmpty ? null : _sensor('fixture', r.deviceId),
+          ),
+          CgmDriverRegistration(
+            driver: _FakeDriver('other'),
+            scanServiceUuids: const ['181F'],
+            discover: (r) => r.deviceName == 'conflict'
+                ? _sensor('other', r.deviceId)
+                : null,
+          ),
+        ],
+      );
+      return (transport, registry);
+    }
+
+    BleScanResult packet(
+      String id, {
+      bool? connectable,
+      String name = 'near',
+    }) => BleScanResult(
+      deviceId: id,
+      deviceName: name,
+      rssi: -45,
+      connectable: connectable,
+    );
+
+    test(
+      'only the latest explicit false is unavailable, even with duplicate filtering',
+      () async {
+        final (transport, registry) = fixture();
+        final results = <DiscoveredSensor>[];
+        final sub = registry.scan(allowDuplicates: false).listen(results.add);
+        await _pumpEventQueue();
+        for (final flag in [null, false, false, true, false, null]) {
+          transport.emit(packet('near', connectable: flag));
+          await _pumpEventQueue();
+          expect(registry.isUnavailable('near'), flag == false);
+        }
+        expect(results, hasLength(5));
+        expect(results.last.toJson(), _sensor('fixture', 'near').toJson());
+        transport.emit(packet('near', connectable: false, name: ''));
+        await _pumpEventQueue();
+        expect(registry.isUnavailable('near'), isTrue);
+        await sub.cancel();
+        final next = registry.scan().listen((_) {});
+        expect(registry.isUnavailable('near'), isFalse);
+        await next.cancel();
+      },
+    );
+
+    test(
+      'filters unrelated and conflicting identities without changing session policy',
+      () async {
+        final (transport, registry) = fixture();
+        final sub = registry.scan().listen((_) {});
+        await _pumpEventQueue();
+        transport
+          ..emit(packet('a', connectable: false))
+          ..emit(packet('b'))
+          ..emit(packet('c', connectable: false))
+          ..emit(packet('c', name: 'conflict'))
+          ..emit(packet('ignored', name: ''));
+        await _pumpEventQueue();
+        await sub.cancel();
+        final refresh = registry.refreshLocalConnections();
+        expect(transport.ids, {'a', 'b'});
+        expect(transport.services, ['181F']);
+        transport.response.complete({
+          'a': BleLocalConnection.paired,
+          'b': BleLocalConnection.connected,
+          'c': BleLocalConnection.paired,
+          'ignored': BleLocalConnection.connected,
+        });
+        await refresh;
+        expect(registry.isUnavailable('a'), isTrue);
+        expect(registry.isPairedHere('a'), isTrue);
+        expect(registry.isConnectedHere('a'), isFalse);
+        expect(registry.isConnectedHere('b'), isTrue);
+        expect(registry.isPairedHere('b'), isFalse);
+        expect(registry.hasConflictingEvidence('c'), isTrue);
+        expect(registry.isPairedHere('c'), isFalse);
+        expect(registry.permitsSession('c'), isFalse);
+        expect(registry.isConnectedHere('ignored'), isFalse);
+        final next = registry.scan().listen((_) {});
+        expect(registry.isPairedHere('a'), isFalse);
+        expect(registry.isConnectedHere('b'), isFalse);
+        await next.cancel();
+      },
+    );
+
+    test(
+      'late answers cannot reidentify the same device in a replacement scan',
+      () async {
+        final (transport, registry) = fixture();
+        await registry.refreshLocalConnections();
+        expect(transport.ids, isNull);
+        Future<void> scan() async {
+          final sub = registry.scan().listen((_) {});
+          await _pumpEventQueue();
+          transport.emit(packet('near'));
+          await _pumpEventQueue();
+          await sub.cancel();
+        }
+
+        await scan();
+        final first = registry.refreshLocalConnections();
+        final old = transport.response;
+        await scan();
+        final next = registry.refreshLocalConnections();
+        transport.response.complete({'near': BleLocalConnection.connected});
+        await next;
+        old.complete({'near': BleLocalConnection.paired});
+        await first;
+        expect(registry.isConnectedHere('near'), isTrue);
+        expect(registry.isPairedHere('near'), isFalse);
+        final failed = registry.refreshLocalConnections();
+        transport.response.completeError(StateError('private'));
+        await failed;
+        expect(registry.isConnectedHere('near'), isFalse);
+      },
+    );
+
+    testWidgets('stalled native lookup expires and discards its late result', (
+      tester,
+    ) async {
+      final (transport, registry) = fixture();
+      final sub = registry.scan().listen((_) {});
+      await tester.pump();
+      transport.emit(packet('near'));
+      await tester.pump();
+      await sub.cancel();
+      final refresh = registry.refreshLocalConnections();
+      await tester.pump(const Duration(seconds: 1));
+      await refresh;
+      transport.response.complete({'near': BleLocalConnection.paired});
+      await tester.pump();
+      expect(registry.isPairedHere('near'), isFalse);
+    });
+  });
+
   test('restores discovery state before starting the shared scan', () async {
     final ready = Completer<void>();
     final transport = _FakeBleTransport();
@@ -824,6 +973,24 @@ final class _FakeBleTransport implements BleTransport {
     String deviceId, {
     Duration timeout = const Duration(seconds: 10),
   }) => throw UnimplementedError();
+}
+
+final class _HintTransport extends _FakeBleTransport
+    implements BleLocalConnectionLookup {
+  Set<String>? ids;
+  List<String>? services;
+  late Completer<Map<String, BleLocalConnection>> response;
+
+  @override
+  Future<Map<String, BleLocalConnection>> localConnections({
+    required Set<String> deviceIds,
+    required List<String> withServices,
+  }) {
+    ids = deviceIds;
+    services = withServices;
+    response = Completer();
+    return response.future;
+  }
 }
 
 final class _FakeDriver implements CgmDriver {

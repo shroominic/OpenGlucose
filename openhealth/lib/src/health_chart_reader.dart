@@ -147,6 +147,14 @@ class HealthChartEvent extends HealthEvent {
           Duration.zero,
           (sum, interval) => sum + interval.end.difference(interval.start),
         );
+
+  /// Time between the unioned intervals, without inferring wakefulness.
+  Duration get sleepGaps {
+    final asleep = sleepDuration;
+    if (asleep == null) return Duration.zero;
+    return sleepIntervals.last.end.difference(sleepIntervals.first.start) -
+        asleep;
+  }
 }
 
 bool isHealthChartEvent(HealthEvent event) => event is HealthChartEvent;

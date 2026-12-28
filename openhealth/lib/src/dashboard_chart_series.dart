@@ -74,7 +74,7 @@ class ChartSeries {
     final cutoff = usesClock ? now?.microsecondsSinceEpoch : null;
     final window = minutes * Duration.microsecondsPerMinute;
     final liveStart = cutoff == null || minutes == 0 ? null : cutoff - window;
-    final clean = forDisplay && _cleans(preferences);
+    final clean = forDisplay && cleans(preferences);
     final collectFrom = liveStart == null || !clean
         ? liveStart
         : liveStart - _maxContextSpan;
@@ -152,7 +152,7 @@ class ChartSeries {
   }
 
   /// Whether the drawn trace can differ from the observations.
-  static bool _cleans(DisplayPreferences preferences) =>
+  static bool cleans(DisplayPreferences preferences) =>
       preferences.signalCleanup != SignalCleanup.off &&
       // Candles already summarize observed highs and lows. Keep them exact.
       preferences.chartStyle != ChartStyle.candles;

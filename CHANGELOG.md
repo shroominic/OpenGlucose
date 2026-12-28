@@ -10,6 +10,29 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+## [0.2.2] - Build 41
+
+### Added
+
+- The GitHub Android APK offers newer stable releases in the app. Use
+  **Settings → Check for updates** to check now or turn off daily checks.
+  Android asks you to confirm installation.
+- Sensor setup can show a full advertised serial and highlight a known
+  sensor. Enter a serial or choose a photo of the package code on your phone
+  to find one exact match.
+- Set the date and time before logging an activity. Exercise and sleep
+  have duration shortcuts. Tap a grouped sleep session to see time asleep
+  and gaps on one timeline.
+
+### Fixed
+
+- The chart and fasting estimate now include sustained in-range climbs,
+  repeated rises and climbs still in progress. Tap a question mark to
+  review a possible meal. **I didn’t eat** removes that estimate.
+- Rise questions are easier to see and tap. Choose **Meal**, **I didn’t
+  eat** or **Exercise** directly, or open **More** for other labels. A
+  brief rebound during the same rise keeps your answer.
+
 ## [0.2.1] - Build 40
 
 ### Added
@@ -432,7 +455,8 @@ The historical Git tag is named `v0.0.1+10`, while the tagged
 `openhealth/pubspec.yaml` declares `version: 0.0.1+9`. The tag is retained as
 published history; do not infer an app artifact build number of 10 from the tag.
 
-[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/shroominic/OpenGlucose/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/shroominic/OpenGlucose/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/shroominic/OpenGlucose/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/shroominic/OpenGlucose/compare/v0.1.8...v0.2.0
 [0.1.8]: https://github.com/shroominic/OpenGlucose/compare/v0.1.7...v0.1.8

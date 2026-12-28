@@ -9,6 +9,8 @@ val releaseKeystoreFile = providers.environmentVariable("ANDROID_KEYSTORE_PATH")
 val releaseKeystorePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD")
 val releaseKeyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS")
 val releaseKeyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD")
+// Only the direct GitHub APK opts in. Store builds must never request installs.
+val githubApk = providers.gradleProperty("githubApk").orNull == "true"
 val releaseSigningConfigured = listOf(
     releaseKeystoreFile,
     releaseKeystorePassword,
@@ -17,6 +19,9 @@ val releaseSigningConfigured = listOf(
 ).all { it.isPresent && it.get().isNotBlank() }
 
 gradle.taskGraph.whenReady {
+    if (githubApk && allTasks.any { it.project == project && it.name.startsWith("bundle") && it.name.endsWith("Release") }) {
+        throw GradleException("Build app bundles without githubApk.")
+    }
     val requestsReleaseArtifact = allTasks.any { task ->
         task.project == project && task.name.contains("release", ignoreCase = true)
     }
@@ -36,6 +41,14 @@ android {
 
     // Compile the same small, platform-independent message contract on both ends.
     sourceSets["main"].java.srcDir("../wear/src/shared/kotlin")
+    if (githubApk) {
+        sourceSets["main"].java.srcDir("src/github/kotlin")
+        sourceSets["test"].java.srcDir("src/testGithub/kotlin")
+        sourceSets["release"].manifest.srcFile("src/github/AndroidManifest.xml")
+        sourceSets["debug"].manifest.srcFile("src/github/AndroidManifest.xml")
+    } else {
+        sourceSets["main"].java.srcDir("src/standard/kotlin")
+    }
 
     // Manual language changes must work offline even when Play installs
     // the bundle on a device with a different system language.
@@ -77,10 +90,12 @@ android {
         debug {
             // Keep USB development builds separate from a tester's signed
             // OpenGlucose install so `flutter run` never replaces user data.
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".debug" + if (githubApk) ".github" else ""
             versionNameSuffix = "-debug"
+            if (githubApk) manifestPlaceholders["githubAppLabel"] = "OpenGlucose Update Debug"
         }
         release {
+            if (githubApk) manifestPlaceholders["githubAppLabel"] = "OpenGlucose"
             signingConfig = signingConfigs.getByName("release")
         }
     }

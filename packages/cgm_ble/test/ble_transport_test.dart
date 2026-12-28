@@ -2,6 +2,16 @@ import 'package:cgm_ble/cgm_ble.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('existing transports and advertisements can omit local hints', () {
+    const observation = BleScanResult(
+      deviceId: 'fixture',
+      deviceName: '',
+      rssi: -48,
+    );
+    expect(observation.connectable, isNull);
+    expect(_LegacyTransport(), isNot(isA<BleLocalConnectionLookup>()));
+  });
+
   test('sensor-side release is opt-in and independent of local bonding', () {
     final BleConnection legacy = _LegacyConnection();
     expect(legacy, isNot(isA<BleSensorBondRelease>()));
@@ -18,6 +28,11 @@ void main() {
     expect(ref.serviceUuid, '181F');
     expect(ref.characteristicUuid, '2AA9');
   });
+}
+
+class _LegacyTransport implements BleTransport {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _LegacyConnection implements BleConnection {

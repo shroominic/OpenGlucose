@@ -95,7 +95,14 @@ class _Reader implements HealthChartReader {
     }
     if (kind == HealthChartKind.sleep) {
       return [
-        for (final (from, to) in [(175, 150), (145, 120), (118, 110)])
+        // The duplicate and overlap must not inflate the total or add a badge.
+        for (final (from, to) in [
+          (175, 150),
+          (145, 120),
+          (118, 110),
+          (175, 150),
+          (142, 124),
+        ])
           HealthChartSample(
             start: end.subtract(Duration(minutes: from)),
             end: end.subtract(Duration(minutes: to)),
@@ -285,13 +292,39 @@ void main() {
       final rest = chart().events.singleWhere(
         (e) => JournalKind.of(e) == JournalKind.sleep,
       );
-      // The painted duration bar has a larger, shared hit target above it.
-      await tester.tapAt(
-        tester.getCenter(find.byKey(ValueKey(('chart-period', rest.id)))),
+      final moon = find.byIcon(Icons.bedtime_outlined);
+      expect(moon, findsOneWidget);
+      final band = find.byKey(ValueKey(('chart-period', rest.id)));
+      expect(
+        tester.getCenter(moon).dx,
+        closeTo(tester.getCenter(band).dx, 0.1),
       );
+      expect(
+        find.byTooltip(RegExp('Sleep $source 58 minutes')),
+        findsOneWidget,
+      );
+      // The painted duration bar has a larger, shared hit target above it.
+      await tester.tapAt(tester.getCenter(band));
       await tester.pumpAndSettle();
       expect(find.text('Sleep · $source'), findsOneWidget);
-      expect(find.textContaining('58 minutes'), findsOneWidget);
+      expect(find.text('58m'), findsOneWidget);
+      expect(find.text('Gaps · 7m'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Gaps · 7 minutes')), findsOneWidget);
+      final timeline = find.byKey(const ValueKey('sleep-timeline'));
+      final size = tester.getSize(timeline);
+      Rect segment(int start, int end) => Rect.fromLTRB(
+        size.width * (start / 65),
+        0,
+        size.width * (end / 65),
+        size.height,
+      );
+      expect(
+        timeline,
+        paints
+          ..rect(rect: segment(0, 25))
+          ..rect(rect: segment(30, 55))
+          ..rect(rect: segment(57, 65)),
+      );
       expect(find.textContaining('Read only.'), findsOneWidget);
       expect(find.text('Delete'), findsNothing);
       expect(find.text('Save'), findsNothing);
@@ -301,6 +334,7 @@ void main() {
       await tester.pump(const Duration(minutes: 5));
       await tester.pumpAndSettle();
       expect(find.text('Sleep · $source'), findsNothing);
+      expect(timeline, findsNothing);
       expect(find.textContaining('No accessible data'), findsOneWidget);
       navigator.currentState!.pop();
       await tester.pumpAndSettle();

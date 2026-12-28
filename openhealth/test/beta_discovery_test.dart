@@ -80,7 +80,13 @@ class _Link extends Fake implements BleConnection {
   }
 }
 
-class _Radio extends Fake implements BleTransport {
+class _Radio extends Fake implements BleLocalConnectionLookup {
+  Map<String, BleLocalConnection> hints = {};
+  @override
+  Future<Map<String, BleLocalConnection>> localConnections({
+    required Set<String> deviceIds,
+    required List<String> withServices,
+  }) async => hints;
   final link = _Link();
   final sources = <StreamController<BleScanResult>>[];
   final attempts = <String>[];
@@ -163,7 +169,13 @@ void main() {
     });
   }
 
-  BleScanResult live(String id, String name, {int rssi = -65}) => BleScanResult(
+  BleScanResult live(
+    String id,
+    String name, {
+    int rssi = -65,
+    bool? connectable,
+  }) => BleScanResult(
+    connectable: connectable,
     deviceId: id,
     deviceName: name,
     serviceUuids: const ['181F'],
@@ -191,6 +203,129 @@ void main() {
     expect(app.scanSelection(app.sensors.single), ScanSelection.direct);
     expect(app.serialSuffix(app.sensors.single), isNull);
   });
+
+  testCheck(
+    'local recognition takes priority over strength, with no automatic connection',
+    (tester) async {
+      radio.hints = {'mine': BleLocalConnection.paired};
+      await scanPackets(tester, [
+        live('other', 'LinX-SECONDDEMO', rssi: -18),
+        live('mine', 'LinX-SAMPLEDEMO', rssi: -88),
+      ]);
+      expect(app.recognition(app.sensors.first), SensorRecognition.paired);
+      expect(app.scanSelection(app.sensors.first), ScanSelection.direct);
+      expect(app.scanSelection(app.sensors.last), ScanSelection.ambiguous);
+      await scanPackets(tester, [
+        live('mine', 'AiDEX-SAMPLEDEMO'),
+        live('other', 'AiDEX-SAMPLEDEMO'),
+      ]);
+      expect(app.scanSelection(app.sensors.first), ScanSelection.ambiguous);
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck(
+    'a single locally connected nameless peer can be selected after reinstall',
+    (tester) async {
+      radio.hints = {'mine': BleLocalConnection.connected};
+      await scanPackets(tester, [live('other', ''), live('mine', '')]);
+      expect(app.recognition(app.sensors.first), SensorRecognition.connected);
+      expect(app.scanSelection(app.sensors.first), ScanSelection.direct);
+      expect(app.scanSelection(app.sensors.last), ScanSelection.ambiguous);
+      radio.hints = {};
+      await scanPackets(tester, [live('other', ''), live('mine', '')]);
+      expect(
+        app.sensors.every(
+          (s) => app.scanSelection(s) == ScanSelection.ambiguous,
+        ),
+        isTrue,
+      );
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck(
+    'unavailable and compatibility-only peers cannot mask a local reconnect',
+    (tester) async {
+      radio.hints = {
+        'mine': BleLocalConnection.paired,
+        'busy': BleLocalConnection.paired,
+        _packet.deviceId: BleLocalConnection.paired,
+      };
+      await scanPackets(tester, [
+        live('mine', ''),
+        live('busy', '', connectable: false),
+        _packet,
+      ]);
+      final mine = app.sensors.singleWhere((s) => s.deviceId == 'mine');
+      expect(app.scanSelection(mine), ScanSelection.direct);
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck('non-connectable results stay blocked even with a local bond', (
+    tester,
+  ) async {
+    radio.hints = {'mine': BleLocalConnection.paired};
+    await scanPackets(tester, [
+      live('mine', 'AiDEX-SYNTHETIC1', connectable: false),
+    ]);
+    final sensor = app.sensors.single;
+    expect(app.unavailableNow(sensor), isTrue);
+    expect(app.scanSelection(sensor), ScanSelection.unavailable);
+    expect(await app.connectScannedSensor(sensor), isFalse);
+    expect(radio.attempts, isEmpty);
+  });
+
+  testCheck(
+    'two recognized sensors sharing an ending still require the full serial',
+    (tester) async {
+      radio.hints = {
+        'a': BleLocalConnection.paired,
+        'b': BleLocalConnection.paired,
+      };
+      await scanPackets(tester, [
+        live('a', 'AiDEX-SAMPLEDEMO'),
+        live('b', 'AiDEX-SECONDDEMO'),
+      ]);
+      for (final sensor in app.sensors) {
+        expect(app.scanSelection(sensor), ScanSelection.ambiguous);
+        expect(await app.connectScannedSensor(sensor), isFalse);
+      }
+      expect(radio.attempts, isEmpty);
+    },
+  );
+
+  testCheck(
+    'a hidden non-connectable beta sensor does not block an available peer',
+    (tester) async {
+      await scanPackets(tester, [
+        _packet,
+        const BleScanResult(
+          deviceId: 'busy',
+          deviceName: 'synthetic',
+          rssi: -35,
+          serviceUuids: ['ff30'],
+          connectable: false,
+        ),
+      ]);
+      expect(
+        await app.checkBetaSensor(
+          app.sensors.last,
+          confirm: () async => fail('unavailable'),
+        ),
+        BetaCheckResult.unavailable,
+      );
+      expect(
+        await app.checkBetaSensor(
+          app.sensors.first,
+          confirm: () async => false,
+        ),
+        BetaCheckResult.cancelled,
+      );
+      expect(radio.attempts, isEmpty);
+    },
+  );
 
   testCheck(
     'conflicting, duplicate and missing serial evidence cannot select a device',
@@ -353,6 +488,13 @@ void main() {
       expect(find.textContaining('SYNTHETIC'), findsNothing);
       expect(find.textContaining('farther'), findsNothing);
       expect(find.textContaining('••••TIC2'), findsOneWidget);
+      await tester.tap(find.textContaining('••••TIC2'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('SYNTHETIC2'), findsOneWidget);
+      expect(find.textContaining('SYNTHETIC1'), findsNothing);
+      await tester.tap(find.textContaining('SYNTHETIC2'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('SYNTHETIC'), findsNothing);
       expect(find.textContaining('Check the last four'), findsOneWidget);
       expect(find.bySemanticsLabel('Connect · LinX · TIC2'), findsOneWidget);
       expect(radio.attempts, isEmpty);

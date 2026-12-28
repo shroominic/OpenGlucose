@@ -107,4 +107,10 @@ $aapt dump permissions "$apk" |
     exit 1
   }
 
+$aapt dump permissions "$apk" |
+  grep -Fq "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" || {
+    printf 'release blocked: GitHub APK lacks installer permission\n' >&2
+    exit 1
+  }
+
 sha256sum "$apk" | awk '{print $1}'

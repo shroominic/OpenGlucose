@@ -4,6 +4,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openglucose/src/chart_peak_inspector.dart';
 import 'package:openglucose/src/chart_peaks.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/dashboard_chart_series.dart';
@@ -16,6 +17,7 @@ import 'package:openglucose/src/sensor_archive_export.dart';
 
 import '../tool/export_replay.dart';
 import '../tool/replay_dashboard.dart';
+import 'support/rise_audit.dart';
 
 void main() {
   test('only OpenGlucose headers are accepted and errors omit input', () {
@@ -61,10 +63,64 @@ void main() {
     expect(find.text('No readable exports.'), findsOneWidget);
   });
 
+  test('the comparison rejects a lone jump and splits at gaps', () {
+    final start = DateTime.utc(2026);
+    List<CgmReading> trace(List<double> values, {int step = 1}) => [
+      for (final (i, value) in values.indexed)
+        CgmReading(
+          recordedAt: start.add(Duration(minutes: i * step)),
+          source: CgmRecordSource.vendor,
+          valueMgdl: value,
+        ),
+    ];
+    final climb = <double>[
+      100,
+      100,
+      100,
+      117,
+      121,
+      120,
+      118,
+      117,
+      100,
+      100,
+      100,
+    ];
+    expect(comparisonCrests(trace(climb)), [
+      start.add(const Duration(minutes: 4)),
+    ]);
+    expect(comparisonCrests(trace(climb, step: 7)), isEmpty);
+    for (final step in [1, 5]) {
+      final jump = trace([100, 100, 100, 150, 100, 100, 100], step: step);
+      expect(comparisonCrests(jump), isEmpty);
+      final result = auditRises(jump);
+      expect(result['isolatedShort'], step == 1 ? 1 : 0);
+      expect(result['isolatedSparse'], step == 5 ? 1 : 0);
+      expect(result['corrections'], 1);
+      expect(result['correctionErrors'], 0);
+    }
+  });
+
   if (Platform.environment[replayVariable]?.isNotEmpty != true) return;
+  test('compare private sessions with an independent median screen', () {
+    for (final readings in loadExportReplays(end: DateTime.now())) {
+      expect(readings.isNotEmpty, isTrue);
+      final result = auditRises(readings);
+      expect(result['timerDisagreements'], 0);
+      expect(result['correctionErrors'], 0);
+      if (Platform.environment['OPENGLUCOSE_REPLAY_AUDIT'] == '1') {
+        debugPrint('Replay audit $result');
+      }
+    }
+  });
+
   testWidgets('replay each local export in a separate dashboard', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final end = DateTime.now();
     final sessions = loadExportReplays(end: end);
     // Boolean assertions keep values, timestamps and file names out of reports.
@@ -83,6 +139,41 @@ void main() {
       );
       expect(identical(chart.readings, readings), isTrue);
       expect(chart.events.isEmpty, isTrue);
+      // Short exports can omit the day button. Choose the longest
+      // available window up to one day.
+      for (final hours in [24, 12, 6]) {
+        final button = find.text('${hours}h');
+        if (button.evaluate().isEmpty) continue;
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        break;
+      }
+      final status = FastingStatus.from(
+        plan: const FastingPlan(enabled: true),
+        readings: readings,
+        events: const [],
+        preferences: chart.preferences,
+        now: end,
+      );
+      final top = status.rise?.highest.reading.recordedAt;
+      final questions = find.byIcon(Icons.question_mark_rounded);
+      if (top != null && end.difference(top) <= const Duration(hours: 24)) {
+        expect(questions.evaluate().length, inInclusiveRange(1, 3));
+        // The icon ignores pointers. Its surrounding 44px target handles taps.
+        await tester.tapAt(tester.getCenter(questions.first));
+        await tester.pumpAndSettle();
+        final inspector = tester.widget<ChartPeakInspector>(
+          find.byType(ChartPeakInspector),
+        );
+        expect(
+          inspector.peaks[inspector.index].highest.reading.recordedAt == top,
+          isTrue,
+        );
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      } else {
+        expect(questions, findsNothing);
+      }
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
@@ -111,7 +202,7 @@ void main() {
             now: now,
             forDisplay: false,
           );
-          final peaks = chartPeaks(series, prefs);
+          final peaks = chartPeaks(series, prefs, includeUnfinished: true);
           final times = [for (final peak in peaks) peak.highest.position];
           reference ??= times;
           expect(listEquals(reference, times), isTrue);

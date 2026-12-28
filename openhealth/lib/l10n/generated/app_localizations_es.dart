@@ -9,6 +9,103 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get healthSleepGaps => 'Pausas';
+
+  @override
+  String get journalDuration => 'Duración';
+
+  @override
+  String get peakMore => 'Más';
+
+  @override
+  String get peakLess => 'Menos opciones';
+
+  @override
+  String get peakMatchTime => 'Elige una hora más próxima a esta subida.';
+
+  @override
+  String get apkCheck => 'Buscar actualizaciones';
+
+  @override
+  String apkOffer(int mb) {
+    return '¿Descargar la actualización de GitHub ($mb MB)?';
+  }
+
+  @override
+  String get apkAllow =>
+      'Permite las instalaciones desde OpenGlucose en los ajustes de Android.';
+
+  @override
+  String get apkCurrent => 'OpenGlucose está al día.';
+
+  @override
+  String get apkDenied =>
+      'La instalación está desactivada para OpenGlucose. Pulsa Actualizar para permitirla.';
+
+  @override
+  String get apkCheckFailed =>
+      'No se pudieron buscar actualizaciones en GitHub.';
+
+  @override
+  String get apkFailed =>
+      'No se pudo actualizar. La app actual sigue sin cambios.';
+
+  @override
+  String apkDownloading(int percent) {
+    return 'Descargando · $percent %';
+  }
+
+  @override
+  String get apkVerifying => 'Verificando actualización…';
+
+  @override
+  String get apkAutomatic => 'Consultar GitHub a diario';
+
+  @override
+  String get apkUpdate => 'Actualizar';
+
+  @override
+  String get apkLater => 'Más tarde';
+
+  @override
+  String get sensorEnterSerial => 'Introducir número de serie';
+
+  @override
+  String get sensorSerialHint => '10 letras o dígitos';
+
+  @override
+  String get sensorPickLabel => 'Elegir foto';
+
+  @override
+  String get sensorPhotoFailed =>
+      'Elige una foto con un solo código del envase o introduce el número de serie.';
+
+  @override
+  String get sensorKnown => 'Conectado anteriormente';
+
+  @override
+  String get sensorLocalPair => 'Vinculado con este teléfono';
+
+  @override
+  String get sensorLocalConnection => 'Conectado a este dispositivo';
+
+  @override
+  String get sensorUnavailableNow => 'No disponible ahora';
+
+  @override
+  String get sensorUnknownSerial => 'Número de serie no disponible';
+
+  @override
+  String get sensorMatchOptions =>
+      'Introduce el número de serie completo o usa una foto de la etiqueta.';
+
+  @override
+  String get sensorShowSerial => 'Mostrar número de serie';
+
+  @override
+  String get sensorHideSerial => 'Ocultar número de serie';
+
+  @override
   String get experimentsTitle => 'Experimentos';
 
   @override
@@ -3098,11 +3195,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sensorQrNoMatch =>
-      'Ningún sensor cercano coincide con este envase. Mantén el sensor cerca y comprueba que ninguna otra app esté conectada a él.';
+      'Ningún sensor cercano coincide con este número de serie. Acércalo y vuelve a intentarlo.';
 
   @override
   String get sensorQrConfirm =>
-      'El número de serie completo coincide con el envase. ¿Conectar con este sensor?';
+      'El número de serie coincide. ¿Conectar con este sensor?';
 
   @override
   String get libreNfcAction => 'Comprobar sensor Libre';

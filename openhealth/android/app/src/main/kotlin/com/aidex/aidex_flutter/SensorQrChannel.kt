@@ -4,11 +4,14 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -37,12 +40,15 @@ internal class SensorQrChannel(
         channel.setMethodCallHandler { call, reply ->
             when (call.method) {
                 "isAvailable" -> reply.success(available)
+                // PickVisualMedia falls back to the system document picker on API 19+.
+                "canPickPhoto" -> reply.success(true)
                 "cancel" -> {
                     pending?.finish()
                     reply.success(null)
                 }
-                "scan" -> {
-                    if (!available) return@setMethodCallHandler reply.error("unavailable", null, null)
+                "scan", "pickPhoto" -> {
+                    val photo = call.method == "pickPhoto"
+                    if (!photo && !available) return@setMethodCallHandler reply.error("unavailable", null, null)
                     if (pending != null || !resumed) {
                         return@setMethodCallHandler reply.error("failed", null, null)
                     }
@@ -51,7 +57,7 @@ internal class SensorQrChannel(
                     val attempt = Attempt(reply, text)
                     pending = attempt
                     try {
-                        attempt.begin()
+                        attempt.begin(photo)
                     } catch (_: Exception) {
                         attempt.finish(error = "failed")
                     }
@@ -72,11 +78,12 @@ internal class SensorQrChannel(
 
     override fun onPause(owner: LifecycleOwner) {
         // A permission sheet can pause the activity before any camera is open.
-        if (pending?.showing == true) pending?.finish()
+        if (pending?.showing == true || pending?.decodingPhoto == true) pending?.finish()
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        pending?.finish()
+        // Opening Android's photo picker stops the host activity.
+        if (pending?.awaitingPhoto != true) pending?.finish()
     }
 
     fun close() {
@@ -90,6 +97,11 @@ internal class SensorQrChannel(
         private val worker = Executors.newSingleThreadExecutor()
         private val timeout = Handler(Looper.getMainLooper())
         private var permission: ActivityResultLauncher<String>? = null
+        private var picker: ActivityResultLauncher<PickVisualMediaRequest>? = null
+        private var selected: Uri? = null
+        private var photoRead: CancellationSignal? = null
+        val decodingPhoto: Boolean get() = photoRead != null
+        val awaitingPhoto: Boolean get() = picker != null && !decodingPhoto
         private var dialog: AlertDialog? = null
         private var provider: ProcessCameraProvider? = null
         private var analysis: ImageAnalysis? = null
@@ -97,8 +109,20 @@ internal class SensorQrChannel(
         private var authorized = false
         val showing: Boolean get() = dialog != null
 
-        fun begin() {
+        fun begin(photo: Boolean) {
             timeout.postDelayed({ finish(error = "failed") }, 90_000)
+            if (photo) {
+                picker = activity.activityResultRegistry.register(
+                    "sensor-photo-" + UUID.randomUUID(), ActivityResultContracts.PickVisualMedia(),
+                ) { uri ->
+                    if (pending !== this) return@register
+                    if (uri == null) return@register finish()
+                    selected = uri
+                    showWhenReady()
+                }
+                picker?.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                return
+            }
             val camera = Manifest.permission.CAMERA
             if (activity.checkSelfPermission(camera) == PackageManager.PERMISSION_GRANTED) {
                 authorized = true
@@ -116,7 +140,28 @@ internal class SensorQrChannel(
         }
 
         fun showWhenReady() {
-            if (pending !== this || !authorized || !resumed || showing) return
+            if (pending !== this || !resumed) return
+            selected?.let { uri ->
+                selected = null
+                val signal = CancellationSignal()
+                photoRead = signal
+                worker.execute {
+                    val code = try {
+                        SensorQrPhoto.read(activity.applicationContext, uri, signal)
+                    } catch (_: Exception) {
+                        null
+                    } catch (_: OutOfMemoryError) {
+                        null
+                    }
+                    main.execute {
+                        if (!resumed) finish()
+                        else if (code == null) finish(error = "unreadable")
+                        else finish(value = code)
+                    }
+                }
+                return
+            }
+            if (!authorized || showing) return
             try {
                 val view = PreviewView(activity).apply {
                     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -182,6 +227,9 @@ internal class SensorQrChannel(
             pending = null
             timeout.removeCallbacksAndMessages(null)
             permission?.unregister()
+            picker?.unregister()
+            selected = null
+            photoRead?.cancel()
             analysis?.clearAnalyzer()
             provider?.unbind(*listOfNotNull(preview, analysis).toTypedArray())
             worker.shutdown()

@@ -1,5 +1,48 @@
 {
   "@@locale": "es",
+  "healthSleepGaps": "Pausas",
+  "journalDuration": "Duración",
+  "peakMore": "Más",
+  "peakLess": "Menos opciones",
+  "peakMatchTime": "Elige una hora más próxima a esta subida.",
+  "apkCheck": "Buscar actualizaciones",
+  "apkOffer": "¿Descargar la actualización de GitHub ({mb} MB)?",
+  "@apkOffer": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "apkAllow": "Permite las instalaciones desde OpenGlucose en los ajustes de Android.",
+  "apkCurrent": "OpenGlucose está al día.",
+  "apkDenied": "La instalación está desactivada para OpenGlucose. Pulsa Actualizar para permitirla.",
+  "apkCheckFailed": "No se pudieron buscar actualizaciones en GitHub.",
+  "apkFailed": "No se pudo actualizar. La app actual sigue sin cambios.",
+  "apkDownloading": "Descargando · {percent} %",
+  "@apkDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "apkVerifying": "Verificando actualización…",
+  "apkAutomatic": "Consultar GitHub a diario",
+  "apkUpdate": "Actualizar",
+  "apkLater": "Más tarde",
+  "sensorEnterSerial": "Introducir número de serie",
+  "sensorSerialHint": "10 letras o dígitos",
+  "sensorPickLabel": "Elegir foto",
+  "sensorPhotoFailed": "Elige una foto con un solo código del envase o introduce el número de serie.",
+  "sensorKnown": "Conectado anteriormente",
+  "sensorLocalPair": "Vinculado con este teléfono",
+  "sensorLocalConnection": "Conectado a este dispositivo",
+  "sensorUnavailableNow": "No disponible ahora",
+  "sensorUnknownSerial": "Número de serie no disponible",
+  "sensorMatchOptions": "Introduce el número de serie completo o usa una foto de la etiqueta.",
+  "sensorShowSerial": "Mostrar número de serie",
+  "sensorHideSerial": "Ocultar número de serie",
   "experimentsTitle": "Experimentos",
   "experimentsGuided": "Experimentos guiados",
   "experimentsPreferenceHint": "Compara comidas o prueba a caminar después de comer. Empieza en Tendencias.",
@@ -1403,8 +1446,8 @@
   "sensorQrFailed": "No se pudo escanear el código. Inténtalo de nuevo o compara la etiqueta tú mismo.",
   "sensorQrMissing": "Sensor no encontrado",
   "sensorQrMatched": "Sensor encontrado",
-  "sensorQrNoMatch": "Ningún sensor cercano coincide con este envase. Mantén el sensor cerca y comprueba que ninguna otra app esté conectada a él.",
-  "sensorQrConfirm": "El número de serie completo coincide con el envase. ¿Conectar con este sensor?",
+  "sensorQrNoMatch": "Ningún sensor cercano coincide con este número de serie. Acércalo y vuelve a intentarlo.",
+  "sensorQrConfirm": "El número de serie coincide. ¿Conectar con este sensor?",
   "libreNfcAction": "Comprobar sensor Libre",
   "libreNfcHold": "Acerca la parte superior del teléfono al sensor y no lo muevas.",
   "libreNfcFound": "Es un sensor FreeStyle Libre 2 (Gen1). OpenGlucose todavía no puede leer su glucosa.",

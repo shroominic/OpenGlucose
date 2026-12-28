@@ -56,6 +56,96 @@ FastingStatus _status(
 
 void main() {
   group('last food', () {
+    List<CgmReading> trace(List<double> values, {int step = 1}) => [
+      for (final (i, value) in values.indexed)
+        CgmReading(
+          source: CgmRecordSource.vendor,
+          recordedAt: _ago((values.length - i) * step),
+          valueMgdl: value,
+        ),
+    ];
+
+    HealthEvent noMeal(CgmReading peak) =>
+        JournalKind.note.create(start: peak.recordedAt!, text: 'No meal');
+
+    test('a brief rebound keeps an earlier unanswered crossing', () {
+      final readings = trace(
+        [110, 150, 124, 124, 140, 140, 140, 140, 140, 130, 130, 151, 118],
+      );
+      for (final n in [11, 12, 13]) {
+        final window = readings.take(n).toList();
+        final status = _status(window, [noMeal(readings[4])]);
+        expect(status.rise?.highest.reading, same(readings[1]));
+        expect(status.foodAt, readings.first.recordedAt);
+      }
+    });
+
+    test(
+      'an answered climb never hides an earlier crossing as it develops',
+      () {
+        final readings = trace(
+          [110, 150, 124, 124, 140, 140, 130, 130, 151, 151, 130, 118],
+          step: 5,
+        );
+        final answers = [noMeal(readings[4]), noMeal(readings[8])];
+        for (final n in [9, 10, 11, 12]) {
+          final window = readings.take(n).toList();
+          if (n >= 10) {
+            expect(_status(window).rise?.highest.reading, same(readings[8]));
+          }
+          final status = _status(window, answers);
+          expect(status.rise?.highest.reading, same(readings[1]));
+          expect(status.foodAt, readings.first.recordedAt);
+        }
+      },
+    );
+
+    test('a lower sustained rise never revives an unsupported rebound', () {
+      final readings = trace([
+        ...[110, 110, 140, 142, 145, 145, 145, 135, 137, 160],
+        ...[128, 128, 145, 147, 149, 149, 149, 138, 118],
+      ]);
+      final answers = [noMeal(readings[4]), noMeal(readings[14])];
+      for (final n in [17, 18, 19]) {
+        final window = readings.take(n).toList();
+        final latest = _status(window).rise!;
+        expect(latest.highest.reading, same(readings[14]));
+        expect(latest.previous?.highest.reading, same(readings[4]));
+        expect(_status(window, answers).foodAt, isNull);
+      }
+    });
+
+    test('a rebound keeps the crossing onset and its sleep answer', () {
+      final readings = trace(
+        [100, 100, 105, 110, 140, 142, 145, 145, 135, 137, 146, 118],
+      );
+      final sleep = JournalKind.sleep.create(
+        start: readings[2].recordedAt!,
+        end: readings[4].recordedAt,
+      );
+      for (final n in [9, 11, 12]) {
+        final window = readings.take(n).toList();
+        expect(_status(window).foodAt, readings[3].recordedAt);
+        expect(_status(window, [sleep]).foodAt, isNull);
+      }
+    });
+
+    test('a short rebound in one crossing cannot revoke its correction', () {
+      for (final lead in <List<double>>[
+        [110, 110, 140, 142, 145, 145],
+        [100, 100, 110, 112, 114, 117, 120, 140],
+      ]) {
+        final readings = trace([...lead, 145, 135, 137, 146, 118]);
+        final first = _status(readings.take(lead.length + 2).toList()).rise!;
+        final answer = noMeal(first.highest.reading);
+        for (final end in [readings.length - 1, readings.length]) {
+          final window = readings.take(end).toList();
+          expect(_status(window).rise!.previous, isNull);
+          expect(_status(window, [answer]).foodAt, isNull);
+        }
+      }
+    });
+
     test('two sustained rises above the limit keep separate starts', () {
       final meal = JournalKind.meal.create(start: _ago(40));
       final answer = JournalKind.note.create(start: _ago(15), text: 'No food');
@@ -101,11 +191,13 @@ void main() {
           final open = status(8);
           expect(open.estimated, isTrue);
           expect(open.foodAt, _ago(20));
-          expect(open.rise, isNull);
+          expect(open.rise?.highest.reading.recordedAt, _ago(15));
+          expect(status(8, answered: true).foodAt, meal.timestamp);
           final interrupted = status(8, gap: true);
           expect(interrupted.estimated, isTrue);
-          expect(interrupted.foodAt, _ago(15));
-          expect(interrupted.rise, isNull);
+          expect(interrupted.foodAt, open.foodAt);
+          expect(interrupted.rise?.highest.reading.recordedAt, _ago(15));
+          expect(status(8, gap: true, answered: true).foodAt, meal.timestamp);
           final closed = status(10);
           expect(closed.estimated, isTrue);
           expect(closed.foodAt, _ago(20));
@@ -123,6 +215,49 @@ void main() {
         expect(status.estimated, isTrue);
         expect(status.rise?.highest.reading.recordedAt, _ago(120));
       }
+    });
+
+    test('a long activity cannot answer two distinct rises', () {
+      final readings = _readings([210, 120]);
+      final meal = JournalKind.meal.create(start: _ago(600));
+      for (final kind in [JournalKind.exercise, JournalKind.sleep]) {
+        final entry = kind.create(start: _ago(235), end: _ago(100));
+        final events = [meal, entry];
+        final status = _status(readings, events);
+        expect(status.foodAt, _ago(135));
+        expect(status.rise?.highest.reading.recordedAt, _ago(120));
+        expect(answersFor(status.rise!, events), isEmpty);
+        final noFood = JournalKind.note.create(
+          start: _ago(120),
+          text: 'No food',
+        );
+        expect(_status(readings, [...events, noFood]).foodAt, meal.timestamp);
+      }
+    });
+
+    test('earlier nonfood context does not erase a new rise', () {
+      final readings = _readings([120]);
+      final meal = JournalKind.meal.create(start: _ago(1300));
+      final events = [
+        meal,
+        JournalKind.mood.create(start: _ago(190), text: 'Happy'),
+        JournalKind.note.create(start: _ago(185), text: 'On a break'),
+        JournalKind.coffee.create(start: _ago(195)),
+        JournalKind.exercise.create(start: _ago(220), end: _ago(166)),
+        JournalKind.exercise
+            .create(start: _ago(140), end: _ago(120))
+            .copyWith(source: DataSource.appleHealth),
+      ];
+      final status = _status(readings, events);
+      expect(status.foodAt, _ago(135));
+      expect(status.reachedGoal, isFalse);
+      final rise = status.rise!;
+      expect(answersFor(rise, events), isEmpty);
+      expect(nonFoodAnswersFrom(rise), _ago(165));
+      final answer = JournalKind.coffee.create(start: nonFoodAnswersFrom(rise));
+      expect(_status(readings, [...events, answer]).foodAt, meal.timestamp);
+      final logged = JournalKind.meal.create(start: _ago(190));
+      expect(_status(readings, [...events, logged]).foodAt, logged.timestamp);
     });
 
     test('a high starting level alone is not a meal', () {
@@ -166,7 +301,34 @@ void main() {
       final status = _status(data);
       expect(status.estimated, isTrue);
       expect(status.elapsed, const Duration(minutes: 15));
-      expect(status.rise, isNull);
+      expect(status.rise?.highest.reading.recordedAt, _ago(10));
+      final answer = JournalKind.note.create(start: _ago(10), text: 'No food');
+      final higher = [
+        ...data.take(data.length - 1),
+        data.last.copyWith(valueMgdl: 118),
+      ];
+      expect(_status(higher, [answer]).foodAt, isNull);
+    });
+
+    test('a later limit crossing retains the earlier onset and answer', () {
+      final data = [
+        for (final r in _readings([]))
+          if (r.recordedAt!.isBefore(_ago(50)))
+            r
+          else
+            r.copyWith(valueMgdl: 110),
+      ];
+      final initial = _status(data);
+      final answer = JournalKind.note.create(start: _ago(50), text: 'No food');
+      for (final end in [132.0, 121.0, 105.0]) {
+        final higher = [
+          ...data.take(data.length - 2),
+          data[data.length - 2].copyWith(valueMgdl: 131),
+          data.last.copyWith(valueMgdl: end),
+        ];
+        expect(_status(higher).foodAt, initial.foodAt);
+        expect(_status(higher, [answer]).foodAt, isNull);
+      }
     });
 
     test('a gap after a sustained rise cannot restore the previous fast', () {
@@ -183,7 +345,8 @@ void main() {
         JournalKind.meal.create(start: _ago(1200)),
       ]);
       expect(status.estimated, isTrue);
-      expect(status.elapsed, const Duration(minutes: 10));
+      expect(status.elapsed, const Duration(minutes: 11));
+      expect(status.rise?.highest.reading.recordedAt, _ago(10));
       expect(status.reachedGoal, isFalse);
     });
 
@@ -309,7 +472,7 @@ void main() {
       ];
       final status = _status(readings);
       expect(status.foodAt!.isAtSameMomentAs(_ago(30)), isTrue);
-      expect(status.rise, isNull, reason: 'its maximum can still change');
+      expect(status.rise?.highest.reading.recordedAt, _ago(25));
     });
 
     test('missing readings withhold the goal and the estimate', () {
@@ -406,6 +569,21 @@ void main() {
     expect(at(22).relevant, isTrue, reason: 'needs a start');
     expect(at(14).relevant, isFalse);
     expect(at(11, food: 1, low: true).relevant, isFalse);
+  });
+
+  test('an estimated break stays visible during the eating window', () {
+    FastingStatus status({bool low = false}) => FastingStatus.from(
+      plan: const FastingPlan(enabled: true, opens: 8 * 60),
+      readings: _readings([120]),
+      events: const [],
+      preferences: const DisplayPreferences(),
+      now: _now,
+      belowRange: low,
+    );
+    expect(status().eating, isTrue);
+    expect(status().estimated, isTrue);
+    expect(status().relevant, isTrue);
+    expect(status(low: true).relevant, isFalse);
   });
 
   test('fat burning levels follow time alone', () {
@@ -518,6 +696,7 @@ void main() {
       WidgetTester tester,
       List<CgmReading> readings, {
       FastingPlan plan = _plan,
+      List<HealthEvent>? events,
       String language = 'en',
       double scale = 1,
       bool connected = true,
@@ -544,6 +723,7 @@ void main() {
             home: Scaffold(
               body: GlanceDashboard(
                 sample: true,
+                sampleEvents: events,
                 clock: _now,
                 preferences: const DisplayPreferences(),
                 readings: readings,
@@ -557,6 +737,79 @@ void main() {
     }
 
     final pill = find.byType(FastingPill);
+
+    testWidgets(
+      'a rise still in progress gets a question and a correctable break during the eating window',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(393, 852));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final meal = JournalKind.meal.create(start: _ago(600));
+        await open(
+          tester,
+          [
+            for (var i = 720; i >= 0; i -= 5)
+              CgmReading(
+                source: CgmRecordSource.vendor,
+                recordedAt: _ago(i),
+                valueMgdl: i > 5
+                    ? 90
+                    : i == 5
+                    ? 101
+                    : 103,
+              ),
+          ],
+          events: [meal],
+          plan: const FastingPlan(enabled: true, opens: 540),
+        );
+        expect(find.textContaining('Possible meal'), findsOneWidget);
+        final status = tester.widget<FastingPill>(pill).status;
+        expect(status.foodAt, _ago(10));
+        expect(status.estimated, isTrue);
+        final question = find.byIcon(Icons.question_mark_rounded);
+        expect(question, findsOneWidget);
+        await tester.tapAt(tester.getCenter(question));
+        await tester.pumpAndSettle();
+        final noFood = find.byKey(const ValueKey('peak-no-food'));
+        await tester.ensureVisible(noFood);
+        await tester.pumpAndSettle();
+        await tester.tap(noFood);
+        await tester.pumpAndSettle();
+        expect(question, findsNothing);
+        expect(tester.widget<FastingPill>(pill).status.foodAt, meal.timestamp);
+      },
+    );
+
+    testWidgets('a visible peak keeps its offscreen onset when zoomed in', (
+      tester,
+    ) async {
+      await open(tester, [
+        for (var i = 240; i >= 0; i -= 5)
+          CgmReading(
+            source: CgmRecordSource.vendor,
+            recordedAt: _ago(i),
+            valueMgdl: switch (i) {
+              185 => 101,
+              180 => 102,
+              175 => 105,
+              170 => 104,
+              _ => 90,
+            },
+          ),
+      ], events: const []);
+      final status = tester.widget<FastingPill>(pill).status;
+      expect(status.foodAt, _ago(190));
+      await tester.tapAt(
+        tester.getCenter(find.byIcon(Icons.question_mark_rounded)),
+      );
+      await tester.pumpAndSettle();
+      final detail = tester.widget<ChartPeakInspector>(
+        find.byType(ChartPeakInspector),
+      );
+      expect(
+        detail.peaks[detail.index].before.reading.recordedAt,
+        status.foodAt,
+      );
+    });
 
     testWidgets('fasting stays hidden until the user turns it on', (
       tester,

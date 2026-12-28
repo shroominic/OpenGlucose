@@ -101,7 +101,8 @@ is_ancestor_of_main() {
 
   comparison_json=$(gh api --method GET "repos/$GITHUB_REPOSITORY/compare/$candidate_commit...$main_commit") || fail "could not compare $candidate_commit with remote main"
   comparison_status=$(jq -r '.status // empty' <<<"$comparison_json")
-  [[ "$comparison_status" == 'behind' || "$comparison_status" == 'identical' ]]
+  # The head of this comparison is main. It must contain the candidate.
+  [[ "$comparison_status" == 'ahead' || "$comparison_status" == 'identical' ]]
 }
 
 is_newer_release_tag() {

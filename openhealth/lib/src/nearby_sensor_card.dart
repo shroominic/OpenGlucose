@@ -131,6 +131,7 @@ class NearbySensorCard extends StatelessWidget {
     required this.rssi,
     this.action,
     this.detail,
+    this.serial,
     this.feedback,
     this.beta = false,
     this.error = false,
@@ -141,6 +142,7 @@ class NearbySensorCard extends StatelessWidget {
   final int rssi;
   final Widget? action;
   final String? detail;
+  final String? serial;
   final String? feedback;
   final bool beta;
   final bool error;
@@ -198,6 +200,7 @@ class NearbySensorCard extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (serial case final number?) _SerialNumber(number),
                 if (detail != null && (wide || !beta)) ...[
                   const SizedBox(height: 4),
                   Text(detail!, style: muted),
@@ -250,6 +253,79 @@ class NearbySensorCard extends StatelessWidget {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Show only the ending in the list. Reveal a validated serial on request
+/// and cover it again when the user switches apps or starts another search.
+class _SerialNumber extends StatefulWidget {
+  const _SerialNumber(this.number);
+  final String number;
+
+  @override
+  State<_SerialNumber> createState() => _SerialNumberState();
+}
+
+class _SerialNumberState extends State<_SerialNumber> {
+  bool _visible = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onInactive: () {
+        if (_visible) setState(() => _visible = false);
+      },
+    );
+  }
+
+  @override
+  void didUpdateWidget(_SerialNumber oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.number != oldWidget.number) _visible = false;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final number = widget.number;
+    final shown = _visible
+        ? number
+        : '••••${number.substring(number.length - 4)}';
+    return Tooltip(
+      message: _visible ? l.sensorHideSerial : l.sensorShowSerial,
+      child: InkWell(
+        onTap: () => setState(() => _visible = !_visible),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  '${l.serial} $shown',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                _visible
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+                size: 18,
+              ),
+            ],
+          ),
         ),
       ),
     );

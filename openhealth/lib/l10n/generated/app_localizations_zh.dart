@@ -9,6 +9,97 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get healthSleepGaps => '间隔';
+
+  @override
+  String get journalDuration => '时长';
+
+  @override
+  String get peakMore => '更多';
+
+  @override
+  String get peakLess => '收起选项';
+
+  @override
+  String get peakMatchTime => '请选择更接近此次上升的时间。';
+
+  @override
+  String get apkCheck => '检查更新';
+
+  @override
+  String apkOffer(int mb) {
+    return '从 GitHub 下载更新（$mb MB）？';
+  }
+
+  @override
+  String get apkAllow => '请在 Android 设置中允许 OpenGlucose 安装应用。';
+
+  @override
+  String get apkCurrent => 'OpenGlucose 已是最新版本。';
+
+  @override
+  String get apkDenied => '未允许 OpenGlucose 安装应用。点按“更新”以允许。';
+
+  @override
+  String get apkCheckFailed => '无法在 GitHub 上检查更新。';
+
+  @override
+  String get apkFailed => '未能完成更新。当前应用未更改。';
+
+  @override
+  String apkDownloading(int percent) {
+    return '正在下载 · $percent%';
+  }
+
+  @override
+  String get apkVerifying => '正在验证更新…';
+
+  @override
+  String get apkAutomatic => '每天检查 GitHub';
+
+  @override
+  String get apkUpdate => '更新';
+
+  @override
+  String get apkLater => '稍后';
+
+  @override
+  String get sensorEnterSerial => '输入序列号';
+
+  @override
+  String get sensorSerialHint => '10 位字母或数字';
+
+  @override
+  String get sensorPickLabel => '选择照片';
+
+  @override
+  String get sensorPhotoFailed => '请选择只含一个包装码的照片，或输入序列号。';
+
+  @override
+  String get sensorKnown => '曾连接过';
+
+  @override
+  String get sensorLocalPair => '已与本机配对';
+
+  @override
+  String get sensorLocalConnection => '已连接到本设备';
+
+  @override
+  String get sensorUnavailableNow => '暂时无法连接';
+
+  @override
+  String get sensorUnknownSerial => '序列号暂不可用';
+
+  @override
+  String get sensorMatchOptions => '请输入完整序列号或选择标签照片。';
+
+  @override
+  String get sensorShowSerial => '显示序列号';
+
+  @override
+  String get sensorHideSerial => '隐藏序列号';
+
+  @override
   String get experimentsTitle => '实验';
 
   @override
@@ -2731,10 +2822,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sensorQrMatched => '已找到传感器';
 
   @override
-  String get sensorQrNoMatch => '附近没有与此包装匹配的传感器。请靠近传感器，并确认没有其他应用与其连接。';
+  String get sensorQrNoMatch => '附近没有与此序列号匹配的传感器。请靠近传感器后重试。';
 
   @override
-  String get sensorQrConfirm => '完整序列号与包装一致。要连接此传感器吗？';
+  String get sensorQrConfirm => '序列号匹配。要连接此传感器吗？';
 
   @override
   String get libreNfcAction => '检查 Libre 传感器';

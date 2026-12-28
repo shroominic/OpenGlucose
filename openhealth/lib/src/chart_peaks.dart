@@ -43,15 +43,25 @@ bool isNotableRise(ChartPeak peak, DisplayPreferences preferences) {
 
 /// Use the original, time-ordered chart samples, independent of how the
 /// chart groups them into candles or thins dots for display.
+/// [includeUnfinished] adds only the open or interrupted rises that can
+/// already affect fasting. Their observed maxima can change with backfill.
 List<ChartPeak> chartPeaks(
   ChartSeries series,
-  DisplayPreferences preferences,
-) => chartRises(series, preferences).peaks;
+  DisplayPreferences preferences, {
+  bool includeUnfinished = false,
+}) {
+  final rises = chartRises(series, preferences);
+  if (!includeUnfinished) return rises.peaks;
+  return [
+    ...rises.peaks,
+    for (final peak in [...rises.broken, ?rises.open])
+      if (isNotableRise(peak, preferences)) peak,
+  ]..sort((a, b) => a.highest.position.compareTo(b.highest.position));
+}
 
 enum _End { complete, broken, open }
 
-/// Use one scan for the chart and the fasting estimate. Only completed
-/// peaks have a stable time for the user to answer.
+/// Use one scan for the chart and the fasting estimate.
 ({List<ChartPeak> peaks, List<ChartPeak> broken, ChartPeak? open}) chartRises(
   ChartSeries series,
   DisplayPreferences preferences,
@@ -67,21 +77,23 @@ enum _End { complete, broken, open }
   final local = _LocalRise(preferences);
   ChartSample? before;
   ChartSample? highest;
-  var completedAboveLimit = 0;
+  ChartSample? priorOnset;
+  ChartSample? firstDecline;
+
+  bool nearLimit(ChartSample top) => top.value - high + 1e-6 < local.margin;
 
   void finish(ChartSample after, _End end) {
     final top = highest;
+    final onset = priorOnset;
+    priorOnset = null;
     final pending = end == _End.complete ? null : local.pending(after);
     // Several sustained climbs can share one uninterrupted limit crossing.
     // Preserve each local start, even if the last climb is still below the
     // first maximum. Only the unfinished climb can be open or interrupted.
-    final multiple = completedAboveLimit + (pending == null ? 0 : 1) > 1;
-    completedAboveLimit = 0;
+    final decline = firstDecline;
+    firstDecline = null;
     if (pending != null &&
-        (multiple ||
-            before == null ||
-            top == null ||
-            top.value < high + local.margin)) {
+        (decline != null || before == null || top == null || nearLimit(top))) {
       runs[pending.highest.position] = (pending, end);
     }
     // An initially high plateau, or the first point after an outage, has
@@ -90,11 +102,16 @@ enum _End { complete, broken, open }
     // Keep the original crossing bounds for inspection. A sustained rise
     // just over the line still needs its local baseline for the timer.
     final existing = runs[top.position];
-    if (existing != null && (multiple || top.value < high + local.margin)) {
-      return;
-    }
-    final peak = ChartPeak(before: before, highest: top, after: after);
-    runs[top.position] = (peak, end);
+    if (existing != null && nearLimit(top)) return;
+    // The first sustained decline also closes any earlier crossing maximum.
+    // Only a later independent climb can still be in progress.
+    final peak = ChartPeak(
+      before: onset ?? before,
+      highest: top,
+      after: end == _End.complete ? after : decline ?? after,
+      sustained: onset != null,
+    );
+    runs[top.position] = (peak, decline != null ? _End.complete : end);
   }
 
   // Some sensors send confirmed broadcasts and a provisional copy during
@@ -142,17 +159,25 @@ enum _End { complete, broken, open }
       highest = null;
       if (skip) continue;
     }
+    // If the local climb was already reviewable when the crossing
+    // qualified, retain its onset and answer window as the top moves.
+    if (before != null &&
+        firstDecline == null &&
+        !nearLimit(sample) &&
+        (highest == null || nearLimit(highest))) {
+      priorOnset = local.pending(sample)?.before;
+    }
     final relative = local.add(sample);
     if (relative != null) {
       if (highest != null && relative.highest.value > high) {
-        completedAboveLimit++;
+        firstDecline ??= sample;
       }
       runs.putIfAbsent(
         relative.highest.position,
         () => (relative, _End.complete),
       );
       final existing = runs[relative.highest.position]!;
-      if (relative.highest.value < high + local.margin) {
+      if (nearLimit(relative.highest)) {
         runs[relative.highest.position] = (relative, existing.$2);
       }
     }
@@ -160,7 +185,11 @@ enum _End { complete, broken, open }
       finish(sample, _End.complete);
       before = sample;
       highest = null;
-    } else if (highest == null || sample.value > highest.value) {
+    } else if (firstDecline == null &&
+        (highest == null || sample.value > highest.value)) {
+      // Once a sustained rise turns down, keep the first crossing maximum
+      // and its original answer window. A rebound must now qualify on its
+      // own through the local detector, even if it exceeds that maximum.
       highest = sample;
     }
   }
@@ -185,7 +214,11 @@ enum _End { complete, broken, open }
       case _End.broken:
         broken.add(current);
       case _End.open:
-        open = current;
+        // A small dip can cross back over the limit without closing
+        // the sustained climb. Its smaller maximum must not replace it.
+        if (open == null || isNotableRise(current, preferences)) {
+          open = current;
+        }
     }
   }
   return (peaks: peaks, broken: broken, open: open);
@@ -235,7 +268,7 @@ bool _fiveMinuteHistory(List<ChartSample> samples, int i) {
 final class _LocalRise {
   _LocalRise(DisplayPreferences preferences)
     : margin = preferences.unit.convertFromMgdl(10),
-      _gain = preferences.unit.convertFromMgdl(15),
+      _gain = preferences.unit.convertFromMgdl(12),
       _fall = preferences.unit.convertFromMgdl(8);
 
   final double margin;
@@ -249,8 +282,8 @@ final class _LocalRise {
   int? _elevatedSince;
   bool _confirmed = false;
 
-  void reset() {
-    _lows.clear();
+  void reset({bool keepBaseline = false}) {
+    if (!keepBaseline) _lows.clear();
     _previous = null;
     _base = _top = null;
     _elevatedSince = null;
@@ -280,13 +313,14 @@ final class _LocalRise {
     _lows.addLast(low);
     final base = _base ?? _lows.first;
     final gain = point.value - base.value;
-    if (_base == null && gain + 1e-6 < margin) return null;
+    final elevated = gain + 1e-6 >= margin;
+    if (_base == null && !elevated) return null;
     _base = base;
     _elevatedSince ??= time;
     if (_top == null || point.value > _top!.value) _top = point;
     final top = _top!;
     if (!_confirmed &&
-        gain + 1e-6 >= margin &&
+        elevated &&
         top.value - base.value + 1e-6 >= _gain &&
         top.position - base.position <= 60 * _minute &&
         time - _elevatedSince! >= 4 * _minute) {
@@ -294,14 +328,16 @@ final class _LocalRise {
     }
     final fell = top.value - point.value + 1e-6 >= _fall;
     if (!fell &&
-        (_confirmed ||
-            (gain + 1e-6 >= margin && time - base.position <= 60 * _minute))) {
+        (_confirmed || (elevated && time - base.position <= 60 * _minute))) {
       return null;
     }
     final peak = _confirmed && fell
         ? ChartPeak(before: base, highest: top, after: point, sustained: true)
         : null;
-    reset();
+    // A dip before confirmation restarts the four-minute clock, but
+    // the observed low still belongs to the same rolling hour. Only a
+    // completed rise or a discontinuity consumes the baseline.
+    reset(keepBaseline: !_confirmed);
     _previous = point;
     return peak;
   }

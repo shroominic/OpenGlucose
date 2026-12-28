@@ -104,6 +104,180 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @healthSleepGaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaps'**
+  String get healthSleepGaps;
+
+  /// No description provided for @journalDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get journalDuration;
+
+  /// No description provided for @peakMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get peakMore;
+
+  /// No description provided for @peakLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer options'**
+  String get peakLess;
+
+  /// No description provided for @peakMatchTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a time closer to this rise.'**
+  String get peakMatchTime;
+
+  /// No description provided for @apkCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get apkCheck;
+
+  /// No description provided for @apkOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the update from GitHub ({mb} MB)?'**
+  String apkOffer(int mb);
+
+  /// No description provided for @apkAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow installs from OpenGlucose in Android settings to continue.'**
+  String get apkAllow;
+
+  /// No description provided for @apkCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenGlucose is up to date.'**
+  String get apkCurrent;
+
+  /// No description provided for @apkDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation is off for OpenGlucose. Tap Update to allow it.'**
+  String get apkDenied;
+
+  /// No description provided for @apkCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t check GitHub for updates.'**
+  String get apkCheckFailed;
+
+  /// No description provided for @apkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t complete the update. Your current app is unchanged.'**
+  String get apkFailed;
+
+  /// No description provided for @apkDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading · {percent}%'**
+  String apkDownloading(int percent);
+
+  /// No description provided for @apkVerifying.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying update…'**
+  String get apkVerifying;
+
+  /// No description provided for @apkAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Check GitHub daily'**
+  String get apkAutomatic;
+
+  /// No description provided for @apkUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get apkUpdate;
+
+  /// No description provided for @apkLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get apkLater;
+
+  /// No description provided for @sensorEnterSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter serial number'**
+  String get sensorEnterSerial;
+
+  /// No description provided for @sensorSerialHint.
+  ///
+  /// In en, this message translates to:
+  /// **'10 letters or digits'**
+  String get sensorSerialHint;
+
+  /// No description provided for @sensorPickLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photo'**
+  String get sensorPickLabel;
+
+  /// No description provided for @sensorPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a photo with one package code or enter the serial number.'**
+  String get sensorPhotoFailed;
+
+  /// No description provided for @sensorKnown.
+  ///
+  /// In en, this message translates to:
+  /// **'Previously connected'**
+  String get sensorKnown;
+
+  /// No description provided for @sensorLocalPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired with this phone'**
+  String get sensorLocalPair;
+
+  /// No description provided for @sensorLocalConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to this device'**
+  String get sensorLocalConnection;
+
+  /// No description provided for @sensorUnavailableNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable right now'**
+  String get sensorUnavailableNow;
+
+  /// No description provided for @sensorUnknownSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Serial number unavailable'**
+  String get sensorUnknownSerial;
+
+  /// No description provided for @sensorMatchOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the full serial number or use a label photo.'**
+  String get sensorMatchOptions;
+
+  /// No description provided for @sensorShowSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Show serial number'**
+  String get sensorShowSerial;
+
+  /// No description provided for @sensorHideSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide serial number'**
+  String get sensorHideSerial;
+
   /// No description provided for @experimentsTitle.
   ///
   /// In en, this message translates to:
@@ -5140,13 +5314,13 @@ abstract class AppLocalizations {
   /// No description provided for @sensorQrNoMatch.
   ///
   /// In en, this message translates to:
-  /// **'No nearby sensor matches this package. Keep the sensor close and check that no other app is connected to it.'**
+  /// **'No nearby sensor matches this serial number. Keep it close and try again.'**
   String get sensorQrNoMatch;
 
   /// No description provided for @sensorQrConfirm.
   ///
   /// In en, this message translates to:
-  /// **'The full serial number matches your package. Connect to this sensor?'**
+  /// **'The serial number matches. Connect to this sensor?'**
   String get sensorQrConfirm;
 
   /// No description provided for @libreNfcAction.

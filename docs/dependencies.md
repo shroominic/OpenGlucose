@@ -25,6 +25,15 @@ network/AI providers, secure storage, signing, analytics, or background
 execution are high risk and require the relevant privacy/security or platform
 review.
 
+### GitHub APK and label photos
+
+The updater uses Android HTTPS and PackageInstaller APIs. Only the GitHub
+APK adds `REQUEST_INSTALL_PACKAGES` and an unexported result receiver.
+The system photo pickers and existing local barcode decoders require no
+new library or broad photo permission. There is no new dependency, lockfile
+change, scheduled job or platform floor. See [data flows](privacy/data-handling.md)
+and the [distribution decision](architecture/adr/0011-github-apk-updates.md).
+
 ## Version and lockfile policy
 
 - Pin the repository's supported Flutter toolchain and Java version.

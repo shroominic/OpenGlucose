@@ -13,7 +13,7 @@ package name are OpenGlucose and `openglucose`.
 Update the existing installation. **Do not uninstall or clear app data**
 if an update fails. Keep the old app, especially on Android builds signed
 with a different key such as `v0.0.1+10`. See the
-[upgrade and recovery instructions](../docs/release-notes/v0.2.1.md#keep-your-sensor-history).
+[upgrade and recovery instructions](../docs/release-notes/v0.2.2.md#keep-your-sensor-history).
 
 Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
@@ -129,8 +129,9 @@ below use an iOS layout without the system status bar.
   protein and fat. Star an entry for quick access. **Copy previous meal**
   shows favorites and recent manual meals with a name or nutrition.
   Edit the draft and save it at the selected time. The original stays intact.
-- Select **Add event** or **+** to log an event at the selected time or the
-  current time. Check dates and times for sleep or exercise. Vertical bands
+- Select **Add event** or **+** and check the date and time before choosing
+  an activity. For exercise or sleep, choose a duration or set the start and
+  end yourself. A duration shortcut keeps the end time fixed. Vertical bands
   and matching bars show the part of each activity in the chart window.
 - Tap **?** above a rise on **Now** to log what happened. This is optional.
   The chart shows up to three questions for the last day. Tap another
@@ -138,14 +139,16 @@ below use an iOS layout without the system status bar.
   peak, use the arrows to move between them. The peak chart always uses a
   line. It widens to keep the event time in view, and you can pinch to zoom.
 - A rise can stay in range. The chart checks confirmed readings for a
-  sustained climb and decline, and also marks excursions over your limit.
+  sustained climb and also marks excursions over your limit. A question
+  can appear while the rise is still in progress.
   Missing or conflicting readings can interrupt detection. Backfill can
   change the result. A first-day note flags possible variation. It never
   changes the readings.
 - The time starts 30 minutes before the peak. Use **−** and **+**, or drag the
   marker on the chart, to change it in five-minute steps up to the peak. Then
-  choose what happened. **Coffee** and **I didn’t eat** save at once, with
-  **Undo**. Other types open for review first. For exercise and sleep, the
+  choose **Meal**, **I didn’t eat** or **Exercise**. **More** shows the
+  other labels and keeps your time. **Coffee** and **I didn’t eat** save
+  at once, with **Undo**. Other types open for review first. For exercise and sleep, the
   time sets the end. Timing alone cannot establish a cause or confirm a fast.
 - Open **Settings → Fasting** to set an eating window. The chart then
   shades the window. **Now** shows the time since your last food while you
@@ -223,7 +226,9 @@ Movement and energy show hourly totals. Heart rate and breathing rate show
 hourly averages. Their icons have no dotted guide because a whole period
 cannot be assigned to one glucose reading. The first and last hours can
 be partial. Sleep, workouts and mindfulness show duration bars. Sleep
-stages up to 30 minutes apart share one bar. Breaks do not add to sleep time.
+stages up to 30 minutes apart share one bar. Tap the session to see the
+timeline, total time asleep and gaps. Overlapping stages count once.
+Breaks do not add to sleep time.
 
 If a record is missing, check the time window and **Settings → Design →
 Show events on chart**. Check the source app and its permissions. HealthKit
@@ -357,9 +362,14 @@ are ignored. There are no generated meals or sleep entries. Only the
 explicit local replay receives these files. Public examples and CI use
 nonpersonal fixtures for repeatable checks.
 
+Set `OPENGLUCOSE_REPLAY_AUDIT=1` for the local test to print aggregate
+counts for each file. The [rise comparison](../docs/architecture/fasting-evidence.md#local-replay)
+helps find possible misses and extra questions. It cannot tell whether a
+person ate. Keep the output private.
+
 ### Find and reconnect a sensor
 
-Version 0.2.1 supports one active glucose session with AiDEX/LinX. It
+Version 0.2.2 supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
 SIBIONICS and Anytime services after confirmation. On Android phones with
