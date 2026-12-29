@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Compare sensor support in OpenGlucose, check which models provide glucose readings and find where to get AiDEX or LinX sensors.">
+    <title>Get a sensor · OpenGlucose</title>
+    <link rel="canonical" href="https://openglucose.app/get-a-sensor/">
+    <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="../site.css">
+    <link rel="stylesheet" href="./sensors.css">
+  </head>
+  <body id="top" tabindex="-1">
+    <a href="#main" class="skip">Skip to content</a>
+    <header>
+      <a class="brand" href="../"><span class="mark" aria-hidden="true"></span>OpenGlucose</a>
+      <nav aria-label="Main">
+        <a href="../get-started/">Get started</a>
+        <a href="../support/">Support</a>
+        <a href="../privacy/">Privacy</a>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <div class="overview">
+        <div>
+          <h1>Get a sensor</h1>
+          <p class="lead">For live glucose readings and history, you need a compatible <strong>AiDEX</strong> or <strong>LinX</strong> sensor. OpenGlucose connects to one sensor at a time over Bluetooth.</p>
+          <div class="actions">
+            <a class="primary" href="#where-to-buy">Where to buy <span aria-hidden="true">↓</span></a>
+            <a href="#compare">Compare specs</a>
+          </div>
+        </div>
+        <div class="support">
+          <table aria-label="Sensor support in OpenGlucose 0.2.2">
+            <thead>
+              <tr>
+                <th scope="col">Sensor</th>
+                <th scope="col">OpenGlucose 0.2.2</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">AiDEX</th>
+                <td>Live readings and history</td>
+              </tr>
+              <tr>
+                <th scope="row">LinX</th>
+                <td>Live readings and history</td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr>
+                <th class="beta" scope="rowgroup" colspan="2">Beta only · No glucose readings or history</th>
+              </tr>
+              <tr>
+                <th scope="row">SIBIONICS GS1</th>
+                <td>Bluetooth connection check</td>
+              </tr>
+              <tr>
+                <th scope="row">SIBIONICS GS3</th>
+                <td>Bluetooth connection check</td>
+              </tr>
+              <tr>
+                <th scope="row">Yuwell Anytime 5P</th>
+                <td>Bluetooth connection check</td>
+              </tr>
+              <tr>
+                <th scope="row">FreeStyle Libre</th>
+                <td>Possible family match in a Bluetooth scan</td>
+              </tr>
+              <tr>
+                <th scope="row">FreeStyle Libre 2 Gen 1</th>
+                <td>Android NFC model check for some versions</td>
+              </tr>
+            </tbody>
+          </table>
+          <details>
+            <summary>What can a beta check tell me?</summary>
+            <p>A scan alone can’t tell SIBIONICS (CBio) GS1 and GS3 apart. A connection check can show the model if the sensor reports it. For Anytime 5P, it can also show firmware V1140 or V1150.</p>
+            <p>A Libre Bluetooth scan can’t identify the generation. On an Android phone with NFC, <strong>Check Libre sensor</strong> can identify some Libre 2 Gen 1 sensors.</p>
+          </details>
+        </div>
+      </div>
+
+      <div class="products">
+        <section aria-labelledby="compare">
+          <h2 id="compare">Compare AiDEX and LinX</h2>
+          <p>These specifications apply to the two versions shown. MicroTech sells <a href="https://www1.hkexnews.hk/listedco/listconews/sehk/2025/0430/2025043000907.pdf#page=9">AiDEX X under the LinX name internationally (PDF)</a>.</p>
+          <table aria-labelledby="compare">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">GlucoRx AiDEX</th>
+                <th scope="col">LinX GX-01S</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Wear time</th>
+                <td>Up to 14 days</td>
+                <td>Up to 15 days</td>
+              </tr>
+              <tr>
+                <th scope="row">Warm-up</th>
+                <td>1 hour</td>
+                <td>1 hour</td>
+              </tr>
+              <tr>
+                <th scope="row">Update interval</th>
+                <td>5 minutes</td>
+                <td>1 minute</td>
+              </tr>
+              <tr>
+                <th scope="row">Trans&shy;mitter</th>
+                <td>Separate, reusable</td>
+                <td>Built into the sensor</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="notes">The <a href="https://www.glucorx.co.uk/GlucoRx_aidex_App_manual.pdf">AiDEX manual (PDF)</a> and <a href="https://www.linxcgm.co.za/downloads/LinX%20CGMS%20IFU%201034-PMTL-610_V03%2020260716.pdf">LinX manual (PDF)</a> give the sensor update intervals. OpenGlucose may receive readings less often.</p>
+        </section>
+        <section aria-labelledby="where-to-buy">
+          <h2 id="where-to-buy" tabindex="-1">Where to buy</h2>
+          <p>Ask the seller which model and firmware you’ll get in your region. The <a href="https://github.com/shroominic/OpenGlucose/blob/v0.2.2/docs/supported-sensors.md">OpenGlucose compatibility guide</a> covers sensor families. Support for these exact retail versions is unconfirmed.</p>
+          <h3>AiDEX · United Kingdom</h3>
+          <p>The <a href="https://www.glucorx.co.uk/glucorx-aidex/">GlucoRx starter kit</a> includes a transmitter and two sensors. Check <a href="https://www.glucorx.co.uk/shop/glucorx-aidex-sensor/">replacement sensor availability</a> if you already have the transmitter.</p>
+          <h3>LinX · Europe and South Africa</h3>
+          <p>See the 15-day sensor at <a href="https://glucotrack.eu/products/linx-cgm-szenzor">GluX in selected European markets</a> or <a href="https://www.linxcgm.co.za/">Homemed in South Africa</a>.</p>
+          <h3>Other countries</h3>
+          <p>Ask <a href="https://microtechmd.com/support/contact-us">MicroTech Medical</a> for a local distributor of AiDEX or LinX. Confirm stock and delivery with the seller.</p>
+        </section>
+      </div>
+      <p class="setup"><a class="primary" href="../get-started/#connect">Connect your sensor <span aria-hidden="true">→</span></a></p>
+      <p class="notes"><strong>For wellness and reference only.</strong> Do not use OpenGlucose for diagnosis, dosing, treatment decisions or emergency monitoring.</p>
+    </main>
+    <footer>
+      <a href="https://github.com/shroominic/OpenGlucose">OpenGlucose on GitHub ↗</a>
+      <a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>
