@@ -157,10 +157,25 @@ void main() {
         app,
         contains('context.l10n.showGlucoseInLiveNotificationDescription'),
       );
-      expect(ios, contains('func enforceLaunchPrivacy()'));
+      final launch = ios
+          .split('func enforceLaunchPrivacy(')
+          .last
+          .split(
+            'private func handle(',
+          )
+          .first;
+      expect(ios, contains('func enforceLaunchPrivacy('));
+      expect(launch, contains('clearPersistedBackgroundPayload()'));
       expect(
-        ios,
+        launch,
         contains('Activity<GlucoseLiveActivityAttributes>.activities'),
+      );
+      final end = launch.indexOf('await self.end(activity, immediately: true)');
+      expect(end, isNonNegative);
+      expect(
+        launch.indexOf('DispatchQueue.main.async { completion() }'),
+        greaterThan(end),
+        reason: 'Erasure must wait for the previous Live Activities to end.',
       );
       final appDelegate = _read('ios/Runner/AppDelegate.swift');
       expect(
