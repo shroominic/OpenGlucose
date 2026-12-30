@@ -36,6 +36,10 @@ description cannot authorize a live profile. The app never derives the
 sensor market from the phone language. The compound key for a new driver
 is sensitive even when encoded. The on-disk filename remains a digest.
 Activation permission and the resume buffer stay out of the saved selection.
+The active selection may retain a session start and minute to reject
+delayed readings after a sensor fault. Keep that record in restricted
+storage only. It is excluded from discovery, archived descriptions,
+diagnostics, sharing and the AI summary.
 
 The optional package scan uses the camera only while its window is open. The
 app analyzes frames in memory and does not save, log or send images or codes.
@@ -208,24 +212,26 @@ the selected links. Delete saved meals, activities and notes separately in
 
 ## Retention and deletion
 
-Glucose history is retained locally while a sensor is selected so reconnection
-can recover. The exact product retention period is **planned, not yet approved**.
-Until a complete delete-all path and retention setting exist, this is a release
-risk rather than an implicit indefinite-retention policy.
+Local history, archives, journal data, experiments, saved summaries, integration
+progress and preferences have no automatic expiry. They remain until removed.
+Disconnecting can archive a session. The chart window never controls deletion.
+The owner must approve retention and verify the reset on disposable devices
+before distribution.
 
 **Clear cache** removes the selected sensor's saved history. It leaves the
-journal, health integration switches and export progress in place. A complete
-erase must stop active writes, clear every sensor history, selected sensor,
-native background target and payload, live activity/notification, journal,
-AI insight, API key, temporary export, integration preference, export
-progress and derived cache, then verify absence after relaunch. Copies
+journal, health integration switches and export progress in place.
+**Settings → Privacy & data → Delete local data** requires acknowledgement
+and a separate confirmation. It covers app stores, the native background
+target, temporary shares, settings, local credentials and reminders. Android
+uses a system reset. On Apple platforms, quit fully and reopen to complete
+the [pending erase](../architecture/adr/0013-local-erasure.md). Copies
 already written to Apple Health or Health Connect must be managed in the
 provider and any apps that received them. Remove the watch complication
 and disable watch sharing to stop the display.
 See the [recovery runbook](../runbooks/data-recovery.md).
 
-The current app does not provide a verified delete-all flow. Disconnecting or
-clearing one selected sensor is not equivalent to complete erasure.
+Device evidence for complete erasure remains open. Previously shared files,
+provider requests, system backups and watch caches lie outside this operation.
 
 ## Health records on the chart
 
@@ -475,9 +481,11 @@ and authentication scheme in secure storage. A key saved by an older
 version must be entered again. The app does not infer its destination
 from display preferences. **Remove key** also clears the old credential.
 
-Saving provider settings makes no request. On every supported platform,
-**Test with aggregates** requires confirmation of the destination, model
-and reference limits before each send. The app checks
+**Save provider** makes no request. **Test connection** asks you to
+confirm saving the provider and sending the key, model and a fixed
+request for an “OK” reply. It sends no health data and stores no insight.
+**Generate summary** requires separate confirmation of the destination,
+model and reference limits before each send. The app checks
 for sufficient glucose coverage and sends the key in an authentication
 header to the selected HTTPS provider. It rejects redirects, credentials
 in URLs, query parameters and fragments.

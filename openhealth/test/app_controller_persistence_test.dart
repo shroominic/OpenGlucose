@@ -30,6 +30,67 @@ import 'package:openglucose/src/session_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test(
+    'a verified fault boundary survives restart and clears on recovery',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final store = _ControllableHealthStateStore();
+      const key = 'faultBoundaryV1';
+      const boundary = '{"startUtcMs":1700000000000,"minute":83}';
+      final sensor = _testSensor(metadata: const {key: 'untrusted'});
+      final ready = _testSnapshot(sensor, stage: CgmSyncStage.ready);
+      final fault = ready.copyWith(
+        health: const CgmHealthSnapshot(malfunction: true),
+        metadata: const {key: boundary},
+      );
+      final first = _ControlledSession(ready);
+      final second = _ControlledSession(fault);
+      final driver = _ControlledDriver([first, second]);
+      addTearDown(driver.close);
+      CgmAppController create() => CgmAppController(
+        preferences: preferences,
+        driver: driver,
+        healthStateStore: store,
+      );
+      final original = create();
+      await original.initialize();
+      await original.connect(sensor);
+      expect(driver.connectedSensors.single.metadata, isNot(contains(key)));
+      first.emit(fault);
+      await _drainEventQueue();
+      Map<String, dynamic> saved() =>
+          jsonDecode(store.getString('openHealth.lastSensor')!)
+              as Map<String, dynamic>;
+      expect(saved()[key], boundary);
+      expect(saved()['metadata'], isNot(contains(key)));
+      original.dispose();
+
+      final restored = create();
+      addTearDown(restored.dispose);
+      await restored.initialize();
+      await restored.connect(sensor);
+      expect(driver.connectedSensors.last.metadata[key], boundary);
+      second.emit(ready);
+      await _drainEventQueue();
+      expect(saved(), isNot(contains(key)));
+    },
+  );
+
+  test('rejects malformed or extended fault records', () {
+    for (final value in [
+      '{}',
+      'invalid',
+      '{"startUtcMs":1,"minute":-1}',
+      '{"startUtcMs":1,"minute":21601}',
+      '{"startUtcMs":0,"minute":1}',
+      '{"startUtcMs":1,"minute":1.5}',
+      '{"startUtcMs":1,"minute":1,"other":1}',
+    ]) {
+      expect(validatedFaultBoundary(value), isNull);
+    }
+  });
+
   for (final language in ['en', 'zh']) {
     testWidgets('history recovery is readable and retryable in $language', (
       tester,
@@ -3196,11 +3257,13 @@ void main() {
       expect(controller.snapshot, isNull);
       expect(store.getString('openHealth.lastSensor'), isNull);
       expect(store.getString(sensor.transferKey), 'sensor-accepted');
+      expect(controller.canEraseLocalData, isFalse);
       controller.dispose();
 
       final restored = makeController();
       await restored.initialize();
       expect(restored.snapshot, isNull);
+      expect(restored.canEraseLocalData, isFalse);
       expect(
         restored.readingsForArchivedSensor(restored.archivedSensors.single),
         hasLength(count),
@@ -3234,6 +3297,7 @@ void main() {
       expect(restored.canAcknowledgeInterruptedSensorTransfer(sensor), isTrue);
       await restored.acknowledgeInterruptedSensorTransfer(sensor);
       expect(store.getString(sensor.transferKey), isNull);
+      expect(restored.canEraseLocalData, isTrue);
       await restored.scan();
       expect(
         restored.scanSelection(restored.sensors.single),
@@ -3997,7 +4061,12 @@ class _DisconnectFailingSession implements CgmSession {
   }
 }
 
-class _ControllableHealthStateStore implements HealthStateStore {
+class _ControllableHealthStateStore
+    implements HealthStateStore, TransferRecoveryIndex {
+  @override
+  bool get hasPendingTransfer =>
+      _values.keys.any((key) => key.startsWith('openHealth.bondTransfer.'));
+
   _ControllableHealthStateStore({
     this.failSetPrefix,
     this.failRemovePrefix,

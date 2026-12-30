@@ -32,10 +32,47 @@ struct ExperimentReminder {
   }
 }
 
+/// Main-queue tickets cover authorization dialogs. Once the OS has received
+/// an add, erasure must also wait for its callback before removing requests.
+final class ReminderSubmissions {
+  private(set) var generation = 0
+  private let submitted = DispatchGroup()
+  private let allowsWrites: () -> Bool
+
+  init(allowsWrites: @escaping () -> Bool = { LocalEraseGate.allowsWrites() }) {
+    self.allowsWrites = allowsWrites
+  }
+
+  func cancel() { generation += 1 }
+
+  func submit(
+    ticket: Int,
+    add: (@escaping (Error?) -> Void) -> Void,
+    result: @escaping (Bool) -> Void
+  ) {
+    guard generation == ticket, allowsWrites() else {
+      result(false)
+      return
+    }
+    submitted.enter()
+    add { error in
+      DispatchQueue.main.async {
+        self.submitted.leave()
+        result(self.generation == ticket && error == nil && self.allowsWrites())
+      }
+    }
+  }
+
+  func cancelAndDrain(_ completion: @escaping () -> Void) {
+    cancel()
+    submitted.notify(queue: .main, execute: completion)
+  }
+}
+
 final class ExperimentReminderChannel: NSObject, UNUserNotificationCenterDelegate {
   private let channel: FlutterMethodChannel
   private let center = UNUserNotificationCenter.current()
-  private var generation = 0
+  private let submissions = ReminderSubmissions()
 
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(
@@ -61,35 +98,48 @@ final class ExperimentReminderChannel: NSObject, UNUserNotificationCenterDelegat
   }
 
   private func cancel() {
-    generation += 1
+    submissions.cancel()
     let ids = [ExperimentReminder.identifier]
     center.removePendingNotificationRequests(withIdentifiers: ids)
     center.removeDeliveredNotifications(withIdentifiers: ids)
   }
 
+  func suspendForErase(completion: @escaping (Bool) -> Void) {
+    submissions.cancelAndDrain { [center] in
+      center.removeAllPendingNotificationRequests()
+      center.removeAllDeliveredNotifications()
+      center.getPendingNotificationRequests { pending in
+        center.getDeliveredNotifications { delivered in
+          DispatchQueue.main.async { completion(pending.isEmpty && delivered.isEmpty) }
+        }
+      }
+    }
+  }
+
   private func schedule(_ arguments: Any?, result: @escaping FlutterResult) {
-    guard let reminder = ExperimentReminder(arguments), reminder.request(now: Date()) != nil
+    guard LocalEraseGate.allowsWrites(),
+      let reminder = ExperimentReminder(arguments), reminder.request(now: Date()) != nil
     else {
       result(false)
       return
     }
     cancel()
-    let ticket = generation
+    let ticket = submissions.generation
     center.requestAuthorization(options: [.alert]) { granted, error in
       // Authorization may complete after the user cancelled the experiment,
       // chose another reminder or passed the original deadline.
       DispatchQueue.main.async {
-        guard self.generation == ticket, granted, error == nil,
+        guard granted, error == nil,
           let request = reminder.request(now: Date())
         else {
           result(false)
           return
         }
-        self.center.add(request) { error in
-          DispatchQueue.main.async {
-            result(self.generation == ticket && error == nil)
-          }
-        }
+        self.submissions.submit(
+          ticket: ticket,
+          add: { self.center.add(request, withCompletionHandler: $0) },
+          result: { result($0) }
+        )
       }
     }
   }
@@ -99,6 +149,8 @@ final class ExperimentReminderChannel: NSObject, UNUserNotificationCenterDelegat
     willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completionHandler(notification.request.identifier == ExperimentReminder.identifier ? [.banner] : [])
+    let allowed = notification.request.identifier == ExperimentReminder.identifier &&
+      LocalEraseGate.allowsWrites()
+    completionHandler(allowed ? [.banner] : [])
   }
 }

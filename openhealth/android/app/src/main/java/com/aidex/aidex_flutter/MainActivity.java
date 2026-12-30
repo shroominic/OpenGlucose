@@ -1,6 +1,7 @@
 package com.aidex.aidex_flutter;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -31,6 +32,19 @@ public final class MainActivity extends FlutterFragmentActivity {
   @Override
   public void configureFlutterEngine(FlutterEngine flutterEngine) {
     super.configureFlutterEngine(flutterEngine);
+    new MethodChannel(
+            flutterEngine.getDartExecutor().getBinaryMessenger(),
+            "com.openglucose.app/privacy_storage")
+        .setMethodCallHandler((call, result) -> {
+          if (!"eraseApplicationData".equals(call.method) || call.arguments != null) {
+            result.notImplemented();
+            return;
+          }
+          // The system stops all writers and removes app files, credentials,
+          // permission grants and notifications. Never send a sensor command.
+          ActivityManager manager = getSystemService(ActivityManager.class);
+          result.success(hasWindowFocus() && manager != null && manager.clearApplicationUserData());
+        });
     appUpdates = new AppUpdateChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
     healthChart =
         new HealthConnectChartChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());

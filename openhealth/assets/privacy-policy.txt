@@ -23,7 +23,7 @@ Activities are off by default for each CSV. If you include Apple Health activiti
 
 Optional cloud AI
 
-Cloud AI starts off. If you configure a provider and confirm a request, that provider receives your API key, model, glucose statistics for the last day, reference limits and available activity counts and carbohydrate totals. The request excludes individual readings, note text and records imported from health stores. The provider can see your network address and may link a request to your account. Check its retention and training terms before sending. You can cancel, disable cloud AI, remove the key and revoke it with your provider. Ask that provider to remove copies it holds. Removing a key does not erase past insights. Mobile devices can retain the key in secure storage across launches.
+Cloud AI starts off. If you confirm a connection test, the provider receives your API key, model and a fixed request to reply “OK”. This test sends no health data. If you separately confirm a summary, the provider receives your API key, model, glucose statistics for the last day, reference limits and available activity counts and carbohydrate totals. The request excludes individual readings, note text and records imported from health stores. The provider can see your network address and may link a request to your account. Check its retention and training terms before sending. You can cancel, disable cloud AI, remove the key and revoke it with your provider. Ask that provider to remove copies it holds. Removing a key does not erase past insights. Mobile devices can retain the key in secure storage across launches.
 
 Other network connections
 
@@ -31,7 +31,9 @@ On Android, optional update checks contact GitHub. Downloads use GitHub and its 
 
 Retention and removal
 
-Local data has no automatic expiry. Disconnecting a sensor can keep its history. Delete unwanted journal entries in Log. Remove any API key before uninstalling. To remove local app data, delete the app and its data on your device. Offloading the app can keep its data. Remove exported files, backups and copies in other services separately. The app cannot delete another service’s records. You can revoke permissions in system settings. A feature that needs a revoked permission may stop working.
+Local data has no automatic expiry. Disconnecting a sensor can keep its history. Delete individual entries in Log. To remove all local data, go to Settings → Privacy & data → Delete local data. This includes saved sensor history, log entries, experiments, AI summaries, stored API keys and settings. Deletion is permanent. The app does not send an unpair command.
+
+Android closes the app and resets its permissions. On iPhone, iPad and Mac, quit the app completely and reopen it to finish deletion. Offloading an app can keep its data. Remove exported files, backups and copies on other devices or services separately. Revoke permissions in system settings and revoke provider keys with the provider.
 
 Questions or requests
 

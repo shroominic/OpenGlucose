@@ -26,6 +26,7 @@ import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/journal/journal_controller.dart';
+import 'package:openglucose/src/local_erase.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/fasting/fasting_controller.dart';
 import 'package:openglucose/src/fasting/fasting_view.dart';
@@ -91,6 +92,18 @@ Future<OpenGlucoseStartup> _bootstrap(ValueChanged<Locale> onLocale) async {
     if (await privacyStorage.invokeMethod<bool>('prepareStartup') != true) {
       throw StateError('Protected storage is unavailable.');
     }
+  }
+  try {
+    if (await finishPendingLocalErase() &&
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      // The iOS monitor waits until no erase intent remains on disk.
+      const storage = MethodChannel('com.openglucose.app/privacy_storage');
+      if (await storage.invokeMethod<bool>('prepareStartup') != true) {
+        throw const LocalEraseIncomplete();
+      }
+    }
+  } catch (_) {
+    throw const LocalEraseIncomplete();
   }
   try {
     await clearStaleArchivedSensorShareFiles();
@@ -256,9 +269,13 @@ class StartupSplash extends StatelessWidget {
                           const Icon(Icons.shield_outlined, size: 44),
                           const SizedBox(height: 24),
                           Text(
-                            error is SensorHistoryRecoveryRequired
-                                ? context.l10n.sensorHistoryRecovery
-                                : context.l10n.failedToStart,
+                            switch (error) {
+                              SensorHistoryRecoveryRequired() =>
+                                context.l10n.sensorHistoryRecovery,
+                              LocalEraseIncomplete() =>
+                                context.l10n.eraseIncomplete,
+                              _ => context.l10n.failedToStart,
+                            },
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
@@ -1904,7 +1921,7 @@ class _SettingsOverview extends StatelessWidget {
     final privacy = _SettingsDestination(
       icon: Icons.shield_outlined,
       title: l10n.privacyAndData,
-      builder: (_) => _PrivacyDataPane(),
+      builder: (_) => _PrivacyDataPane(controller: controller),
     );
     final data = GlanceSettingsGroup(
       label: l10n.dataAndIntegrationsSection,
@@ -2972,10 +2989,12 @@ String _archiveReasonLabel(BuildContext context, SensorArchiveReason reason) =>
     };
 
 class _PrivacyDataPane extends StatelessWidget {
-  const _PrivacyDataPane();
+  const _PrivacyDataPane({required this.controller});
+  final CgmAppController controller;
 
   @override
   Widget build(BuildContext context) {
+    final healthExport = HealthExportScope.of(context);
     final isMacosPreview =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
     final storageTitle = isMacosPreview
@@ -3005,6 +3024,17 @@ class _PrivacyDataPane extends StatelessWidget {
         ),
         const _PolicyLink(),
         const _SupportLink(),
+        if (!kIsWeb &&
+            !controller.isMockDriver &&
+            const {
+              TargetPlatform.iOS,
+              TargetPlatform.macOS,
+              TargetPlatform.android,
+            }.contains(defaultTargetPlatform))
+          LocalEraseTile(
+            allowed: () => controller.canEraseLocalData,
+            exportBusy: () => healthExport.busy,
+          ),
       ],
     );
   }

@@ -9,6 +9,93 @@ import UIKit
 import XCTest
 
 final class RunnerTests: XCTestCase {
+  func testEraseGateRejectsPartialIntentAndClearsOnlyOwnedSettings() throws {
+    let support = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let product = support.appendingPathComponent("OpenGlucose")
+    try FileManager.default.createDirectory(at: product, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: support) }
+    XCTAssertFalse(try LocalEraseGate.pending(applicationSupport: support))
+    let marker = product.appendingPathComponent("erase-v1.pending")
+    try Data("partial".utf8).write(to: marker)
+    XCTAssertThrowsError(try LocalEraseGate.pending(applicationSupport: support))
+    XCTAssertFalse(LocalEraseGate.allowsWrites(applicationSupport: support))
+    try Data("openglucose-erase-v1".utf8).write(to: marker)
+    XCTAssertTrue(try LocalEraseGate.pending(applicationSupport: support))
+    XCTAssertFalse(LocalEraseGate.allowsWrites(applicationSupport: support))
+    let domain = UUID().uuidString
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+    defer { defaults.removePersistentDomain(forName: domain) }
+    defaults.set(true, forKey: NativeRestrictedStateStore.legacyLiveActivityPayloadKey)
+    defaults.set(true, forKey: "other")
+    XCTAssertTrue(LocalEraseGate.clearSettings(defaults))
+    XCTAssertNil(defaults.object(forKey: NativeRestrictedStateStore.legacyLiveActivityPayloadKey))
+    XCTAssertTrue(defaults.bool(forKey: "other"))
+    XCTAssertFalse(LocalEraseGate.allowsWrites(applicationSupport: support))
+    try FileManager.default.removeItem(at: marker)
+    XCTAssertTrue(LocalEraseGate.allowsWrites(applicationSupport: support))
+  }
+
+  @MainActor
+  func testEraseDrainsSubmittedRemindersAndRevokesLateAuthorizations() throws {
+    var allowed = true
+    let requests = ReminderSubmissions { allowed }
+    let oldTicket = requests.generation
+    var pending: ((Error?) -> Void)?
+    var accepted: [Bool] = []
+    requests.submit(ticket: oldTicket, add: { pending = $0 }, result: { accepted.append($0) })
+    let finish = try XCTUnwrap(pending)
+    allowed = false
+    let drained = expectation(description: "Final removal waits for the pending OS add")
+    requests.cancelAndDrain {
+      XCTAssertEqual(accepted, [false, false])
+      drained.fulfill()
+    }
+    requests.submit(
+      ticket: requests.generation,
+      add: { _ in XCTFail("The pending marker must block new work") },
+      result: { accepted.append($0) }
+    )
+    DispatchQueue.main.async { finish(nil) }
+    wait(for: [drained], timeout: 2)
+
+    allowed = true
+    requests.submit(
+      ticket: oldTicket,
+      add: { _ in XCTFail("An old authorization cannot outlive erasure") },
+      result: { XCTAssertFalse($0) }
+    )
+    let fresh = expectation(description: "A fresh session can schedule")
+    requests.submit(ticket: requests.generation, add: { $0(nil) }) { success in
+      XCTAssertTrue(success)
+      fresh.fulfill()
+    }
+    wait(for: [fresh], timeout: 2)
+  }
+
+  @MainActor
+  func testEraseRequiresBothDisplayCleanupsAndPropagatesFailure() {
+    for remindersFirst in [false, true] {
+      var finishNotifications: ((Bool) -> Void)?
+      var finishActivities: (() -> Void)?
+      let done = expectation(description: "Display cleanup finished")
+      var bothFinished = false
+      LocalEraseGate.clearDisplays(
+        cancelReminders: { finishNotifications = $0 },
+        endActivities: { finishActivities = $0 }
+      ) { success in
+        XCTAssertTrue(bothFinished)
+        XCTAssertEqual(success, remindersFirst)
+        done.fulfill()
+      }
+      if remindersFirst { finishNotifications?(true) } else { finishActivities?() }
+      DispatchQueue.main.async {
+        bothFinished = true
+        if remindersFirst { finishActivities?() } else { finishNotifications?(false) }
+      }
+      wait(for: [done], timeout: 2)
+    }
+  }
+
   @MainActor
   func testAppSnapshotCoverIsOpaqueReusableAndRemovable() throws {
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))

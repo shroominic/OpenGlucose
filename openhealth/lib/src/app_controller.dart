@@ -103,6 +103,7 @@ class CgmAppController extends ChangeNotifier {
   static const _resumeOffsetMetadataKey = 'resumeOffset';
   static const _resumeCountMetadataKey = 'resumeCount';
   static const _resumeHistoryMetadataKey = 'resumeHistory';
+  static const _faultBoundaryKey = 'faultBoundaryV1';
 
   final SharedPreferences _preferences;
   final HealthStateStore _healthStateStore;
@@ -158,6 +159,7 @@ class CgmAppController extends ChangeNotifier {
   (String, String, String)? _backgroundIdentity;
   CgmSessionInfo? _verifiedInfo;
   String? _savedSessionDescription;
+  String? _faultBoundary;
 
   SensorDriverPolicy? _policy(String driverId) {
     final driver = _driver;
@@ -525,6 +527,15 @@ class CgmAppController extends ChangeNotifier {
 
   bool get bondTransferInFlight => _bondTransferInFlight;
 
+  // A pending handoff can be the only record of a destructive command.
+  bool get canEraseLocalData =>
+      !_disposed &&
+      !isMockDriver &&
+      !_bondTransferInFlight &&
+      !transferCleanupFailed &&
+      _healthStateStore is TransferRecoveryIndex &&
+      !(_healthStateStore as TransferRecoveryIndex).hasPendingTransfer;
+
   bool get transferCleanupFailed =>
       _persistenceErrors.containsKey('Clearing sensor transfer state');
 
@@ -830,6 +841,15 @@ class CgmAppController extends ChangeNotifier {
       return;
     }
     _verifiedInfo = _loadStoredInfo();
+    if (restoredSensor.driverId == 'aidex') {
+      final saved =
+          jsonDecode(_healthStateStore.getString(_lastSensorKey)!)
+              as Map<String, Object?>;
+      if (saved.containsKey(_faultBoundaryKey)) {
+        _faultBoundary = validatedFaultBoundary(saved[_faultBoundaryKey]);
+        if (_faultBoundary == null) throw const SensorHistoryRecoveryRequired();
+      }
+    }
 
     _selectedSensor = restoredSensor;
     _selectionPersisted = true;
@@ -885,6 +905,7 @@ class CgmAppController extends ChangeNotifier {
       await _healthStateStore.remove(restoredSensor.historyKey);
       _selectionPersisted = false;
       _verifiedInfo = null;
+      _faultBoundary = null;
       _selectedSensor = null;
       _persistedHistory = const <CgmReading>[];
       await _clearPlatformBackgroundState();
@@ -1129,7 +1150,10 @@ class CgmAppController extends ChangeNotifier {
         }
         if (_disposed || generation != _disconnectGeneration) return;
       }
-      if (!resumeVerifiedSelection) _verifiedInfo = null;
+      if (!resumeVerifiedSelection) {
+        _verifiedInfo = null;
+        _faultBoundary = null;
+      }
       _allowSessionActivation =
           allowSessionActivation &&
           policy.allowActivation &&
@@ -1985,6 +2009,7 @@ class CgmAppController extends ChangeNotifier {
         _backgroundIdentity = null;
         _verifiedInfo = null;
         _savedSessionDescription = null;
+        _faultBoundary = null;
       } else {
         _snapshot = _snapshot?.copyWith(
           stage: CgmSyncStage.disconnected,
@@ -2520,23 +2545,30 @@ class CgmAppController extends ChangeNotifier {
   void _promoteVerifiedSelection(DiscoveredSensor sensor) {
     if (isMockDriver || !_isSelectedSensor(sensor)) return;
     _verifiedInfo = _snapshot!.sessionInfo;
+    if (sensor.driverId == 'aidex') {
+      final proposed = _snapshot!.metadata[_faultBoundaryKey];
+      _faultBoundary = proposed == null
+          ? null
+          : validatedFaultBoundary(proposed) ?? _faultBoundary;
+    }
     if (_selectionPromotion != null) return;
     final identity = (sensor.driverId, sensor.storageKey, sensor.deviceId);
+    String description() =>
+        jsonEncode([storedSessionInfo(_verifiedInfo!), _faultBoundary]);
     bool needsSave() =>
         !_selectionPersisted ||
         _backgroundIdentity != identity ||
-        _savedSessionDescription !=
-            jsonEncode(storedSessionInfo(_verifiedInfo!));
+        _savedSessionDescription != description();
     if (!needsSave()) return;
     _selectionPromotion = () async {
       try {
         // Metadata can change while a write is pending. Drain the most recent
         // verified description, and only advance the marker after success.
         do {
-          final info = _verifiedInfo!;
-          await _persistSelectedSensor(sensor, info);
+          final written = description();
+          await _persistSelectedSensor(sensor, _verifiedInfo!, _faultBoundary);
           if (!_isSelectedSensor(sensor)) return;
-          _savedSessionDescription = jsonEncode(storedSessionInfo(info));
+          _savedSessionDescription = written;
           _selectionPersisted = true;
           if (_backgroundIdentity != identity) {
             await _setBackgroundSensorBridges(sensor);
@@ -2848,6 +2880,7 @@ class CgmAppController extends ChangeNotifier {
   Future<void> _persistSelectedSensor(
     DiscoveredSensor sensor,
     CgmSessionInfo info,
+    String? faultBoundary,
   ) async {
     await _healthStateStore.setString(
       _lastSensorKey,
@@ -2855,6 +2888,7 @@ class CgmAppController extends ChangeNotifier {
         ...sensor.toJson(),
         'metadata': _discoveryMetadata(sensor),
         'sessionInfo': storedSessionInfo(info),
+        _faultBoundaryKey: ?faultBoundary,
       }),
     );
   }
@@ -3076,6 +3110,7 @@ class CgmAppController extends ChangeNotifier {
   Map<String, String> _discoveryMetadata(DiscoveredSensor sensor) =>
       Map.of(sensor.metadata)
         ..remove(cgmAllowSessionActivationMetadataKey)
+        ..remove(_faultBoundaryKey)
         ..remove(_resumeOffsetMetadataKey)
         ..remove(_resumeCountMetadataKey)
         ..remove(_resumeHistoryMetadataKey);
@@ -3114,6 +3149,7 @@ class CgmAppController extends ChangeNotifier {
       metadata: <String, String>{
         ..._discoveryMetadata(sensor),
         cgmAllowSessionActivationMetadataKey: allowSessionActivation.toString(),
+        _faultBoundaryKey: ?_faultBoundary,
         if (hasFullEnoughPrefix) ...<String, String>{
           _resumeOffsetMetadataKey: latestOffset.toString(),
           _resumeCountMetadataKey: resumableHistory.length.toString(),

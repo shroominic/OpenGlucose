@@ -84,14 +84,16 @@ Future<void> disposeArchivedSensorShareFile(String? filePath) async {
 /// app versions wrote identifier-bearing exports directly into this directory.
 Future<void> clearStaleArchivedSensorShareFiles({
   String? temporaryDirectoryPath,
+  bool strict = false,
 }) async {
   final temporaryDirectory = temporaryDirectoryPath == null
       ? await getTemporaryDirectory()
       : Directory(temporaryDirectoryPath);
   List<FileSystemEntity> entries;
   try {
-    entries = await temporaryDirectory.list().toList();
+    entries = await temporaryDirectory.list(followLinks: false).toList();
   } on FileSystemException {
+    if (strict) rethrow;
     return;
   }
   for (final entry in entries) {
@@ -107,6 +109,7 @@ Future<void> clearStaleArchivedSensorShareFiles({
     try {
       await entry.delete(recursive: true);
     } on FileSystemException {
+      if (strict) rethrow;
       // Cleanup is best effort and scoped to known share payload directories.
     }
   }

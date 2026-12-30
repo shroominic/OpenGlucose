@@ -51,19 +51,26 @@ final class GlucoseLiveActivityController {
   /// A previous process may have published an unverified advertisement or
   /// omitted the expiry date. Wait for the new session before showing values,
   /// even if the user has opted in to lock-screen glucose.
-  func enforceLaunchPrivacy() {
+  func enforceLaunchPrivacy(completion: (() -> Void)? = nil) {
     try? clearPersistedBackgroundPayload()
     guard #available(iOS 16.1, *) else {
+      completion?()
       return
     }
     serializeActivityWork {
       for activity in Activity<GlucoseLiveActivityAttributes>.activities {
         await self.end(activity, immediately: true)
       }
+      if let completion { DispatchQueue.main.async { completion() } }
     }
   }
 
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    // Includes lock-screen opt-in, persisted payloads and the BLE target.
+    guard LocalEraseGate.allowsWrites() else {
+      result(storageError())
+      return
+    }
     switch call.method {
     case "upsert":
       guard let payload = call.arguments as? [String: Any] else {
@@ -216,6 +223,10 @@ final class GlucoseLiveActivityController {
       return
     }
     serializeActivityWork {
+      guard LocalEraseGate.allowsWrites() else {
+        result(self.storageError())
+        return
+      }
       let state = self.contentState(from: displayPayload)
       do {
         let activity = try await self.upsertActivity(
@@ -399,6 +410,10 @@ final class GlucoseLiveActivityController {
       await end(activity, immediately: true)
     }
 
+    // A previous activity may have taken time to finish.
+    guard LocalEraseGate.allowsWrites() else {
+      throw NativeRestrictedStateStoreError.notInitialized
+    }
     let attributes = GlucoseLiveActivityAttributes(sensorName: sensorName)
     return try requestActivity(attributes: attributes, state: state)
   }

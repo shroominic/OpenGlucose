@@ -40,6 +40,12 @@ import UIKit
       GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
       throw error
     }
+    // Do not load a previous target, migrate settings or start Bluetooth
+    // until Flutter has finished a confirmed cold-start erase.
+    if try LocalEraseGate.pending() {
+      GlucoseLiveActivityController.shared.enforceLaunchPrivacy()
+      return
+    }
     do {
       try NativeRestrictedStateStore.shared.initializeAndPurgeLegacyDefaults()
     } catch {
@@ -59,16 +65,18 @@ import UIKit
       with: messenger
     )
     exportShareChannel = ExportShareChannel(messenger: messenger)
+    let reminders = ExperimentReminderChannel(messenger: messenger)
+    experimentReminderChannel = reminders
     privacyStorageChannel = PrivacyStorageChannel(
       messenger: messenger,
       protectedData: protectedData,
+      reminders: reminders,
       prepareStartup: { [weak self] in
         guard let self else { throw NativeRestrictedStateStoreError.notInitialized }
         try self.prepareStartup()
       }
     )
     appleHealthChartChannel = AppleHealthChartChannel(messenger: messenger)
-    experimentReminderChannel = ExperimentReminderChannel(messenger: messenger)
     sensorQRChannel = SensorQRChannel(messenger: messenger)
     supportChannel = FlutterMethodChannel(
       name: "com.openglucose.app/support",

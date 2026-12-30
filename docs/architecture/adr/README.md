@@ -17,6 +17,8 @@ enforcement detail is already implemented.
 | [0009](0009-independent-signal-processing.md) | Proposed | Calibrate from meter checks and clean chart traces without vendor or GPL code |
 | [0010](0010-android-health-sharing.md) | Proposed | Separate chart reads, manual Android glucose export and Wear OS display |
 | [0011](0011-github-apk-updates.md) | Proposed | Restrict in-app APK installation to the direct GitHub distribution |
+| [0012](0012-cloud-summary-selection.md) | Proposed | Separate cloud connection checks from optional ranking of local statistics |
+| [0013](0013-local-erasure.md) | Proposed | Reset Android through the OS and erase Apple stores at cold start |
 
 ## Adding an ADR
 

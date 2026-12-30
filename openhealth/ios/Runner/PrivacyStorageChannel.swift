@@ -2,6 +2,61 @@ import Flutter
 import Foundation
 import UIKit
 
+enum LocalEraseGate {
+  // Dart removes the marker only after settings and all stores are gone.
+  // Recheck at dispatch time, including work queued before the erase request.
+  static func allowsWrites(applicationSupport: URL? = nil) -> Bool {
+    (try? pending(applicationSupport: applicationSupport)) == false
+  }
+
+  static func pending(applicationSupport: URL? = nil) throws -> Bool {
+    let support = try applicationSupport ?? FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+    )
+    let marker = support.appendingPathComponent("OpenGlucose/erase-v1.pending")
+    do {
+      let type = try FileManager.default.attributesOfItem(atPath: marker.path)[.type]
+      guard type as? FileAttributeType == .typeRegular,
+            try Data(contentsOf: marker) == Data("openglucose-erase-v1".utf8) else {
+        throw NativeRestrictedStateStoreError.invalidFile
+      }
+      return true
+    } catch CocoaError.fileReadNoSuchFile {
+      return false
+    }
+  }
+
+  static func clearSettings(_ defaults: UserDefaults = .standard) -> Bool {
+    let keys = [
+      NativeRestrictedStateStore.legacySensorNameKey,
+      NativeRestrictedStateStore.legacySensorSerialKey,
+      NativeRestrictedStateStore.legacyLiveActivityPayloadKey,
+      "com.aidex.cgm.live_activity.sensitiveLockScreenOptIn",
+    ]
+    for key in keys { defaults.removeObject(forKey: key) }
+    return defaults.synchronize() && keys.allSatisfy { defaults.object(forKey: $0) == nil }
+  }
+
+  // Both callbacks run on the main queue. Start both cleanups immediately
+  // and acknowledge neither phase until every old display has been retired.
+  static func clearDisplays(
+    cancelReminders: (@escaping (Bool) -> Void) -> Void,
+    endActivities: (@escaping () -> Void) -> Void,
+    completion: @escaping (Bool) -> Void
+  ) {
+    let cleanup = DispatchGroup()
+    var removed = false
+    cleanup.enter()
+    cancelReminders { success in
+      removed = success
+      cleanup.leave()
+    }
+    cleanup.enter()
+    endActivities { cleanup.leave() }
+    cleanup.notify(queue: .main) { completion(removed) }
+  }
+}
+
 /// Wait on the main queue instead of polling or treating a locked container as
 /// an empty installation. Recheck the condition on every wake-up and request.
 final class ProtectedDataGate {
@@ -83,6 +138,7 @@ final class PrivacyStorageChannel {
   init(
     messenger: FlutterBinaryMessenger,
     protectedData: ProtectedDataGate,
+    reminders: ExperimentReminderChannel,
     prepareStartup: @escaping () throws -> Void
   ) {
     channel = FlutterMethodChannel(
@@ -92,6 +148,22 @@ final class PrivacyStorageChannel {
     channel.setMethodCallHandler { call, result in
       do {
         switch call.method {
+        case "suspendForErase", "verifyErasedSettings":
+          guard try LocalEraseGate.pending() else {
+            throw NativeRestrictedStateStoreError.invalidFile
+          }
+          let suspend = call.method == "suspendForErase"
+          if suspend { try? AidexBackgroundMonitor.shared.clearTarget() }
+          LocalEraseGate.clearDisplays(
+            cancelReminders: reminders.suspendForErase,
+            endActivities: { GlucoseLiveActivityController.shared.enforceLaunchPrivacy(completion: $0) }
+          ) { removed in
+            guard removed, (try? LocalEraseGate.pending()) == true else {
+              result(Self.storageFailure())
+              return
+            }
+            result(suspend ? nil : LocalEraseGate.clearSettings())
+          }
         case "prepareStartup":
           protectedData.whenAvailable {
             do {

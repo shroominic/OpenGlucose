@@ -1,7 +1,7 @@
 # Health-data recovery and erasure
 
-Owner: data owner, with privacy review. OpenGlucose currently has no verified
-full backup/restore or delete-all feature; do not promise either to users.
+The data owner and privacy reviewer must verify erasure on disposable installs.
+OpenGlucose has no full backup or restore feature.
 
 ## Recovery
 
@@ -49,6 +49,18 @@ reminders before rollback. On a compatible build, check the linked entries
 and confirm that resuming an activity does not add a duplicate.
 
 ## Erasure
+
+Never use deletion for a recovery or pairing problem. Test only on a
+disposable installation. Create a sample archive, a Log entry and a test
+credential. Check cancellation before confirming **Delete local data**.
+Android closes the app and removes permissions. On Apple devices, quit
+fully and relaunch. Closing a Mac window keeps the app running.
+
+On Apple platforms, the presence of a committed `erase-v1.pending` intent
+requires a compatible forward build. Do not downgrade or remove that marker.
+Check a locked launch, a failed credential removal, interrupted file cleanup
+and repeat launch. Retry after unlock. An invalid intent must block access
+without authorizing deletion. A staging file alone cannot start deletion.
 
 Stop sensor/background writers first. Remove all sensor histories, selected
 sensor, native background target/payload, notifications/live activities,
