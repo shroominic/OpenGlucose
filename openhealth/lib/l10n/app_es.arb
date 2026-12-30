@@ -318,6 +318,7 @@
   "waitingForSensor": "Esperando al sensor",
   "waitingForGlucoseUpdate": "Esperando que se actualice la glucosa",
   "unverifiedSensorReading": "No se pudo verificar la última lectura. Se reintentará automáticamente.",
+  "sensorReportedFault": "El sensor indica un fallo",
   "stale": "Sin actualizar",
   "glucoseUnavailable": "Glucosa no disponible",
   "warmupWaitingUnit": "esperando la primera lectura",

@@ -186,6 +186,42 @@ void main() {
       ),
       isFalse,
     );
+    final previous = CgmReading(
+      valueMgdl: 100,
+      source: CgmRecordSource.broadcast,
+      sensorMinute: 119,
+      recordedAt: now.subtract(const Duration(minutes: 1)),
+    );
+    for (final state in const [
+      CgmHealthSnapshot(liveReadingRejected: true),
+      CgmHealthSnapshot(malfunction: true),
+    ]) {
+      final blocked = snapshot.copyWith(health: state);
+      expect(
+        shouldPublishLiveActivity(
+          snapshot: blocked,
+          latestReading: previous,
+          now: now,
+        ),
+        isFalse,
+      );
+      final payload = buildLiveActivityPayload(
+        snapshot: blocked,
+        latestReading: previous,
+        now: now,
+        preferences: const DisplayPreferences(),
+      );
+      expect(payload.recordedAtIso8601, isNull);
+      expect(payload.valueText, '--');
+    }
+    expect(
+      shouldPublishLiveActivity(
+        snapshot: snapshot,
+        latestReading: previous,
+        now: now,
+      ),
+      isTrue,
+    );
   });
 
   test(

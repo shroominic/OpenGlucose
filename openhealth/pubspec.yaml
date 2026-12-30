@@ -1,7 +1,7 @@
 name: openglucose
 description: Your Open-source health and wellness app focused on local data and privacy.
 publish_to: none
-version: 1.0.0+45
+version: 1.0.0+47
 
 environment:
   sdk: ^3.11.4

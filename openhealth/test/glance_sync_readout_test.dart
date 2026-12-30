@@ -125,6 +125,29 @@ void main() {
     expect(find.textContaining('verify the latest reading'), findsNothing);
   });
 
+  testWidgets('a reported sensor fault is distinct from an unverified reply', (
+    tester,
+  ) async {
+    final session = _sync.copyWith(
+      health: const CgmHealthSnapshot(
+        malfunction: true,
+        liveReadingRejected: true,
+      ),
+      history: [_reading],
+    );
+    await tester.pumpWidget(_readout(session));
+    expect(find.text('Sensor reports a fault'), findsOneWidget);
+    expect(find.text('108'), findsNothing);
+    expect(find.text('Syncing'), findsNothing);
+    expect(find.textContaining('verify the latest reading'), findsNothing);
+    await tester.pumpWidget(_readout(session, selected: _reading));
+    expect(find.text('108'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    await tester.pumpWidget(_readout(_sync, latest: _reading));
+    expect(find.text('Sensor reports a fault'), findsNothing);
+    expect(find.text('108'), findsOneWidget);
+  });
+
   testWidgets('a background range check keeps the waiting state stable', (
     tester,
   ) async {

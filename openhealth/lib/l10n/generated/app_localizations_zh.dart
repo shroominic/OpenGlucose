@@ -745,6 +745,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unverifiedSensorReading => '无法验证最新读数。将自动重试。';
 
   @override
+  String get sensorReportedFault => '传感器报告故障';
+
+  @override
   String get stale => '数据已过时';
 
   @override

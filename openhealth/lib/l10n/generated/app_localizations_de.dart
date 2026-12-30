@@ -825,6 +825,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Letzter Messwert nicht bestätigt. Neuer Versuch läuft automatisch.';
 
   @override
+  String get sensorReportedFault => 'Sensor meldet einen Fehler';
+
+  @override
   String get stale => 'Veraltet';
 
   @override

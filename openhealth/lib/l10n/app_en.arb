@@ -318,6 +318,7 @@
   "waitingForSensor": "Waiting for sensor",
   "waitingForGlucoseUpdate": "Waiting for glucose update",
   "unverifiedSensorReading": "Can’t verify the latest reading. Retrying automatically.",
+  "sensorReportedFault": "Sensor reports a fault",
   "stale": "Stale",
   "glucoseUnavailable": "Glucose unavailable",
   "warmupWaitingUnit": "waiting for first reading",

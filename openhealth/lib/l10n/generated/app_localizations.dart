@@ -1508,6 +1508,12 @@ abstract class AppLocalizations {
   /// **'Can’t verify the latest reading. Retrying automatically.'**
   String get unverifiedSensorReading;
 
+  /// No description provided for @sensorReportedFault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor reports a fault'**
+  String get sensorReportedFault;
+
   /// No description provided for @stale.
   ///
   /// In en, this message translates to:

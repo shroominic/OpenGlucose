@@ -318,6 +318,7 @@
   "waitingForSensor": "正在等待传感器",
   "waitingForGlucoseUpdate": "正在等待葡萄糖更新",
   "unverifiedSensorReading": "无法验证最新读数。将自动重试。",
+  "sensorReportedFault": "传感器报告故障",
   "stale": "数据已过时",
   "glucoseUnavailable": "暂无葡萄糖读数",
   "warmupWaitingUnit": "正在等待首次读数",

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const appBuildLabel = '1.0.0 (45)';
+const appBuildLabel = '1.0.0 (47)';
 
 /// Keep controls and Back aligned even in a full-screen desktop window.
 class GlanceSettingsPage extends StatelessWidget {

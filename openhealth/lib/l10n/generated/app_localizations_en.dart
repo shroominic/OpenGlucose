@@ -819,6 +819,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Can’t verify the latest reading. Retrying automatically.';
 
   @override
+  String get sensorReportedFault => 'Sensor reports a fault';
+
+  @override
   String get stale => 'Stale';
 
   @override

@@ -833,6 +833,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dernière mesure non vérifiée. Nouvel essai automatique.';
 
   @override
+  String get sensorReportedFault => 'Le capteur signale un défaut';
+
+  @override
   String get stale => 'Données anciennes';
 
   @override

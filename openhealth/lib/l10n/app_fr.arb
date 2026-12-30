@@ -318,6 +318,7 @@
   "waitingForSensor": "En attente du capteur",
   "waitingForGlucoseUpdate": "En attente d’une nouvelle mesure de glucose",
   "unverifiedSensorReading": "Dernière mesure non vérifiée. Nouvel essai automatique.",
+  "sensorReportedFault": "Le capteur signale un défaut",
   "stale": "Données anciennes",
   "glucoseUnavailable": "Taux de glucose indisponible",
   "warmupWaitingUnit": "en attente de la première mesure",

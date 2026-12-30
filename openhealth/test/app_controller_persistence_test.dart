@@ -106,6 +106,17 @@ void main() {
       session.emit(snapshot([restored, current]));
       await _drainEventQueue();
       expect(controller.dashboardReading?.sensorMinute, 101);
+      session.emit(
+        snapshot([restored, current]).copyWith(
+          health: const CgmHealthSnapshot(liveReadingRejected: true),
+        ),
+      );
+      await _drainEventQueue();
+      expect(controller.dashboardReading, isNull);
+      expect(controller.visibleHistory.last.sensorMinute, 101);
+      session.emit(snapshot([restored, current]));
+      await _drainEventQueue();
+      expect(controller.dashboardReading?.sensorMinute, 101);
       controller.dispose();
       await driver.close();
     },

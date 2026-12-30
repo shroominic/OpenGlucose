@@ -318,6 +318,7 @@
   "waitingForSensor": "Warten auf Sensor",
   "waitingForGlucoseUpdate": "Warten auf neuen Glukosewert",
   "unverifiedSensorReading": "Letzter Messwert nicht bestätigt. Neuer Versuch läuft automatisch.",
+  "sensorReportedFault": "Sensor meldet einen Fehler",
   "stale": "Veraltet",
   "glucoseUnavailable": "Glukosewert nicht verfügbar",
   "warmupWaitingUnit": "Warten auf den ersten Messwert",

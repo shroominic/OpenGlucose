@@ -827,6 +827,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo verificar la última lectura. Se reintentará automáticamente.';
 
   @override
+  String get sensorReportedFault => 'El sensor indica un fallo';
+
+  @override
   String get stale => 'Sin actualizar';
 
   @override

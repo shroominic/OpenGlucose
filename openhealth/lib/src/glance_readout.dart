@@ -82,6 +82,7 @@ class GlanceReadout extends StatelessWidget {
       if (session.stage != CgmSyncStage.ready && !awaitingReading) {
         return stageLabelForSnapshot(session, language: context.appLanguage);
       }
+      if (session.health.malfunction) return l.sensorReportedFault;
       if (hasDashboardFault(session)) return l.glucoseUnavailable;
     }
     final candidate = latest ?? previous;
