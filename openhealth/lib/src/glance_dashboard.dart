@@ -797,7 +797,7 @@ class _GlanceDashboardState extends State<GlanceDashboard>
     // A live maximum can move. Follow it only if the observed onset is
     // unchanged and the original top still occurs inside this climb.
     final peakAt = _peakAt;
-    if (peakAt != null) {
+    if (peakAt != null && showContext) {
       int find(List<ChartPeak> peaks) {
         final time = peakAt.microsecondsSinceEpoch;
         final exact = peaks.indexWhere((p) => p.highest.position == time);
@@ -838,7 +838,6 @@ class _GlanceDashboardState extends State<GlanceDashboard>
               preferences: widget.preferences,
               design: design,
               now: now,
-              sync: activeDashboardSync(snapshot, now),
               events: events(),
               onEventTap: openEvents,
               onSelect: (peak) => _inspect(peak, recent: _reviewingRecent),
@@ -871,6 +870,10 @@ class _GlanceDashboardState extends State<GlanceDashboard>
           ),
         );
       }
+    }
+    if (peakAt != null) {
+      // A rise can disappear during backfill, or the current reading can
+      // lose verification. Do not reopen the inspector after recovery.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _peakAt == peakAt) _inspect(null);
       });

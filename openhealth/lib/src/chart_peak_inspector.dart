@@ -24,7 +24,6 @@ class ChartPeakInspector extends StatefulWidget {
     required this.preferences,
     required this.design,
     required this.now,
-    required this.sync,
     required this.events,
     required this.onEventTap,
     required this.onSelect,
@@ -44,7 +43,6 @@ class ChartPeakInspector extends StatefulWidget {
   final DisplayPreferences preferences;
   final DesignPreferences design;
   final DateTime now;
-  final CgmHistorySyncState? sync;
   final List<HealthEvent> events;
   final ValueChanged<List<HealthEvent>> onEventTap;
   final ValueChanged<ChartPeak?> onSelect;
@@ -334,14 +332,7 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              if (prefs.adjusted || widget.sync != null)
-                Text(
-                  [
-                    if (prefs.adjusted) l.glanceAdjusted,
-                    if (widget.sync != null) l.glanceSyncing,
-                  ].join(' · '),
-                  style: muted,
-                ),
+              if (prefs.adjusted) Text(l.glanceAdjusted, style: muted),
               ?widget.feedback,
               const SizedBox(height: 8),
               SizedBox(
@@ -368,7 +359,7 @@ class _ChartPeakInspectorState extends State<ChartPeakInspector> {
                       chartStyle: ChartStyle.line,
                       signalCleanup: SignalCleanup.off,
                     ),
-                    historySync: widget.sync ?? const CgmHistorySyncState(),
+                    historySync: const CgmHistorySyncState(),
                     events: widget.events,
                     onEventTap: widget.onEventTap,
                     showEvents: design.showEvents,

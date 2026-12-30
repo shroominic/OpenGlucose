@@ -63,8 +63,12 @@ void main() {
 
       // An answered rise has no question mark. Its ring still opens it.
       Future<void> inspect() async {
-        final ring = find.semantics.byLabel('Peak, 136 mg/dL');
+        final ring = find.semantics.byLabel(RegExp('^Peak, 136 mg/dL · '));
         expect(ring, findsOne);
+        final stamp = TimeOfDay.fromDateTime(
+          now.subtract(const Duration(minutes: 20)).toLocal(),
+        ).format(tester.element(find.byType(CgmDashboardChart)));
+        expect(ring.evaluate().single.label, endsWith(stamp));
         tester.semantics.tap(ring);
         await tester.pumpAndSettle();
       }

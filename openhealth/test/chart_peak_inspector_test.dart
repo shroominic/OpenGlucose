@@ -111,6 +111,8 @@ Future<void> _openDay(WidgetTester tester) async {
       ],
     ),
   );
+  await tester.ensureVisible(find.text('24h'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('24h'));
   await tester.pumpAndSettle();
 }
@@ -413,16 +415,6 @@ void main() {
         expect(find.byTooltip('Next peak'), findsNothing);
         expect(find.text('153 mg/dL'), findsOneWidget);
         expect(find.text('+52 in 5m'), findsOneWidget);
-        // A transfer can start after opening a historical peak.
-        await tester.pumpWidget(
-          _screen(
-            style: style,
-            snapshot: _ready.copyWith(
-              historySync: const CgmHistorySyncState(inProgress: true),
-            ),
-          ),
-        );
-        expect(find.textContaining('Syncing'), findsOneWidget);
         final change = find.textContaining('+52 mg/dL from 101 mg/dL');
         expect(change, findsNothing);
         expect(find.textContaining('A peak is'), findsNothing);
@@ -566,7 +558,6 @@ void main() {
             preferences: prefs,
             design: const DesignPreferences(),
             now: _now,
-            sync: null,
             events: const [],
             onEventTap: (_) {},
             onSelect: (peak) => selected = peak,
@@ -592,6 +583,45 @@ void main() {
     },
   );
 
+  testWidgets('an open rise closes when live context becomes unavailable', (
+    tester,
+  ) async {
+    for (final interruption in [
+      _ready.copyWith(
+        health: const CgmHealthSnapshot(liveReadingRejected: true),
+      ),
+      _ready.copyWith(
+        historySync: const CgmHistorySyncState(inProgress: true),
+      ),
+      _ready.copyWith(stage: CgmSyncStage.disconnected),
+    ]) {
+      await tester.pumpWidget(_screen(events: const []));
+      await tester.pumpAndSettle();
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChartPeakInspector), findsOneWidget);
+      final noFood = find.byKey(const ValueKey('peak-no-food'));
+      expect(noFood, findsOneWidget);
+      await tester.pumpWidget(
+        _screen(events: const [], snapshot: interruption),
+      );
+      expect(find.byType(ChartPeakInspector), findsNothing);
+      expect(noFood, findsNothing);
+      expect(_ask, findsNothing);
+      expect(_review, findsNothing);
+      expect(find.byType(GlanceReadout), findsOneWidget);
+      final chart = tester.widget<CgmDashboardChart>(
+        find.byType(CgmDashboardChart),
+      );
+      expect(chart.muted, isTrue);
+      expect(chart.readings, _readings);
+      await tester.pumpWidget(_screen(events: const []));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChartPeakInspector), findsNothing);
+      expect(_ask, findsOneWidget);
+    }
+  });
+
   testWidgets('a backfill that invalidates the maximum exits detail', (
     tester,
   ) async {
@@ -604,6 +634,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(GlanceReadout), findsOneWidget);
+  });
+
+  testWidgets('the question opens its rise through its spoken action', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openDay(tester);
+    final question = find.semantics.byLabel(RegExp('^Rise to 153 mg/dL'));
+    final node = question.evaluate().single;
+    expect(node.flagsCollection.isButton, isTrue);
+    expect(node.label, contains('Add what happened'));
+    tester.semantics.tap(question);
+    await tester.pumpAndSettle();
+    final inspector = tester.widget<ChartPeakInspector>(
+      find.byType(ChartPeakInspector),
+    );
+    expect(
+      inspector.peaks[inspector.index].highest.reading.recordedAt,
+      _ago(900),
+    );
   });
 
   testWidgets('the question mark on a rise opens it', (tester) async {
@@ -821,7 +872,6 @@ void main() {
           preferences: prefs,
           design: const DesignPreferences(),
           now: _now,
-          sync: null,
           events: [JournalKind.coffee.create(start: _ago(140))],
           onEventTap: (_) {},
           onSelect: (_) {},

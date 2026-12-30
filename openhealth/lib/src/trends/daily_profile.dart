@@ -31,6 +31,29 @@ List<CgmReading> trendReadings(
   return samples.values.toList(growable: false);
 }
 
+/// Elapsed intervals between eligible observations in the selected window.
+/// Use the profile's half-hour resolution. Neither the sampling rate nor the
+/// number of missing readings can be inferred across sessions or outages.
+typedef TrendGaps = ({int count, Duration longest});
+
+const trendGapThreshold = Duration(minutes: 30);
+
+TrendGaps? trendGaps(List<CgmReading> window) {
+  if (window.length < 2) return null;
+  final times = window.map((r) => r.recordedAt!.microsecondsSinceEpoch).toList()
+    ..sort();
+  var count = 0;
+  var longest = 0;
+  for (var i = 1; i < times.length; i++) {
+    final elapsed = times[i] - times[i - 1];
+    if (elapsed < trendGapThreshold.inMicroseconds) continue;
+    count++;
+    if (elapsed > longest) longest = elapsed;
+  }
+  if (count == 0) return null;
+  return (count: count, longest: Duration(microseconds: longest));
+}
+
 /// One half-hour in the daily profile, in mg/dL. A missing bucket stays null.
 typedef ProfilePoint = ({
   double p05,

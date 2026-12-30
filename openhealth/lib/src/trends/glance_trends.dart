@@ -8,6 +8,7 @@ import '../app_localizations_extension.dart';
 import '../dashboard_chart_scale.dart';
 import '../display_preferences.dart';
 import '../glance_theme.dart';
+import '../health_chart_presentation.dart';
 import '../metrics_section.dart';
 import '../weekly_recap/weekly_recap_screen.dart';
 import 'coverage_progress.dart';
@@ -68,6 +69,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
       _timeframe,
       now: now,
     );
+    final gaps = trendGaps(window);
     final stats = coverage.isSufficient
         ? GlucoseAnalytics.summarize(
             window,
@@ -209,6 +211,11 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                       ),
                     ),
                   ),
+                if (gaps != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _GapSummary(gaps: gaps, textAlign: TextAlign.center),
+                  ),
                 Center(
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 480),
@@ -251,6 +258,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                             showRangeColors: showRangeColors,
                             stats: stats,
                             coverage: coverage,
+                            gaps: gaps,
                             adjusted: adjusted,
                           ),
                         ),
@@ -297,6 +305,35 @@ List<String> _axisTimes(DateTime now, AnalyticsTimeframe timeframe) {
   ];
 }
 
+class _GapSummary extends StatelessWidget {
+  const _GapSummary({required this.gaps, this.textAlign = TextAlign.start});
+
+  final TrendGaps gaps;
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Text(
+      l10n.trendsGapSummary(
+        gaps.count,
+        activityDurationLabel(context, trendGapThreshold, compact: true),
+        activityDurationLabel(context, gaps.longest, compact: true),
+      ),
+      semanticsLabel: l10n.trendsGapDescription(
+        gaps.count,
+        activityDurationLabel(context, trendGapThreshold),
+        activityDurationLabel(context, gaps.longest),
+      ),
+      textAlign: textAlign,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
 class _TrendDetails extends StatelessWidget {
   const _TrendDetails({
     required this.readings,
@@ -306,6 +343,7 @@ class _TrendDetails extends StatelessWidget {
     required this.showRangeColors,
     required this.stats,
     required this.coverage,
+    required this.gaps,
     required this.adjusted,
   });
 
@@ -316,6 +354,7 @@ class _TrendDetails extends StatelessWidget {
   final bool showRangeColors;
   final GlucoseStats? stats;
   final AnalyticsCoverage coverage;
+  final TrendGaps? gaps;
   final bool adjusted;
 
   @override
@@ -346,6 +385,7 @@ class _TrendDetails extends StatelessWidget {
               '${l10n.readingCount(coverage.readingCount)} · ${l10n.daysRepresented} ${coverage.activeDays}',
               style: muted,
             ),
+            if (gaps case final gaps?) _GapSummary(gaps: gaps),
             if (summary != null) ...[
               const SizedBox(height: 18),
               ClipRRect(

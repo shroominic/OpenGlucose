@@ -413,6 +413,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final (tags, labeled) = _peakTags(
           questions,
           peaks,
+          description: description,
           endpoint: endpoint,
           bounds: ringBounds,
         );
@@ -894,6 +895,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   (List<Widget>, Set<int>) _peakTags(
     Map<int, Offset> anchors,
     List<ChartPeak> peaks, {
+    required String Function(ChartSample) description,
     required Offset endpoint,
     required Size bounds,
   }) {
@@ -944,10 +946,9 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     for (final entry in ordered) {
       final peak = peaks[entry.key];
       final ring = entry.value;
-      final value = context.localizeDecimal(
-        widget.preferences.formatDisplayValue(peak.highest.value),
-      );
-      final label = '$value ${widget.preferences.unit.label}';
+      // Two peaks can have the same value, or the same clock time on
+      // different days. Identify each ring even after it has an answer.
+      final label = description(peak.highest);
       // The painted ring handles touch. This adds its accessible action.
       Widget ringOnly(String label) => Positioned.fromRect(
         rect: _ringTarget(ring, bounds),
@@ -962,10 +963,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         tags.add(ringOnly('${context.l10n.peakTitle}, $label'));
         continue;
       }
-      final at = peak.highest.reading.recordedAt!.toLocal();
-      final prompt = context.l10n.peakAsk(
-        '$label · ${TimeOfDay.fromDateTime(at).format(context)}',
-      );
+      final prompt = context.l10n.peakAsk(label);
       if (!featured.contains(entry.key)) {
         tags.add(ringOnly(prompt));
         continue;

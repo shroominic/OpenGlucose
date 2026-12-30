@@ -52,6 +52,33 @@ Widget _readout(
 void main() {
   final progress = find.byType(CircularProgressIndicator);
 
+  testWidgets('sync progress changes do not repeat the live announcement', (
+    tester,
+  ) async {
+    for (final count in [1, 2]) {
+      await tester.pumpWidget(
+        _readout(
+          _sync.copyWith(
+            historySync: _sync.historySync.copyWith(
+              storedCount: count,
+              totalAvailable: 4,
+            ),
+          ),
+        ),
+      );
+      final live = find.semantics.byPredicate(
+        (node) => node.flagsCollection.isLiveRegion,
+      );
+      final announcement = live.evaluate().single;
+      expect(announcement.label, contains('Syncing'));
+      expect(announcement.label, contains('Waiting for the first reading'));
+      expect(announcement.value, isEmpty);
+      final bar = find.semantics.byLabel('History sync').evaluate().single;
+      expect(bar.value, '${count * 25}');
+      expect(bar.flagsCollection.isLiveRegion, isFalse);
+    }
+  });
+
   testWidgets(
     'first-day context follows the displayed point without adjusting it',
     (tester) async {

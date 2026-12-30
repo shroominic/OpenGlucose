@@ -392,49 +392,58 @@ class _ReadingStatus extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final detailStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
     final progress = sync;
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (progress == null)
-            Icon(Icons.schedule_rounded, color: muted, size: 32)
-          else
-            SizedBox.square(
-              dimension: 32,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                strokeCap: StrokeCap.round,
-                backgroundColor: theme.colorScheme.outlineVariant,
-                // Stored rows can include restored history. Avoid a full
-                // ring while the sensor still reports an active request.
-                value: switch (historySyncPercent(progress)) {
-                  final int percent when percent > 0 && percent < 100 =>
-                    percent / 100,
-                  _ => null,
-                },
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (progress == null)
+          Icon(Icons.schedule_rounded, color: muted, size: 32)
+        else
+          SizedBox.square(
+            dimension: 32,
+            child: CircularProgressIndicator(
+              semanticsLabel: context.l10n.diagnosticHistory,
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
+              backgroundColor: theme.colorScheme.outlineVariant,
+              // Stored rows can include restored history. Avoid a full
+              // ring while the sensor still reports an active request.
+              value: switch (historySyncPercent(progress)) {
+                final int percent when percent > 0 && percent < 100 =>
+                  percent / 100,
+                _ => null,
+              },
             ),
-          const SizedBox(height: 14),
-          Text(
-            connected
-                ? context.l10n.stageConnected
-                : progress == null
-                ? message
-                : context.l10n.glanceSyncing,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
           ),
-          if (progress != null || connected) ...[
-            const SizedBox(height: 4),
-            Text(message, textAlign: TextAlign.center, style: detailStyle),
-          ],
-          if (lastReading case final time?) ...[
-            const SizedBox(height: 4),
-            Text(time, textAlign: TextAlign.center, style: detailStyle),
-          ],
+        const SizedBox(height: 14),
+        // Announce a status change once. Progress and history timestamps
+        // stay available on demand without repeating every backfilled page.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                connected
+                    ? context.l10n.stageConnected
+                    : progress == null
+                    ? message
+                    : context.l10n.glanceSyncing,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
+              ),
+              if (progress != null || connected) ...[
+                const SizedBox(height: 4),
+                Text(message, textAlign: TextAlign.center, style: detailStyle),
+              ],
+            ],
+          ),
+        ),
+        if (lastReading case final time?) ...[
+          const SizedBox(height: 4),
+          Text(time, textAlign: TextAlign.center, style: detailStyle),
         ],
-      ),
+      ],
     );
   }
 }
