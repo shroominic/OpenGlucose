@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Check supported CGM malfunction reports independently of vendor quality
+  flags. Wait for a confirmed reading after a fault clears. Apply live
+  validation to diagnostic replies and retry inconclusive auto-update
+  checks without repeating a write.
+
 - Distinguish rejected live samples from a disconnection, keep a ready
   session ready during refresh, and verify auto-update after enabling it.
 

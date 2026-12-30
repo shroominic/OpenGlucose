@@ -347,6 +347,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Timer? _liveRefreshTimer;
   Timer? _historyResumeTimer;
   DateTime? _lastLivePollAt;
+  DateTime? _lastFaultCheck;
+  int? _lastFaultStatusMinute;
+  bool _supportsMalfunctionStatus = false;
+  DateTime? _autoUpdateRetryAt;
+  int _autoUpdateRetriesLeft = 2;
+  bool _autoUpdateSetupClosed = false;
   // A rejected minute orders replies but cannot advance the sensor clock.
   int? _rejectedLiveMinute;
   DateTime? _lastHistorySyncWithoutProgress;
@@ -439,6 +445,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   Future<void> setAutoUpdateStatus(bool enabled) {
+    // The user's choice wins even if a setup read is currently in flight.
+    _autoUpdateSetupClosed = true;
+    _autoUpdateRetryAt = null;
     return _runQueued<void>(() => _setAutoUpdateStatusInternal(enabled));
   }
 
@@ -1166,15 +1175,118 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
 
     _lastLivePollAt = _clock();
-    final response = await _sendVendorCommand(
-      AidexVendorOpcode.getBroadcastData,
-    );
+    try {
+      if (_snapshot.health.malfunction) {
+        await _checkSensorFault();
+        if (!_linkIsActive || _snapshot.health.malfunction) return;
+      }
+      final response = await _sendVendorCommand(
+        AidexVendorOpcode.getBroadcastData,
+      );
+      _consumeBroadcast(response);
+      if (_snapshot.health.liveReadingRejected) await _checkSensorFault();
+    } finally {
+      // Timeouts and repeated old samples can also leave live data stale.
+      _queueAutoUpdateRecheck();
+    }
+  }
+
+  // A rejected vendor sample is not evidence of hardware failure. Check only
+  // the standard CGM Status bit on a device advertising the matching feature.
+  // This read never changes the session clock, pairing or activation state.
+  Future<void> _checkSensorFault() async {
+    if (!_supportsMalfunctionStatus ||
+        !_linkIsActive ||
+        _snapshot.stage != CgmSyncStage.ready ||
+        _warmupRemaining != null) {
+      return;
+    }
+    final now = _clock();
+    final last = _lastFaultCheck;
+    if (last != null) {
+      final elapsed = now.difference(last);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) return;
+    }
+    _lastFaultCheck = now;
+    final connection = _connection;
+    try {
+      final bytes = await _read(_characteristic(AidexUuids.status));
+      if (!_linkIsActive ||
+          !identical(connection, _connection) ||
+          _snapshot.stage != CgmSyncStage.ready) {
+        return;
+      }
+      final health = _checkedSensorHealth(bytes, _snapshot.health);
+      if (!identical(health, _snapshot.health)) {
+        _setSnapshot(_snapshot.copyWith(health: health));
+      }
+    } catch (error) {
+      if (_linkIsActive) {
+        _emitLog(
+          CgmLogLevel.warning,
+          'CGM status unavailable (${error.runtimeType})',
+        );
+      }
+    }
+  }
+
+  bool _validLiveMinute(int minute) {
+    final lifetime = _snapshot.sessionInfo.expectedLifetimeMinutes;
+    return minute >= 0 && (lifetime == null || minute <= lifetime);
+  }
+
+  CgmHealthSnapshot _checkedSensorHealth(
+    List<int> bytes,
+    CgmHealthSnapshot health,
+  ) {
+    if (!_supportsMalfunctionStatus || bytes.length != 7) return health;
+    final status = parseCgmStatus(bytes);
+    if (status == null || !status.crcValid || status.sessionStopped) {
+      return health;
+    }
+    final minute = status.timeOffsetMinutes;
+    if (!_validLiveMinute(minute) ||
+        minute < (_lastFaultStatusMinute ?? 0) ||
+        minute < (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
+      return health;
+    }
+    _lastFaultStatusMinute = minute;
+    // Bluetooth GATT Specification Supplement 3.43.4.1, status bit 3.
+    final fault = (status.sessionFlags & 0x08) != 0;
+    if (!fault && !health.malfunction) return health;
+    // A clear status is not a sample. Keep pre-fault readings historical
+    // until the sensor also confirms a reading at or after recovery.
+    _rejectedLiveMinute = math.max(_rejectedLiveMinute ?? 0, minute);
+    if (fault == health.malfunction && health.liveReadingRejected) {
+      return health;
+    }
+    return health.copyWith(malfunction: fault, liveReadingRejected: true);
+  }
+
+  // A diagnostic read gets the same real-time reply as a scheduled poll.
+  // Apply exactly the same checks without starting background work from
+  // a diagnostic request or treating an old reply as recovery.
+  void _consumeBroadcast(
+    AidexVendorResponse response, {
+    bool scheduleCatchUp = true,
+  }) {
+    if (!_linkIsActive ||
+        _snapshot.health.malfunction ||
+        _snapshot.health.expired ||
+        _snapshot.sessionInfo.sessionStopped) {
+      return;
+    }
     final broadcast = _activeDecoder.broadcast(response.payload);
     if (broadcast.status != 0x01 || broadcast.currentQualifier == null) {
-      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast incomplete or failed');
+      if (scheduleCatchUp) {
+        _queueCatchUpSyncIfStale(
+          reason: 'Vendor broadcast incomplete or failed',
+        );
+      }
       return;
     }
     final liveMinute = broadcast.timeOffsetMinutes;
+    if (liveMinute != null && !_validLiveMinute(liveMinute)) return;
     final latestStoredOffset = _latestStoredOffset();
     if (!broadcast.isUsableGlucose ||
         liveMinute == null ||
@@ -1193,7 +1305,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           );
         }
       }
-      if (liveMinute != null &&
+      if (scheduleCatchUp &&
+          liveMinute != null &&
           latestStoredOffset != null &&
           liveMinute > latestStoredOffset + 1) {
         _queueCatchUpSync(
@@ -1201,7 +1314,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           reason: 'Vendor broadcast gap detected',
         );
       }
-      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast not usable');
+      if (scheduleCatchUp) {
+        _queueCatchUpSyncIfStale(reason: 'Vendor broadcast not usable');
+      }
       return;
     }
 
@@ -1215,9 +1330,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         qualifier: broadcast.currentQualifier,
       ),
     );
-    _queueCatchUpSyncIfStale(
-      reason: 'Latest reading is stale after live refresh',
-    );
+    if (scheduleCatchUp) {
+      _queueCatchUpSyncIfStale(
+        reason: 'Latest reading is stale after live refresh',
+      );
+    }
   }
 
   void _monitorConnectionState() {
@@ -1279,9 +1396,20 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _handleMeasurementNotification(List<int> bytes) {
+    if (_snapshot.health.malfunction ||
+        _snapshot.health.expired ||
+        _snapshot.sessionInfo.sessionStopped) {
+      return;
+    }
     final List<CgmReading> records;
     try {
-      records = _activeDecoder.measurements(bytes);
+      records = _activeDecoder
+          .measurements(bytes)
+          .where((reading) {
+            final minute = reading.sensorMinute;
+            return minute != null && _validLiveMinute(minute);
+          })
+          .toList(growable: false);
     } on Object {
       // A stream's onError does not catch exceptions from its data callback.
       // A malformed packet cannot become a reading or select another parser.
@@ -1618,6 +1746,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final serial = _snapshot.sessionInfo.serial;
     final firmware = _snapshot.sessionInfo.firmware;
     final feature = await _read(_characteristic(AidexUuids.feature));
+    // CGM Feature bit 6 advertises sensor malfunction detection.
+    _supportsMalfunctionStatus =
+        feature.length >= 4 && (feature.first & 0x40) != 0;
     final statusBytes = await _read(_characteristic(AidexUuids.status));
     final sessionStartBytes = await _read(
       _characteristic(AidexUuids.sessionStart),
@@ -1635,7 +1766,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _rawHex[AidexUuids.sessionStart] = hexOf(sessionStartBytes);
     _rawHex[AidexUuids.sessionRunTime] = hexOf(sessionRunTime);
 
-    final parsedStatus = parseCgmStatus(statusBytes);
+    final decodedStatus = parseCgmStatus(statusBytes);
+    // A reserved counter cannot establish a live session clock. Preserve
+    // the existing stopped/activation handling for terminal status reports.
+    final parsedStatus =
+        decodedStatus != null &&
+            (decodedStatus.sessionStopped ||
+                _validLiveMinute(decodedStatus.timeOffsetMinutes))
+        ? decodedStatus
+        : null;
     final parsedSessionStart = parseSessionStart(sessionStartBytes);
     // Brand-new AiDEX sensors expose an all-zero session start together with
     // the stopped bit until the explicit Start Session exchange completes.
@@ -1682,7 +1821,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _setSnapshot(
       _snapshot.copyWith(
         sessionInfo: sessionInfo,
-        health: health,
+        health: _checkedSensorHealth(statusBytes, health),
         metadata: <String, String>{
           ..._snapshot.metadata,
           'featureHex': hexOf(feature),
@@ -1697,21 +1836,59 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _reconcileSessionStartToElapsedClock(parsedStatus?.timeOffsetMinutes);
   }
 
-  Future<void> _ensureLiveUpdateConfiguration() async {
-    if (!_snapshot.capabilities.supportsAutoUpdateControl) {
+  bool get _needsAutoUpdateRecheck =>
+      _snapshot.stage == CgmSyncStage.ready &&
+      !_snapshot.health.malfunction &&
+      !_snapshot.sessionInfo.sessionStopped &&
+      _warmupRemaining == null &&
+      (!_isLiveSample(_snapshot.latestReading) ||
+          _liveDataIsStale() ||
+          _restoredMinutes.contains(_snapshot.latestReading?.sensorMinute));
+
+  void _queueAutoUpdateRecheck() {
+    final due = _autoUpdateRetryAt;
+    if (due == null ||
+        !_linkIsActive ||
+        _clock().isBefore(due) ||
+        !_needsAutoUpdateRecheck) {
       return;
     }
+    // Drain the current poll and any ongoing history pages first. Only one
+    // recheck can be queued, even when several polls arrive during a sync.
+    _autoUpdateRetryAt = null;
+    _autoUpdateRetriesLeft--;
+    unawaited(
+      _runQueued<void>(
+        () => _ensureLiveUpdateConfiguration(recheck: true),
+        allowWhileDisconnecting: true,
+      ),
+    );
+  }
+
+  Future<void> _ensureLiveUpdateConfiguration({bool recheck = false}) async {
+    bool eligible() =>
+        _linkIsActive &&
+        !_snapshot.health.malfunction &&
+        !_autoUpdateSetupClosed &&
+        _snapshot.capabilities.supportsAutoUpdateControl &&
+        (!recheck || _needsAutoUpdateRecheck);
+    if (!eligible()) return;
     try {
       final enabled = await _getAutoUpdateStatusInternal();
+      if (!eligible()) return;
       if (enabled == null) {
         _emitLog(CgmLogLevel.warning, 'Vendor auto-update status unavailable');
         return;
       }
+      // Only an inconclusive read is retryable. A write can take effect even
+      // if its response or verification is lost. Never resend it automatically.
+      _autoUpdateSetupClosed = true;
       if (enabled) {
         _emitLog(CgmLogLevel.debug, 'Vendor auto-update already enabled');
         return;
       }
       await _setAutoUpdateStatusInternal(true);
+      if (!_linkIsActive) return;
       if (await _getAutoUpdateStatusInternal() != true) {
         _emitLog(CgmLogLevel.warning, 'Could not verify vendor auto-update');
         return;
@@ -1723,6 +1900,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         'Could not ensure vendor auto-update is enabled '
         '(${error.runtimeType})',
       );
+    } finally {
+      if (_autoUpdateRetriesLeft > 0 && eligible()) {
+        _autoUpdateRetryAt = _clock().add(_liveRefreshInterval);
+      }
     }
   }
 
@@ -2713,6 +2894,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final vendorBroadcast = await _sendVendorCommand(
       AidexVendorOpcode.getBroadcastData,
     );
+    if (_snapshot.stage == CgmSyncStage.ready && _warmupRemaining == null) {
+      _consumeBroadcast(vendorBroadcast, scheduleCatchUp: false);
+    }
     final vendorStartTime = await _sendVendorCommand(
       AidexVendorOpcode.getStartTime,
     );
@@ -3050,6 +3234,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           _warmupRemaining == null ||
           status == null ||
           !status.crcValid ||
+          !_validLiveMinute(status.timeOffsetMinutes) ||
           status.sessionStopped) {
         return;
       }

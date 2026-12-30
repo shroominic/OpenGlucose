@@ -71,6 +71,19 @@ accepted current sample clears the flag. Unknown auto-update status does
 not authorize a write. After enabling a known disabled setting, the
 driver reads it back before reporting success.
 
+The diagnostics screen reuses its broadcast reply with the same live checks.
+When setup cannot read the auto-update setting, a missing or stale live
+stream can trigger two more checks at least a minute apart. An explicit
+setting change stops these checks. A write whose result is unknown is
+never repeated automatically on that connection.
+
+A rejected value alone cannot establish a sensor fault. For sensors that
+advertise malfunction detection, the driver also checks the standard
+[CGM Status](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CGMS_v1.0.2/out/en/index-en.html)
+on setup and after rejected samples. Only a CRC-verified, in-session status
+can report or clear the malfunction bit. A clear status still needs a
+confirmed reading at or after that minute to restore the live display.
+
 ### Unpairing
 
 Use `CgmBondTransferSession.inspectBondTransfer()` on a ready, authenticated
