@@ -27,7 +27,40 @@ Read access is optional. Glucose writes use separate consent. In
 export preview, adding activities is optional for each CSV. Apple Health
 rows use the Files picker for a personal copy. Cloud AI is off by default
 and excludes Apple Health records. A user must choose a provider and
-confirm the summary before transmission.
+confirm the summary before transmission. **Test connection** uses a separate
+confirmation and a fixed message with no health data. The local deletion
+control explains scope and requires explicit confirmation. On iOS it runs
+on the next cold launch.
+
+## Candidate links after integration
+
+Verify that these public pages load without authentication and match the
+submitted archive before entering them in App Store Connect.
+
+- [Privacy policy](https://github.com/shroominic/OpenGlucose/blob/main/openhealth/assets/privacy-policy.txt)
+- [Help and private reporting options](https://github.com/shroominic/OpenGlucose/blob/main/SUPPORT.md)
+
+## Device evidence for build 48
+
+Use only disposable test records and a non-critical sensor. Record build,
+platform, pass or fail and remaining limitations. Keep the operator's active
+pairing, private recordings, identifiers and health data out of the evidence.
+
+- [ ] Verify a fresh reading after warmup, reconnect and restart on iPhone.
+      Check rejected samples, archived history and a gap across reconnection.
+- [ ] Reconnect an already-bonded Android sensor after restarting the app
+      and after loss of app state. Check the selected device and live history.
+- [ ] Cancel a transfer and verify all pairings remain. On test hardware,
+      transfer from Android and from Apple to a second phone. Verify new
+      pairing, old-device cleanup and history. Unpair may affect all pairings.
+- [ ] Test permissions, rotation, a code already in view, a photo, conflicting
+      codes and an off-center Data Matrix. Verify NFC handoff on Android.
+- [ ] Check VoiceOver and TalkBack with large text in setup, chart modes,
+      the rise inspector, Trends, export, consent and deletion. Check locked
+      background delivery and the app switcher with an active session.
+- [ ] Rehearse [local erasure](data-recovery.md#erasure), interrupted cleanup
+      and a fresh start without any restored data. Verify the provider key,
+      native background state, watch, notifications and temporary shares.
 
 ## Evidence and decisions still required
 

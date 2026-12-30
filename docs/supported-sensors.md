@@ -1,9 +1,9 @@
-# Sensor support in OpenGlucose 0.2.2
+# Sensor support in the OpenGlucose 1.0.0 preview
 
 **AiDEX and LinX support glucose readings and history.** You can connect
 one sensor at a time. Earlier wear sessions stay in **Settings → Sensor
 archive**. Update in place to keep them. If an update fails, keep the
-installed app and its data. See the [upgrade guide](release-notes/v0.2.2.md#keep-your-sensor-history).
+installed app and its data. See the [upgrade guide](release-notes/v1.0.0.md#protect-your-data).
 
 ## Where readings come from
 

@@ -13,7 +13,7 @@ package name are OpenGlucose and `openglucose`.
 Update the existing installation. **Do not uninstall or clear app data**
 if an update fails. Keep the old app, especially on Android builds signed
 with a different key such as `v0.0.1+10`. See the
-[upgrade and recovery instructions](../docs/release-notes/v0.2.2.md#keep-your-sensor-history).
+[upgrade and recovery instructions](../docs/release-notes/v1.0.0.md#protect-your-data).
 
 Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
@@ -299,8 +299,10 @@ Open **Settings → AI & models → Custom cloud provider** in the main app.
 On iPhone and Android, re-enter a key from an older version to bind it
 to your provider. The Mac preview keeps your API key in memory until you
 remove it, disable cloud AI or quit. Closing the window keeps the app running.
-Before each **Test with aggregates** request, check the destination, model
-and range. The provider selects statistics. The app computes their values.
+Use an OpenAI-compatible chat completions endpoint. **Test connection**
+asks before saving the provider and sending a fixed prompt with no health
+data. Before each **Generate summary** request, check the destination,
+model and range. The provider selects statistics. The app computes their values.
 See [what the provider receives](../docs/privacy/data-handling.md#ai).
 
 ## Driver selection
@@ -373,7 +375,7 @@ person ate. Keep the output private.
 
 ### Find and reconnect a sensor
 
-Version 0.2.2 supports one active glucose session with AiDEX/LinX. It
+The 1.0.0 preview supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
 SIBIONICS and Anytime services after confirmation. On Android phones with
