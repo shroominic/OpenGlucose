@@ -103,7 +103,7 @@ class CgmAppController extends ChangeNotifier {
   static const _resumeOffsetMetadataKey = 'resumeOffset';
   static const _resumeCountMetadataKey = 'resumeCount';
   static const _resumeHistoryMetadataKey = 'resumeHistory';
-  static const _faultBoundaryKey = 'faultBoundaryV1';
+  static const _faultBoundaryField = 'faultBoundaryV1';
   static const _resumeOriginKey = 'resumeOriginUtcMs';
 
   final SharedPreferences _preferences;
@@ -846,8 +846,8 @@ class CgmAppController extends ChangeNotifier {
       final saved =
           jsonDecode(_healthStateStore.getString(_lastSensorKey)!)
               as Map<String, Object?>;
-      if (saved.containsKey(_faultBoundaryKey)) {
-        _faultBoundary = validatedFaultBoundary(saved[_faultBoundaryKey]);
+      if (saved.containsKey(_faultBoundaryField)) {
+        _faultBoundary = validatedFaultBoundary(saved[_faultBoundaryField]);
         if (_faultBoundary == null) throw const SensorHistoryRecoveryRequired();
       }
     }
@@ -2547,7 +2547,7 @@ class CgmAppController extends ChangeNotifier {
     if (isMockDriver || !_isSelectedSensor(sensor)) return;
     _verifiedInfo = _snapshot!.sessionInfo;
     if (sensor.driverId == 'aidex') {
-      final proposed = _snapshot!.metadata[_faultBoundaryKey];
+      final proposed = _snapshot!.metadata[_faultBoundaryField];
       _faultBoundary = proposed == null
           ? null
           : validatedFaultBoundary(proposed) ?? _faultBoundary;
@@ -2889,7 +2889,7 @@ class CgmAppController extends ChangeNotifier {
         ...sensor.toJson(),
         'metadata': _discoveryMetadata(sensor),
         'sessionInfo': storedSessionInfo(info),
-        _faultBoundaryKey: ?faultBoundary,
+        _faultBoundaryField: ?faultBoundary,
       }),
     );
   }
@@ -3111,7 +3111,7 @@ class CgmAppController extends ChangeNotifier {
   Map<String, String> _discoveryMetadata(DiscoveredSensor sensor) =>
       Map.of(sensor.metadata)
         ..remove(cgmAllowSessionActivationMetadataKey)
-        ..remove(_faultBoundaryKey)
+        ..remove(_faultBoundaryField)
         ..remove(_resumeOriginKey)
         ..remove(_resumeOffsetMetadataKey)
         ..remove(_resumeCountMetadataKey)
@@ -3151,7 +3151,7 @@ class CgmAppController extends ChangeNotifier {
       metadata: <String, String>{
         ..._discoveryMetadata(sensor),
         cgmAllowSessionActivationMetadataKey: allowSessionActivation.toString(),
-        _faultBoundaryKey: ?_faultBoundary,
+        _faultBoundaryField: ?_faultBoundary,
         if (sensor.driverId == 'aidex' &&
             sensor.sameStoredSensor(_selectedSensor))
           _resumeOriginKey: ?_verifiedInfo?.sessionStart?.millisecondsSinceEpoch

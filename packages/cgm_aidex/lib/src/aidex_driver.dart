@@ -165,7 +165,7 @@ final class AidexDiscovery {
 
 typedef _FaultBoundary = ({int? startUtcMs, int minute});
 typedef _WearClock = ({int? startUtcMs, DateTime origin});
-const _faultBoundaryKey = 'faultBoundaryV1';
+const _faultBoundaryField = 'faultBoundaryV1';
 
 class AidexSensorDriver implements CgmDriver {
   AidexSensorDriver(
@@ -1308,7 +1308,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         : null;
     _wearStartUtcMs = at != null && at > 0 && at <= 253402300799999 ? at : null;
     final cached = _faults[identity];
-    final saved = sensor.metadata[_faultBoundaryKey];
+    final saved = sensor.metadata[_faultBoundaryField];
     if (_wearStartUtcMs == null && (saved != null || cached != null)) {
       // Do not replace the selected sensor's durable boundary with an
       // unverified wear. The next connection can read the identity again.
@@ -3888,10 +3888,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final encoded = faultMinute == null
         ? null
         : jsonEncode({'startUtcMs': start, 'minute': faultMinute});
-    if (snapshot.metadata[_faultBoundaryKey] != encoded) {
+    if (snapshot.metadata[_faultBoundaryField] != encoded) {
       final metadata = Map<String, String>.of(snapshot.metadata)
-        ..remove(_faultBoundaryKey);
-      if (encoded != null) metadata[_faultBoundaryKey] = encoded;
+        ..remove(_faultBoundaryField);
+      if (encoded != null) metadata[_faultBoundaryField] = encoded;
       snapshot = snapshot.copyWith(metadata: metadata);
     }
     final isErrorSnapshot = snapshot.stage == CgmSyncStage.error;

@@ -1,0 +1,7 @@
+# PR #266. These four assignments name the public faultBoundaryV1 metadata
+# field documented in packages/cgm_aidex/README.md. The values are field
+# names only. Match the original commits, files, rule and lines exactly.
+c440cf2c4778c84ac02a756c8a92bca7a8fc1d75:openhealth/lib/src/app_controller.dart:generic-api-key:106
+c440cf2c4778c84ac02a756c8a92bca7a8fc1d75:openhealth/test/app_controller_persistence_test.dart:generic-api-key:39
+2ad5d600ba6752f038c8e1d76cce10850938ba0c:packages/cgm_aidex/lib/src/aidex_driver.dart:generic-api-key:167
+442b33830f46df04efab4724bd3312dde092d058:openhealth/test/app_controller_persistence_test.dart:generic-api-key:40

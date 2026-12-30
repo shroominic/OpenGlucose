@@ -37,7 +37,7 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final preferences = await SharedPreferences.getInstance();
         final store = _ControllableHealthStateStore();
-        const key = 'faultBoundaryV1';
+        const boundaryField = 'faultBoundaryV1';
         final origin = DateTime.now().toUtc().subtract(
           const Duration(minutes: 83),
         );
@@ -47,7 +47,7 @@ void main() {
         });
         const originKey = 'resumeOriginUtcMs';
         final sensor = _testSensor(
-          metadata: const {key: 'untrusted', originKey: '123'},
+          metadata: const {boundaryField: 'untrusted', originKey: '123'},
         );
         final ready = _testSnapshot(
           sensor,
@@ -56,7 +56,7 @@ void main() {
         );
         final fault = ready.copyWith(
           health: const CgmHealthSnapshot(malfunction: true),
-          metadata: {key: boundary},
+          metadata: {boundaryField: boundary},
         );
         final first = _ControlledSession(ready);
         final second = _ControlledSession(fault);
@@ -74,7 +74,10 @@ void main() {
         final original = create();
         await original.initialize();
         await original.connect(sensor);
-        expect(driver.connectedSensors.single.metadata, isNot(contains(key)));
+        expect(
+          driver.connectedSensors.single.metadata,
+          isNot(contains(boundaryField)),
+        );
         expect(
           driver.connectedSensors.single.metadata,
           isNot(contains(originKey)),
@@ -84,8 +87,8 @@ void main() {
         Map<String, dynamic> saved() =>
             jsonDecode(store.getString('openHealth.lastSensor')!)
                 as Map<String, dynamic>;
-        expect(saved()[key], boundary);
-        expect(saved()['metadata'], isNot(contains(key)));
+        expect(saved()[boundaryField], boundary);
+        expect(saved()['metadata'], isNot(contains(boundaryField)));
         expect(saved()['metadata'], isNot(contains(originKey)));
         original.dispose();
 
@@ -93,16 +96,19 @@ void main() {
         addTearDown(restored.dispose);
         await restored.initialize();
         await restored.connect(sensor);
-        expect(driver.connectedSensors.last.metadata[key], boundary);
+        expect(driver.connectedSensors.last.metadata[boundaryField], boundary);
         expect(
           driver.connectedSensors.last.metadata[originKey],
           origin.millisecondsSinceEpoch.toString(),
         );
         second.emit(ready);
         await _drainEventQueue();
-        expect(saved(), isNot(contains(key)));
+        expect(saved(), isNot(contains(boundaryField)));
         await restored.connect(sensor);
-        expect(driver.connectedSensors.last.metadata, isNot(contains(key)));
+        expect(
+          driver.connectedSensors.last.metadata,
+          isNot(contains(boundaryField)),
+        );
         expect(
           driver.connectedSensors.last.metadata[originKey],
           origin.millisecondsSinceEpoch.toString(),
