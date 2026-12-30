@@ -160,7 +160,7 @@ Future<void> showFastingSheet(
   BuildContext context, {
   required FastingController controller,
   required Listenable updates,
-  required FastingStatus Function(FastingPlan plan) status,
+  required FastingStatus? Function(FastingPlan plan) status,
   required String limit,
   required ValueChanged<ChartPeak> onReview,
   required VoidCallback onLogMeal,
@@ -173,6 +173,7 @@ Future<void> showFastingSheet(
     listenable: Listenable.merge([controller, updates]),
     builder: (context, _) {
       final plan = controller.value;
+      final current = plan.enabled ? status(plan) : null;
       return SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -194,9 +195,9 @@ Future<void> showFastingSheet(
                   const CloseButton(),
                 ],
               ),
-              if (plan.enabled)
+              if (current != null)
                 _Details(
-                  status: status(plan),
+                  status: current,
                   onReview: (peak) {
                     Navigator.pop(context);
                     onReview(peak);
@@ -205,6 +206,11 @@ Future<void> showFastingSheet(
                     Navigator.pop(context);
                     onLogMeal();
                   },
+                )
+              else if (plan.enabled)
+                Text(
+                  context.l10n.glucoseUnavailable,
+                  textAlign: TextAlign.center,
                 ),
               _PlanSection(
                 plan: plan,
@@ -297,7 +303,6 @@ class _Details extends StatelessWidget {
     );
     final elapsed = status.elapsed;
     final food = status.foodAt?.toLocal();
-    final fat = status.fatBurning;
     if (status.belowRange ||
         (status.eating && !status.estimated) ||
         elapsed == null ||
@@ -396,73 +401,7 @@ class _Details extends StatelessWidget {
               style: muted,
             ),
           ),
-        if (fat != null && fat != FatBurning.low) ...[
-          const SizedBox(height: 18),
-          _FatBurningBar(fat),
-        ],
         const Divider(height: 36),
-      ],
-    );
-  }
-}
-
-class _FatBurningBar extends StatelessWidget {
-  const _FatBurningBar(this.level);
-
-  final FatBurning level;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Column(
-      key: const ValueKey('fat-burning'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(l.fastingFat, style: theme.textTheme.titleMedium),
-            ),
-            Text(
-              switch (level) {
-                FatBurning.low => l.fastingFatLow,
-                FatBurning.rising => l.fastingFatRising,
-                FatBurning.higher => l.fastingFatHigher,
-              },
-              style: theme.textTheme.titleMedium,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ExcludeSemantics(
-          child: Row(
-            children: [
-              for (final step in FatBurning.values) ...[
-                if (step.index > 0) const SizedBox(width: 4),
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: step.index <= level.index
-                          ? GlanceColors.high(context)
-                          : colors.outlineVariant,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const SizedBox(height: 8),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          l.fastingFatNote,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
       ],
     );
   }

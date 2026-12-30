@@ -4,6 +4,9 @@ Releases are R3 changes. An accountable release owner approves the exact source
 commit, version, artifact, target, tester/store audience, changelog, and rollback
 path. Building or uploading does not imply permission to distribute.
 
+For the 1.0.0 candidate, see the [draft release notes](release-notes/v1.0.0.md)
+and [App Store review notes and pending evidence](runbooks/app-store-review-1.0.0.md).
+
 ## Readiness checklist
 
 - The release worktree is a clean checkout of the reviewed integration commit.
@@ -128,6 +131,14 @@ Activity extension signatures, bundle IDs, versions, build numbers, teams,
 signed application/team entitlements, and embedded App Store provisioning
 profiles. It also rejects any IPA containing `Runner.debug.dylib`, preventing
 the untethered debug-engine crash seen in earlier test packages.
+
+Before any upload claim or continuation, the script checks the extracted
+IPA with `scripts/verify-ios-device.rb`. It verifies the iPhoneOS target
+of each binary slice and requires the Objective-C framework used to open
+local storage. Both the simulator and the phone can use arm64. A simulator
+framework blocks release. Follow the [device build recovery steps](../openhealth/README.md#verify-an-iphone-build-before-installation)
+for a fresh build. Keep any previously claimed IPA and its evidence intact
+and follow the upload recovery rules below.
 
 The iOS app intentionally omits `ITSAppUsesNonExemptEncryption`; the bundle
 must not self-declare an exemption that has not been reviewed. Before approving

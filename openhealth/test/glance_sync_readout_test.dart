@@ -52,6 +52,33 @@ Widget _readout(
 void main() {
   final progress = find.byType(CircularProgressIndicator);
 
+  testWidgets('sync progress changes do not repeat the live announcement', (
+    tester,
+  ) async {
+    for (final count in [1, 2]) {
+      await tester.pumpWidget(
+        _readout(
+          _sync.copyWith(
+            historySync: _sync.historySync.copyWith(
+              storedCount: count,
+              totalAvailable: 4,
+            ),
+          ),
+        ),
+      );
+      final live = find.semantics.byPredicate(
+        (node) => node.flagsCollection.isLiveRegion,
+      );
+      final announcement = live.evaluate().single;
+      expect(announcement.label, contains('Syncing'));
+      expect(announcement.label, contains('Waiting for the first reading'));
+      expect(announcement.value, isEmpty);
+      final bar = find.semantics.byLabel('History sync').evaluate().single;
+      expect(bar.value, '${count * 25}');
+      expect(bar.flagsCollection.isLiveRegion, isFalse);
+    }
+  });
+
   testWidgets(
     'first-day context follows the displayed point without adjusting it',
     (tester) async {
@@ -92,6 +119,90 @@ void main() {
       findsNothing,
     );
     expect(find.text('108'), findsOneWidget);
+  });
+
+  testWidgets('a rejected sample is distinct from pairing or a first reading', (
+    tester,
+  ) async {
+    final session = _sync.copyWith(
+      health: const CgmHealthSnapshot(liveReadingRejected: true),
+      history: [_reading.copyWith(isDisplayProvisional: true)],
+    );
+    for (final busy in [true, false]) {
+      await tester.pumpWidget(
+        _readout(
+          session.copyWith(
+            historySync: CgmHistorySyncState(inProgress: busy),
+          ),
+        ),
+      );
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.textContaining('verify the latest reading'), findsOneWidget);
+      expect(find.text('108'), findsNothing);
+      expect(find.text('Syncing'), findsNothing);
+      expect(find.text('Waiting for the first reading'), findsNothing);
+    }
+    await tester.pumpWidget(
+      _readout(session.copyWith(stage: CgmSyncStage.disconnected)),
+    );
+    expect(find.text('Disconnected'), findsOneWidget);
+    expect(find.textContaining('verify the latest reading'), findsNothing);
+    await tester.pumpWidget(_readout(_sync, latest: _reading));
+    expect(find.text('108'), findsOneWidget);
+    expect(find.textContaining('verify the latest reading'), findsNothing);
+  });
+
+  testWidgets('a reported sensor fault is distinct from an unverified reply', (
+    tester,
+  ) async {
+    final session = _sync.copyWith(
+      health: const CgmHealthSnapshot(
+        malfunction: true,
+        liveReadingRejected: true,
+      ),
+      history: [_reading],
+    );
+    await tester.pumpWidget(_readout(session));
+    expect(find.text('Sensor reports a fault'), findsOneWidget);
+    expect(find.text('108'), findsNothing);
+    expect(find.text('Syncing'), findsNothing);
+    expect(find.textContaining('verify the latest reading'), findsNothing);
+    await tester.pumpWidget(_readout(session, selected: _reading));
+    expect(find.text('108'), findsOneWidget);
+    expect(find.text('History'), findsOneWidget);
+    await tester.pumpWidget(_readout(_sync, latest: _reading));
+    expect(find.text('Sensor reports a fault'), findsNothing);
+    expect(find.text('108'), findsOneWidget);
+  });
+
+  testWidgets('a background range check keeps the waiting state stable', (
+    tester,
+  ) async {
+    final previous = _reading.copyWith(isDisplayProvisional: true);
+    final session = _sync.copyWith(
+      history: [previous],
+      latestReading: previous,
+      historySync: CgmHistorySyncState(
+        inProgress: true,
+        lastSyncAt: _now,
+        startIndex: 81,
+        targetIndex: 80,
+      ),
+    );
+    await tester.pumpWidget(_readout(session));
+    expect(find.text('Waiting for glucose update'), findsOneWidget);
+    expect(find.text('Syncing'), findsNothing);
+    expect(find.text('108'), findsNothing);
+    expect(progress, findsNothing);
+    await tester.pumpWidget(
+      _readout(
+        session.copyWith(
+          historySync: session.historySync.copyWith(targetIndex: 81),
+        ),
+      ),
+    );
+    expect(find.text('Syncing'), findsOneWidget);
+    expect(progress, findsOneWidget);
   });
 
   testWidgets('waiting and syncing have one status and no placeholder value', (

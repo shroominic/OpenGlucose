@@ -33,7 +33,8 @@ typedef BackupExclusionMarker = Future<void> Function(String path);
 /// Small metadata values live in a versioned snapshot. Each glucose-history
 /// key lives in its own atomically replaced blob, so updating the active sensor
 /// never rewrites archived sensor histories.
-class FileHealthStateStore implements ArchiveHistoryValidator {
+class FileHealthStateStore
+    implements ArchiveHistoryValidator, TransferRecoveryIndex {
   FileHealthStateStore({
     required SharedPreferences legacyPreferences,
     HealthStateDirectoryProvider? directoryProvider,
@@ -80,6 +81,12 @@ class FileHealthStateStore implements ArchiveHistoryValidator {
   File? _file;
   Directory? _historyDirectory;
   bool _initialized = false;
+
+  @override
+  bool get hasPendingTransfer {
+    _requireInitialized();
+    return _values.keys.any((key) => key.startsWith(_bondTransferPrefix));
+  }
 
   @override
   Future<void> initialize() {

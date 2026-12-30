@@ -9,6 +9,43 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get eraseLocal => 'Eliminar datos locales';
+
+  @override
+  String get eraseRetention =>
+      'Los datos permanecen en este dispositivo hasta que los elimines.';
+
+  @override
+  String get eraseScope =>
+      'Elimina todo el historial de sensores, las entradas del registro, los resúmenes de IA, las claves y los ajustes de este dispositivo. El sensor seguirá vinculado. Se conservan las copias en apps de salud, exportaciones, copias de seguridad y otros dispositivos.';
+
+  @override
+  String get eraseAndroid =>
+      'Android cerrará la app y restablecerá sus permisos.';
+
+  @override
+  String get eraseApple =>
+      'Los datos se eliminarán cuando cierres la app y vuelvas a abrirla.';
+
+  @override
+  String get eraseConsent => 'Entiendo que no se puede deshacer.';
+
+  @override
+  String get eraseConfirm => 'Eliminar todos los datos locales';
+
+  @override
+  String get eraseFailed =>
+      'No se pudo iniciar la eliminación. Termina la transferencia del sensor o la exportación de datos de salud e inténtalo de nuevo.';
+
+  @override
+  String get eraseRestart =>
+      'Eliminación solicitada. Cierra OpenGlucose por completo y vuelve a abrir la app para terminar.';
+
+  @override
+  String get eraseIncomplete =>
+      'Eliminación incompleta. Desbloquea el dispositivo e inténtalo de nuevo.';
+
+  @override
   String get healthSleepGaps => 'Pausas';
 
   @override
@@ -348,6 +385,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get privacyAndData => 'Privacidad y datos';
 
   @override
+  String get privacyPolicy => 'Política de privacidad';
+
+  @override
+  String get contactSupport => 'Contactar con soporte';
+
+  @override
+  String get supportPrivacyHint =>
+      'Informa de problemas en GitHub. Los informes son públicos. Omite los datos de salud y del dispositivo.';
+
+  @override
   String get aboutOpenGlucose => 'Acerca de OpenGlucose';
 
   @override
@@ -624,7 +671,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get wellnessDisclaimer =>
-      'OpenGlucose está pensado para el bienestar y la experimentación personal. No es un dispositivo médico ni sustituye el asesoramiento médico.';
+      'OpenGlucose es solo para bienestar. Verifica las lecturas con la app del fabricante y consulta a un médico antes de tomar decisiones médicas. Nunca uses esta app para dosis, tratamientos o emergencias.';
 
   @override
   String get howItWorksTitle => 'Cómo funciona';
@@ -811,6 +858,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get waitingForGlucoseUpdate => 'Esperando que se actualice la glucosa';
+
+  @override
+  String get unverifiedSensorReading =>
+      'No se pudo verificar la última lectura. Se reintentará automáticamente.';
+
+  @override
+  String get sensorReportedFault => 'El sensor indica un fallo';
 
   @override
   String get stale => 'Sin actualizar';
@@ -1255,6 +1309,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exportIncludeActivities => 'Incluir actividades en el CSV';
+
+  @override
+  String get reviewRecentRises => 'Revisar subidas recientes';
+
+  @override
+  String get exportPersonalActivities =>
+      'Incluir actividades de Salud de Apple y del Registro en mi CSV';
+
+  @override
+  String get exportPersonalCsvDetails =>
+      'Solo horarios, tipos y datos de nutrición. Para guardar una copia local, selecciona «En mi iPhone» o «En mi iPad» en Archivos.';
+
+  @override
+  String get exportSaveCsvToFiles => 'Guardar CSV en Archivos';
+
+  @override
+  String get exportSavingCsv => 'Guardando CSV…';
 
   @override
   String get exportActivityDetails =>
@@ -1922,23 +1993,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aiInsights => 'Análisis con IA';
 
   @override
-  String get onDeviceModel => 'Modelo en el dispositivo';
-
-  @override
-  String get onDeviceModelDescription =>
-      'Previsto · procesamiento local y privado con un modelo descargado';
-
-  @override
-  String get comingSoon => 'Próximamente';
-
-  @override
-  String onDeviceModelStatus(String status) {
-    return 'Estado del modelo en el dispositivo: $status';
-  }
-
-  @override
   String get aiWellnessPrivacyNotice =>
-      'Solo para el bienestar y la experimentación personal. No ofrece asesoramiento médico, diagnósticos ni indicaciones de dosis. La IA permanece desactivada hasta que la configures expresamente. En el futuro, un modelo en el dispositivo procesará los datos de forma local. La opción avanzada en la nube que aparece a continuación solo envía estadísticas agregadas, nunca lecturas sin procesar ni el texto de las notas.';
+      'La IA en la nube está desactivada por defecto. La prueba de conexión no envía datos de salud. Solo se comparten estadísticas cuando confirmas el envío de un resumen. Solo para bienestar.';
 
   @override
   String get customCloudProvider => 'Proveedor de nube personalizado';
@@ -1955,7 +2011,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Desactivada por defecto. Requiere tu propia clave de API.';
 
   @override
-  String get apiBaseUrl => 'URL base de la API';
+  String get apiBaseUrl => 'URL base compatible con OpenAI';
 
   @override
   String get aiModel => 'Modelo';
@@ -1967,7 +2023,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get authSchemeBearer => 'Bearer (compatible con OpenAI)';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key (Anthropic)';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'Clave de API (guardada de forma segura)';
@@ -2002,7 +2058,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      'La IA en la nube es opcional. Solo se envía un resumen si confirmas una prueba. Las lecturas individuales y el texto de las notas se quedan en este Mac. Usa el análisis solo con fines de bienestar.';
+      'La IA en la nube es opcional. Las estadísticas solo se comparten al confirmar el envío de un resumen. Las lecturas individuales y las notas se quedan en este Mac. Solo para bienestar.';
 
   @override
   String get aiSendTitle => '¿Enviar un resumen de 24 horas?';
@@ -2048,7 +2104,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiMissingCoverage =>
-      'Para la prueba se necesitan al menos 24 lecturas que abarquen 12 horas del último día. No se envió nada.';
+      'El resumen necesita al menos 24 lecturas que abarquen 12 horas del último día. No se envió nada.';
 
   @override
   String get aiNeedsKey =>
@@ -2074,7 +2130,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get removeKey => 'Eliminar clave';
 
   @override
-  String get testWithAggregates => 'Probar con datos agregados';
+  String get aiGenerateSummary => 'Generar resumen';
+
+  @override
+  String get aiTestConnection => 'Probar conexión';
+
+  @override
+  String get aiTestTitle => '¿Guardar el proveedor y probar la conexión?';
+
+  @override
+  String get aiTestDetails =>
+      'El proveedor recibe tu clave de API, el nombre del modelo y una solicitud de responder «OK». No se envían datos de salud.';
+
+  @override
+  String get aiTestAccept => 'Guardar y probar';
+
+  @override
+  String get aiTesting => 'Probando conexión…';
+
+  @override
+  String get aiTestPassed => 'Conexión verificada.';
+
+  @override
+  String get aiTestFailed =>
+      'No se pudo verificar la conexión. Revisa los ajustes del proveedor.';
 
   @override
   String get providerSettingsSaved => 'Guardado.';
@@ -2090,8 +2169,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Activa la IA en la nube antes de hacer la prueba.';
 
   @override
-  String get addApiKeyBeforeTesting =>
-      'Añade una clave de API antes de hacer la prueba.';
+  String get addApiKeyBeforeTesting => 'Primero introduce una clave de API.';
 
   @override
   String get generatingAiInsight => 'Generando…';
@@ -2118,6 +2196,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthChartTitle => 'Mostrar en el gráfico';
+
+  @override
+  String get healthChartAppleIntro =>
+      'Lee las últimas 24 horas de Salud de Apple. Abre un grupo para elegir datos por separado.';
+
+  @override
+  String get healthChartAllowAll => 'Permitir todo';
+
+  @override
+  String get healthChartTurnOffAll => 'Desactivar todo';
+
+  @override
+  String get healthChartPeriods => 'Sueño y entrenamientos';
+
+  @override
+  String get healthChartFoodDrinks => 'Comida y bebida';
 
   @override
   String get healthConnect => 'Health Connect';
@@ -2394,7 +2488,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get healthChartPermissions =>
-      'Al desactivar una categoría, se elimina del gráfico. Gestiona el acceso de lectura en la aplicación Salud.';
+      'Las marcas indican qué has elegido para el gráfico. Gestiona el acceso de lectura en la app Salud.';
 
   @override
   String get chartMissingReading => 'No hay lecturas en este momento';
@@ -2816,22 +2910,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Faltan algunas lecturas. Es posible que hayas comido después.';
 
   @override
-  String get fastingFat => 'Quema de grasa';
-
-  @override
-  String get fastingFatLow => 'Baja';
-
-  @override
-  String get fastingFatRising => 'En aumento';
-
-  @override
-  String get fastingFatHigher => 'Más alta';
-
-  @override
-  String get fastingFatNote =>
-      'Lo habitual tras este tiempo sin comer. Es una estimación por tiempo, no una medición.';
-
-  @override
   String get fastingStarts => 'Empieza a las';
 
   @override
@@ -3147,6 +3225,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => 'De la primera a la última lectura';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'intervalos',
+      one: 'intervalo',
+    );
+    return '$count $_temp0 ≥ $threshold · máximo $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'intervalos',
+      one: 'intervalo',
+    );
+    return '$count $_temp0 de al menos $threshold entre lecturas. El más largo fue de $longest.';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

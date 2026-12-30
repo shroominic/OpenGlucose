@@ -46,12 +46,25 @@ class ChartEventLayout {
       _spans.add(_Span(event, left, duration ? right : left, center));
     }
     _spans.sort((a, b) => a.center.compareTo(b.center));
-    // Leave one tap target beside the time axis for the event list. Only
-    // move badge targets. The bands and intervals retain their exact times.
-    final showList = _spans.length > 1 && width >= target * 4;
-    final badgeLimit = showList
-        ? math.min(plot.right, width - target * 1.5)
-        : plot.right;
+    // A list only helps when one of several badges contains multiple events.
+    // Reserving its space up front can create the very overlap it would solve.
+    final natural = _badgeGroups(plot.right);
+    final needsList =
+        width >= target * 4 &&
+        natural.length > 1 &&
+        natural.length < _spans.length;
+    final listLimit = width - target * 1.5;
+    final reserved = needsList && natural.keys.last > listLimit
+        ? _badgeGroups(listLimit)
+        : natural;
+    // If every event would share a single badge, that badge already opens
+    // the entire list. Restore the original positions instead.
+    _showList = needsList && reserved.length > 1;
+    _groups = _showList ? reserved : natural;
+  }
+
+  Map<double, List<_Span>> _badgeGroups(double badgeLimit) {
+    final groups = <double, List<_Span>>{};
     for (final span in _spans) {
       final center = span.center
           .clamp(
@@ -59,41 +72,36 @@ class ChartEventLayout {
             math.max(target / 2, badgeLimit),
           )
           .toDouble();
-      if (_groups.isEmpty || center - _groups.keys.last >= target) {
-        _groups[center] = [span];
+      if (groups.isEmpty || center - groups.keys.last >= target) {
+        groups[center] = [span];
         continue;
       }
       // Allow a small badge offset before collapsing nearby activities.
       // Keep each 44-point hit target separate and all time coordinates exact.
-      final last = _groups.keys.last;
+      final last = groups.keys.last;
       final overlap = target - (center - last);
       final shift = overlap / 2;
-      final leftLimit = _groups.length == 1
+      final leftLimit = groups.length == 1
           ? target / 2
-          : _groups.keys.elementAt(_groups.length - 2) + target;
+          : groups.keys.elementAt(groups.length - 2) + target;
       if (shift <= 9 &&
           last - shift >= leftLimit &&
           center + shift <= badgeLimit &&
-          _groups.values.last.length == 1) {
-        final previous = _groups.remove(last)!;
-        _groups[last - shift] = previous;
-        _groups[center + shift] = [span];
+          groups.values.last.length == 1) {
+        final previous = groups.remove(last)!;
+        groups[last - shift] = previous;
+        groups[center + shift] = [span];
       } else {
-        _groups.values.last.add(span);
+        groups.values.last.add(span);
       }
     }
-    // Separate icons already open their own event. The list helps only once
-    // some of them share a marker.
-    _showList =
-        _groups.length > 1 &&
-        showList &&
-        _groups.values.any((group) => group.length > 1);
+    return groups;
   }
 
   static const target = 44.0;
   late final bool _showList;
   final _spans = <_Span>[];
-  final _groups = <double, List<_Span>>{};
+  late final Map<double, List<_Span>> _groups;
 
   List<ChartEventBand> bands(
     BuildContext context,

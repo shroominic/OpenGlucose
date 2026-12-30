@@ -1,5 +1,15 @@
 {
   "@@locale": "en",
+  "eraseLocal": "Delete local data",
+  "eraseRetention": "Data stays on this device until you remove it.",
+  "eraseScope": "Permanently delete all sensor history, Log entries, AI summaries, keys and settings on this device. The sensor stays paired. Copies in health apps, exports, backups and other devices remain.",
+  "eraseAndroid": "Android will close the app and reset its permissions.",
+  "eraseApple": "Deletion runs when you quit and reopen the app.",
+  "eraseConsent": "I understand this cannot be undone.",
+  "eraseConfirm": "Delete all local data",
+  "eraseFailed": "Couldn’t start deletion. Finish any sensor transfer or health export and try again.",
+  "eraseRestart": "Deletion requested. Fully quit OpenGlucose and reopen it to finish.",
+  "eraseIncomplete": "Deletion is incomplete. Unlock this device and try again.",
   "healthSleepGaps": "Gaps",
   "journalDuration": "Duration",
   "peakMore": "More",
@@ -122,6 +132,9 @@
   "glucoseAndDisplay": "Glucose & display",
   "appleHealth": "Apple Health",
   "privacyAndData": "Privacy & data",
+  "privacyPolicy": "Privacy policy",
+  "contactSupport": "Contact support",
+  "supportPrivacyHint": "Report problems on GitHub. Issues are public. Leave out health data and device details.",
   "aboutOpenGlucose": "About OpenGlucose",
   "advanced": "Advanced",
   "language": "Language",
@@ -224,7 +237,7 @@
   "storedLocallyBody": "History is stored on this device. You choose whether to export data or enable integrations and AI features.",
   "openSourceTitle": "Open source & hackable",
   "openSourceBody": "MIT-licensed. Inspect it, extend it, make it yours.",
-  "wellnessDisclaimer": "OpenGlucose is for wellness and self-experimentation. It is not a medical device and not a substitute for medical advice.",
+  "wellnessDisclaimer": "OpenGlucose is for wellness only. Check readings with the manufacturer’s app and consult a doctor before making medical decisions. Never use this app for dosing, treatment or emergencies.",
   "howItWorksTitle": "How it works",
   "howItWorksBody": "Connect a supported sensor over Bluetooth. OpenGlucose shows each reading as it arrives.",
   "applySensorTitle": "Apply the sensor",
@@ -314,6 +327,8 @@
   "sensorWarmingUp": "Sensor warming up",
   "waitingForSensor": "Waiting for sensor",
   "waitingForGlucoseUpdate": "Waiting for glucose update",
+  "unverifiedSensorReading": "Can’t verify the latest reading. Retrying automatically.",
+  "sensorReportedFault": "Sensor reports a fault",
   "stale": "Stale",
   "glucoseUnavailable": "Glucose unavailable",
   "warmupWaitingUnit": "waiting for first reading",
@@ -493,6 +508,11 @@
   "exportIncludesArchive": "• Archive reason and session timing",
   "exportIncludesSession": "• Session start and last reading time",
   "exportIncludeActivities": "Include activities in CSV",
+  "reviewRecentRises": "Review recent rises",
+  "exportPersonalActivities": "Include Apple Health and Log activities in my CSV",
+  "exportPersonalCsvDetails": "Times, types and nutrition only. For a local copy, choose “On My iPhone” or “On My iPad” in Files.",
+  "exportSaveCsvToFiles": "Save CSV to Files",
+  "exportSavingCsv": "Saving CSV…",
   "exportActivityDetails": "Times, types and nutrition from Log and health apps. No names or note text.",
   "exportActivitiesChanged": "Activities changed. Review the export again.",
   "exportExcludesIdentity": "No sensor or device IDs",
@@ -877,27 +897,16 @@
   },
   "weeklyRecapDisclaimer": "These are wellness observations for self-experimentation. OpenGlucose is not a medical device, and this recap is not a diagnosis or medical advice. Consult a qualified professional for health decisions.",
   "aiInsights": "AI insights",
-  "onDeviceModel": "On-device model",
-  "onDeviceModelDescription": "Planned · private local inference with a downloaded model",
-  "comingSoon": "Coming soon",
-  "onDeviceModelStatus": "On-device model status: {status}",
-  "@onDeviceModelStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "aiWellnessPrivacyNotice": "Wellness and self-experimentation only—not medical advice, diagnosis, or dosing. AI remains off unless you explicitly configure it. A future on-device model will keep inference local; the advanced cloud option below sends only aggregate statistics, never raw readings or note text.",
+  "aiWellnessPrivacyNotice": "Cloud AI is off by default. A connection test sends no health data. Only an approved summary shares statistics. For wellness only.",
   "customCloudProvider": "Custom cloud provider",
   "advancedSendsAggregatesOffDevice": "Advanced · sends aggregates off-device",
   "enableCloudAi": "Enable cloud AI",
   "cloudAiDisabledByDefault": "Off by default. Requires your own API key.",
-  "apiBaseUrl": "API base URL",
+  "apiBaseUrl": "OpenAI-compatible base URL",
   "aiModel": "Model",
   "authScheme": "Auth scheme",
   "authSchemeBearer": "Bearer (OpenAI-compatible)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API key (stored securely)",
   "aiSessionKey": "API key for this session",
   "aiSessionKeyHint": "This build can’t save keys in Keychain. Enter a key each time you launch the app.",
@@ -907,7 +916,7 @@
   "aiSessionAccept": "Use for this session",
   "aiSessionLocal": "Saving the provider sends nothing.",
   "aiSessionSaved": "Provider saved. The key is available until you quit.",
-  "aiSessionPrivacy": "Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.",
+  "aiSessionPrivacy": "Cloud AI is optional. Only an approved summary shares statistics. Individual readings and note text stay on this Mac. For wellness only.",
   "aiSendTitle": "Send a 24-hour summary?",
   "aiSendDetails": "This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.",
   "aiSummaryTitle": "24-hour glucose summary",
@@ -920,7 +929,7 @@
   "aiInvalidProvider": "Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.",
   "aiSaveFailed": "Couldn’t save the provider settings. Try again.",
   "aiStorageFailed": "Secure storage is unavailable. Try again after unlocking your device.",
-  "aiMissingCoverage": "A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.",
+  "aiMissingCoverage": "A summary needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.",
   "aiNeedsKey": "Enter an API key to enable cloud AI for this session.",
   "apiKeySavedMask": "•••••••• (saved)",
   "pasteApiKey": "Paste your key",
@@ -928,12 +937,19 @@
   "apiKeyPlainTextHint": "Never stored in plain text.",
   "saveProvider": "Save provider",
   "removeKey": "Remove key",
-  "testWithAggregates": "Test with aggregates",
+  "aiGenerateSummary": "Generate summary",
+  "aiTestConnection": "Test connection",
+  "aiTestTitle": "Save provider and test connection?",
+  "aiTestDetails": "The provider receives your API key, model name and a request to reply “OK”. No health data is sent.",
+  "aiTestAccept": "Save and test",
+  "aiTesting": "Testing connection…",
+  "aiTestPassed": "Connection verified.",
+  "aiTestFailed": "Couldn’t verify the connection. Check the provider settings.",
   "providerSettingsSaved": "Saved.",
   "apiKeyRemoved": "API key removed.",
   "savingProviderSettings": "Saving provider settings…",
   "enableCloudAiBeforeTesting": "Enable cloud AI before testing.",
-  "addApiKeyBeforeTesting": "Add an API key before testing.",
+  "addApiKeyBeforeTesting": "Enter an API key first.",
   "generatingAiInsight": "Generating…",
   "aiDisabledOrNoKey": "AI is disabled or no key set.",
   "generatedAndSaved": "Generated & saved: \"{title}\".",
@@ -948,6 +964,11 @@
   "integrations": "Integrations",
   "integrationsIntro": "Choose what to show on your chart and what to share with Apple Health.",
   "healthChartTitle": "Show on chart",
+  "healthChartAppleIntro": "Read the last 24 hours from Apple Health. Expand a group to choose individual items.",
+  "healthChartAllowAll": "Allow all",
+  "healthChartTurnOffAll": "Turn off all",
+  "healthChartPeriods": "Sleep & workouts",
+  "healthChartFoodDrinks": "Food & drinks",
   "healthConnect": "Health Connect",
   "healthConnectSubtitle": "Sleep, food, workouts and more",
   "healthConnectIntro": "Show activity on your chart or share glucose with Health Connect.",
@@ -1029,7 +1050,7 @@
   "healthChartReadOnly": "Read only. Manage this record in Apple Health.",
   "healthChartSleepDetail": "Sleep stages up to 30 minutes apart form one session. Breaks and time marked as in bed don’t count toward sleep.",
   "healthChartWorkoutDetail": "Matching workout times appear once. Other workouts are shown separately.",
-  "healthChartPermissions": "Turning a category off removes it from the chart. Manage read access in the Health app.",
+  "healthChartPermissions": "Checkmarks show your chart choices. Manage read access in the Health app.",
   "chartMissingReading": "No reading at this time",
   "appleHealthExportDescription": "Turn on export and tap Sync now to send confirmed sensor glucose and timestamps to Apple Health. Display adjustments do not apply. A retry after an interruption may create duplicates.",
   "appleHealthOnlyOnIos": "Apple Health is only available on iOS.",
@@ -1249,11 +1270,6 @@
   "fastingGuess": "Estimated from a glucose rise",
   "fastingReview": "Not food? Review the rise",
   "fastingGap": "Some readings are missing, so you may have eaten more recently.",
-  "fastingFat": "Fat burning",
-  "fastingFatLow": "Low",
-  "fastingFatRising": "Rising",
-  "fastingFatHigher": "Higher",
-  "fastingFatNote": "Typical for this long without food. An estimate from time, not a measurement.",
   "fastingStarts": "Opens at",
   "fastingPossibleMeal": "Possible meal",
   "fastingDetect": "A clear rise can change the fasting estimate even below {limit}. Tap ? to confirm or rule out a meal. Log meals that cause no rise.",
@@ -1419,6 +1435,34 @@
   "betaCheckUnavailable": "This device is no longer available for a check. Scan again.",
   "trendsCoverageHint": "Trends appear when all requirements are met.",
   "trendsCoverageSpan": "First to last reading",
+  "trendsGapSummary": "{count} {count, plural, one{gap} other{gaps}} ≥ {threshold} · longest {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{gap} other{gaps}} of at least {threshold} between readings. Longest gap {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Recorded {current}. Minimum {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {

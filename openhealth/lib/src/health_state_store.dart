@@ -21,14 +21,26 @@ abstract interface class HealthStateStore {
   Future<void> remove(String key);
 }
 
+/// A missing selection does not mean every sensor transfer is resolved.
+/// Even a sensor without saved readings can have a pending transfer.
+abstract interface class TransferRecoveryIndex {
+  bool get hasPendingTransfer;
+}
+
 /// Preference-backed implementation for web and deterministic tests.
 ///
 /// Native production builds use the backup-excluded, per-history-blob file
 /// implementation selected by `createHealthStateStore`.
-class PreferencesHealthStateStore implements HealthStateStore {
+class PreferencesHealthStateStore
+    implements HealthStateStore, TransferRecoveryIndex {
   PreferencesHealthStateStore(this._preferences);
 
   final SharedPreferences _preferences;
+
+  @override
+  bool get hasPendingTransfer => _preferences.getKeys().any(
+    (key) => key.startsWith('openHealth.bondTransfer.'),
+  );
 
   @override
   Future<void> initialize() async {}

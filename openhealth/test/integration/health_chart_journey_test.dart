@@ -11,11 +11,15 @@ import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/design_preferences.dart';
 import 'package:openglucose/src/display_preferences.dart';
+import 'package:openglucose/src/fasting/fasting.dart';
+import 'package:openglucose/src/fasting/fasting_controller.dart';
+import 'package:openglucose/src/fasting/fasting_view.dart';
 import 'package:openglucose/src/glance_dashboard.dart';
 import 'package:openglucose/src/glance_theme.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/journal/journal.dart';
+import 'package:openglucose/src/mock_scenarios.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _now = DateTime(2026, 2, 2, 10);
@@ -30,6 +34,7 @@ final List<CgmReading> _history = [
 
 class _Reader implements HealthChartReader {
   final requests = <HealthChartKind>[];
+  final scopes = <Set<HealthChartKind>>[];
   final queries = <HealthChartKind>[];
   bool hasSleep = true;
   bool stallNext = false;
@@ -49,8 +54,9 @@ class _Reader implements HealthChartReader {
   bool get isSupported => true;
 
   @override
-  Future<bool> authorize(HealthChartKind kind) async {
-    requests.add(kind);
+  Future<bool> authorize(Set<HealthChartKind> kinds) async {
+    scopes.add(kinds);
+    requests.addAll(kinds);
     if (stallNext) {
       stallNext = false;
       throw PlatformException(code: 'authorization_timeout');
@@ -109,6 +115,7 @@ class _Reader implements HealthChartReader {
           ),
       ];
     }
+    if (kind.hasQuantity) return [];
     return [
       HealthChartSample(
         start: end.subtract(const Duration(minutes: 45)),
@@ -119,6 +126,149 @@ class _Reader implements HealthChartReader {
 }
 
 void main() {
+  testWidgets(
+    'Now keeps history and logging but pauses estimates and activities until live',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(393, 852));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      SharedPreferences.setMockInitialValues({
+        FastingController.storageKey: const FastingPlan(enabled: true).encode(),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final health = HealthChartController(
+        preferences: prefs,
+        readsAllowed: true,
+        reader: _Reader(),
+        clock: () => _now,
+      )..initialize();
+      final fasting = FastingController(prefs);
+      final journal = JournalController.sample(now: _now);
+      addTearDown(health.dispose);
+      addTearDown(fasting.dispose);
+      addTearDown(journal.dispose);
+      await health.setEnabled(HealthChartKind.workout, enabled: true);
+
+      const ready = CgmSessionSnapshot(
+        stage: CgmSyncStage.ready,
+        statusText: '',
+        sensor: MockScenarioCatalog.sensor,
+        capabilities: CgmCapabilities(supportsHistory: true),
+        sessionInfo: CgmSessionInfo(elapsedMinutes: 300),
+      );
+      final cached = ready.copyWith(
+        history: _history,
+        latestReading: _history.last,
+      );
+      final syncing = cached.copyWith(
+        historySync: const CgmHistorySyncState(inProgress: true),
+      );
+      Future<void> show(
+        CgmSessionSnapshot session, {
+        CgmReading? latest,
+      }) async {
+        await tester.pumpWidget(
+          FastingScope(
+            controller: fasting,
+            child: HealthChartScope(
+              controller: health,
+              child: MaterialApp(
+                theme: glanceTheme(Brightness.dark),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                home: Scaffold(
+                  body: GlanceDashboard(
+                    sample: false,
+                    clock: _now,
+                    journal: journal,
+                    preferences: const DisplayPreferences(),
+                    snapshot: session,
+                    readings: session.history,
+                    latest: latest,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      final pill = find.byType(FastingPill);
+      final activities = find.byKey(const ValueKey('healthActivities'));
+      final plot = find.byType(CgmDashboardChart);
+      CgmDashboardChart chart() => tester.widget<CgmDashboardChart>(plot);
+      void expectHistoryOnly() {
+        expect(pill, findsNothing);
+        expect(activities, findsNothing);
+        expect(chart().muted, isTrue);
+        expect(chart().readings, _history);
+        expect(chart().fasting, isNull);
+        expect(chart().showEvents, isFalse);
+        expect(chart().events, isEmpty);
+        expect(chart().onEventTap, isNull);
+        expect(chart().onInspectPeaks, isNull);
+        expect(chart().askAbout, isNull);
+      }
+
+      await show(ready);
+      expect(find.text('Waiting for the first reading'), findsOneWidget);
+      expect(plot, findsNothing);
+      expect(pill, findsNothing);
+      expect(activities, findsNothing);
+      expect(find.byKey(const ValueKey('glance-add')), findsOneWidget);
+      expect(find.byKey(const ValueKey('glance-log')), findsOneWidget);
+
+      await show(
+        ready.copyWith(
+          history: [
+            _history.last.copyWith(source: CgmRecordSource.raw),
+            _history.last.copyWith(
+              recordedAt: _now.add(const Duration(minutes: 1)),
+            ),
+          ],
+        ),
+      );
+      expect(plot, findsNothing);
+      await show(syncing);
+      expectHistoryOnly();
+      chart().onReadingSelected!(_history.first);
+      await tester.pump();
+      expect(find.text('History'), findsOneWidget);
+      chart().onReadingSelected!(null);
+      await show(cached);
+      expectHistoryOnly();
+      await show(syncing, latest: _history.last);
+      expectHistoryOnly();
+      await show(cached, latest: _history[_history.length - 3]);
+      expectHistoryOnly();
+      await show(cached, latest: _history.last);
+      expect(pill, findsOneWidget);
+      expect(activities, findsOneWidget);
+      expect(chart().muted, isFalse);
+      expect(chart().fasting?.enabled, isTrue);
+      expect(chart().events.any(isHealthChartEvent), isTrue);
+      expect(chart().onInspectPeaks, isNotNull);
+
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+      final unavailable = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Glucose unavailable'),
+      );
+      expect(unavailable, findsNothing);
+      await show(cached.copyWith(stage: CgmSyncStage.disconnected));
+      expectHistoryOnly();
+      expect(unavailable, findsOneWidget);
+      await show(cached, latest: _history.last);
+      expect(unavailable, findsNothing);
+      expect(pill, findsOneWidget);
+      expect(activities, findsOneWidget);
+      await health.setEnabled(HealthChartKind.workout, enabled: false);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'independent consent adds read-only periods and removes inaccessible data',
     (tester) async {
@@ -202,6 +352,7 @@ void main() {
       expect(reader.queries, isEmpty);
       final setup = find.text('Samsung Health & Galaxy Watch');
       if (reader.source == DataSource.healthConnect) {
+        expect(find.text('Allow all'), findsNothing);
         await tap(setup);
         expect(
           find.textContaining('Samsung Health → Settings'),
@@ -211,6 +362,11 @@ void main() {
         await tap(setup);
       } else {
         expect(setup, findsNothing);
+        expect(find.text('Allow all'), findsOneWidget);
+        expect(sleep, findsNothing);
+        expect(workout, findsNothing);
+        await tap(find.text('Sleep & workouts'));
+        expect(reader.requests, isEmpty);
       }
       await tap(sleep);
       expect(reader.requests, [HealthChartKind.sleep]);
@@ -221,10 +377,17 @@ void main() {
       expect(reader.queries, periods);
       expect(export.enabled, isFalse);
       final nutrition = find.byKey(const ValueKey('health-chart-nutrition'));
+      if (reader.source == DataSource.appleHealth) {
+        expect(nutrition, findsNothing);
+        await tap(find.text('Food & drinks'));
+      }
       reader.stallNext = true;
       await tap(nutrition);
       expect(
-        find.textContaining('permission request timed out'),
+        find.descendant(
+          of: nutrition,
+          matching: find.textContaining('permission request timed out'),
+        ),
         findsOneWidget,
       );
       expect(tester.widget<SwitchListTile>(nutrition).onChanged, isNotNull);
@@ -368,11 +531,50 @@ void main() {
       navigator.currentState!.pop();
       await tester.pumpAndSettle();
       await tap(energy);
+      if (!android) {
+        await tap(find.textContaining('Food & drinks'));
+        await tap(find.textContaining('Sleep & workouts'));
+      }
       await tap(nutrition);
       await tap(workout);
       await tap(sleep);
       expect(health.events, isEmpty);
       expect(reader.requests, [...requested, HealthChartKind.activeEnergy]);
+      if (!android) {
+        final food = find.byKey(const ValueKey('health-group-nutrition'));
+        await tap(find.text('Food & drinks'));
+        expect(nutrition, findsNothing);
+        final before = reader.scopes.length;
+        await tap(food);
+        expect(reader.scopes, hasLength(before + 1));
+        const foodKinds = {
+          HealthChartKind.nutrition,
+          HealthChartKind.water,
+          HealthChartKind.caffeine,
+        };
+        expect(reader.scopes.last, foodKinds);
+        expect(tester.widget<Checkbox>(food).value, isTrue);
+        expect(nutrition, findsNothing);
+        await tap(find.textContaining('Food & drinks'));
+        await tap(nutrition);
+        expect(tester.widget<Checkbox>(food).value, isNull);
+        await tap(find.text('Allow all'));
+        expect(reader.scopes, hasLength(before + 2));
+        final all = HealthChartKind.values.toSet();
+        expect(
+          reader.scopes.last,
+          all.difference({
+            HealthChartKind.water,
+            HealthChartKind.caffeine,
+          }),
+        );
+        expect(all.every(health.enabled), isTrue);
+        expect(export.enabled, isFalse);
+        await tap(find.text('Turn off all'));
+        expect(reader.scopes, hasLength(before + 2));
+        expect(all.any(health.enabled), isFalse);
+        expect(health.events, isEmpty);
+      }
       expect(prefs.getKeys().map(prefs.get).join(), isNot(contains('Oatmeal')));
       expect(prefs.getKeys().where((k) => k.contains('journal')), isEmpty);
       expect(prefs.getKeys().where((k) => k.contains('healthExport')), isEmpty);
@@ -434,6 +636,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('在图表上显示'), findsOneWidget);
+      expect(find.text('体能训练'), findsNothing);
+      await tester.ensureVisible(find.text('睡眠和体能训练'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('睡眠和体能训练'));
+      await tester.pumpAndSettle();
+      expect(reader.scopes, isEmpty);
       await tester.ensureVisible(find.text('体能训练'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('体能训练'));

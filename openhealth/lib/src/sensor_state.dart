@@ -17,6 +17,30 @@ String _stateSuffix(String driverId, String storageKey) => switch (driverId) {
 String sensorTransferKey(String driverId, String storageKey) =>
     'openHealth.bondTransfer.${_stateSuffix(driverId, storageKey)}';
 
+/// Reject extra fields and normalize the two counters. Never carry arbitrary
+/// discovery metadata, payloads or commands into the recovery record.
+String? validatedFaultBoundary(Object? encoded) {
+  if (encoded is! String || encoded.length > 96) return null;
+  try {
+    final value = jsonDecode(encoded);
+    if (value is! Map<String, Object?> || value.length != 2) return null;
+    final start = value['startUtcMs'];
+    final minute = value['minute'];
+    // A null start preserves the fault until the driver can verify the wear.
+    if (!value.containsKey('startUtcMs') ||
+        (start != null &&
+            (start is! int || start <= 0 || start > 253402300799999)) ||
+        minute is! int ||
+        minute < 0 ||
+        minute > 21600) {
+      return null;
+    }
+    return jsonEncode({'startUtcMs': start, 'minute': minute});
+  } on FormatException {
+    return null;
+  }
+}
+
 extension SensorStateIdentity on DiscoveredSensor {
   bool sameStoredSensor(DiscoveredSensor? other) =>
       driverId == other?.driverId && storageKey == other?.storageKey;

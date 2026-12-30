@@ -71,6 +71,29 @@ void main() {
       expect(route, isA<MaterialPageRoute<void>>());
       expect((route! as MaterialPageRoute<void>).fullscreenDialog, isFalse);
 
+      await tester.scrollUntilVisible(
+        find.text('Privacy & data'),
+        180,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('Privacy & data'));
+      await tester.pumpAndSettle();
+      expect(find.text('Contact support'), findsOneWidget);
+      await tester.ensureVisible(find.text('Privacy policy'));
+      await tester.tap(find.text('Privacy policy'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is SelectableText &&
+              w.data?.contains('OpenGlucose privacy policy') == true,
+        ),
+        findsOneWidget,
+      );
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
     },

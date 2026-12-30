@@ -213,6 +213,36 @@ void main() {
     }
   });
 
+  test('numbered five-minute runs tolerate small wall-clock drift', () {
+    List<CgmReading> trace(int seconds, {bool numbered = true}) => [
+      for (final (i, value) in [90.0, 90.0, 107.0, 110.0, 94.0].indexed)
+        _reading(
+          i * 5,
+          value,
+          micros: i * seconds * Duration.microsecondsPerSecond,
+        ).copyWith(sensorMinute: numbered ? i * 5 : null),
+      for (var m = 40; m < 55; m++) _reading(m, 93),
+    ];
+    for (final drift in [-10, 10]) {
+      final samples = trace(drift);
+      expect(_peaks(samples).single.highest.reading, same(samples[3]));
+      expect(_peaks(trace(drift, numbered: false)), isEmpty);
+    }
+    expect(_peaks(trace(30)), isEmpty);
+  });
+
+  test('slow history cannot mask a gap in the one-minute live stream', () {
+    final trace = [
+      for (var i = 0; i < 65; i += 5) _reading(i, 95),
+      _reading(70, 91),
+      _reading(71, 91),
+      _reading(72, 109),
+      _reading(78, 110),
+      _reading(79, 94),
+    ];
+    expect(_peaks(trace), isEmpty);
+  });
+
   test('a brief in-range outlier or gradual drift cannot start a rise', () {
     for (final value in [72.0, 119.0]) {
       expect(

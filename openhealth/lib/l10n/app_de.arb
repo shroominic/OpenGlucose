@@ -1,5 +1,15 @@
 {
   "@@locale": "de",
+  "eraseLocal": "Lokale Daten löschen",
+  "eraseRetention": "Daten bleiben auf diesem Gerät, bis du sie löschst.",
+  "eraseScope": "Alle Sensorverläufe, Protokolleinträge, KI-Zusammenfassungen, Schlüssel und Einstellungen auf diesem Gerät dauerhaft löschen. Der Sensor bleibt gekoppelt. Kopien in Gesundheits-Apps, Exporten, Backups und auf anderen Geräten bleiben erhalten.",
+  "eraseAndroid": "Android schließt die App und setzt die Berechtigungen zurück.",
+  "eraseApple": "Das Löschen erfolgt, wenn du die App beendest und erneut öffnest.",
+  "eraseConsent": "Ich weiß, dass dies endgültig ist.",
+  "eraseConfirm": "Alle lokalen Daten löschen",
+  "eraseFailed": "Löschen nicht gestartet. Schließe die Sensorübertragung oder den Gesundheitsdatenexport ab und versuche es erneut.",
+  "eraseRestart": "Löschen angefordert. Beende OpenGlucose vollständig und öffne die App erneut, um den Vorgang abzuschließen.",
+  "eraseIncomplete": "Löschen unvollständig. Entsperre das Gerät und versuche es erneut.",
   "healthSleepGaps": "Pausen",
   "journalDuration": "Dauer",
   "peakMore": "Mehr",
@@ -122,6 +132,9 @@
   "glucoseAndDisplay": "Glukose & Anzeige",
   "appleHealth": "Apple Health",
   "privacyAndData": "Datenschutz & Daten",
+  "privacyPolicy": "Datenschutzerklärung",
+  "contactSupport": "Support kontaktieren",
+  "supportPrivacyHint": "Melde Probleme auf GitHub. Beiträge sind öffentlich. Lass Gesundheitsdaten und Gerätedetails weg.",
   "aboutOpenGlucose": "Über OpenGlucose",
   "advanced": "Erweitert",
   "language": "Sprache",
@@ -224,7 +237,7 @@
   "storedLocallyBody": "Dein Verlauf wird auf diesem Gerät gespeichert. Du entscheidest, ob du Daten exportierst oder Integrationen und KI-Funktionen aktivierst.",
   "openSourceTitle": "Quelloffen & anpassbar",
   "openSourceBody": "Unter der MIT-Lizenz. Sieh dir den Code an, erweitere ihn und passe ihn an deine Bedürfnisse an.",
-  "wellnessDisclaimer": "OpenGlucose dient dem Wohlbefinden und der Selbstbeobachtung. Die App ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.",
+  "wellnessDisclaimer": "OpenGlucose dient nur dem Wohlbefinden. Prüfe Werte in der Hersteller-App und hol vor medizinischen Entscheidungen ärztlichen Rat ein. Nutze die App nie für Dosierungen, Behandlungen oder Notfälle.",
   "howItWorksTitle": "So funktioniert’s",
   "howItWorksBody": "Verbinde einen unterstützten Sensor über Bluetooth. OpenGlucose zeigt jeden Messwert an, sobald er eintrifft.",
   "applySensorTitle": "Sensor anbringen",
@@ -314,6 +327,8 @@
   "sensorWarmingUp": "Sensor in der Aufwärmphase",
   "waitingForSensor": "Warten auf Sensor",
   "waitingForGlucoseUpdate": "Warten auf neuen Glukosewert",
+  "unverifiedSensorReading": "Letzter Messwert nicht bestätigt. Neuer Versuch läuft automatisch.",
+  "sensorReportedFault": "Sensor meldet einen Fehler",
   "stale": "Veraltet",
   "glucoseUnavailable": "Glukosewert nicht verfügbar",
   "warmupWaitingUnit": "Warten auf den ersten Messwert",
@@ -493,6 +508,11 @@
   "exportIncludesArchive": "• Archivierungsgrund und Sitzungszeiten",
   "exportIncludesSession": "• Sitzungsbeginn und Zeitpunkt der letzten Messung",
   "exportIncludeActivities": "Aktivitäten in CSV aufnehmen",
+  "reviewRecentRises": "Letzte Anstiege ansehen",
+  "exportPersonalActivities": "Aktivitäten aus Apple Health und dem Tagebuch in meine CSV aufnehmen",
+  "exportPersonalCsvDetails": "Nur Zeiten, Arten und Nährwerte. Wähle in „Dateien“ für eine lokale Kopie „Auf meinem iPhone“ oder „Auf meinem iPad“.",
+  "exportSaveCsvToFiles": "CSV in „Dateien“ sichern",
+  "exportSavingCsv": "CSV wird gesichert…",
   "exportActivityDetails": "Zeiten, Arten und Nährwerte aus Tagebuch und Gesundheits-Apps. Ohne Namen und Notiztexte.",
   "exportActivitiesChanged": "Die Aktivitäten haben sich geändert. Prüfe den Export erneut.",
   "exportExcludesIdentity": "Keine Sensor- oder Geräte-IDs",
@@ -877,27 +897,16 @@
   },
   "weeklyRecapDisclaimer": "Diese Beobachtungen dienen dem Wohlbefinden und der Selbstbeobachtung. OpenGlucose ist kein Medizinprodukt. Dieser Rückblick ist weder eine Diagnose noch eine medizinische Beratung. Wende dich bei gesundheitlichen Entscheidungen an medizinisches Fachpersonal.",
   "aiInsights": "KI-Auswertungen",
-  "onDeviceModel": "Modell auf dem Gerät",
-  "onDeviceModelDescription": "Geplant · private Auswertung auf dem Gerät mit einem heruntergeladenen Modell",
-  "comingSoon": "Demnächst",
-  "onDeviceModelStatus": "Status des lokalen Modells: {status}",
-  "@onDeviceModelStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "aiWellnessPrivacyNotice": "Nur für Wohlbefinden und Selbstversuche. Keine medizinische Beratung, Diagnosen oder Dosierungsempfehlungen. Die KI bleibt deaktiviert, bis du sie ausdrücklich einrichtest. Ein künftiges Modell wird die Daten lokal auswerten. Die erweiterte Cloud-Option unten sendet nur zusammengefasste Statistiken, niemals einzelne Messwerte oder Notiztexte.",
+  "aiWellnessPrivacyNotice": "Cloud-KI ist standardmäßig aus. Der Verbindungstest sendet keine Gesundheitsdaten. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Nur für das Wohlbefinden.",
   "customCloudProvider": "Eigener Cloud-Anbieter",
   "advancedSendsAggregatesOffDevice": "Erweitert · sendet zusammengefasste Daten an einen externen Anbieter",
   "enableCloudAi": "Cloud-KI aktivieren",
   "cloudAiDisabledByDefault": "Standardmäßig deaktiviert. Du brauchst einen eigenen API-Schlüssel.",
-  "apiBaseUrl": "API-Basis-URL",
+  "apiBaseUrl": "OpenAI-kompatible Basis-URL",
   "aiModel": "Modell",
   "authScheme": "Authentifizierung",
   "authSchemeBearer": "Bearer (OpenAI-kompatibel)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API-Schlüssel (sicher gespeichert)",
   "aiSessionKey": "API-Schlüssel für diese Sitzung",
   "aiSessionKeyHint": "Diese Version kann keine Schlüssel im Schlüsselbund speichern. Gib bei jedem App-Start einen Schlüssel ein.",
@@ -907,7 +916,7 @@
   "aiSessionAccept": "Für diese Sitzung verwenden",
   "aiSessionLocal": "Beim Speichern des Anbieters werden keine Daten gesendet.",
   "aiSessionSaved": "Anbieter gespeichert. Der Schlüssel ist verfügbar, bis du die App beendest.",
-  "aiSessionPrivacy": "Die Cloud-KI ist optional. Nur ein bestätigter Test sendet eine Zusammenfassung. Einzelne Messwerte und Notiztexte bleiben auf diesem Mac. Nutze die Auswertungen nur für dein Wohlbefinden.",
+  "aiSessionPrivacy": "Die Cloud-KI ist optional. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Einzelwerte und Notizen bleiben auf diesem Mac. Nur für das Wohlbefinden.",
   "aiSendTitle": "24-Stunden-Zusammenfassung senden?",
   "aiSendDetails": "Dieser Anbieter erhält deinen API-Schlüssel zur Authentifizierung, Glukosestatistiken, die Anzahl der Ereignisse und die Gesamtmenge der erfassten Kohlenhydrate. Es gelten seine Aufbewahrungsrichtlinien. OpenGlucose speichert das Ergebnis auf diesem Gerät.",
   "aiSummaryTitle": "Glukoseübersicht für 24 Stunden",
@@ -920,7 +929,7 @@
   "aiInvalidProvider": "Gib ein Modell und eine HTTPS-URL ohne Anmeldedaten, Abfrageparameter oder Fragment ein. Trage deinen Schlüssel nur im Feld für den API-Schlüssel ein.",
   "aiSaveFailed": "Die Anbietereinstellungen konnten nicht gespeichert werden. Versuche es erneut.",
   "aiStorageFailed": "Der sichere Speicher ist nicht verfügbar. Entsperre dein Gerät und versuche es erneut.",
-  "aiMissingCoverage": "Ein Test erfordert mindestens 24 Messwerte aus den letzten 24 Stunden, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.",
+  "aiMissingCoverage": "Eine Zusammenfassung erfordert mindestens 24 Messwerte aus dem letzten Tag, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.",
   "aiNeedsKey": "Gib einen API-Schlüssel ein, um die Cloud-KI für diese Sitzung zu aktivieren.",
   "apiKeySavedMask": "•••••••• (gespeichert)",
   "pasteApiKey": "Schlüssel einfügen",
@@ -928,12 +937,19 @@
   "apiKeyPlainTextHint": "Wird nie im Klartext gespeichert.",
   "saveProvider": "Anbieter speichern",
   "removeKey": "Schlüssel entfernen",
-  "testWithAggregates": "Mit zusammengefassten Daten testen",
+  "aiGenerateSummary": "Zusammenfassung erstellen",
+  "aiTestConnection": "Verbindung testen",
+  "aiTestTitle": "Anbieter speichern und Verbindung testen?",
+  "aiTestDetails": "Der Anbieter erhält deinen API-Schlüssel, den Modellnamen und eine Anfrage mit der Bitte, „OK“ zu antworten. Es werden keine Gesundheitsdaten gesendet.",
+  "aiTestAccept": "Speichern und testen",
+  "aiTesting": "Verbindung wird getestet…",
+  "aiTestPassed": "Verbindung bestätigt.",
+  "aiTestFailed": "Verbindung konnte nicht bestätigt werden. Prüfe die Anbietereinstellungen.",
   "providerSettingsSaved": "Gespeichert.",
   "apiKeyRemoved": "API-Schlüssel entfernt.",
   "savingProviderSettings": "Anbietereinstellungen werden gespeichert…",
   "enableCloudAiBeforeTesting": "Aktiviere vor dem Test die Cloud-KI.",
-  "addApiKeyBeforeTesting": "Füge vor dem Test einen API-Schlüssel hinzu.",
+  "addApiKeyBeforeTesting": "Gib zuerst einen API-Schlüssel ein.",
   "generatingAiInsight": "Wird erstellt…",
   "aiDisabledOrNoKey": "Die KI ist deaktiviert oder es ist kein Schlüssel hinterlegt.",
   "generatedAndSaved": "Erstellt und gespeichert: „{title}“.",
@@ -948,6 +964,11 @@
   "integrations": "Integrationen",
   "integrationsIntro": "Wähle aus, was im Diagramm erscheinen und was mit Apple Health geteilt werden soll.",
   "healthChartTitle": "Im Diagramm anzeigen",
+  "healthChartAppleIntro": "Lies die letzten 24 Stunden aus Apple Health. Öffne eine Gruppe, um einzelne Daten auszuwählen.",
+  "healthChartAllowAll": "Alle erlauben",
+  "healthChartTurnOffAll": "Alle ausschalten",
+  "healthChartPeriods": "Schlaf & Training",
+  "healthChartFoodDrinks": "Essen & Trinken",
   "healthConnect": "Health Connect",
   "healthConnectSubtitle": "Schlaf, Ernährung, Training und mehr",
   "healthConnectIntro": "Zeige Aktivitäten im Diagramm an oder teile Glukosewerte mit Health Connect.",
@@ -1029,7 +1050,7 @@
   "healthChartReadOnly": "Nur Lesezugriff. Verwalte diesen Eintrag in Apple Health.",
   "healthChartSleepDetail": "Schlafphasen mit bis zu 30 Minuten Abstand werden zusammengefasst. Pausen und Einträge der Kategorie „Im Bett“ zählen nicht zur Schlafdauer.",
   "healthChartWorkoutDetail": "Trainings mit gleichen Zeiten erscheinen nur einmal. Andere Trainings werden getrennt angezeigt.",
-  "healthChartPermissions": "Wenn du eine Kategorie deaktivierst, wird sie aus dem Diagramm entfernt. Verwalte den Lesezugriff in der Health-App.",
+  "healthChartPermissions": "Häkchen zeigen deine Auswahl für das Diagramm. Verwalte den Lesezugriff in der Health-App.",
   "chartMissingReading": "Kein Messwert zu diesem Zeitpunkt",
   "appleHealthExportDescription": "Aktiviere den Export und tippe auf „Jetzt synchronisieren“, um bestätigte Glukosewerte des Sensors mit Zeitstempel an Apple Health zu senden. Anzeigeanpassungen gelten dabei nicht. Bei einem erneuten Versuch nach einer Unterbrechung können Duplikate entstehen.",
   "appleHealthOnlyOnIos": "Apple Health ist nur unter iOS verfügbar.",
@@ -1249,11 +1270,6 @@
   "fastingGuess": "Aus einem Glukoseanstieg geschätzt",
   "fastingReview": "Kein Essen? Anstieg prüfen",
   "fastingGap": "Einige Messwerte fehlen. Vielleicht hast du später noch gegessen.",
-  "fastingFat": "Fettverbrennung",
-  "fastingFatLow": "Niedrig",
-  "fastingFatRising": "Steigend",
-  "fastingFatHigher": "Erhöht",
-  "fastingFatNote": "Typisch nach so langer Zeit ohne Essen. Nur nach der Zeit geschätzt, nicht gemessen.",
   "fastingStarts": "Beginnt um",
   "fastingPossibleMeal": "Mögliche Mahlzeit",
   "fastingDetect": "Auch unter {limit} kann ein deutlicher Anstieg die geschätzte Fastendauer ändern. Tippe auf „?“, um eine Mahlzeit zu bestätigen oder auszuschließen. Trage Mahlzeiten ohne Anstieg selbst ein.",
@@ -1419,6 +1435,34 @@
   "betaCheckUnavailable": "Dieses Gerät kann nicht mehr geprüft werden. Suche erneut.",
   "trendsCoverageHint": "Trends erscheinen, sobald alle Mindestwerte erreicht sind.",
   "trendsCoverageSpan": "Erster bis letzter Messwert",
+  "trendsGapSummary": "{count} {count, plural, one{Lücke} other{Lücken}} ≥ {threshold} · längste {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{Lücke} other{Lücken}} von mindestens {threshold} zwischen Messwerten. Längste Lücke {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Erfasst: {current}. Mindestens erforderlich: {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {

@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 
-/// Opens the native iOS activity sheet for one prepared export file.
+/// Presents one prepared export file in the iOS share sheet or Files picker.
 ///
 /// OpenGlucose owns this narrow bridge because `share_plus` 12.x and 13.3.0
 /// configure a popover presentation on iPhones. On iOS 26 that can leave the
@@ -13,6 +13,19 @@ class IosExportShare {
   static const channelName = 'com.openglucose.app/export_share';
 
   final MethodChannel _channel;
+
+  /// Keeps the prepared CSV in use until the user saves or dismisses Files.
+  /// Personal copies must never fall back to the general share sheet.
+  Future<void> savePersonalCsv({required String filePath}) async {
+    if (filePath.trim().isEmpty || !filePath.toLowerCase().endsWith('.csv')) {
+      throw ArgumentError('A prepared CSV file is required.');
+    }
+    final result = await _channel.invokeMethod<String>(
+      'savePersonalCsv',
+      <String, Object>{'filePath': filePath},
+    );
+    _requireFinished(result);
+  }
 
   Future<void> shareFile({
     required String filePath,
@@ -36,6 +49,10 @@ class IosExportShare {
         },
       },
     );
+    _requireFinished(result);
+  }
+
+  static void _requireFinished(String? result) {
     if (result != 'completed' && result != 'dismissed') {
       throw PlatformException(
         code: 'export_share_failed',

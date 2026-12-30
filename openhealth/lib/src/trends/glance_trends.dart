@@ -8,6 +8,7 @@ import '../app_localizations_extension.dart';
 import '../dashboard_chart_scale.dart';
 import '../display_preferences.dart';
 import '../glance_theme.dart';
+import '../health_chart_presentation.dart';
 import '../metrics_section.dart';
 import '../weekly_recap/weekly_recap_screen.dart';
 import 'coverage_progress.dart';
@@ -68,6 +69,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
       _timeframe,
       now: now,
     );
+    final gaps = trendGaps(window);
     final stats = coverage.isSufficient
         ? GlucoseAnalytics.summarize(
             window,
@@ -209,6 +211,11 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                       ),
                     ),
                   ),
+                if (gaps != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _GapSummary(gaps: gaps, textAlign: TextAlign.center),
+                  ),
                 Center(
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 480),
@@ -251,6 +258,7 @@ class _GlanceTrendsState extends State<GlanceTrends> {
                             showRangeColors: showRangeColors,
                             stats: stats,
                             coverage: coverage,
+                            gaps: gaps,
                             adjusted: adjusted,
                           ),
                         ),
@@ -297,6 +305,35 @@ List<String> _axisTimes(DateTime now, AnalyticsTimeframe timeframe) {
   ];
 }
 
+class _GapSummary extends StatelessWidget {
+  const _GapSummary({required this.gaps, this.textAlign = TextAlign.start});
+
+  final TrendGaps gaps;
+  final TextAlign textAlign;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Text(
+      l10n.trendsGapSummary(
+        gaps.count,
+        activityDurationLabel(context, trendGapThreshold, compact: true),
+        activityDurationLabel(context, gaps.longest, compact: true),
+      ),
+      semanticsLabel: l10n.trendsGapDescription(
+        gaps.count,
+        activityDurationLabel(context, trendGapThreshold),
+        activityDurationLabel(context, gaps.longest),
+      ),
+      textAlign: textAlign,
+      style: theme.textTheme.bodyMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
 class _TrendDetails extends StatelessWidget {
   const _TrendDetails({
     required this.readings,
@@ -306,6 +343,7 @@ class _TrendDetails extends StatelessWidget {
     required this.showRangeColors,
     required this.stats,
     required this.coverage,
+    required this.gaps,
     required this.adjusted,
   });
 
@@ -316,6 +354,7 @@ class _TrendDetails extends StatelessWidget {
   final bool showRangeColors;
   final GlucoseStats? stats;
   final AnalyticsCoverage coverage;
+  final TrendGaps? gaps;
   final bool adjusted;
 
   @override
@@ -346,6 +385,7 @@ class _TrendDetails extends StatelessWidget {
               '${l10n.readingCount(coverage.readingCount)} · ${l10n.daysRepresented} ${coverage.activeDays}',
               style: muted,
             ),
+            if (gaps case final gaps?) _GapSummary(gaps: gaps),
             if (summary != null) ...[
               const SizedBox(height: 18),
               ClipRRect(
@@ -560,6 +600,8 @@ class _ProfilePainter extends CustomPainter {
 
     // Paint each contiguous run separately. Empty buckets remain gaps.
     final ink = Paint()..color = lineColor;
+    final outerBand = Paint()..color = lineColor.withValues(alpha: .065);
+    final innerBand = Paint()..color = lineColor.withValues(alpha: .11);
     final radius = style == ChartStyle.dots ? math.min(2.6, step * .32) : 2.0;
     for (var start = 0; start < points.length; start++) {
       if (points[start] == null) continue;
@@ -568,11 +610,22 @@ class _ProfilePainter extends CustomPainter {
         last++;
       }
       if (start == last) {
-        canvas.drawCircle(
-          Offset(x(start), y(points[start]!.median)),
-          radius,
-          ink,
-        );
+        // A lone occupied bucket has no adjacent point for the band path.
+        // Keep its spread inside that half hour and both gaps empty.
+        final p = points[start]!;
+        final mid = x(start);
+        final half = step * .4;
+        void band(double lo, double hi, Paint paint) {
+          if (lo == hi) return;
+          canvas.drawRect(
+            Rect.fromLTRB(mid - half, y(hi), mid + half, y(lo)),
+            paint,
+          );
+        }
+
+        band(p.p05, p.p95, outerBand);
+        band(p.p25, p.p75, innerBand);
+        canvas.drawCircle(Offset(mid, y(p.median)), radius, ink);
       } else {
         final median = style == ChartStyle.line ? Path() : null;
         final center = Path();
@@ -594,14 +647,8 @@ class _ProfilePainter extends CustomPainter {
           center.lineTo(x(i), y(p.p75));
           outer.lineTo(x(i), y(p.p95));
         }
-        canvas.drawPath(
-          outer..close(),
-          Paint()..color = lineColor.withValues(alpha: .065),
-        );
-        canvas.drawPath(
-          center..close(),
-          Paint()..color = lineColor.withValues(alpha: .11),
-        );
+        canvas.drawPath(outer..close(), outerBand);
+        canvas.drawPath(center..close(), innerBand);
         if (median == null) {
           for (var i = start; i <= last; i++) {
             canvas.drawCircle(Offset(x(i), y(points[i]!.median)), radius, ink);

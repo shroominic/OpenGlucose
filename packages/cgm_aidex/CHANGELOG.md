@@ -1,5 +1,30 @@
 ## Unreleased
 
+- Hold measurements that race a status read. Reject inconclusive results.
+  Carry a pending malfunction boundary across reconnects for the same
+  wear session, including an unknown start after a bad CRC. Accept optional
+  `faultBoundaryV1` and `resumeOriginUtcMs` hints. Keep delayed readings
+  historical across reconnects. Check status before accepting samples at
+  the end of warmup.
+
+- Require a verified, nonregressing status counter to adjust the session
+  clock. Apply malfunction reports at warmup completion and keep delayed
+  samples historical until the new link confirms its current minute.
+  Retry one status read if a measurement overtakes setup and keep the
+  time origin fixed once the link is ready.
+
+- Check supported CGM malfunction reports independently of vendor quality
+  flags. Wait for a confirmed reading after a fault clears. Apply live
+  validation to diagnostic replies and retry inconclusive auto-update
+  checks without repeating a write.
+
+- Distinguish rejected live samples from a disconnection, keep a ready
+  session ready during refresh, and verify auto-update after enabling it.
+
+- Check for live readings before downloading history and between long
+  requests. Keep the missing minute for a later retry when the sensor
+  returns an empty or unrelated page.
+
 - Support explicit sensor-side unpairing on opted-in transports without
   local bond controls. Recheck the authenticated peer, matching live serial,
   procedure and cleanup mode before a single write with response. Require a

@@ -221,6 +221,29 @@ void main() {
     expect(DisplayPreferencesStore(prefs).load().toJson(), initial.toJson());
   });
 
+  testWidgets('screen reader can change each chart mode at large text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _edit(tester, const DisplayPreferences(), (_) async => true);
+    for (final label in ['Dots', 'Candles', 'Line']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      final choice = find.semantics.byLabel(label);
+      tester.semantics.tap(choice);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text(label)),
+        isSemantics(isButton: true, isSelected: true),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('large chart labels stack without splitting words', (
     tester,
   ) async {

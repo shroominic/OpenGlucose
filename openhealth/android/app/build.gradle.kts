@@ -36,7 +36,8 @@ gradle.taskGraph.whenReady {
 
 android {
     namespace = "com.aidex.aidex_flutter"
-    compileSdk = flutter.compileSdkVersion
+    // Health Connect alpha06 requires API 37. Keep target and minimum unchanged.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     // Compile the same small, platform-independent message contract on both ends.
@@ -106,16 +107,21 @@ flutter {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("Keep the transitive Android runtime above GHSA-xxph-c9ww-hj94")
+        }
+    }
     // Local QR capture. No Google Play services or downloadable model required.
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.zxing:core:3.5.4")
-    // Match the existing health 13.3.1 graph. Direct queries keep provider
-    // identifiers, record metadata and plugin diagnostic logs off the chart.
-    implementation("androidx.health.connect:connect-client:1.2.0-alpha02")
+    // Direct queries keep provider identifiers, record metadata and plugin
+    // diagnostic logs off the chart.
+    implementation("androidx.health.connect:connect-client:1.2.0-alpha06")
     implementation("androidx.fragment:fragment:1.8.9")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
 }

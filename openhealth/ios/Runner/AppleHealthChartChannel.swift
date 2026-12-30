@@ -1,3 +1,4 @@
+import CryptoKit
 import Flutter
 import Foundation
 import HealthKit
@@ -7,10 +8,12 @@ import UIKit
 /// flow. This channel never requests write access or stores HealthKit objects.
 final class AppleHealthChartChannel: NSObject {
   private let channel: FlutterMethodChannel
+  private let glucoseWriter: AppleHealthGlucoseWriter
   private lazy var store = HKHealthStore()
   private let reads: AppleHealthChartReads
 
   init(messenger: FlutterBinaryMessenger) {
+    glucoseWriter = AppleHealthGlucoseWriter(messenger: messenger)
     channel = FlutterMethodChannel(
       name: "openglucose/health_chart",
       binaryMessenger: messenger
@@ -44,11 +47,67 @@ final class AppleHealthChartChannel: NSObject {
   @objc private func suspendReads() { reads.setActive(false) }
   @objc private func resumeReads() { reads.setActive(true) }
 
+  /// Reject the entire scope if any kind is unknown or repeated. Only the
+  /// chart allowlist can contribute types, including all six food quantities.
+  static func authorizationTypes(_ arguments: Any?) -> Set<HKObjectType>? {
+    guard let arguments = arguments as? [String: Any], arguments.count == 1 else {
+      return nil
+    }
+    let names: [String]
+    if let name = arguments["kind"] as? String {
+      names = [name]
+    } else if let group = arguments["kinds"] as? [String] {
+      names = group
+    } else {
+      return nil
+    }
+    guard !names.isEmpty, names.count <= AppleHealthChartQuery.Kind.allCases.count,
+      Set(names).count == names.count
+    else { return nil }
+    var types = Set<HKObjectType>()
+    for name in names {
+      guard let samples = AppleHealthChartQuery.Kind(rawValue: name)?.sampleTypes else {
+        return nil
+      }
+      for sample in samples { types.insert(sample) }
+    }
+    return types
+  }
+
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     guard ["authorize", "read", "cancel"].contains(call.method) else {
       result(FlutterMethodNotImplemented)
       return
     }
+    if call.method == "authorize" {
+      guard HKHealthStore.isHealthDataAvailable() else {
+        result(Self.failure("unavailable"))
+        return
+      }
+      guard let types = Self.authorizationTypes(call.arguments) else {
+        result(Self.failure("invalid_request"))
+        return
+      }
+      // A permission sheet can itself make the app inactive. It is independent
+      // of chart reads and must still report its completion after dismissal.
+      let authorization = AppleHealthChartAuthorization { outcome in
+        switch outcome {
+        case .completed(let completed): result(completed)
+        case .timedOut: result(Self.failure("authorization_timeout"))
+        }
+      }
+      store.requestAuthorization(toShare: [], read: types) {
+        [weak authorization] completed, error in
+        // This tells us only whether the authorization request completed.
+        // HealthKit intentionally does not disclose a person's read decision.
+        let success = completed && error == nil
+        DispatchQueue.main.async { [weak authorization] in
+          authorization?.complete(success)
+        }
+      }
+      return
+    }
+
     guard let arguments = call.arguments as? [String: Any],
       let name = arguments["kind"] as? String,
       let kind = AppleHealthChartQuery.Kind(rawValue: name)
@@ -69,31 +128,6 @@ final class AppleHealthChartChannel: NSObject {
       result(Self.failure("unavailable"))
       return
     }
-    if call.method == "authorize" {
-      guard arguments.count == 1 else {
-        result(Self.failure("invalid_request"))
-        return
-      }
-      // A permission sheet can itself make the app inactive. It is independent
-      // of chart reads and must still report its completion after dismissal.
-      let authorization = AppleHealthChartAuthorization { outcome in
-        switch outcome {
-        case .completed(let completed): result(completed)
-        case .timedOut: result(Self.failure("authorization_timeout"))
-        }
-      }
-      store.requestAuthorization(toShare: [], read: Set<HKObjectType>(types)) {
-        [weak authorization] completed, error in
-        // This tells us only whether the authorization request completed.
-        // HealthKit intentionally does not disclose a person's read decision.
-        let success = completed && error == nil
-        DispatchQueue.main.async { [weak authorization] in
-          authorization?.complete(success)
-        }
-      }
-      return
-    }
-
     guard let request = AppleHealthChartQuery(kind: kind, arguments: arguments) else {
       result(Self.failure("invalid_request"))
       return
@@ -231,6 +265,90 @@ final class AppleHealthChartChannel: NSObject {
 
   fileprivate static func failure(_ code: String) -> FlutterError {
     FlutterError(code: code, message: "Apple Health request failed.", details: nil)
+  }
+}
+
+/// Independent write-only endpoint for manual glucose export. The Flutter
+/// health plugin requests permission only when the user enables export.
+final class AppleHealthGlucoseWriter {
+  private let channel: FlutterMethodChannel
+  private lazy var store = HKHealthStore()
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(
+      name: "openglucose/healthkit_glucose",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "write" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let self, HKHealthStore.isHealthDataAvailable(),
+        let sample = Self.sample(from: call.arguments)
+      else {
+        result(false)
+        return
+      }
+      guard self.store.authorizationStatus(for: sample.quantityType) == .sharingAuthorized else {
+        result(Self.denied())
+        return
+      }
+      self.store.save(sample) { success, error in
+        DispatchQueue.main.async {
+          if let error, Self.permissionDenied(error) {
+            result(Self.denied())
+          } else {
+            result(success && error == nil)
+          }
+        }
+      }
+    }
+  }
+
+  private static func denied() -> FlutterError {
+    FlutterError(code: "denied", message: nil, details: nil)
+  }
+
+  static func permissionDenied(_ error: Error) -> Bool {
+    let error = error as NSError
+    guard error.domain == HKErrorDomain,
+      let code = HKError.Code(rawValue: error.code)
+    else { return false }
+    return [.errorAuthorizationDenied, .errorAuthorizationNotDetermined,
+      .errorRequiredAuthorizationDenied].contains(code)
+  }
+
+  static func sample(from arguments: Any?, now: Date = Date()) -> HKQuantitySample? {
+    guard let fields = arguments as? [String: Any], fields.count == 2,
+      let micros = fields["timeUs"] as? NSNumber,
+      CFGetTypeID(micros) == CFNumberGetTypeID(), !CFNumberIsFloatType(micros),
+      micros.int64Value >= 1000,
+      let value = fields["mgdl"] as? NSNumber,
+      CFGetTypeID(value) == CFNumberGetTypeID(), CFNumberIsFloatType(value),
+      value.doubleValue.isFinite, value.doubleValue > 0,
+      let type = HKQuantityType.quantityType(forIdentifier: .bloodGlucose)
+    else { return nil }
+    let instant = Date(timeIntervalSince1970: Double(micros.int64Value) / 1_000_000)
+    guard instant <= now else { return nil }
+
+    // The export cursor can group different confirmed values at one instant.
+    // Identity uses exactly the two fields being shared, independent of time
+    // zone, locale, sensor identity, batch order or app launch. Version 1
+    // represents an immutable sample, never an instruction to replace one.
+    let identity = "openglucose.glucose.v1/\(micros.int64Value)/\(value.doubleValue.bitPattern)"
+    let digest = SHA256.hash(data: Data(identity.utf8))
+    return HKQuantitySample(
+      type: type,
+      quantity: HKQuantity(unit: HKUnit(from: "mg/dL"), doubleValue: value.doubleValue),
+      start: instant,
+      end: instant,
+      metadata: [
+        HKMetadataKeyWasUserEntered: false,
+        HKMetadataKeySyncIdentifier: Data(digest).base64EncodedString(),
+        HKMetadataKeySyncVersion: 1,
+      ]
+    )
   }
 }
 

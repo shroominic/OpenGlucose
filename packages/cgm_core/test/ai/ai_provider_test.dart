@@ -122,7 +122,7 @@ void main() {
       expect(HttpChatAiProvider.parseResponseBody(body), 'from openai');
     });
 
-    test('parseResponseBody reads Anthropic content shape', () {
+    test('parseResponseBody reads gateway text blocks', () {
       final body = jsonEncode({
         'content': [
           {'type': 'text', 'text': 'from anthropic'},
@@ -130,6 +130,90 @@ void main() {
       });
       expect(HttpChatAiProvider.parseResponseBody(body), 'from anthropic');
     });
+
+    test(
+      'refused, ambiguous and interrupted responses cannot select metrics',
+      () {
+        const text = '["average","range"]';
+        const answer = {'role': 'assistant', 'content': text};
+        const choice = {'message': answer, 'finish_reason': 'stop'};
+        const block = {'type': 'text', 'text': text};
+        for (final response in [
+          for (final reason in ['length', 'content_filter', 'tool_calls'])
+            {
+              'choices': [
+                {...choice, 'finish_reason': reason},
+              ],
+            },
+          for (final field in [
+            {'refusal': 'private reason'},
+            {'role': 'user'},
+            {
+              'tool_calls': [
+                {'name': 'private tool'},
+              ],
+            },
+            {
+              'function_call': {'name': 'private function'},
+            },
+          ])
+            {
+              'choices': [
+                {
+                  'message': {...answer, ...field},
+                },
+              ],
+            },
+          {
+            'choices': [choice, choice],
+          },
+          {
+            'choices': [
+              {...choice, 'text': text},
+            ],
+          },
+          {
+            'choices': [choice],
+            'content': [block],
+          },
+          {
+            'choices': [choice],
+            'refusal': 'private reason',
+          },
+          {
+            'content': [block],
+            'stop_reason': 'refusal',
+          },
+          {
+            'content': [
+              block,
+              {'type': 'tool_use'},
+            ],
+          },
+        ]) {
+          expect(
+            () => HttpChatAiProvider.parseResponseBody(jsonEncode(response)),
+            throwsA(
+              isA<AiGenerationException>()
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    'Invalid provider completion.',
+                  )
+                  .having((e) => e.cause, 'cause', isNull),
+            ),
+          );
+        }
+        expect(
+          HttpChatAiProvider.parseResponseBody(
+            jsonEncode({
+              'choices': [choice],
+            }),
+          ),
+          text,
+        );
+      },
+    );
 
     test('parseResponseBody rejects an error even alongside choices', () {
       final body = jsonEncode({

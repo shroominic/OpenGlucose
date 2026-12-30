@@ -13,7 +13,7 @@ package name are OpenGlucose and `openglucose`.
 Update the existing installation. **Do not uninstall or clear app data**
 if an update fails. Keep the old app, especially on Android builds signed
 with a different key such as `v0.0.1+10`. See the
-[upgrade and recovery instructions](../docs/release-notes/v0.2.2.md#keep-your-sensor-history).
+[upgrade and recovery instructions](../docs/release-notes/v1.0.0.md#protect-your-data).
 
 Open **Settings → Sensor archive** to view past sessions. **Trends** includes
 eligible readings from previous sensors in the selected period. The 14-day
@@ -123,7 +123,8 @@ below use an iOS layout without the system status bar.
   adjusts to the chart width and sample rate. Its body spans the first and
   last readings. Hollow means a rise, solid means a fall, and a dash means
   little or no visible change or just one reading. Wicks extend to the
-  lowest and highest readings. The cursor selects visible dots or candle
+  lowest and highest readings. Candles that include provisional readings
+  appear in gray. The cursor selects visible dots or candle
   centers. Each candle shows its closing reading and that reading’s time.
 - Choose **Meal** to save a time alone or add a name, calories, carbohydrates,
   protein and fat. Star an entry for quick access. **Copy previous meal**
@@ -150,12 +151,13 @@ below use an iOS layout without the system status bar.
   other labels and keeps your time. **Coffee** and **I didn’t eat** save
   at once, with **Undo**. Other types open for review first. For exercise and sleep, the
   time sets the end. Timing alone cannot establish a cause or confirm a fast.
-- Open **Settings → Fasting** to set an eating window. The chart then
-  shades the window. **Now** shows the time since your last food while you
-  fast, and the time left in the last hour of the window. Tap the timer for
-  details. After four hours they include an estimated fat-burning level. That
-  level comes from time alone. It is not a measurement. An unanswered rise counts as food until you
-  answer its **?**. The timer hides while glucose is below your range.
+- Open **Settings → Fasting** to set an eating window. With a current
+  reading, the chart shades the window. **Now** shows the estimated time
+  since your last food or the time left in the last hour of the window.
+  Tap the timer to see the last recorded or possible meal. An unanswered
+  rise counts as food until you answer its **?**. The timer hides during
+  history downloads, when current data is missing or when glucose is
+  below your range.
   [How this works](../docs/architecture/fasting-evidence.md).
 - Tap a chart icon or duration bar for details. When events share a
   marker, tap it to choose between them. The list button on the right then
@@ -199,7 +201,9 @@ These Flutter renders use simulated providers and synthetic records.
 
 1. Open **Settings → Apple Health** on iPhone or **Settings → Health
    Connect** on Android. Under **Show on chart**, turn on the categories
-   you want. All 19 start off. Allow access when your phone asks.
+   you want. All 19 start off. On iPhone, tap **Allow all**, check a group,
+   or expand it to select individual items. Choose what to share when your
+   phone asks. Glucose export stays separate.
 2. Open **Now**. Tap an icon or duration bar to see the source, time and
    available values. Tap a group to choose a record. To see records outside
    the visible chart window, return to the integration settings and tap
@@ -295,8 +299,10 @@ Open **Settings → AI & models → Custom cloud provider** in the main app.
 On iPhone and Android, re-enter a key from an older version to bind it
 to your provider. The Mac preview keeps your API key in memory until you
 remove it, disable cloud AI or quit. Closing the window keeps the app running.
-Before each **Test with aggregates** request, check the destination, model
-and range. The provider selects statistics. The app computes their values.
+Use an OpenAI-compatible chat completions endpoint. **Test connection**
+asks before saving the provider and sending a fixed prompt with no health
+data. Before each **Generate summary** request, check the destination,
+model and range. The provider selects statistics. The app computes their values.
 See [what the provider receives](../docs/privacy/data-handling.md#ai).
 
 ## Driver selection
@@ -369,7 +375,7 @@ person ate. Keep the output private.
 
 ### Find and reconnect a sensor
 
-Version 0.2.2 supports one active glucose session with AiDEX/LinX. It
+The 1.0.0 preview supports one active glucose session with AiDEX/LinX. It
 also detects possible SIBIONICS, Anytime and FreeStyle Libre sensors.
 The [beta check](../docs/supported-sensors.md#beta-discovery) can inspect
 SIBIONICS and Anytime services after confirmation. On Android phones with
@@ -440,6 +446,27 @@ Focused native iteration can use `make build-android`, `make build-ios`,
 `make test-ios-native`, `make build-macos`, or `make test-macos-native`.
 User-interface changes require behavior checks and screenshots on the affected
 form factors; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Verify an iPhone build before installation
+
+Run `make verify-ios-device` from the repository root immediately before
+each manual install. It checks the existing
+`openhealth/build/ios/iphoneos/Runner.app`. For a different build, use
+`make verify-ios-device IOS_APP="/path/to/Runner.app"` with the exact
+bundle you will install. This command only inspects the package. It does
+not sign, install or launch the app.
+
+An arm64 simulator framework can pass an architecture check and still
+block startup on a phone. Flutter uses a shared `build/native_assets/ios`
+directory. A simulator build can leave a framework there that cannot
+open Application Support on a device.
+
+If verification fails, stop before installing. Wait for any other builds
+in that checkout to finish. Preserve any needed build artifacts, then
+run `flutter clean` and `flutter pub get --enforce-lockfile` in
+`openhealth`. Rebuild for a physical device and verify the new app.
+Keep the app and its data on the phone. Use separate build directories
+or checkouts for concurrent device and simulator work.
 
 ## Architecture and support
 

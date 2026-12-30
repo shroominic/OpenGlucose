@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openglucose/main.dart';
@@ -12,6 +13,38 @@ import 'package:openglucose/src/messaging/message_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final brightness in Brightness.values) {
+    testWidgets('startup logo rotates without a tile ($brightness)', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      const frame = ValueKey('splashFrame');
+      await tester.pumpWidget(
+        const RepaintBoundary(key: frame, child: StartupSplash()),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      final bounds = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(frame),
+      );
+      await tester.runAsync(() async {
+        final image = await bounds.toImage();
+        addTearDown(image.dispose);
+        final bytes = (await image.toByteData())!;
+        final center = (image.height ~/ 2) * image.width + image.width ~/ 2;
+        int pixel(int x, int y) =>
+            bytes.getUint32(4 * (center + y * image.width + x));
+
+        // At 45 degrees the inset points down and right. Pixels outside
+        // the disk must still match the surrounding scaffold.
+        final background = pixel(0, -120);
+        expect(pixel(0, 0), isNot(background));
+        expect(pixel(19, 19), background);
+        expect(pixel(60, 0), background);
+      });
+    });
+  }
+
   for (final earlyUnmount in [false, true]) {
     testWidgets(
       'root disposes its controller once when removed ${earlyUnmount ? 'during' : 'after'} startup',

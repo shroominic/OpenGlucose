@@ -104,6 +104,66 @@ abstract class AppLocalizations {
     Locale('fr'),
   ];
 
+  /// No description provided for @eraseLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete local data'**
+  String get eraseLocal;
+
+  /// No description provided for @eraseRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Data stays on this device until you remove it.'**
+  String get eraseRetention;
+
+  /// No description provided for @eraseScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete all sensor history, Log entries, AI summaries, keys and settings on this device. The sensor stays paired. Copies in health apps, exports, backups and other devices remain.'**
+  String get eraseScope;
+
+  /// No description provided for @eraseAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android will close the app and reset its permissions.'**
+  String get eraseAndroid;
+
+  /// No description provided for @eraseApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion runs when you quit and reopen the app.'**
+  String get eraseApple;
+
+  /// No description provided for @eraseConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand this cannot be undone.'**
+  String get eraseConsent;
+
+  /// No description provided for @eraseConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all local data'**
+  String get eraseConfirm;
+
+  /// No description provided for @eraseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t start deletion. Finish any sensor transfer or health export and try again.'**
+  String get eraseFailed;
+
+  /// No description provided for @eraseRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion requested. Fully quit OpenGlucose and reopen it to finish.'**
+  String get eraseRestart;
+
+  /// No description provided for @eraseIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletion is incomplete. Unlock this device and try again.'**
+  String get eraseIncomplete;
+
   /// No description provided for @healthSleepGaps.
   ///
   /// In en, this message translates to:
@@ -710,6 +770,24 @@ abstract class AppLocalizations {
   /// **'Privacy & data'**
   String get privacyAndData;
 
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @contactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get contactSupport;
+
+  /// No description provided for @supportPrivacyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Report problems on GitHub. Issues are public. Leave out health data and device details.'**
+  String get supportPrivacyHint;
+
   /// No description provided for @aboutOpenGlucose.
   ///
   /// In en, this message translates to:
@@ -1199,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @wellnessDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'OpenGlucose is for wellness and self-experimentation. It is not a medical device and not a substitute for medical advice.'**
+  /// **'OpenGlucose is for wellness only. Check readings with the manufacturer’s app and consult a doctor before making medical decisions. Never use this app for dosing, treatment or emergencies.'**
   String get wellnessDisclaimer;
 
   /// No description provided for @howItWorksTitle.
@@ -1483,6 +1561,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for glucose update'**
   String get waitingForGlucoseUpdate;
+
+  /// No description provided for @unverifiedSensorReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t verify the latest reading. Retrying automatically.'**
+  String get unverifiedSensorReading;
+
+  /// No description provided for @sensorReportedFault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensor reports a fault'**
+  String get sensorReportedFault;
 
   /// No description provided for @stale.
   ///
@@ -2185,6 +2275,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Include activities in CSV'**
   String get exportIncludeActivities;
+
+  /// No description provided for @reviewRecentRises.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recent rises'**
+  String get reviewRecentRises;
+
+  /// No description provided for @exportPersonalActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Apple Health and Log activities in my CSV'**
+  String get exportPersonalActivities;
+
+  /// No description provided for @exportPersonalCsvDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Times, types and nutrition only. For a local copy, choose “On My iPhone” or “On My iPad” in Files.'**
+  String get exportPersonalCsvDetails;
+
+  /// No description provided for @exportSaveCsvToFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Save CSV to Files'**
+  String get exportSaveCsvToFiles;
+
+  /// No description provided for @exportSavingCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving CSV…'**
+  String get exportSavingCsv;
 
   /// No description provided for @exportActivityDetails.
   ///
@@ -3133,34 +3253,10 @@ abstract class AppLocalizations {
   /// **'AI insights'**
   String get aiInsights;
 
-  /// No description provided for @onDeviceModel.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device model'**
-  String get onDeviceModel;
-
-  /// No description provided for @onDeviceModelDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Planned · private local inference with a downloaded model'**
-  String get onDeviceModelDescription;
-
-  /// No description provided for @comingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get comingSoon;
-
-  /// No description provided for @onDeviceModelStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device model status: {status}'**
-  String onDeviceModelStatus(String status);
-
   /// No description provided for @aiWellnessPrivacyNotice.
   ///
   /// In en, this message translates to:
-  /// **'Wellness and self-experimentation only—not medical advice, diagnosis, or dosing. AI remains off unless you explicitly configure it. A future on-device model will keep inference local; the advanced cloud option below sends only aggregate statistics, never raw readings or note text.'**
+  /// **'Cloud AI is off by default. A connection test sends no health data. Only an approved summary shares statistics. For wellness only.'**
   String get aiWellnessPrivacyNotice;
 
   /// No description provided for @customCloudProvider.
@@ -3190,7 +3286,7 @@ abstract class AppLocalizations {
   /// No description provided for @apiBaseUrl.
   ///
   /// In en, this message translates to:
-  /// **'API base URL'**
+  /// **'OpenAI-compatible base URL'**
   String get apiBaseUrl;
 
   /// No description provided for @aiModel.
@@ -3214,7 +3310,7 @@ abstract class AppLocalizations {
   /// No description provided for @authSchemeXApiKey.
   ///
   /// In en, this message translates to:
-  /// **'x-api-key (Anthropic)'**
+  /// **'x-api-key'**
   String get authSchemeXApiKey;
 
   /// No description provided for @apiKeyStoredSecurely.
@@ -3274,7 +3370,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSessionPrivacy.
   ///
   /// In en, this message translates to:
-  /// **'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.'**
+  /// **'Cloud AI is optional. Only an approved summary shares statistics. Individual readings and note text stay on this Mac. For wellness only.'**
   String get aiSessionPrivacy;
 
   /// No description provided for @aiSendTitle.
@@ -3352,7 +3448,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiMissingCoverage.
   ///
   /// In en, this message translates to:
-  /// **'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.'**
+  /// **'A summary needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.'**
   String get aiMissingCoverage;
 
   /// No description provided for @aiNeedsKey.
@@ -3397,11 +3493,53 @@ abstract class AppLocalizations {
   /// **'Remove key'**
   String get removeKey;
 
-  /// No description provided for @testWithAggregates.
+  /// No description provided for @aiGenerateSummary.
   ///
   /// In en, this message translates to:
-  /// **'Test with aggregates'**
-  String get testWithAggregates;
+  /// **'Generate summary'**
+  String get aiGenerateSummary;
+
+  /// No description provided for @aiTestConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get aiTestConnection;
+
+  /// No description provided for @aiTestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save provider and test connection?'**
+  String get aiTestTitle;
+
+  /// No description provided for @aiTestDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider receives your API key, model name and a request to reply “OK”. No health data is sent.'**
+  String get aiTestDetails;
+
+  /// No description provided for @aiTestAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and test'**
+  String get aiTestAccept;
+
+  /// No description provided for @aiTesting.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing connection…'**
+  String get aiTesting;
+
+  /// No description provided for @aiTestPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection verified.'**
+  String get aiTestPassed;
+
+  /// No description provided for @aiTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t verify the connection. Check the provider settings.'**
+  String get aiTestFailed;
 
   /// No description provided for @providerSettingsSaved.
   ///
@@ -3430,7 +3568,7 @@ abstract class AppLocalizations {
   /// No description provided for @addApiKeyBeforeTesting.
   ///
   /// In en, this message translates to:
-  /// **'Add an API key before testing.'**
+  /// **'Enter an API key first.'**
   String get addApiKeyBeforeTesting;
 
   /// No description provided for @generatingAiInsight.
@@ -3474,6 +3612,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show on chart'**
   String get healthChartTitle;
+
+  /// No description provided for @healthChartAppleIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the last 24 hours from Apple Health. Expand a group to choose individual items.'**
+  String get healthChartAppleIntro;
+
+  /// No description provided for @healthChartAllowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow all'**
+  String get healthChartAllowAll;
+
+  /// No description provided for @healthChartTurnOffAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off all'**
+  String get healthChartTurnOffAll;
+
+  /// No description provided for @healthChartPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep & workouts'**
+  String get healthChartPeriods;
+
+  /// No description provided for @healthChartFoodDrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & drinks'**
+  String get healthChartFoodDrinks;
 
   /// No description provided for @healthConnect.
   ///
@@ -3964,7 +4132,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthChartPermissions.
   ///
   /// In en, this message translates to:
-  /// **'Turning a category off removes it from the chart. Manage read access in the Health app.'**
+  /// **'Checkmarks show your chart choices. Manage read access in the Health app.'**
   String get healthChartPermissions;
 
   /// No description provided for @chartMissingReading.
@@ -4657,36 +4825,6 @@ abstract class AppLocalizations {
   /// **'Some readings are missing, so you may have eaten more recently.'**
   String get fastingGap;
 
-  /// No description provided for @fastingFat.
-  ///
-  /// In en, this message translates to:
-  /// **'Fat burning'**
-  String get fastingFat;
-
-  /// No description provided for @fastingFatLow.
-  ///
-  /// In en, this message translates to:
-  /// **'Low'**
-  String get fastingFatLow;
-
-  /// No description provided for @fastingFatRising.
-  ///
-  /// In en, this message translates to:
-  /// **'Rising'**
-  String get fastingFatRising;
-
-  /// No description provided for @fastingFatHigher.
-  ///
-  /// In en, this message translates to:
-  /// **'Higher'**
-  String get fastingFatHigher;
-
-  /// No description provided for @fastingFatNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Typical for this long without food. An estimate from time, not a measurement.'**
-  String get fastingFatNote;
-
   /// No description provided for @fastingStarts.
   ///
   /// In en, this message translates to:
@@ -5250,6 +5388,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First to last reading'**
   String get trendsCoverageSpan;
+
+  /// No description provided for @trendsGapSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} {count, plural, one{gap} other{gaps}} ≥ {threshold} · longest {longest}'**
+  String trendsGapSummary(int count, String threshold, String longest);
+
+  /// No description provided for @trendsGapDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} {count, plural, one{gap} other{gaps}} of at least {threshold} between readings. Longest gap {longest}.'**
+  String trendsGapDescription(int count, String threshold, String longest);
 
   /// No description provided for @trendsCoverageValue.
   ///

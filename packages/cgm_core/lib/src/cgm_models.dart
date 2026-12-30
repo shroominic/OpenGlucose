@@ -310,11 +310,12 @@ class CgmReading implements TimelineEntry {
   };
 
   factory CgmReading.fromJson(Map<String, Object?> json) {
+    final source = CgmRecordSource.values.byName(
+      json['source'] as String? ?? CgmRecordSource.vendor.name,
+    );
     return CgmReading(
       valueMgdl: (json['valueMgdl'] as num?)?.toDouble() ?? 0,
-      source: CgmRecordSource.values.byName(
-        json['source'] as String? ?? CgmRecordSource.vendor.name,
-      ),
+      source: source,
       sensorMinute: (json['sensorMinute'] as num?)?.toInt(),
       recordedAt: switch (json['recordedAt']) {
         final String value when value.isNotEmpty => DateTime.tryParse(value),
@@ -322,7 +323,11 @@ class CgmReading implements TimelineEntry {
       },
       rawValue: (json['rawValue'] as num?)?.toInt(),
       qualifier: (json['qualifier'] as num?)?.toInt(),
-      isDisplayProvisional: json['isDisplayProvisional'] as bool? ?? false,
+      // Older vendor caches had no quality field. Preserve the observation
+      // for history without certifying it for live display or health export.
+      isDisplayProvisional:
+          json['isDisplayProvisional'] as bool? ??
+          source == CgmRecordSource.vendor,
     );
   }
 }
@@ -427,6 +432,7 @@ class CgmHealthSnapshot {
     this.error = false,
     this.malfunction = false,
     this.signalLost = false,
+    this.liveReadingRejected = false,
     this.warningFlagsHex = '',
     this.sensorCheckHex = '',
   });
@@ -437,6 +443,10 @@ class CgmHealthSnapshot {
   final bool error;
   final bool malfunction;
   final bool signalLost;
+
+  /// A complete live reply failed validation. This describes the sample,
+  /// without asserting a lost connection or a hardware failure.
+  final bool liveReadingRejected;
   final String warningFlagsHex;
   final String sensorCheckHex;
 
@@ -447,6 +457,7 @@ class CgmHealthSnapshot {
     bool? error,
     bool? malfunction,
     bool? signalLost,
+    bool? liveReadingRejected,
     String? warningFlagsHex,
     String? sensorCheckHex,
   }) {
@@ -457,6 +468,7 @@ class CgmHealthSnapshot {
       error: error ?? this.error,
       malfunction: malfunction ?? this.malfunction,
       signalLost: signalLost ?? this.signalLost,
+      liveReadingRejected: liveReadingRejected ?? this.liveReadingRejected,
       warningFlagsHex: warningFlagsHex ?? this.warningFlagsHex,
       sensorCheckHex: sensorCheckHex ?? this.sensorCheckHex,
     );
@@ -466,6 +478,7 @@ class CgmHealthSnapshot {
 class CgmHistorySyncState {
   const CgmHistorySyncState({
     this.inProgress = false,
+    this.retryPending = false,
     this.storedCount = 0,
     this.totalAvailable = 0,
     this.latestStoredOffset,
@@ -475,6 +488,9 @@ class CgmHistorySyncState {
   });
 
   final bool inProgress;
+
+  /// The driver owns the next attempt. Manual requests remain available.
+  final bool retryPending;
   final int storedCount;
   final int totalAvailable;
   final int? latestStoredOffset;
@@ -484,6 +500,7 @@ class CgmHistorySyncState {
 
   bool get isComplete {
     return !inProgress &&
+        !retryPending &&
         totalAvailable > 0 &&
         storedCount >= totalAvailable &&
         latestStoredOffset != null;
@@ -491,6 +508,7 @@ class CgmHistorySyncState {
 
   CgmHistorySyncState copyWith({
     bool? inProgress,
+    bool? retryPending,
     int? storedCount,
     int? totalAvailable,
     int? latestStoredOffset,
@@ -500,6 +518,7 @@ class CgmHistorySyncState {
   }) {
     return CgmHistorySyncState(
       inProgress: inProgress ?? this.inProgress,
+      retryPending: retryPending ?? this.retryPending,
       storedCount: storedCount ?? this.storedCount,
       totalAvailable: totalAvailable ?? this.totalAvailable,
       latestStoredOffset: latestStoredOffset ?? this.latestStoredOffset,

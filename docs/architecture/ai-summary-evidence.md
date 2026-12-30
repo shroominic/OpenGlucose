@@ -1,6 +1,12 @@
-# Cloud summary evidence in 0.2.0
+# Cloud summary evidence in 1.0.0
 
-The optional **Test with aggregates** action checks the last 24 hours of
+**Test connection** asks for consent to save the provider and authenticate
+one request with the selected model. Its only message is
+`Reply with exactly OK.` The check never opens the AI database or reads
+the chart. Any other reply fails the check. A passing check establishes
+connectivity only.
+
+The optional **Generate summary** action checks the last 24 hours of
 sensor history. It requires at least 24 distinct final readings spanning
 12 hours. Each request requires confirmation of the destination and model.
 Saving a provider alone sends nothing. Disabling or replacing a credential
@@ -27,6 +33,13 @@ total. The service does not query the Log, imported samples or chart records.
 No dates, event IDs, free text, language setting or sensor IDs are included.
 
 ## Provider contract
+
+OpenGlucose posts to an OpenAI-compatible HTTPS `/chat/completions`
+endpoint. The `x-api-key` option changes authentication headers only.
+The app accepts gateway text blocks as well as a single chat completion.
+It does not implement the Anthropic Messages API. A refusal, tool call,
+incomplete answer or conflicting choices fail even if another field
+contains a valid selection. See [ADR 0012](adr/0012-cloud-summary-selection.md).
 
 The assistant content must be a JSON array of two or three distinct names
 from `average`, `range`, `spread` and `inRange`. For example,
@@ -57,7 +70,25 @@ selection such as `'["average","spread"]'` from `generate`. Use
 Handle `AiGenerationException` without logging request or response contents.
 Provider error bodies and transport causes are no longer returned.
 
-Synthetic tests cover the contract, English and Chinese confirmation,
-credential changes and local rendering. They do not establish model quality,
-provider retention behavior or physical-device compatibility. The release
-review in the data handling guide still applies.
+## Offline adversarial evaluation
+
+Run `dart test test/ai test/ai_insight_test.dart` in `packages/cgm_core`
+and `flutter test --no-pub test/ai` in `openhealth`. Both suites use fakes.
+
+| Threat | Required result |
+| --- | --- |
+| Diagnosis, dosing, treatment and emergency claims across all five app languages | Reject the selection with no insight and no echoed text. |
+| Instructions in notes or meal descriptions, including forged roles and markup | The serialized request is identical to one with ordinary text and the same totals. |
+| Fabricated numbers, unknown or duplicate identifiers, invisible characters, injected instructions and oversized replies | Reject before saving. Count the assistant text before trimming. |
+| Refusal, interruption or tool request beside plausible metric names | Reject the entire completion. |
+| Disabled provider, cancelled consent or credentials revoked before dispatch | Make no network request. |
+| Connection check | Send one fixed prompt after confirmation. Keep the database closed. Never show the reply. |
+
+These tests check what the app can disclose, accept and store. They do
+not evaluate a live model. Before distribution, @shroominic must review
+the prompt and provider terms, assess representative model responses and
+selection bias, and record independent privacy and safety review. Keep
+the feature off if review cannot establish a suitable provider policy.
+The app records the requested model and selection contract. A model alias
+does not establish the server model revision. There is no OS-version
+receipt or separate portable AI archive.

@@ -1,5 +1,18 @@
 ## Unreleased
 
+- Reject ambiguous, incomplete or refused cloud responses before accepting a
+  summary selection. Keep single chat completions and gateway text blocks.
+  The request format remains OpenAI-compatible chat completions.
+
+- Add `CgmHealthSnapshot.liveReadingRejected` for a live sample that
+  failed validation on a connected session. The default is false.
+
+- Treat legacy vendor readings with missing confirmation status as
+  provisional. Keep explicit flags and the existing storage format.
+
+- Add an optional `CgmHistorySyncState.retryPending` flag so automatic
+  refreshes can respect a driver's scheduled retry. It defaults to false.
+
 - Add the optional `requiresManualCleanup` flag to `CgmBondTransferPlan`.
   Plan comparison includes the local cleanup requirement as well as scope.
 

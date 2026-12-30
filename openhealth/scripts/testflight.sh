@@ -309,6 +309,7 @@ require_command git
 require_command flutter
 require_command fastlane
 require_command python3
+require_command ruby
 require_command shasum
 require_command unzip
 require_command codesign
@@ -877,6 +878,7 @@ unzip -qq "$ipa" -d "$verification_dir"
 apps=("$verification_dir"/Payload/*.app)
 [[ ${#apps[@]} -eq 1 ]] || fail "expected exactly one signed app in the IPA"
 app="${apps[0]}"
+ruby "$REPOSITORY_ROOT/scripts/verify-ios-device.rb" "$app"
 
 extensions=("$app"/PlugIns/*.appex)
 [[ ${#extensions[@]} -eq 1 ]] || \

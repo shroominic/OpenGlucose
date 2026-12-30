@@ -147,15 +147,22 @@ class AiSettingsStore {
 
   /// Check the public fields before showing the host or writing preferences.
   Uri validateProvider(AiSettings settings, String key) {
-    if (settings.model.isEmpty) throw const FormatException('Missing model');
+    if (settings.model.trim().isEmpty) {
+      throw const FormatException('Missing model');
+    }
+    final endpoint = HttpAiTransport.resolveEndpoint(settings.baseUrl);
+    // URI normalization can reveal a percent-encoded secret in the
+    // confirmation dialog even when the literal input did not contain it.
+    final destination = endpoint.toString();
     for (final secret in [key.trim(), if (_session != null) _session!.key]) {
       if (secret.isNotEmpty &&
           (settings.baseUrl.contains(secret) ||
+              destination.contains(secret) ||
               settings.model.contains(secret))) {
         throw const FormatException('Credentials belong in the API key field');
       }
     }
-    return HttpAiTransport.resolveEndpoint(settings.baseUrl);
+    return endpoint;
   }
 
   /// Check both a replacement and the currently stored credential before

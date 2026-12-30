@@ -115,6 +115,10 @@ class ChartSeries {
       samples.add(sample);
     }
     if (!sorted) samples.sort((a, b) => a.position.compareTo(b.position));
+    if (forDisplay) {
+      _preferConfirmedCopies(samples);
+      if (context.isNotEmpty) _preferConfirmedCopies(context);
+    }
     final end = cutoff ?? samples.lastOrNull?.position ?? 0;
     final earliest = first ?? end;
     final start = minutes == 0 ? earliest : end - window;
@@ -151,6 +155,31 @@ class ChartSeries {
     );
   }
 
+  // A broadcast and its provisional backfill can describe the very same
+  // observation. Drawing both splits each candle into ticks and defeats dot
+  // thinning at every quality change. Only collapse matching display copies.
+  // Keep differing values, other sessions, raw exports and rise evidence.
+  static void _preferConfirmedCopies(List<ChartSample> samples) {
+    if (!samples.any((s) => s.reading.isDisplayProvisional)) return;
+    final confirmed = <(int, double), int>{
+      for (final s in samples)
+        if (!s.reading.isDisplayProvisional && s.reading.sensorMinute != null)
+          (s.reading.sensorMinute!, s.reading.valueMgdl): s.position,
+    };
+    if (confirmed.isEmpty) return;
+    samples.removeWhere((s) {
+      final r = s.reading;
+      if (!r.isDisplayProvisional ||
+          r.source != CgmRecordSource.vendor ||
+          r.sensorMinute == null) {
+        return false;
+      }
+      final at = confirmed[(r.sensorMinute!, r.valueMgdl)];
+      return at != null &&
+          (at - s.position).abs() < Duration.microsecondsPerMinute;
+    });
+  }
+
   /// Whether the drawn trace can differ from the observations.
   static bool cleans(DisplayPreferences preferences) =>
       preferences.signalCleanup != SignalCleanup.off &&
@@ -182,11 +211,25 @@ class ChartSeries {
     final cached = cache?._lookup(samples, context, preferences);
     if (cached != null) return cached;
     final points = <SignalPoint>[];
-    CgmReading? previous;
+    final input = context.isEmpty ? samples : [...context, ...samples];
     var run = 0;
-    for (final sample in context.followedBy(samples)) {
+    var longestStep = 0;
+    for (final (i, sample) in input.indexed) {
       final reading = sample.reading;
-      if (previous != null && !_sameRun(previous, reading)) run++;
+      if (i > 0) {
+        final previous = input[i - 1];
+        final elapsed = sample.position - previous.position;
+        // Inside the viewport use exactly the same neighbours as the line.
+        // Earlier context must not turn a visible outage into a slow run.
+        final limit = i > context.length
+            ? _localMaxStep(samples, i - context.length, cadence)
+            : _localMaxStep(input, i, cadence);
+        if (!_sameRun(previous.reading, reading) || elapsed > limit) {
+          run++;
+        } else {
+          longestStep = math.max(longestStep, elapsed);
+        }
+      }
       points.add(
         SignalPoint(
           time: sample.position,
@@ -194,12 +237,13 @@ class ChartSeries {
           run: run,
         ),
       );
-      previous = reading;
     }
     final clean = cleanSignal(
       points,
       mode: preferences.signalCleanup,
-      maxGap: Duration(microseconds: _maxStep(cadence)),
+      // Run boundaries enforce each local gap. A shorter global limit
+      // would also split legitimate history at every five-minute step.
+      maxGap: Duration(microseconds: longestStep),
       // A higher personal limit protects more values, never fewer.
       protectBelow: math.max(70, preferences.targetLowMgdl),
     );
@@ -242,6 +286,65 @@ class ChartSeries {
   /// The chart must say when its line is not the plain observations.
   final bool isCleaned;
   int get maxStep => _maxStep(cadence);
+
+  /// A single chart can contain regular five-minute history alongside live
+  /// one-minute readings. Only join a slow step if another step confirms it.
+  /// An isolated missed interval in a live run must still look like a gap.
+  /// Use [observations] after filtering for a particular purpose, so a
+  /// provisional copy cannot obscure the cadence of confirmed samples.
+  int maxStepAt(int edge, {List<ChartSample>? observations}) =>
+      _localMaxStep(observations ?? samples, edge, cadence);
+
+  static int _localMaxStep(List<ChartSample> points, int edge, int cadence) {
+    const minute = Duration.microsecondsPerMinute;
+    const slow = 5 * minute;
+    int step(int i) => i > 0 && i < points.length
+        ? points[i].position - points[i - 1].position
+        : 0;
+
+    bool fiveMinutes(int i) {
+      final elapsed = step(i);
+      if (elapsed == slow) return true;
+      // Wall clocks can drift between reconnects. Require both clock
+      // agreement and a repeated interval before allowing any tolerance.
+      if ((elapsed - slow).abs() > 15 * Duration.microsecondsPerSecond) {
+        return false;
+      }
+      final first = points[i - 1].reading.sensorMinute;
+      final last = points[i].reading.sensorMinute;
+      return first != null && last != null && last - first == 5;
+    }
+
+    final delta = step(edge);
+    if (delta == 0 && edge > 0 && edge < points.length) {
+      return _maxStep(cadence);
+    }
+    // Equal timestamps need no gap of their own. Look past conflicting
+    // copies on each side so they cannot disguise a missing live interval.
+    var before = edge - 1;
+    var after = edge + 1;
+    while (before > 0 && step(before) == 0) {
+      before--;
+    }
+    while (after < points.length && step(after) == 0) {
+      after++;
+    }
+    if (fiveMinutes(edge) && (fiveMinutes(before) || fiveMinutes(after))) {
+      return _maxStep(slow);
+    }
+    if (cadence > minute) {
+      bool live(int value) => value > 0 && value <= _maxStep(minute);
+      if (live(delta) || live(step(before)) || live(step(after))) {
+        return _maxStep(minute);
+      }
+    }
+    return _maxStep(cadence);
+  }
+
+  /// The line, candles and dots agree on which observations are adjacent.
+  bool connects(int index) =>
+      index > 0 &&
+      samples[index].position - samples[index - 1].position <= maxStepAt(index);
 
   /// Use the observed sampling cadence, never treating a long outage as
   /// the regular interval. Native, demo and sample datasets differ in cadence.
@@ -288,7 +391,8 @@ class ChartSeries {
             (samples[left].position - target).abs()) {
       left--;
     }
-    return (samples[left].position - target).abs() <= maxStep ~/ 2
+    final edge = target > samples[left].position ? left + 1 : left;
+    return (samples[left].position - target).abs() <= maxStepAt(edge) ~/ 2
         ? left
         : null;
   }

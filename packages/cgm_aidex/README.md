@@ -51,6 +51,68 @@ unclassified status text, device names, or identifiers.
 Protocol-specific parsing helpers are public only when exported from
 `lib/cgm_aidex.dart`; other `lib/src/` details may change.
 
+### Live readings and history
+
+After warmup, the driver requests a live broadcast before the first history
+range. It checks for another broadcast at minute intervals between history
+commands, including retries. The commands share one queue. A slow command
+can delay a poll until that command finishes.
+
+If a page does not cover the requested minute, the driver keeps the partial
+history and retries from that minute after a minute. A page with sample
+slots but no usable readings still covers those slots. Neither case supplies
+a confirmed live value. A successful history check alone does not establish
+that the sensor is sending current readings.
+
+If a complete live response fails the decoder's quality or value checks,
+the app keeps the link, reports that the sample could not be verified and
+continues polling. The response cannot advance the session clock. An
+accepted current sample clears the flag. Unknown auto-update status does
+not authorize a write. After enabling a known disabled setting, the
+driver reads it back before reporting success.
+
+The diagnostics screen reuses its broadcast reply with the same live checks.
+When setup cannot read the auto-update setting, a missing or stale live
+stream can trigger two more checks at least a minute apart. An explicit
+setting change stops these checks. A write whose result is unknown is
+never repeated automatically on that connection.
+
+A rejected value alone cannot establish a sensor fault. For sensors that
+advertise malfunction detection, the driver also checks the standard
+[CGM Status](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/CGMS_v1.0.2/out/en/index-en.html)
+on setup and after rejected samples. Only a CRC-verified, in-session status
+can report or clear the malfunction bit. A clear status still needs a
+confirmed reading at or after that minute to restore the live display.
+
+While a status read is pending, the driver temporarily holds at most eight
+measurement minutes. It discards held packets if the status is missing,
+malformed, stopped, faulted or too old to cover them. It keeps a pending
+fault boundary in memory across reconnects to the same sensor and wear.
+
+For restart recovery, the host can retain the ready snapshot's optional
+`faultBoundaryV1` metadata value for the selected sensor only. Return it
+unchanged in that sensor's connection metadata. This restricted JSON object
+has two fields, `startUtcMs` for the CRC-verified GATT session start and
+`minute` for the minimum recovery counter. Both are integers except that
+an explicit null start keeps the minimum when the first start check fails.
+A subsequent verified start adopts that minimum. A different verified wear
+can only discard a hint with a known start. A hint never authorizes a reading.
+If the wear cannot be verified while a hint exists, setup
+stops before replacing the saved selection. Remove the hint when a ready
+snapshot omits it after verified recovery or a different wear. Keep this
+value out of discovery, logs, diagnostics and exports.
+
+For the same selected sensor, the host may also pass its previously stored
+session start as decimal UTC milliseconds in `resumeOriginUtcMs` during
+connection only. Without a pending fault this must match the verified GATT
+start exactly. While a fault is pending, an earlier origin within one day
+limits the apparent freshness of a sample even if the first start CRC failed.
+A later origin requires both a matching wear and corroborating history.
+If only the boundary is available, the verified GATT start supplies the
+origin. Delayed status and vendor replies cannot move an established origin
+forward. A stale reading cannot clear a pending malfunction boundary.
+New sessions still use the usual clock and time zone checks.
+
 ### Unpairing
 
 Use `CgmBondTransferSession.inspectBondTransfer()` on a ready, authenticated

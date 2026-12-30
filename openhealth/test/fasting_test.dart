@@ -475,13 +475,13 @@ void main() {
       expect(status.rise?.highest.reading.recordedAt, _ago(25));
     });
 
-    test('missing readings withhold the goal and the estimate', () {
+    test('missing readings keep the elapsed time but withhold the goal', () {
       final complete = _status(_readings([1100]));
-      expect(complete.fatBurning, FatBurning.higher);
+      expect(complete.elapsed, const Duration(minutes: 1115));
       expect(complete.reachedGoal, isTrue);
       final sparse = _status(_readings([1100], from: 400, until: 300));
       expect(sparse.missingReadings, isTrue);
-      expect(sparse.fatBurning, isNull);
+      expect(sparse.elapsed, complete.elapsed);
       expect(sparse.reachedGoal, isFalse);
     });
 
@@ -536,7 +536,6 @@ void main() {
     test('nothing known gives no duration', () {
       final status = _status(_readings([]));
       expect(status.elapsed, isNull);
-      expect(status.fatBurning, isNull);
       expect(status.progress, 0);
     });
   });
@@ -586,13 +585,6 @@ void main() {
     expect(status(low: true).relevant, isFalse);
   });
 
-  test('fat burning levels follow time alone', () {
-    expect(FatBurning.after(const Duration(minutes: 239)), FatBurning.low);
-    expect(FatBurning.after(const Duration(hours: 4)), FatBurning.rising);
-    expect(FatBurning.after(const Duration(minutes: 719)), FatBurning.rising);
-    expect(FatBurning.after(const Duration(hours: 12)), FatBurning.higher);
-  });
-
   test('windows cross midnight and keep their clock time', () {
     const late = FastingPlan(enabled: true, opens: 20 * 60);
     FastingStatus at(DateTime now) => FastingStatus(now: now, plan: late);
@@ -634,7 +626,7 @@ void main() {
     }
   });
 
-  testWidgets('the estimate says that it is not a measurement', (
+  testWidgets('the timer shows only elapsed time and meal evidence', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -669,8 +661,10 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(find.text('~14h 15m'), findsOneWidget);
-    expect(find.text('Higher'), findsOneWidget);
-    expect(find.textContaining('not a measurement'), findsOneWidget);
+    expect(find.text('Estimated from a glucose rise'), findsOneWidget);
+    expect(find.textContaining('Possible meal'), findsOneWidget);
+    expect(find.text('Fat burning'), findsNothing);
+    expect(find.byKey(const ValueKey('fat-burning')), findsNothing);
     // The open sheet follows new data.
     final current = status;
     status = FastingStatus(now: _now, plan: _plan, belowRange: true);
@@ -839,8 +833,6 @@ void main() {
       expect(find.text('Eat from 12:00 PM'), findsOneWidget);
       await tester.tap(pill);
       await tester.pumpAndSettle();
-      // Nothing useful to say about fat burning two hours after a meal.
-      expect(find.byKey(const ValueKey('fat-burning')), findsNothing);
       expect(find.byType(FastingPlanEditor), findsNothing);
       final edit = find.byKey(const ValueKey('fasting-edit'));
       await tester.ensureVisible(edit);

@@ -17,4 +17,5 @@ Future<void> disposeArchivedSensorShareFile(String? path) =>
 
 Future<void> clearStaleArchivedSensorShareFiles({
   String? temporaryDirectoryPath,
+  bool strict = false,
 }) => Future<void>.value();

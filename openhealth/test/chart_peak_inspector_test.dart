@@ -29,14 +29,14 @@ CgmReading _sample(int ago, double value) => CgmReading(
 final List<CgmReading> _readings = [
   for (var i = 180; i >= 0; i -= 5) _sample(i, i == 90 ? 153 : 101),
 ];
-const _sync = CgmSessionSnapshot(
+const _ready = CgmSessionSnapshot(
   stage: CgmSyncStage.ready,
   statusText: '',
   sensor: MockScenarioCatalog.sensor,
   capabilities: CgmCapabilities(supportsHistory: true),
   sessionInfo: CgmSessionInfo(elapsedMinutes: 300),
-  historySync: CgmHistorySyncState(inProgress: true),
 );
+final Finder _review = find.byTooltip('Review recent rises');
 final Finder _ask = find.byWidgetPredicate(
   (widget) =>
       widget is GestureDetector &&
@@ -72,6 +72,7 @@ Widget _app(
 );
 
 Widget _screen({
+  CgmSessionSnapshot snapshot = _ready,
   List<CgmReading>? readings,
   List<HealthEvent>? events,
   ChartStyle style = ChartStyle.line,
@@ -81,7 +82,7 @@ Widget _screen({
     sample: true,
     sampleEvents: events,
     clock: _now,
-    snapshot: _sync,
+    snapshot: snapshot,
     preferences: DisplayPreferences(chartStyle: style, signalCleanup: cleanup),
     readings: readings ?? _readings,
     latest: _readings.last,
@@ -110,11 +111,178 @@ Future<void> _openDay(WidgetTester tester) async {
       ],
     ),
   );
+  await tester.ensureVisible(find.text('24h'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('24h'));
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('review finds an offscreen rise and browses the last day', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _screen(
+        events: const [],
+        readings: [
+          for (var i = 1600; i >= 0; i -= 5)
+            _sample(i, const [1500, 1000, 330, 90].contains(i) ? 145 : 95),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+    expect(_review.hitTestable(), findsOneWidget);
+    expect(find.byType(ChartPeakInspector), findsNothing);
+    await tester.tap(_review);
+    await tester.pumpAndSettle();
+
+    DateTime? current() {
+      final inspector = tester.widget<ChartPeakInspector>(
+        find.byType(ChartPeakInspector),
+      );
+      expect(inspector.peaks, hasLength(3));
+      return inspector.peaks[inspector.index].highest.reading.recordedAt;
+    }
+
+    expect(current(), _ago(330));
+    await tester.tap(find.byTooltip('Next peak'));
+    await tester.pumpAndSettle();
+    expect(current(), _ago(90));
+    for (final minutes in [330, 1000]) {
+      await tester.tap(find.byTooltip('Previous peak'));
+      await tester.pumpAndSettle();
+      expect(current(), _ago(minutes));
+    }
+    expect(
+      tester.widget<ChartPeakInspector>(find.byType(ChartPeakInspector)).index,
+      0,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(_ask, findsOneWidget);
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    expect(_ask, findsNWidgets(3));
+    expect(_review, findsNothing);
+  });
+
+  testWidgets('capped rises can be reviewed after visible ones are answered', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 852));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      _screen(
+        events: const [],
+        readings: [
+          for (var i = 1440; i >= 0; i -= 5)
+            _sample(i, const [1150, 860, 560, 240].contains(i) ? 145 : 95),
+        ],
+      ),
+    );
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    final controls = find.byType(GlanceSegments<int>);
+    final before = tester.getRect(controls);
+    for (var remaining = 3; remaining >= 0; remaining--) {
+      expect(_ask, findsNWidgets(remaining));
+      expect(_review, findsOneWidget);
+      await tester.tap(remaining == 0 ? _review : _ask.first);
+      await tester.pumpAndSettle();
+      if (remaining == 0) {
+        final inspector = tester.widget<ChartPeakInspector>(
+          find.byType(ChartPeakInspector),
+        );
+        expect(inspector.peaks.single.highest.reading.recordedAt, _ago(1150));
+      }
+      final noFood = find.byKey(const ValueKey('peak-no-food'));
+      await tester.ensureVisible(noFood);
+      await tester.pumpAndSettle();
+      await tester.tap(noFood);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    }
+    expect(_review, findsNothing);
+    expect(_ask, findsNothing);
+    expect(tester.getRect(controls), before);
+  });
+
+  testWidgets('recent review requires confirmed, unanswered and live data', (
+    tester,
+  ) async {
+    final readings = [
+      for (var i = 1600; i >= 0; i -= 5)
+        _sample(
+          i,
+          const [1500, 900, 440].contains(i) ? 145 : 95,
+        ).copyWith(isDisplayProvisional: i == 900),
+    ];
+    await tester.pumpWidget(
+      _screen(
+        readings: readings,
+        events: [JournalKind.meal.create(start: _ago(460))],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_review, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(_screen(readings: readings, events: const []));
+    await tester.pumpAndSettle();
+    expect(_review, findsOneWidget);
+    await tester.pumpWidget(
+      _screen(
+        readings: readings,
+        events: const [],
+        snapshot: _ready.copyWith(
+          historySync: const CgmHistorySyncState(inProgress: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_review, findsNothing);
+  });
+
+  testWidgets('large text keeps a separate localized review button', (
+    tester,
+  ) async {
+    const size = Size(320, 568);
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final readings = [
+      for (var i = 840; i >= 0; i -= 5) _sample(i, i == 440 ? 145 : 95),
+    ];
+    await tester.pumpWidget(
+      _app(
+        GlanceDashboard(
+          sample: true,
+          clock: _now,
+          sampleEvents: const [],
+          preferences: const DisplayPreferences(),
+          readings: readings,
+          latest: readings.last,
+        ),
+        size: size,
+        scale: 2.5,
+        language: 'fr',
+      ),
+    );
+    final review = find.byTooltip('Examiner les hausses récentes');
+    await tester.ensureVisible(review);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(review), const Size(44, 44));
+    final controls = tester.getRect(find.byType(GlanceSegments<int>));
+    expect(tester.getRect(review).bottom, lessThanOrEqualTo(controls.top));
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChartPeakInspector), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('conflicting history outside the chart suppresses the question', (
     tester,
   ) async {
@@ -247,7 +415,6 @@ void main() {
         expect(find.byTooltip('Next peak'), findsNothing);
         expect(find.text('153 mg/dL'), findsOneWidget);
         expect(find.text('+52 in 5m'), findsOneWidget);
-        expect(find.textContaining('Syncing'), findsOneWidget);
         final change = find.textContaining('+52 mg/dL from 101 mg/dL');
         expect(change, findsNothing);
         expect(find.textContaining('A peak is'), findsNothing);
@@ -391,7 +558,6 @@ void main() {
             preferences: prefs,
             design: const DesignPreferences(),
             now: _now,
-            sync: null,
             events: const [],
             onEventTap: (_) {},
             onSelect: (peak) => selected = peak,
@@ -417,6 +583,45 @@ void main() {
     },
   );
 
+  testWidgets('an open rise closes when live context becomes unavailable', (
+    tester,
+  ) async {
+    for (final interruption in [
+      _ready.copyWith(
+        health: const CgmHealthSnapshot(liveReadingRejected: true),
+      ),
+      _ready.copyWith(
+        historySync: const CgmHistorySyncState(inProgress: true),
+      ),
+      _ready.copyWith(stage: CgmSyncStage.disconnected),
+    ]) {
+      await tester.pumpWidget(_screen(events: const []));
+      await tester.pumpAndSettle();
+      await tester.tap(_ask);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChartPeakInspector), findsOneWidget);
+      final noFood = find.byKey(const ValueKey('peak-no-food'));
+      expect(noFood, findsOneWidget);
+      await tester.pumpWidget(
+        _screen(events: const [], snapshot: interruption),
+      );
+      expect(find.byType(ChartPeakInspector), findsNothing);
+      expect(noFood, findsNothing);
+      expect(_ask, findsNothing);
+      expect(_review, findsNothing);
+      expect(find.byType(GlanceReadout), findsOneWidget);
+      final chart = tester.widget<CgmDashboardChart>(
+        find.byType(CgmDashboardChart),
+      );
+      expect(chart.muted, isTrue);
+      expect(chart.readings, _readings);
+      await tester.pumpWidget(_screen(events: const []));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChartPeakInspector), findsNothing);
+      expect(_ask, findsOneWidget);
+    }
+  });
+
   testWidgets('a backfill that invalidates the maximum exits detail', (
     tester,
   ) async {
@@ -429,6 +634,27 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(GlanceReadout), findsOneWidget);
+  });
+
+  testWidgets('the question opens its rise through its spoken action', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openDay(tester);
+    final question = find.semantics.byLabel(RegExp('^Rise to 153 mg/dL'));
+    final node = question.evaluate().single;
+    expect(node.flagsCollection.isButton, isTrue);
+    expect(node.label, contains('Add what happened'));
+    tester.semantics.tap(question);
+    await tester.pumpAndSettle();
+    final inspector = tester.widget<ChartPeakInspector>(
+      find.byType(ChartPeakInspector),
+    );
+    expect(
+      inspector.peaks[inspector.index].highest.reading.recordedAt,
+      _ago(900),
+    );
   });
 
   testWidgets('the question mark on a rise opens it', (tester) async {
@@ -595,7 +821,7 @@ void main() {
           sample: true,
           sampleEvents: [JournalKind.coffee.create(start: _ago(10))],
           clock: _now,
-          snapshot: _sync,
+          snapshot: _ready,
           preferences: const DisplayPreferences(
             signalCleanup: SignalCleanup.spikes,
           ),
@@ -646,7 +872,6 @@ void main() {
           preferences: prefs,
           design: const DesignPreferences(),
           now: _now,
-          sync: null,
           events: [JournalKind.coffee.create(start: _ago(140))],
           onEventTap: (_) {},
           onSelect: (_) {},

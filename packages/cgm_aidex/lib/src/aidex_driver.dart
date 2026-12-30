@@ -163,6 +163,10 @@ final class AidexDiscovery {
   }
 }
 
+typedef _FaultBoundary = ({int? startUtcMs, int minute});
+typedef _WearClock = ({int? startUtcMs, DateTime origin});
+const _faultBoundaryField = 'faultBoundaryV1';
+
 class AidexSensorDriver implements CgmDriver {
   AidexSensorDriver(
     this._transport, {
@@ -177,6 +181,10 @@ class AidexSensorDriver implements CgmDriver {
   final DateTime Function() _clock;
   final AidexTimingProfile _timingProfile;
   final AidexDiscovery discovery;
+  // Driver-local only. The application separately persists an allowlisted
+  // boundary for its selected sensor, without the identity used as a map key.
+  final _faults = <String, _FaultBoundary>{};
+  final _wearClocks = <String, _WearClock>{};
 
   /// Configure a closed table when a device family needs revision-specific
   /// decoding. Without a table, retain the existing shared AiDEX/LinX codec.
@@ -234,6 +242,8 @@ class AidexSensorDriver implements CgmDriver {
       clock: _clock,
       timingProfile: _timingProfile,
       firmwareRouter: firmwareRouter,
+      faults: _faults,
+      wearClocks: _wearClocks,
     );
     unawaited(session.initialize());
     return session;
@@ -264,7 +274,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required DateTime Function() clock,
     required AidexTimingProfile timingProfile,
     required CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
+    required Map<String, _FaultBoundary> faults,
+    required Map<String, _WearClock> wearClocks,
   }) : _transport = transport,
+       _faults = faults,
+       _wearClocks = wearClocks,
        _firmwareRouter = firmwareRouter,
        _clock = clock,
        _timings = timingProfile,
@@ -318,6 +332,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   final StreamController<List<int>> _measurementNotifications =
       StreamController<List<int>>.broadcast();
   final Map<int, CgmReading> _historyByMinute = <int, CgmReading>{};
+  // A shorter range may invalidate restored data, never a reading received
+  // on this connection. Track the origin separately from the sample type.
+  final Set<int> _restoredMinutes = {};
   // Last index covered by a vendor page or a consecutive live reading after it.
   // An isolated live sample can be displayed before earlier history arrives.
   int? _historyCoverageOffset;
@@ -343,6 +360,28 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<void>? _initializationFuture;
   Timer? _liveRefreshTimer;
   Timer? _historyResumeTimer;
+  DateTime? _lastLivePollAt;
+  DateTime? _lastFaultCheck;
+  int? _lastFaultStatusMinute;
+  final Map<String, _FaultBoundary> _faults;
+  final Map<String, _WearClock> _wearClocks;
+  bool _sameSavedWear = false;
+  DateTime? _resumedOrigin;
+  String? _faultIdentity;
+  int? _wearStartUtcMs;
+  int? _faultMinute;
+  bool _awaitingFaultStatus = false;
+  // Notifications can arrive before the first baseline or during a status
+  // read. Do not publish or save them until the corresponding check resolves.
+  Map<int, CgmReading>? _pendingMeasurements = {};
+  bool _supportsMalfunctionStatus = false;
+  DateTime? _autoUpdateRetryAt;
+  int _autoUpdateRetriesLeft = 2;
+  bool _autoUpdateSetupClosed = false;
+  // A new link must confirm a reading at or after its verified baseline.
+  // Later faults or rejected replies can raise this floor without moving
+  // the session clock. Older readings are still useful for history.
+  int? _minimumLiveMinute;
   DateTime? _lastHistorySyncWithoutProgress;
   bool _liveCatchUpQueued = false;
   bool _disconnecting = false;
@@ -433,6 +472,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   Future<void> setAutoUpdateStatus(bool enabled) {
+    // The user's choice wins even if a setup read is currently in flight.
+    _autoUpdateSetupClosed = true;
+    _autoUpdateRetryAt = null;
     return _runQueued<void>(() => _setAutoUpdateStatusInternal(enabled));
   }
 
@@ -644,13 +686,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _throwIfDisconnectingDuringSetup();
       _setSetupPhase(AidexSetupPhase.baseline);
       _emitLog(CgmLogLevel.debug, 'Refreshing baseline');
-      await _refreshBaseline();
+      final status = await _refreshBaseline();
       _setSetupPhase(AidexSetupPhase.activation);
       final sessionStart = parseSessionStart(
         bytesFromHex(_rawHex[AidexUuids.sessionStart] ?? ''),
-      );
-      final status = parseCgmStatus(
-        bytesFromHex(_rawHex[AidexUuids.status] ?? ''),
       );
       final explicitActivationAllowed =
           sensor.metadata[cgmAllowSessionActivationMetadataKey] == 'true';
@@ -715,6 +754,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setSetupPhase(AidexSetupPhase.finalization);
       await _refreshVendorStartTimeInternal();
       await _ensureLiveUpdateConfiguration();
+      final identity = _faultIdentity;
+      final wear = _wearStartUtcMs;
+      final origin = _snapshot.sessionInfo.sessionStart;
+      if (identity != null && origin != null) {
+        _wearClocks[identity] = (startUtcMs: wear, origin: origin);
+      }
       final readyMetadata = <String, String>{..._snapshot.metadata}
         ..remove(aidexSetupPhaseMetadataKey)
         ..remove(aidexSubscribeStepMetadataKey)
@@ -731,7 +776,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
       _emitLog(CgmLogLevel.info, 'Aidex session connected');
       unawaited(_runInitialBackgroundSync());
-      _scheduleLiveRefresh(const Duration(seconds: 1));
+      if (_warmupRemaining != null) {
+        _scheduleLiveRefresh(const Duration(seconds: 1));
+      }
     } catch (error, stackTrace) {
       if (!_disconnecting) {
         await _teardownFailedSetupLink();
@@ -1098,7 +1145,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   Future<void> _refreshInternal() async {
-    await _refreshBaseline();
+    if (await _refreshBaseline() == null) return;
     await _refreshDiagnosticsInternal();
   }
 
@@ -1132,34 +1179,257 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     });
   }
 
+  // History owns the command queue until every page has arrived. Poll on that
+  // same queue before the range request and between pages / retries, so live
+  // data never waits for a multi-day download. Never overlap BLE requests.
+  Future<void> _pollLiveDuringHistory() async {
+    final last = _lastLivePollAt;
+    if (last != null) {
+      final elapsed = _clock().difference(last);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) return;
+    }
+    try {
+      await _refreshLiveDataInternal();
+    } catch (error) {
+      if (!_linkIsActive) rethrow;
+      _emitLog(
+        CgmLogLevel.warning,
+        'Live refresh failed during history (${error.runtimeType})',
+      );
+    }
+  }
+
   Future<void> _refreshLiveDataInternal() async {
     if (!_linkIsActive || _sessionKey == null || _sessionIv == null) {
       return;
     }
 
-    final response = await _sendVendorCommand(
-      AidexVendorOpcode.getBroadcastData,
-    );
+    _lastLivePollAt = _clock();
+    try {
+      if (_snapshot.health.malfunction || _awaitingFaultStatus) {
+        await _checkSensorFault();
+        if (!_linkIsActive ||
+            _snapshot.health.malfunction ||
+            _awaitingFaultStatus) {
+          return;
+        }
+      }
+      final response = await _sendVendorCommand(
+        AidexVendorOpcode.getBroadcastData,
+      );
+      _consumeBroadcast(response);
+      if (_snapshot.health.liveReadingRejected) await _checkSensorFault();
+    } finally {
+      // Timeouts and repeated old samples can also leave live data stale.
+      _queueAutoUpdateRecheck();
+    }
+  }
+
+  // A rejected vendor sample is not evidence of hardware failure. Check only
+  // the standard CGM Status bit on a device advertising the matching feature.
+  // This read never changes the session clock, pairing or activation state.
+  Future<void> _checkSensorFault() async {
+    if (!_supportsMalfunctionStatus ||
+        !_linkIsActive ||
+        _snapshot.stage != CgmSyncStage.ready ||
+        (_warmupRemaining != null && !_awaitingFaultStatus)) {
+      return;
+    }
+    final now = _clock();
+    final last = _lastFaultCheck;
+    if (last != null) {
+      final elapsed = now.difference(last);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) return;
+    }
+    _lastFaultCheck = now;
+    final connection = _connection;
+    AidexCgmStatus? status;
+    _pendingMeasurements = {};
+    try {
+      final bytes = await _read(_characteristic(AidexUuids.status));
+      if (!_linkIsActive ||
+          !identical(connection, _connection) ||
+          _snapshot.stage != CgmSyncStage.ready) {
+        return;
+      }
+      status = _verifiedStatus(bytes);
+      final waiting = _awaitingFaultStatus;
+      final health = _checkedSensorHealth(status, _snapshot.health);
+      if (!identical(health, _snapshot.health)) {
+        _setSnapshot(_snapshot.copyWith(health: health));
+      }
+      // A delayed baseline may have left this link without any clock.
+      // Only its first verified in-session status may establish one now.
+      if (waiting &&
+          !_awaitingFaultStatus &&
+          _snapshot.sessionInfo.sessionStart == null &&
+          status != null) {
+        _reconcileSessionStartToElapsedClock(status.timeOffsetMinutes);
+      }
+    } catch (error) {
+      if (_linkIsActive) {
+        _emitLog(
+          CgmLogLevel.warning,
+          'CGM status unavailable (${error.runtimeType})',
+        );
+      }
+    } finally {
+      _releaseMeasurements(status);
+    }
+  }
+
+  bool _validLiveMinute(int minute) {
+    final lifetime = _snapshot.sessionInfo.expectedLifetimeMinutes;
+    return minute >= 0 && (lifetime == null || minute <= lifetime);
+  }
+
+  AidexCgmStatus? _verifiedStatus(List<int> bytes) {
+    if (bytes.length != 7) return null;
+    final status = parseCgmStatus(bytes);
+    if (status == null || !status.crcValid) return null;
+    // A stopped status governs activation or retirement only. It cannot
+    // supply a clock, even if its counter happens to be in range.
+    if (status.sessionStopped) return status;
+    final minute = status.timeOffsetMinutes;
+    if (!_validLiveMinute(minute) ||
+        minute < (_lastFaultStatusMinute ?? 0) ||
+        minute < (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
+      return null;
+    }
+    return status;
+  }
+
+  void _restoreFaultBoundary(AidexSessionStartInfo? start) {
+    final serial = _snapshot.sessionInfo.serial.trim().toUpperCase();
+    final identity = serial.isEmpty ? sensor.storageKey : serial;
+    _faultIdentity = identity;
+    final at = start?.crcValid == true
+        ? start?.absoluteStart?.millisecondsSinceEpoch
+        : null;
+    _wearStartUtcMs = at != null && at > 0 && at <= 253402300799999 ? at : null;
+    final cached = _faults[identity];
+    final saved = sensor.metadata[_faultBoundaryField];
+    if (_wearStartUtcMs == null && (saved != null || cached != null)) {
+      // Do not replace the selected sensor's durable boundary with an
+      // unverified wear. The next connection can read the identity again.
+      throw StateError('Cannot verify the previous sensor session.');
+    }
+    int? floor;
+    // Only a different, verified wear start can distinguish a new session.
+    if (cached != null &&
+        (cached.startUtcMs == null || cached.startUtcMs == _wearStartUtcMs)) {
+      floor = cached.minute;
+    }
+    if (_wearStartUtcMs != null && saved != null && saved.length <= 128) {
+      try {
+        final value = jsonDecode(saved);
+        if (value is Map<String, dynamic> &&
+            value.length == 2 &&
+            value.containsKey('startUtcMs') &&
+            (value['startUtcMs'] == null ||
+                (value['startUtcMs'] is int &&
+                    value['startUtcMs'] == _wearStartUtcMs)) &&
+            value['minute'] is int &&
+            _validLiveMinute(value['minute'] as int)) {
+          floor = math.max(floor ?? 0, value['minute'] as int);
+          _sameSavedWear = value['startUtcMs'] != null;
+        }
+      } on FormatException {
+        // Untrusted metadata is never evidence of a clear status or a reading.
+      }
+    }
+    if (floor == null) return;
+    _lastFaultStatusMinute = floor;
+    _minimumLiveMinute = floor;
+    _awaitingFaultStatus = true;
+    _rememberFault(floor);
+  }
+
+  void _rememberFault(int minute) {
+    _faultMinute = minute;
+    final identity = _faultIdentity;
+    if (identity != null) {
+      _faults[identity] = (startUtcMs: _wearStartUtcMs, minute: minute);
+    }
+  }
+
+  CgmHealthSnapshot _checkedSensorHealth(
+    AidexCgmStatus? status,
+    CgmHealthSnapshot health,
+  ) {
+    if (_awaitingFaultStatus &&
+        (!_supportsMalfunctionStatus ||
+            status == null ||
+            status.sessionStopped ||
+            status.timeOffsetMinutes < _faultMinute!)) {
+      return health.copyWith(liveReadingRejected: true);
+    }
+    if (!_supportsMalfunctionStatus ||
+        status == null ||
+        status.sessionStopped) {
+      return health;
+    }
+    final minute = status.timeOffsetMinutes;
+    _lastFaultStatusMinute = minute;
+    // Bluetooth GATT Specification Supplement 3.43.4.1, status bit 3.
+    final fault = (status.sessionFlags & 0x08) != 0;
+    if (!fault && !health.malfunction && !_awaitingFaultStatus) return health;
+    _awaitingFaultStatus = false;
+    _rememberFault(minute);
+    // A clear status is not a sample. Keep pre-fault readings historical
+    // until the sensor also confirms a reading at or after recovery.
+    _minimumLiveMinute = math.max(_minimumLiveMinute ?? 0, minute);
+    if (fault == health.malfunction && health.liveReadingRejected) {
+      return health;
+    }
+    return health.copyWith(malfunction: fault, liveReadingRejected: true);
+  }
+
+  // A diagnostic read gets the same real-time reply as a scheduled poll.
+  // Apply exactly the same checks without starting background work from
+  // a diagnostic request or treating an old reply as recovery.
+  void _consumeBroadcast(
+    AidexVendorResponse response, {
+    bool scheduleCatchUp = true,
+  }) {
+    if (!_linkIsActive ||
+        _awaitingFaultStatus ||
+        _snapshot.health.malfunction ||
+        _snapshot.health.expired ||
+        _snapshot.sessionInfo.sessionStopped) {
+      return;
+    }
     final broadcast = _activeDecoder.broadcast(response.payload);
     if (broadcast.status != 0x01 || broadcast.currentQualifier == null) {
-      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast incomplete or failed');
+      if (scheduleCatchUp) {
+        _queueCatchUpSyncIfStale(
+          reason: 'Vendor broadcast incomplete or failed',
+        );
+      }
       return;
     }
     final liveMinute = broadcast.timeOffsetMinutes;
+    if (liveMinute != null && !_validLiveMinute(liveMinute)) return;
     final latestStoredOffset = _latestStoredOffset();
-    if (liveMinute != null) {
-      _setSnapshot(
-        _snapshot.copyWith(
-          sessionInfo: _snapshot.sessionInfo.copyWith(
-            elapsedMinutes: liveMinute,
-          ),
-        ),
-      );
-    }
     if (!broadcast.isUsableGlucose ||
         liveMinute == null ||
         broadcast.currentGlucoseMgdl == null) {
+      // A complete response proves contact, not a valid measurement.
+      // Keep the last verified clock and value until a usable sample arrives.
       if (liveMinute != null &&
+          liveMinute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0) &&
+          liveMinute >= (_minimumLiveMinute ?? 0)) {
+        _minimumLiveMinute = liveMinute;
+        if (!_snapshot.health.liveReadingRejected) {
+          _setSnapshot(
+            _snapshot.copyWith(
+              health: _snapshot.health.copyWith(liveReadingRejected: true),
+            ),
+          );
+        }
+      }
+      if (scheduleCatchUp &&
+          liveMinute != null &&
           latestStoredOffset != null &&
           liveMinute > latestStoredOffset + 1) {
         _queueCatchUpSync(
@@ -1167,23 +1437,27 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           reason: 'Vendor broadcast gap detected',
         );
       }
-      _queueCatchUpSyncIfStale(reason: 'Vendor broadcast not usable');
+      if (scheduleCatchUp) {
+        _queueCatchUpSyncIfStale(reason: 'Vendor broadcast not usable');
+      }
       return;
     }
 
-    _applyLiveReading(
-      CgmReading(
-        valueMgdl: broadcast.currentGlucoseMgdl!,
-        source: CgmRecordSource.broadcast,
-        sensorMinute: liveMinute,
-        rawValue: broadcast.currentGlucoseRawByte,
-        qualifier: broadcast.currentQualifier,
-      ),
-      scheduleCatchUp: true,
+    final reading = CgmReading(
+      valueMgdl: broadcast.currentGlucoseMgdl!,
+      source: CgmRecordSource.broadcast,
+      sensorMinute: liveMinute,
+      rawValue: broadcast.currentGlucoseRawByte,
+      qualifier: broadcast.currentQualifier,
     );
-    _queueCatchUpSyncIfStale(
-      reason: 'Latest reading is stale after live refresh',
-    );
+    if (_holdUntilStatus([reading])) return;
+    _advanceElapsed(liveMinute);
+    _applyLiveReading(reading);
+    if (scheduleCatchUp) {
+      _queueCatchUpSyncIfStale(
+        reason: 'Latest reading is stale after live refresh',
+      );
+    }
   }
 
   void _monitorConnectionState() {
@@ -1245,15 +1519,77 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _handleMeasurementNotification(List<int> bytes) {
+    if ((_pendingMeasurements == null &&
+            (_awaitingFaultStatus || _snapshot.health.malfunction)) ||
+        _snapshot.health.expired ||
+        _snapshot.sessionInfo.sessionStopped) {
+      return;
+    }
     final List<CgmReading> records;
     try {
-      records = _activeDecoder.measurements(bytes);
+      records = _activeDecoder
+          .measurements(bytes)
+          .where((reading) {
+            final minute = reading.sensorMinute;
+            return minute != null && _validLiveMinute(minute);
+          })
+          .toList(growable: false);
     } on Object {
       // A stream's onError does not catch exceptions from its data callback.
       // A malformed packet cannot become a reading or select another parser.
       _emitLog(CgmLogLevel.warning, 'Ignored undecodable measurement');
       return;
     }
+    if (!_holdUntilStatus(records)) _acceptMeasurements(records);
+  }
+
+  // A sample at or after the warmup boundary does not certify completion.
+  // Hold it for the scheduled status read. Advancing the counter here would
+  // skip that read and could publish a value before a fault was visible.
+  bool _holdUntilStatus(List<CgmReading> records) {
+    final crossesWarmup =
+        _warmupRemaining != null &&
+        records.any(
+          (r) => r.sensorMinute! >= _snapshot.sessionInfo.warmupMinutes,
+        );
+    if (crossesWarmup) _pendingMeasurements ??= {};
+    final pending = _pendingMeasurements;
+    if (pending == null) return false;
+    for (final record in records) {
+      // Bound the temporary buffer, even on a noisy or stalled link.
+      if (pending.length == 8 && !pending.containsKey(record.sensorMinute)) {
+        pending.remove(pending.keys.first);
+      }
+      pending[record.sensorMinute!] = record;
+      if (!crossesWarmup && _snapshot.stage != CgmSyncStage.ready) {
+        // The baseline may need one re-read if the notification is newer.
+        _advanceElapsed(record.sensorMinute);
+      }
+    }
+    return true;
+  }
+
+  void _releaseMeasurements(AidexCgmStatus? status) {
+    final pending = _pendingMeasurements;
+    _pendingMeasurements = null;
+    if (pending == null ||
+        pending.isEmpty ||
+        !_linkIsActive ||
+        status == null ||
+        status.sessionStopped ||
+        _snapshot.health.malfunction ||
+        _snapshot.health.expired ||
+        _awaitingFaultStatus) {
+      return;
+    }
+    // A status predating a packet cannot clear it. Wait for another sample.
+    final verified = pending.values
+        .where((r) => r.sensorMinute! <= status.timeOffsetMinutes)
+        .toList(growable: false);
+    if (verified.isNotEmpty) _acceptMeasurements(verified);
+  }
+
+  void _acceptMeasurements(List<CgmReading> records) {
     final liveMinute = records
         .map((record) => record.sensorMinute)
         .whereType<int>()
@@ -1263,71 +1599,73 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           }
           return latest;
         });
-    if (liveMinute != null) {
-      _setSnapshot(
-        _snapshot.copyWith(
-          sessionInfo: _snapshot.sessionInfo.copyWith(
-            elapsedMinutes: liveMinute,
-          ),
-        ),
-      );
-    }
+    _advanceElapsed(liveMinute);
     for (final record in records) {
-      _applyLiveReading(record, scheduleCatchUp: true);
+      _applyLiveReading(record);
     }
     _queueCatchUpSyncIfStale(
       reason: 'Latest reading is stale after measurement update',
     );
   }
 
-  void _applyLiveReading(CgmReading reading, {required bool scheduleCatchUp}) {
-    final resolved = _applyAbsoluteRecordedAt(reading);
-    final minute = resolved.sensorMinute;
-    final latestStoredOffset = _latestStoredOffset();
-    final canMergeIntoHistory =
-        minute != null &&
-        (latestStoredOffset == null || minute <= latestStoredOffset + 1);
-
-    if (canMergeIntoHistory) {
-      _historyByMinute[minute] = resolved;
-      final coverage = _historyCoverageOffset;
-      if (coverage != null && minute == coverage + 1) {
-        _extendHistoryCoverage(minute);
-      }
-      final history = _sortedHistory(_historyByMinute);
-      _setSnapshot(
-        _snapshot.copyWith(
-          latestReading: _latestIncludingLive(history.last),
-          history: history,
-          historySync: _snapshot.historySync.copyWith(
-            storedCount: _historyByMinute.length,
-            latestStoredOffset: _latestStoredOffset(),
-          ),
-          metadata: <String, String>{
-            ..._snapshot.metadata,
-            'historyCount': _historyByMinute.length.toString(),
-          },
-        ),
-      );
-      _reconcileSessionStartToElapsedClock(source: 'live');
+  void _advanceElapsed(int? minute) {
+    // Samples can arrive late. Never roll back the sensor's status counter.
+    if (minute == null ||
+        minute <= (_snapshot.sessionInfo.elapsedMinutes ?? -1)) {
       return;
     }
-
     _setSnapshot(
-      _snapshot.copyWith(latestReading: _latestIncludingLive(resolved)),
+      _snapshot.copyWith(
+        sessionInfo: _snapshot.sessionInfo.copyWith(elapsedMinutes: minute),
+      ),
     );
-    _reconcileSessionStartToElapsedClock(source: 'live');
+  }
 
-    if (scheduleCatchUp &&
-        minute != null &&
-        latestStoredOffset != null &&
-        minute > latestStoredOffset + 1 &&
-        !_snapshot.historySync.inProgress) {
-      _queueCatchUpSync(
-        requestedStartOffset: latestStoredOffset + 1,
-        reason: 'Live reading jumped ahead',
-      );
+  void _applyLiveReading(CgmReading reading) {
+    final resolved = _applyAbsoluteRecordedAt(reading);
+    final minute = resolved.sensorMinute;
+    if (minute == null) return;
+    // Keep every confirmed sample even if the backfill takes several polls.
+    // Only the contiguous coverage cursor can advance the next page request.
+    _historyByMinute[minute] = resolved;
+    _restoredMinutes.remove(minute);
+    final coverage = _historyCoverageOffset;
+    if (coverage != null && minute == coverage + 1) {
+      _extendHistoryCoverage(minute);
     }
+    final history = _sortedHistory(_historyByMinute);
+    final minimum = _minimumLiveMinute;
+    final at = resolved.recordedAt;
+    final age = at == null ? null : _clock().difference(at);
+    final timely = age != null && !age.isNegative && age <= _liveStaleThreshold;
+    if (minimum != null &&
+        _isLiveSample(resolved) &&
+        (_faultMinute == null || timely) &&
+        minute >= minimum &&
+        minute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
+      _minimumLiveMinute = null;
+      if (_faultMinute != null) {
+        _faults.remove(_faultIdentity);
+        _faultMinute = null;
+      }
+    }
+    _setSnapshot(
+      _snapshot.copyWith(
+        latestReading: history.last,
+        history: history,
+        health: _snapshot.health.copyWith(
+          liveReadingRejected: _minimumLiveMinute != null,
+        ),
+        historySync: _snapshot.historySync.copyWith(
+          storedCount: history.length,
+          latestStoredOffset: history.last.sensorMinute,
+        ),
+        metadata: <String, String>{
+          ..._snapshot.metadata,
+          'historyCount': history.length.toString(),
+        },
+      ),
+    );
   }
 
   Future<void> _discoverServices() async {
@@ -1573,13 +1911,28 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _emitLog(CgmLogLevel.info, 'Vendor session key established');
   }
 
-  Future<void> _refreshBaseline() async {
-    _setSnapshot(
-      _snapshot.copyWith(
-        stage: CgmSyncStage.syncing,
-        statusText: 'Reading baseline characteristics',
-      ),
-    );
+  Future<AidexCgmStatus?> _refreshBaseline() async {
+    _pendingMeasurements ??= {};
+    AidexCgmStatus? status;
+    try {
+      status = await _readBaseline();
+      return status;
+    } finally {
+      _releaseMeasurements(status);
+    }
+  }
+
+  Future<AidexCgmStatus?> _readBaseline() async {
+    // A refresh on an established link is not a second setup. Changing
+    // stage here used to leave the dashboard stuck in syncing indefinitely.
+    if (_snapshot.stage != CgmSyncStage.ready) {
+      _setSnapshot(
+        _snapshot.copyWith(
+          stage: CgmSyncStage.syncing,
+          statusText: 'Reading baseline characteristics',
+        ),
+      );
+    }
     // The current GATT link has already supplied its identity. Pin the same
     // decoder for notifications, refreshes and all pages of history.
     final manufacturer = _snapshot.sessionInfo.manufacturer;
@@ -1587,13 +1940,38 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final serial = _snapshot.sessionInfo.serial;
     final firmware = _snapshot.sessionInfo.firmware;
     final feature = await _read(_characteristic(AidexUuids.feature));
-    final statusBytes = await _read(_characteristic(AidexUuids.status));
+    var statusBytes = await _read(_characteristic(AidexUuids.status));
     final sessionStartBytes = await _read(
       _characteristic(AidexUuids.sessionStart),
     );
     final sessionRunTime = await _read(
       _characteristic(AidexUuids.sessionRunTime),
     );
+
+    var parsedStatus = _verifiedStatus(statusBytes);
+    if (parsedStatus == null &&
+        _snapshot.stage == CgmSyncStage.syncing &&
+        _snapshot.sessionInfo.elapsedMinutes != null &&
+        _linkIsActive) {
+      // Notifications are already enabled. A sample can overtake the
+      // baseline during the other GATT reads. Retry only status once on
+      // this link, without restarting setup or accepting a lower counter.
+      statusBytes = await _read(_characteristic(AidexUuids.status));
+      if (!_linkIsActive) throw _linkLostFailure;
+      parsedStatus = _verifiedStatus(statusBytes);
+      // An active measurement followed by a stopped report cannot authorize
+      // a new session using the previously read start characteristic.
+      if (parsedStatus?.sessionStopped == true) parsedStatus = null;
+    }
+    if (parsedStatus == null) {
+      // Preserve an established clock, including its original timestamps.
+      // On a new link no trustworthy activation or time decision is possible.
+      if (_snapshot.stage == CgmSyncStage.ready) return null;
+      throw StateError('Cannot verify the sensor status.');
+    }
+    // CGM Feature bit 6 advertises sensor malfunction detection.
+    _supportsMalfunctionStatus =
+        feature.length >= 4 && (feature.first & 0x40) != 0;
 
     _rawHex[AidexUuids.manufacturerName] = hexOf(utf8.encode(manufacturer));
     _rawHex[AidexUuids.modelNumber] = hexOf(utf8.encode(model));
@@ -1604,22 +1982,32 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _rawHex[AidexUuids.sessionStart] = hexOf(sessionStartBytes);
     _rawHex[AidexUuids.sessionRunTime] = hexOf(sessionRunTime);
 
-    final parsedStatus = parseCgmStatus(statusBytes);
     final parsedSessionStart = parseSessionStart(sessionStartBytes);
+    if (_snapshot.stage != CgmSyncStage.ready) {
+      _restoreFaultBoundary(
+        sessionStartBytes.length == 11 ? parsedSessionStart : null,
+      );
+      _resumedOrigin = _previousWearOrigin();
+    }
+    final beforeFault =
+        _awaitingFaultStatus && parsedStatus.timeOffsetMinutes < _faultMinute!;
+    final minute = parsedStatus.sessionStopped || beforeFault
+        ? null
+        : parsedStatus.timeOffsetMinutes;
     // Brand-new AiDEX sensors expose an all-zero session start together with
     // the stopped bit until the explicit Start Session exchange completes.
     // That is an activation-ready state, not an expired session. Avoid
     // publishing a terminal snapshot during this narrow initialization phase;
     // the controller would otherwise correctly archive it before activation.
     final activationRequired =
-        parsedStatus?.sessionStopped == true &&
+        parsedStatus.sessionStopped &&
         parsedSessionStart != null &&
         parsedSessionStart.isAllZero;
     final activationPending =
         activationRequired &&
         sensor.metadata[cgmAllowSessionActivationMetadataKey] == 'true';
     final stoppedExistingSession =
-        parsedStatus?.sessionStopped == true &&
+        parsedStatus.sessionStopped &&
         parsedSessionStart != null &&
         !parsedSessionStart.isAllZero;
     final sessionStopped = stoppedExistingSession;
@@ -1630,28 +2018,30 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       firmware: firmware,
       sessionStart: _snapshot.sessionInfo.sessionStart,
       sessionStartPayloadHex: hexOf(sessionStartBytes),
-      elapsedMinutes: parsedStatus?.timeOffsetMinutes,
+      elapsedMinutes: minute,
       sessionStopped: sessionStopped,
     );
     final health = _snapshot.health.copyWith(
-      warningFlagsHex: parsedStatus == null
-          ? _snapshot.health.warningFlagsHex
-          : '0x${parsedStatus.warningFlags.toRadixString(16).padLeft(2, '0')}',
+      warningFlagsHex:
+          '0x${parsedStatus.warningFlags.toRadixString(16).padLeft(2, '0')}',
       statusText: activationPending
           ? 'Awaiting activation'
           : activationRequired
           ? 'Activation required'
           : sessionStopped
           ? 'Session stopped'
-          : parsedStatus?.sessionStopped == true
+          : parsedStatus.sessionStopped
           ? 'Session state unavailable'
           : 'Session active',
       expired: sessionStopped,
     );
+    if (minute != null && _snapshot.stage != CgmSyncStage.ready) {
+      _minimumLiveMinute = math.max(_minimumLiveMinute ?? 0, minute);
+    }
     _setSnapshot(
       _snapshot.copyWith(
         sessionInfo: sessionInfo,
-        health: health,
+        health: _checkedSensorHealth(parsedStatus, health),
         metadata: <String, String>{
           ..._snapshot.metadata,
           'featureHex': hexOf(feature),
@@ -1659,24 +2049,78 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         },
       ),
     );
-    final gattStart = parsedSessionStart?.absoluteStart;
-    if (gattStart != null) {
-      _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
+    // Even a verified, increasing counter can lag the wall clock. Once
+    // ready, keep the link's time origin fixed for every existing sample.
+    if (_resumedOrigin != null && _snapshot.stage != CgmSyncStage.ready) {
+      _applySessionStart(_resumedOrigin!, source: 'previous wear clock');
+    } else if (minute != null && _snapshot.stage != CgmSyncStage.ready) {
+      final gattStart = parsedSessionStart?.absoluteStart;
+      if (gattStart != null) {
+        _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
+      }
+      _reconcileSessionStartToElapsedClock(minute);
     }
-    _reconcileSessionStartToElapsedClock(source: 'status');
+    return parsedStatus;
   }
 
-  Future<void> _ensureLiveUpdateConfiguration() async {
-    if (!_snapshot.capabilities.supportsAutoUpdateControl) {
+  bool get _needsAutoUpdateRecheck =>
+      _snapshot.stage == CgmSyncStage.ready &&
+      !_snapshot.health.malfunction &&
+      !_snapshot.sessionInfo.sessionStopped &&
+      _warmupRemaining == null &&
+      (_snapshot.health.liveReadingRejected ||
+          !_isLiveSample(_snapshot.latestReading) ||
+          _liveDataIsStale() ||
+          _restoredMinutes.contains(_snapshot.latestReading?.sensorMinute));
+
+  void _queueAutoUpdateRecheck() {
+    final due = _autoUpdateRetryAt;
+    if (due == null ||
+        !_linkIsActive ||
+        _clock().isBefore(due) ||
+        !_needsAutoUpdateRecheck) {
       return;
     }
+    // Drain the current poll and any ongoing history pages first. Only one
+    // recheck can be queued, even when several polls arrive during a sync.
+    _autoUpdateRetryAt = null;
+    _autoUpdateRetriesLeft--;
+    unawaited(
+      _runQueued<void>(
+        () => _ensureLiveUpdateConfiguration(recheck: true),
+        allowWhileDisconnecting: true,
+      ),
+    );
+  }
+
+  Future<void> _ensureLiveUpdateConfiguration({bool recheck = false}) async {
+    bool eligible() =>
+        _linkIsActive &&
+        !_snapshot.health.malfunction &&
+        !_autoUpdateSetupClosed &&
+        _snapshot.capabilities.supportsAutoUpdateControl &&
+        (!recheck || _needsAutoUpdateRecheck);
+    if (!eligible()) return;
     try {
       final enabled = await _getAutoUpdateStatusInternal();
-      if (enabled == true) {
+      if (!eligible()) return;
+      if (enabled == null) {
+        _emitLog(CgmLogLevel.warning, 'Vendor auto-update status unavailable');
+        return;
+      }
+      // Only an inconclusive read is retryable. A write can take effect even
+      // if its response or verification is lost. Never resend it automatically.
+      _autoUpdateSetupClosed = true;
+      if (enabled) {
         _emitLog(CgmLogLevel.debug, 'Vendor auto-update already enabled');
         return;
       }
       await _setAutoUpdateStatusInternal(true);
+      if (!_linkIsActive) return;
+      if (await _getAutoUpdateStatusInternal() != true) {
+        _emitLog(CgmLogLevel.warning, 'Could not verify vendor auto-update');
+        return;
+      }
       _emitLog(CgmLogLevel.info, 'Enabled vendor auto-update');
     } catch (error) {
       _emitLog(
@@ -1684,6 +2128,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         'Could not ensure vendor auto-update is enabled '
         '(${error.runtimeType})',
       );
+    } finally {
+      if (_autoUpdateRetriesLeft > 0 && eligible()) {
+        _autoUpdateRetryAt = _clock().add(_liveRefreshInterval);
+      }
     }
   }
 
@@ -2183,11 +2631,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (!_linkIsActive) {
       throw _linkLostFailure;
     }
-    _historyResumeTimer?.cancel();
-    _historyResumeTimer = null;
     final warmupRemaining = _warmupRemaining;
     if (warmupRemaining != null) {
       _liveCatchUpQueued = false;
+      // Foreground refreshes must not keep postponing the status check.
+      if (_historyResumeTimer != null) return;
       _emitLog(
         CgmLogLevel.debug,
         'Deferring Aidex history sync during sensor warmup',
@@ -2199,6 +2647,39 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
       return;
     }
+    _historyResumeTimer?.cancel();
+    _historyResumeTimer = null;
+    // A caller may be resuming from the highest saved minute. That minute
+    // can be ahead of a gap and change again before a range retry completes.
+    final saved = _latestStoredOffset();
+    final resume = saved != null && requestedStartOffset == saved + 1
+        ? null
+        : requestedStartOffset;
+    try {
+      await _downloadHistory(
+        requestedStartOffset: resume,
+        includeRawHistory: includeRawHistory,
+        rawStartOffset: requestedStartOffset,
+      );
+    } catch (_) {
+      _liveCatchUpQueued = false;
+      if (_snapshot.historySync.inProgress) {
+        _setSnapshot(
+          _snapshot.copyWith(
+            historySync: _snapshot.historySync.copyWith(inProgress: false),
+          ),
+        );
+      }
+      if (_linkIsActive) _scheduleLiveRefresh();
+      rethrow;
+    }
+  }
+
+  Future<void> _downloadHistory({
+    required int? requestedStartOffset,
+    required bool includeRawHistory,
+    required int? rawStartOffset,
+  }) async {
     final shouldPreserveReadyStage = _snapshot.stage == CgmSyncStage.ready;
     _lastHistorySyncWithoutProgress = null;
     _setSnapshot(
@@ -2207,7 +2688,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             ? CgmSyncStage.ready
             : CgmSyncStage.syncing,
         statusText: 'Syncing Aidex history',
-        historySync: _snapshot.historySync.copyWith(inProgress: true),
+        // The previous page bounds do not describe this range check.
+        historySync: CgmHistorySyncState(
+          inProgress: true,
+          storedCount: _historyByMinute.length,
+          latestStoredOffset: _latestStoredOffset(),
+          totalAvailable: _snapshot.historySync.totalAvailable,
+          lastSyncAt: _snapshot.historySync.lastSyncAt,
+        ),
       ),
     );
     AidexVendorResponse rangeResponse;
@@ -2223,13 +2711,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         resumeFromOffset: resumeFrom,
       );
       _scheduleHistoryResume(
-        startOffset: resumeFrom,
+        startOffset: requestedStartOffset,
         reason: 'Aidex history range timed out',
       );
       _emitLog(
         CgmLogLevel.warning,
         'Aidex history range timed out (${error.runtimeType})',
       );
+      if (includeRawHistory) rethrow;
       return;
     }
     final range = parseVendorRangePayload(rangeResponse.payload);
@@ -2245,32 +2734,28 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final previousOffset = _latestStoredOffset();
     final previousCoverage = _historyCoverageOffset;
-    final hasUncoveredLive =
-        previousOffset != null &&
-        (previousCoverage == null || previousOffset > previousCoverage);
     // A stored minute can be ahead of an unread gap or behind a page of
     // unusable samples. Resume routine requests from actual covered history.
-    final useCoveredOffset =
-        previousOffset != previousCoverage &&
-        (requestedStartOffset == null ||
-            (previousOffset != null &&
-                requestedStartOffset == previousOffset + 1));
+    final restoredCount = _restoredMinutes
+        .where((minute) => minute <= (previousCoverage ?? -1))
+        .length;
     final plan = planVendorHistorySync(
       range: range,
-      storedCount: hasUncoveredLive
-          ? _historyByMinute.keys
-                .where((minute) => minute <= (previousCoverage ?? -1))
-                .length
-          : _historyByMinute.length,
+      storedCount: restoredCount,
       latestStoredOffset: previousCoverage,
-      requestedStartOffset: useCoveredOffset
-          ? (previousCoverage == null ? range.lowIndex : previousCoverage + 1)
-          : requestedStartOffset,
+      requestedStartOffset:
+          requestedStartOffset ??
+          (restoredCount == 0 && previousCoverage != null
+              ? previousCoverage + 1
+              : null),
     );
     if (plan.shouldResetCache) {
-      _historyByMinute.clear();
+      _historyByMinute.removeWhere(
+        (minute, _) => _restoredMinutes.contains(minute),
+      );
       _historyCoverageOffset = null;
     }
+    if (range.count > 0) _restoredMinutes.clear();
     _setSnapshot(
       _snapshot.copyWith(
         historySync: _snapshot.historySync.copyWith(
@@ -2306,6 +2791,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             'Aidex history page timed out after retries '
             '(${error.runtimeType})',
           );
+          if (includeRawHistory) rethrow;
           return;
         }
         final page = _activeDecoder.history(
@@ -2317,14 +2803,34 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             'Could not parse Aidex history page at index $nextIndex.',
           );
         }
+        final afterPage = page.indexEcho + page.rawPairs.length;
+        if (page.indexEcho > nextIndex || afterPage <= nextIndex) {
+          // A successful but empty or replayed page is not coverage. Keep
+          // the cursor at the missing minute and let live polling continue.
+          _pauseHistorySync(
+            totalAvailable: plan.totalAvailable,
+            resumeFromOffset: nextIndex,
+          );
+          _scheduleHistoryResume(
+            startOffset: nextIndex,
+            reason: 'Aidex history page did not cover the requested minute',
+            delay: _liveRefreshInterval,
+          );
+          if (includeRawHistory) {
+            await _fetchRawHistoryInternal(
+              requestedStartOffset: rawStartOffset,
+            );
+          }
+          return;
+        }
         _mergeHistory(_historyByMinute, page.records);
         final partialHistory = _sortedHistory(_historyByMinute);
-        nextIndex = _nextHistoryPageIndex(page, fallbackIndex: nextIndex);
+        nextIndex = afterPage;
         final firstUncovered = math.max(
           range.lowIndex,
           (_historyCoverageOffset ?? -1) + 1,
         );
-        final lastReturned = page.indexEcho + page.rawPairs.length - 1;
+        final lastReturned = afterPage - 1;
         if (page.indexEcho <= firstUncovered &&
             lastReturned >= firstUncovered) {
           _extendHistoryCoverage(math.min(lastReturned, plan.targetIndex));
@@ -2332,9 +2838,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         final partialLatest = partialHistory.lastOrNull;
         _setSnapshot(
           _snapshot.copyWith(
-            latestReading: plan.shouldResetCache
-                ? partialLatest
-                : _latestIncludingLive(partialLatest),
+            latestReading: partialLatest,
+            clearLatestReading: partialLatest == null,
             history: partialHistory,
             historySync: _snapshot.historySync.copyWith(
               inProgress: true,
@@ -2350,14 +2855,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       }
     }
     if (includeRawHistory) {
-      await _fetchRawHistoryInternal(
-        requestedStartOffset: requestedStartOffset,
-      );
+      await _fetchRawHistoryInternal(requestedStartOffset: rawStartOffset);
     }
     final latestOffset = _latestStoredOffset();
-    final latest = plan.shouldResetCache
-        ? _historyByMinute[latestOffset]
-        : _latestIncludingLive(_historyByMinute[latestOffset]);
+    final latest = _historyByMinute[latestOffset];
     final completedAt = _clock();
     if (latestOffset == previousOffset &&
         _historyCoverageOffset == previousCoverage) {
@@ -2370,6 +2871,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             ? 'History synced'
             : 'Latest ${latest.valueMgdl.toStringAsFixed(0)} mg/dL',
         latestReading: latest,
+        clearLatestReading: latest == null,
         history: _sortedHistory(_historyByMinute),
         historySync: _snapshot.historySync.copyWith(
           inProgress: false,
@@ -2384,7 +2886,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         },
       ),
     );
-    _reconcileSessionStartToElapsedClock(source: 'history');
     if (_liveDataIsStale()) {
       await _refreshVendorStartTimeInternal();
     }
@@ -2401,6 +2902,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     Object? lastError;
     StackTrace? lastStackTrace;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      await _pollLiveDuringHistory();
       try {
         return await _sendVendorCommand(opcode, payload: payload);
       } on TimeoutException catch (error, stackTrace) {
@@ -2428,6 +2930,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<List<CgmReading>> _fetchRawHistoryInternal({
     int? requestedStartOffset,
   }) async {
+    await _pollLiveDuringHistory();
     final rangeResponse = await _sendVendorCommand(
       AidexVendorOpcode.getHistoryRange,
     );
@@ -2442,6 +2945,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final targetIndex = range.lowIndex + range.count - 1;
     var nextIndex = startIndex;
     while (nextIndex <= targetIndex) {
+      await _pollLiveDuringHistory();
       final pageResponse = await _sendVendorCommand(
         AidexVendorOpcode.getRawHistories,
         payload: littleEndian16(nextIndex),
@@ -2455,8 +2959,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           'Could not parse Aidex raw history page at index $nextIndex.',
         );
       }
+      final afterPage = page.indexEcho + page.rawPairs.length;
+      if (page.indexEcho > nextIndex || afterPage <= nextIndex) {
+        throw StateError('Incomplete Aidex raw history page.');
+      }
       _mergeHistory(_rawHistoryByMinute, page.records);
-      nextIndex = _nextHistoryPageIndex(page, fallbackIndex: nextIndex);
+      nextIndex = afterPage;
     }
     final rawHistory = _sortedHistory(_rawHistoryByMinute);
     _setSnapshot(_snapshot.copyWith(rawHistory: rawHistory));
@@ -2550,9 +3058,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (response.payload.first != 0x01) {
         return null;
       }
-      return response.payload[1] == 0x01;
     }
-    return response.payload.first == 0x01;
+    final flag = response.payload.length >= 2
+        ? response.payload[1]
+        : response.payload.first;
+    return switch (flag) {
+      0 => false,
+      1 => true,
+      _ => null,
+    };
   }
 
   Future<void> _setAutoUpdateStatusInternal(bool enabled) async {
@@ -2608,6 +3122,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final vendorBroadcast = await _sendVendorCommand(
       AidexVendorOpcode.getBroadcastData,
     );
+    if (_snapshot.stage == CgmSyncStage.ready && _warmupRemaining == null) {
+      _consumeBroadcast(vendorBroadcast, scheduleCatchUp: false);
+    }
     final vendorStartTime = await _sendVendorCommand(
       AidexVendorOpcode.getStartTime,
     );
@@ -2864,17 +3381,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (minute == null) {
         continue;
       }
-      if (record.isDisplayProvisional) {
-        // A live sample ahead of a gap is held outside the map until its
-        // history page arrives. Prefer it over the provisional copy.
-        final live = _snapshot.latestReading;
-        if (live != null &&
-            live.sensorMinute == minute &&
-            _isLiveSample(live)) {
-          target[minute] = _applyAbsoluteRecordedAt(live);
-          continue;
-        }
-        if (_isLiveSample(target[minute])) continue;
+      if (record.isDisplayProvisional && _isLiveSample(target[minute])) {
+        continue;
       }
       target[minute] = _applyAbsoluteRecordedAt(record);
     }
@@ -2903,16 +3411,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       !reading.isDisplayProvisional &&
       (reading.source == CgmRecordSource.standard ||
           reading.source == CgmRecordSource.broadcast);
-
-  CgmReading? _latestIncludingLive(CgmReading? stored) {
-    final current = _snapshot.latestReading;
-    if (current != null &&
-        _isLiveSample(current) &&
-        (current.sensorMinute ?? -1) > (stored?.sensorMinute ?? -1)) {
-      return current;
-    }
-    return stored;
-  }
 
   DateTime? _latestRecordedAt() {
     return _snapshot.latestReading?.recordedAt;
@@ -2947,6 +3445,45 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return remaining;
     }
     return pollInterval;
+  }
+
+  // A silent measurement channel and unusable broadcasts can leave the
+  // setup counter frozen. Read only status on the existing command queue.
+  // Never replay activation or reanchor timestamps on a warmup retry.
+  Future<void> _refreshWarmupCounter() async {
+    final connection = _connection;
+    if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) return;
+    AidexCgmStatus? status;
+    _pendingMeasurements ??= {};
+    try {
+      final bytes = await _read(_characteristic(AidexUuids.status));
+      status = _verifiedStatus(bytes);
+      if (!_linkIsActive ||
+          !identical(_connection, connection) ||
+          _snapshot.stage != CgmSyncStage.ready ||
+          status == null ||
+          status.sessionStopped) {
+        return;
+      }
+      // Publish the status and counter together. The first post-warmup
+      // poll must already see any malfunction reported by the sensor.
+      _setSnapshot(
+        _snapshot.copyWith(
+          sessionInfo: _snapshot.sessionInfo.copyWith(
+            elapsedMinutes: status.timeOffsetMinutes,
+          ),
+          health: _checkedSensorHealth(status, _snapshot.health),
+        ),
+      );
+    } catch (error) {
+      if (!_linkIsActive) rethrow;
+      _emitLog(
+        CgmLogLevel.warning,
+        'Warmup status unavailable (${error.runtimeType})',
+      );
+    } finally {
+      _releaseMeasurements(status);
+    }
   }
 
   int? _latestKnownMinute() {
@@ -2998,15 +3535,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         _liveCatchUpQueued) {
       return;
     }
-    final warmupRemaining = _warmupRemaining;
-    if (warmupRemaining != null) {
-      _scheduleHistoryResume(
-        startOffset: _normalizeResumeOffset(requestedStartOffset),
-        reason: reason,
-        delay: _warmupResumeDelay(warmupRemaining),
-      );
-      return;
-    }
+    // Live polls must not replace a warmup check or a stalled page retry.
+    if (_historyResumeTimer != null) return;
     // An empty or unchanged history pass immediately polls the broadcast.
     // If that also has no new data, wait for the regular live refresh before
     // requesting history again. Explicit sync and live notifications still work.
@@ -3017,19 +3547,22 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         return;
       }
     }
-    final latestStoredOffset = _latestStoredOffset();
-    final effectiveStartOffset =
-        requestedStartOffset ??
-        (latestStoredOffset == null ? null : latestStoredOffset + 1);
     _liveCatchUpQueued = true;
     _emitLog(CgmLogLevel.info, '$reason; queuing catch-up history sync');
     unawaited(
-      _runQueued<void>(
-        () => _syncHistoryInternal(
+      _runQueued<void>(() async {
+        if (_warmupRemaining != null) {
+          await _refreshWarmupCounter();
+          if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) {
+            _liveCatchUpQueued = false;
+            return;
+          }
+        }
+        await _syncHistoryInternal(
           includeRawHistory: false,
-          requestedStartOffset: effectiveStartOffset,
-        ),
-      ).catchError(_handleHistoryError),
+          requestedStartOffset: requestedStartOffset,
+        );
+      }).catchError(_handleHistoryError),
     );
   }
 
@@ -3038,16 +3571,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required int resumeFromOffset,
   }) {
     final partialHistory = _sortedHistory(_historyByMinute);
-    final latest = _latestIncludingLive(partialHistory.lastOrNull);
+    final latest = partialHistory.lastOrNull;
     _liveCatchUpQueued = false;
     _setSnapshot(
       _snapshot.copyWith(
         stage: CgmSyncStage.ready,
         statusText: 'Connected',
         latestReading: latest,
+        clearLatestReading: latest == null,
         history: partialHistory,
         historySync: _snapshot.historySync.copyWith(
           inProgress: false,
+          retryPending: true,
           storedCount: _historyByMinute.length,
           totalAvailable: totalAvailable,
           latestStoredOffset: _latestStoredOffset(),
@@ -3063,7 +3598,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _scheduleHistoryResume({
-    required int startOffset,
+    required int? startOffset,
     required String reason,
     Duration delay = _historyResumeDelay,
   }) {
@@ -3085,7 +3620,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   int _normalizeResumeOffset(int? requestedStartOffset) {
-    final storedOffset = _latestStoredOffset();
+    final storedOffset = _historyCoverageOffset;
     if (requestedStartOffset != null && requestedStartOffset > 0) {
       return requestedStartOffset;
     }
@@ -3105,7 +3640,47 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (startTime != null) {
       _adoptSessionStartIfPlausible(startTime, source: 'vendor');
     }
-    _reconcileSessionStartToElapsedClock(source: 'vendor');
+  }
+
+  // The sensor can return both a clear status and a sample from a minute
+  // just after a fault, long after that minute actually passed. Preserve
+  // this wear's established clock instead of aligning that minute to now.
+  DateTime? _previousWearOrigin() {
+    final wear = _wearStartUtcMs;
+    if (wear == null) return null;
+    final cached = _wearClocks[_faultIdentity];
+    if (cached != null && cached.startUtcMs == wear) return cached.origin;
+
+    final gatt = DateTime.fromMillisecondsSinceEpoch(wear, isUtc: true);
+    final prior = _snapshot.latestReading;
+    final minute = prior?.sensorMinute;
+    final restored = minute == null || !_restoredMinutes.contains(minute)
+        ? null
+        : prior?.recordedAt?.subtract(Duration(minutes: minute));
+    final raw = sensor.metadata['resumeOriginUtcMs'];
+    final ms = raw != null && raw.length <= 15 ? int.tryParse(raw) : null;
+    if (!_awaitingFaultStatus) {
+      return ms == wear || restored?.isAtSameMomentAs(gatt) == true
+          ? gatt
+          : null;
+    }
+
+    // A failed first start CRC leaves the wear unknown, but the clock
+    // inferred from its status still limits how recent a sample can be.
+    // Only a known wear and corroborating history can move it later.
+    bool earlier(DateTime at) =>
+        at.isBefore(gatt) && gatt.difference(at) <= const Duration(days: 1);
+    if (cached != null && cached.startUtcMs == null && earlier(cached.origin)) {
+      return cached.origin;
+    }
+    if (ms != null && ms > 0 && ms <= 253402300799999) {
+      final origin = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+      if (earlier(origin) ||
+          (_sameSavedWear && restored?.isAtSameMomentAs(origin) == true)) {
+        return origin;
+      }
+    }
+    return gatt;
   }
 
   DateTime? _sessionStartCandidateLatestDate(DateTime absoluteStart) {
@@ -3137,6 +3712,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     DateTime absoluteStart, {
     required String source,
   }) {
+    // A diagnostic or history retry cannot re-date a stale sample either.
+    if (_resumedOrigin != null || _snapshot.stage == CgmSyncStage.ready) return;
     if (!_shouldAcceptSessionStartCandidate(absoluteStart)) {
       _emitLog(
         CgmLogLevel.warning,
@@ -3174,15 +3751,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     return _sortedHistory(target);
   }
 
-  void _reconcileSessionStartToElapsedClock({required String source}) {
-    final latestMinute = _latestKnownMinute();
+  // Only a freshly read status counter can anchor the session to now.
+  // Polls and historical packets may contain older or repeated minutes.
+  void _reconcileSessionStartToElapsedClock(int? latestMinute) {
     if (latestMinute == null) {
       return;
     }
     final inferredStart = _clock().subtract(Duration(minutes: latestMinute));
     final existing = _snapshot.sessionInfo.sessionStart;
     if (existing == null) {
-      _applySessionStart(inferredStart, source: '$source-clock');
+      _applySessionStart(inferredStart, source: 'status-clock');
       return;
     }
     final drift = _sessionStartCandidateLatestDrift(existing);
@@ -3191,7 +3769,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         drift > _sessionStartDriftCorrectionLimit) {
       return;
     }
-    _applySessionStart(inferredStart, source: '$source-clock');
+    _applySessionStart(inferredStart, source: 'status-clock');
   }
 
   void _applySessionStart(DateTime absoluteStart, {required String source}) {
@@ -3227,6 +3805,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     );
     if (restoredHistory.isNotEmpty) {
       _mergeHistory(_historyByMinute, restoredHistory);
+      _restoredMinutes.addAll(_historyByMinute.keys);
     }
     final restoredOffset = int.tryParse(sensor.metadata['resumeOffset'] ?? '');
     final restoredCount =
@@ -3273,18 +3852,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     );
   }
 
-  int _nextHistoryPageIndex(
-    AidexVendorHistoryPage page, {
-    required int fallbackIndex,
-  }) {
-    final nextIndex =
-        page.indexEcho + math.max(1, page.rawPairs.length).toInt();
-    if (nextIndex <= fallbackIndex) {
-      return fallbackIndex + 1;
-    }
-    return nextIndex;
-  }
-
   List<CgmReading> _sortedHistory(Map<int, CgmReading> values) {
     final records = values.values.toList(growable: false);
     records.sort((left, right) {
@@ -3314,6 +3881,19 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _setSnapshot(CgmSessionSnapshot snapshot) {
+    final faultMinute = _faultMinute;
+    final start = _wearStartUtcMs;
+    // A bad start CRC must not make the next process forget the fault.
+    // An explicit null keeps the floor without claiming a wear identity.
+    final encoded = faultMinute == null
+        ? null
+        : jsonEncode({'startUtcMs': start, 'minute': faultMinute});
+    if (snapshot.metadata[_faultBoundaryField] != encoded) {
+      final metadata = Map<String, String>.of(snapshot.metadata)
+        ..remove(_faultBoundaryField);
+      if (encoded != null) metadata[_faultBoundaryField] = encoded;
+      snapshot = snapshot.copyWith(metadata: metadata);
+    }
     final isErrorSnapshot = snapshot.stage == CgmSyncStage.error;
     if (isErrorSnapshot) {
       _debugAidexSetupTrace('error-snapshot-set-start');

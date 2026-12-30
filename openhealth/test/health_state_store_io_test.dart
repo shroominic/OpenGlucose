@@ -22,6 +22,35 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'erase is blocked by any pending transfer, even without an archive',
+    () async {
+      final directory = await _temporaryDirectory('inactive-transfer');
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      FileHealthStateStore open() => FileHealthStateStore(
+        legacyPreferences: preferences,
+        directoryProvider: () async => directory,
+        requiresBackupExclusion: false,
+      );
+      final store = open();
+      await store.initialize();
+      expect(store.hasPendingTransfer, isFalse);
+      await store.setString(_bondTransferKey, 'sensor-accepted');
+      await store.setString(
+        'openHealth.bondTransfer.second',
+        'outcome-unknown',
+      );
+      final next = open();
+      await next.initialize();
+      expect(next.hasPendingTransfer, isTrue);
+      await next.remove(_bondTransferKey);
+      expect(next.hasPendingTransfer, isTrue);
+      await next.remove('openHealth.bondTransfer.second');
+      expect(next.hasPendingTransfer, isFalse);
+    },
+  );
+
+  test(
     'migrates restricted preferences into a versioned excluded file',
     () async {
       final directory = await _temporaryDirectory('migration');

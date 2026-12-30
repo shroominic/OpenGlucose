@@ -41,6 +41,107 @@ List<int> _dots(
 ).dots!;
 
 void main() {
+  final origin = DateTime.utc(2026);
+  CgmReading feed(int minute, double value, {bool provisional = false}) =>
+      _reading(minute, value, provisional: provisional).copyWith(
+        source: provisional
+            ? CgmRecordSource.vendor
+            : CgmRecordSource.broadcast,
+        recordedAt: origin.add(Duration(minutes: minute)),
+      );
+
+  test('only matching provisional copies disappear from the display', () {
+    final confirmed = feed(1, 90);
+    final copy = feed(1, 90, provisional: true);
+    final conflict = feed(1, 115, provisional: true);
+    for (final pair in [
+      [copy, confirmed],
+      [confirmed, copy],
+    ]) {
+      final readings = [...pair, conflict, feed(2, 96)];
+      ChartSeries series({required bool display}) => ChartSeries(
+        readings: readings,
+        preferences: const DisplayPreferences(),
+        minutes: 0,
+        forDisplay: display,
+      );
+      final view = series(display: true);
+      expect(view.samples.map((s) => s.reading), [
+        confirmed,
+        conflict,
+        readings.last,
+      ]);
+      expect(series(display: false).samples.map((s) => s.reading), readings);
+      for (final style in [ChartStyle.candles, ChartStyle.dots]) {
+        final marks = _marks(view, 320, style: style);
+        expect(marks.nearest(0, tap: marks.points[1]), 1);
+        expect(marks.nearest(0, tap: marks.points[0]), 0);
+      }
+    }
+  });
+
+  test('interleaved minute history keeps extremes, gaps and muted candles', () {
+    for (final hours in [3, 24]) {
+      final view = ChartSeries(
+        readings: [
+          for (var i = 0; i <= hours * 60; i++)
+            if (i != 21)
+              feed(i, switch (i) {
+                1 => 140,
+                2 => 60,
+                _ => 95,
+              }, provisional: i.isOdd || i == 6),
+        ],
+        preferences: const DisplayPreferences(),
+        minutes: hours * 60,
+      );
+      final candles = _marks(view, 300);
+      expect(candles.length, lessThan(35));
+      final first = candles.candles!.first;
+      expect(first.high, 1);
+      expect(first.low, 2);
+      expect(candles.isProvisionalCandle(first), isTrue);
+      expect(view.samples[first.first].reading.isDisplayProvisional, isFalse);
+      for (final group in candles.candles!) {
+        expect(group.first < 21 && group.last >= 21, isFalse);
+      }
+      final dots = _marks(view, 300, style: ChartStyle.dots);
+      expect(dots.length, lessThan(65));
+      expect(dots.dots, containsAll([1, 2]));
+      for (final marks in [candles, dots]) {
+        expect(marks.nearest(21 / (hours * 60)), isNull);
+        expect(
+          marks.nearest(1, tap: marks.anchor(marks.length - 1)),
+          view.samples.length - 1,
+        );
+      }
+      expect(dots.nearest(0, tap: dots.points[2]), 2);
+    }
+  });
+
+  test('a sustained transition between feeds still splits a candle', () {
+    final view = ChartSeries(
+      readings: [for (var i = 0; i < 12; i++) feed(i, 92, provisional: i >= 6)],
+      preferences: const DisplayPreferences(),
+      minutes: 0,
+    );
+    // A 12-minute clock bucket puts the transition in its interior.
+    final groups = chartIntervals(view, 12 * Duration.microsecondsPerMinute);
+    expect(groups.map((c) => c.last), [5, 11]);
+    expect(groups.map(_marks(view, 300).isProvisionalCandle), [false, true]);
+  });
+
+  test('duplicate timestamps do not hide a real gap in mixed cadence', () {
+    final view = ChartSeries(
+      readings: [
+        for (final i in [0, 5, 10, 15, 20, 25, 26, 26, 28, 28, 29]) feed(i, 94),
+      ],
+      preferences: const DisplayPreferences(),
+      minutes: 0,
+    );
+    expect(view.nearest(27 / 29), isNull);
+  });
+
   test('a dense slot preserves short excursions and readings between them', () {
     for (final unit in GlucoseUnit.values) {
       final preferences = DisplayPreferences(unit: unit, calibrationOffset: 8);
@@ -71,6 +172,46 @@ void main() {
       expect(series.samples[11].reading.valueMgdl, 160);
     }
   });
+
+  for (final lastSlow in [10, 60]) {
+    test(
+      'mixed cadence preserves history and live outages after $lastSlow min',
+      () {
+        const minute = Duration.microsecondsPerMinute;
+        // Both a predominantly one-minute and a predominantly five-minute
+        // window must display the same two runs.
+        final times = [
+          for (var i = 0; i <= lastSlow; i += 5) i,
+          for (final offset in [1, 2, 3, 8, 9, 10, 11]) lastSlow + offset,
+        ];
+        final series = ChartSeries(
+          readings: [for (final i in times) _reading(i, 100)],
+          preferences: const DisplayPreferences(),
+          minutes: 0,
+        );
+        expect(
+          chartIntervals(series, 120 * minute).map((group) => group.last),
+          [
+            times.indexOf(lastSlow + 3),
+            times.length - 1,
+          ],
+        );
+        for (final style in ChartStyle.values) {
+          final marks = _marks(series, 500, style: style);
+          expect(
+            marks.nearest(2.5 / times.last),
+            isNotNull,
+            reason: style.name,
+          );
+          expect(
+            marks.nearest((lastSlow + 5.5) / times.last),
+            isNull,
+            reason: style.name,
+          );
+        }
+      },
+    );
+  }
 
   test('sparse dots keep actual observations, including a single sample', () {
     const preferences = DisplayPreferences();

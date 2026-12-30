@@ -33,6 +33,7 @@ DateTime? currentReadingDeadline({
       snapshot.lastError != null ||
       snapshot.health.error ||
       snapshot.health.malfunction ||
+      snapshot.health.liveReadingRejected ||
       snapshot.health.signalLost ||
       !isConfirmedGlucose(reading)) {
     return null;

@@ -367,6 +367,9 @@ void main() {
           settings.copyWith(
             baseUrl: 'https://provider.example/old-private-key',
           ),
+          settings.copyWith(
+            baseUrl: 'https://provider.example/old%2Dprivate-key',
+          ),
         ]) {
           await expectLater(
             store.validateDraft(draft, 'replacement'),
@@ -402,25 +405,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Custom cloud provider'), findsOneWidget);
-      expect(find.byType(Chip), findsNothing);
-      final semantics = tester.ensureSemantics();
-      expect(
-        tester
-            .getSemantics(
-              find.byKey(const ValueKey<String>('comingSoonStatus')),
-            )
-            .label,
-        contains('On-device model status: Coming soon'),
+      expect(find.textContaining('Cloud AI is off by default'), findsOneWidget);
+      final placeholder = RegExp(
+        'On-device model|Coming soon',
+        caseSensitive: false,
       );
-      semantics.dispose();
-      expect(find.text('API base URL'), findsNothing);
+      expect(find.textContaining(placeholder), findsNothing);
+      expect(find.bySemanticsLabel(placeholder), findsNothing);
+      expect(
+        find.text('Advanced · sends aggregates off-device'),
+        findsOneWidget,
+      );
+      expect(find.text('OpenAI-compatible base URL'), findsNothing);
       expect(find.text('Auth scheme'), findsNothing);
       expect(find.text('API key (stored securely)'), findsNothing);
 
       await tester.tap(find.text('Custom cloud provider'));
       await tester.pumpAndSettle();
 
-      expect(find.text('API base URL'), findsOneWidget);
+      expect(find.text('OpenAI-compatible base URL'), findsOneWidget);
       expect(find.text('Auth scheme'), findsOneWidget);
       expect(find.text('API key (stored securely)'), findsOneWidget);
     });
@@ -475,9 +478,9 @@ void main() {
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Test with aggregates'));
+      await tester.ensureVisible(find.text('Generate summary'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Test with aggregates'));
+      await tester.tap(find.text('Generate summary'));
       await tester.pumpAndSettle();
 
       final store = await newStore();
@@ -486,6 +489,65 @@ void main() {
       expect(secureBox, isEmpty);
       expect(find.textContaining('Nothing was sent.'), findsOneWidget);
     });
+
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets(
+        'small-screen connection consent stays separate from health data ($locale)',
+        (tester) async {
+          await tester.binding.setSurfaceSize(const Size(360, 640));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final store = await newStore();
+          await store.saveSettings(
+            const AiSettings(enabled: true),
+            apiKey: 'fixture-credential',
+          );
+          final transport = _TestTransport()..completion = 'OK';
+          var opens = 0;
+          await tester.pumpWidget(
+            _localizedApp(
+              Scaffold(
+                body: AiSettingsPane(
+                  store: store,
+                  recentReadings: const [],
+                  openRepository: () async {
+                    opens++;
+                    return InMemoryHealthRepository();
+                  },
+                  transport: transport,
+                ),
+              ),
+              locale: locale,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(AiSettingsPane)),
+          );
+          Future<void> tap(String label) async {
+            await tester.ensureVisible(find.text(label));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+          }
+
+          await tap(l10n.customCloudProvider);
+          await tap(l10n.aiTestConnection);
+          expect(find.text(l10n.aiTestDetails), findsOneWidget);
+          expect(find.text(l10n.aiSendDetails), findsNothing);
+          expect(find.text(l10n.aiTestAccept).hitTestable(), findsOneWidget);
+          expect(transport.calls, 0);
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await tap(l10n.aiTestAccept);
+          expect(find.text(l10n.aiTestPassed), findsOneWidget);
+          expect(transport.calls, 1);
+          expect(transport.prompt, 'Reply with exactly OK.');
+          expect(opens, 0);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
 
     for (final zh in [false, true]) {
       testWidgets(
@@ -543,7 +605,7 @@ void main() {
             (w) => w is TextField && w.obscureText,
           );
           await tester.enterText(keyField, 'fixture-credential');
-          await tap(l10n.testWithAggregates);
+          await tap(l10n.aiGenerateSummary);
           expect(find.text('https://api.openai.com'), findsOneWidget);
           expect(find.text('/v1/chat/completions'), findsOneWidget);
           expect(find.text(l10n.aiSessionWarning), findsNothing);
@@ -556,7 +618,7 @@ void main() {
           expect(transport.calls, 0);
           expect(opens, 0);
           await tester.enterText(keyField, 'fixture-credential');
-          await tap(l10n.testWithAggregates);
+          await tap(l10n.aiGenerateSummary);
           await tap(l10n.aiSendAction);
           expect(await store.readApiKey(), 'fixture-credential');
           expect(transport.calls, 1);
@@ -571,11 +633,11 @@ void main() {
             (await repo.queryInsights()).single.body,
             contains('7.0 mmol/L'),
           );
-          await tap(l10n.testWithAggregates);
+          await tap(l10n.aiGenerateSummary);
           await tap(l10n.cancel);
           expect(transport.calls, 1);
           transport.completion = 'untrusted provider text';
-          await tap(l10n.testWithAggregates);
+          await tap(l10n.aiGenerateSummary);
           await tap(l10n.aiSendAction);
           expect(transport.calls, 2);
           expect(find.text(l10n.couldNotGenerateAiInsight), findsOneWidget);
@@ -669,7 +731,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('AI 洞察'), findsOneWidget);
-      expect(find.text('设备端模型'), findsOneWidget);
+      expect(find.textContaining('云端 AI 默认关闭'), findsOneWidget);
+      expect(find.textContaining('设备端模型'), findsNothing);
+      expect(find.text('高级 · 将汇总数据发送到设备外'), findsOneWidget);
       expect(find.text('自定义云端服务'), findsOneWidget);
 
       await tester.tap(find.text('自定义云端服务'));

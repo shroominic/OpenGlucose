@@ -14,13 +14,16 @@ class AiController {
     required AiSettingsStore store,
     required HealthRepository repository,
     HttpAiTransport? transport,
+    bool Function()? isActive,
   }) : _store = store,
        _repository = repository,
+       _isActive = isActive,
        _transport = transport ?? HttpAiTransport();
 
   final AiSettingsStore _store;
   final HealthRepository _repository;
   final HttpAiTransport _transport;
+  final bool Function()? _isActive;
 
   AiSettings get settings => _store.loadSettings();
 
@@ -29,12 +32,46 @@ class AiController {
   /// Builds the active provider from current settings + secure key.
   ///
   /// Returns a [NullAiProvider] when AI is disabled or no key is present.
-  Future<AiProvider> buildProvider() async {
-    final revision = _store.revision;
-    bool isAuthorized() => revision == _store.revision;
-    final settings = _store.loadSettings();
-    if (!settings.enabled) return const NullAiProvider();
-    final key = await _store.readApiKey(forProvider: settings);
+  Future<AiProvider> buildProvider() =>
+      _activeProvider(_store, _transport, _isActive);
+
+  /// Explicitly confirmed connectivity check. No database, readings or
+  /// free-form prompt can enter this path. Never display the response.
+  static Future<bool> testConnection({
+    required AiSettingsStore store,
+    required bool Function() isActive,
+    HttpAiTransport? transport,
+  }) async {
+    final revision = store.revision;
+    bool authorized() => revision == store.revision && isActive();
+    final provider = await _activeProvider(
+      store,
+      transport ?? HttpAiTransport(),
+      authorized,
+    );
+    if (!provider.isEnabled || !authorized()) return false;
+    final reply = await provider.generate(
+      AiRequest(
+        model: provider.modelId!,
+        messages: const [AiMessage.user('Reply with exactly OK.')],
+        maxTokens: 8,
+        temperature: 0,
+      ),
+    );
+    return authorized() && reply == 'OK';
+  }
+
+  static Future<AiProvider> _activeProvider(
+    AiSettingsStore store,
+    HttpAiTransport transport,
+    bool Function()? isActive,
+  ) async {
+    final revision = store.revision;
+    bool isAuthorized() =>
+        revision == store.revision && (isActive?.call() ?? true);
+    final settings = store.loadSettings();
+    if (!settings.enabled || !isAuthorized()) return const NullAiProvider();
+    final key = await store.readApiKey(forProvider: settings);
     if (key == null || key.trim().isEmpty || !isAuthorized()) {
       return const NullAiProvider();
     }
@@ -50,7 +87,7 @@ class AiController {
         if (!isAuthorized()) {
           throw const AiGenerationException('AI settings changed.');
         }
-        return _transport.call(request, config, isAuthorized: isAuthorized);
+        return transport.call(request, config, isAuthorized: isAuthorized);
       },
     );
   }
@@ -63,7 +100,8 @@ class AiController {
     return InsightService(
       repository: _repository,
       provider: provider,
-      isAuthorized: () => revision == _store.revision,
+      isAuthorized: () =>
+          revision == _store.revision && (_isActive?.call() ?? true),
     );
   }
 

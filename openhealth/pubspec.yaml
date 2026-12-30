@@ -1,7 +1,7 @@
 name: openglucose
 description: Your Open-source health and wellness app focused on local data and privacy.
 publish_to: none
-version: 0.2.2+41
+version: 1.0.0+48
 
 environment:
   sdk: ^3.11.4
@@ -9,7 +9,7 @@ environment:
 
 dependencies:
   archive: ^4.5.2
-  crypto: ^3.0.7
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -62,6 +62,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/logo.png
+    - assets/privacy-policy.txt
 
 flutter_launcher_icons:
   image_path: "assets/icon/logo.png"

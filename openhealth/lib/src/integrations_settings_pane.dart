@@ -110,9 +110,9 @@ class _ChartContextCard extends StatelessWidget {
     final secondary = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    Widget control(HealthChartKind kind) {
+    String? statusText(HealthChartKind kind) {
       final last = chart.lastSyncedAt(kind);
-      final text = switch (chart.status(kind)) {
+      return switch (chart.status(kind)) {
         HealthChartStatus.off => null,
         HealthChartStatus.authorizing => l.healthChartAuthorizing,
         HealthChartStatus.authorizationTimeout =>
@@ -133,7 +133,11 @@ class _ChartContextCard extends StatelessWidget {
         HealthChartStatus.failed => l.healthChartFailed,
         HealthChartStatus.saveFailed => l.healthChartSaveFailed,
       };
+    }
+
+    Widget control(HealthChartKind kind) {
       final enabled = chart.enabled(kind);
+      final text = statusText(kind);
       final subtitle = [
         if (kind == HealthChartKind.nutrition) l.healthChartFoodDetail,
         if (android && kind == HealthChartKind.basalEnergy)
@@ -155,16 +159,33 @@ class _ChartContextCard extends StatelessWidget {
 
     Widget group(String title, List<HealthChartKind> kinds) {
       final selected = kinds.where(chart.enabled).length;
+      final all = selected == kinds.length;
       return ExpansionTile(
         key: PageStorageKey(kinds.first),
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsetsDirectional.only(start: 12),
         shape: const Border(),
+        leading: android
+            ? null
+            : Checkbox(
+                key: ValueKey('health-group-${kinds.first.name}'),
+                semanticLabel: title,
+                tristate: true,
+                value: all || selected == 0 ? all : null,
+                onChanged: busy && !all
+                    ? null
+                    : (_) => chart.setSelection(kinds.toSet(), enabled: !all),
+              ),
         title: Text(selected == 0 ? title : '$title · $selected'),
         children: kinds.map(control).toList(),
       );
     }
 
+    final statuses = HealthChartKind.values.map(chart.status).toSet();
+    final authorizing = statuses.contains(HealthChartStatus.authorizing);
+    final allSelected = HealthChartKind.values.every(chart.enabled);
+    const periods = [HealthChartKind.sleep, HealthChartKind.workout];
+    const drinks = [HealthChartKind.water, HealthChartKind.caffeine];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -173,14 +194,56 @@ class _ChartContextCard extends StatelessWidget {
           children: [
             Text(l.healthChartTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 6),
-            Text(l.healthChartIntro, style: secondary),
-            control(HealthChartKind.sleep),
-            control(HealthChartKind.workout),
-            control(HealthChartKind.nutrition),
-            group(l.healthChartDrinks, const [
-              HealthChartKind.water,
-              HealthChartKind.caffeine,
-            ]),
+            Text(
+              android ? l.healthChartIntro : l.healthChartAppleIntro,
+              style: secondary,
+            ),
+            if (android) ...[
+              ...periods.map(control),
+              control(HealthChartKind.nutrition),
+              group(l.healthChartDrinks, drinks),
+            ] else ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (!allSelected)
+                    FilledButton.tonal(
+                      onPressed: busy
+                          ? null
+                          : () => chart.setSelection(
+                              HealthChartKind.values.toSet(),
+                              enabled: true,
+                            ),
+                      child: Text(l.healthChartAllowAll),
+                    ),
+                  if (hasSelection || authorizing)
+                    TextButton(
+                      onPressed: () => chart.setSelection(
+                        HealthChartKind.values.toSet(),
+                        enabled: false,
+                      ),
+                      child: Text(l.healthChartTurnOffAll),
+                    ),
+                ],
+              ),
+              if (authorizing) Text(l.healthChartAuthorizing, style: secondary),
+              // A failed sheet can affect every group. Show each problem once
+              // while collapsed. The individual switches keep their details.
+              if (statuses.contains(HealthChartStatus.authorizationTimeout))
+                Text(l.healthChartAuthorizationTimeout, style: secondary),
+              if (statuses.contains(HealthChartStatus.saveFailed))
+                Text(l.healthChartSaveFailed, style: secondary),
+              if (statuses.contains(HealthChartStatus.unavailable))
+                Text(l.healthChartUnavailable, style: secondary),
+              if (statuses.contains(HealthChartStatus.failed))
+                Text(l.healthChartFailed, style: secondary),
+              group(l.healthChartPeriods, periods),
+              group(l.healthChartFoodDrinks, const [
+                HealthChartKind.nutrition,
+                ...drinks,
+              ]),
+            ],
             group(l.healthChartActivity, const [
               HealthChartKind.activeEnergy,
               HealthChartKind.basalEnergy,
@@ -199,6 +262,14 @@ class _ChartContextCard extends StatelessWidget {
               HealthChartKind.bodyFat,
               HealthChartKind.mindful,
             ]),
+            if (!android &&
+                hasSelection &&
+                HealthChartKind.values
+                    .where(chart.enabled)
+                    .every(
+                      (kind) => chart.status(kind) == HealthChartStatus.empty,
+                    ))
+              Text(l.healthChartEmpty, style: secondary),
             if (!DesignScope.of(context).showEvents)
               Text(
                 l.healthChartEventsHidden,

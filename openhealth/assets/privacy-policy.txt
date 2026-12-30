@@ -1,0 +1,40 @@
+OpenGlucose privacy policy
+Version 1.0.0 · 30 December 2026
+
+Who operates the app
+
+The OpenGlucose project maintains this app. You do not need an account. OpenGlucose has no central database of your readings and does not sell your data, serve ads or track you across apps.
+
+On your device
+
+The app stores your selected sensor and its identifiers, readings, session history, settings, entries you log, experiments and any saved insights on your device. It uses these to reconnect, display trends and calculate estimates. Bluetooth can continue in the background. Your device may show status or readings on a lock screen, widget or paired watch, depending on your settings. Turn off sharing or sensitive content to limit those displays.
+
+When you choose to scan a package or select a photo, the app looks for sensor details locally. It does not upload the picture. Your photo library may download a selected image from its own cloud service.
+
+Optional health connections
+
+You choose whether to let the app read selected records from Apple Health or Health Connect. The app uses them for your chart, activities and related estimates, including fasting. The chart holds imported records in memory. You can separately allow the app to write eligible glucose readings to your health store. Turn off the integration in the app and revoke access in system settings to stop future access. Manage copies already written in the destination health app.
+
+Sharing files
+
+Sharing a sensor file sends it to the destination you choose. Files can include sensitive data, including times, readings and, if selected for CSV, activities. Check the preview. Other apps and recipients can retain their own copies. Only share with a recipient you trust. OpenGlucose cannot recall a file after you send it.
+
+Activities are off by default for each CSV. If you include Apple Health activities, OpenGlucose opens Files so you can save a personal copy. It skips the general share sheet. Choose “On My iPhone” or “On My iPad” for local storage. If you choose a cloud provider, it can store and sync your copy. OpenGlucose does not upload the file or keep your destination path. It removes the temporary file after you save or cancel and retries cleanup at startup.
+
+Optional cloud AI
+
+Cloud AI starts off. If you confirm a connection test, the provider receives your API key, model and a fixed request to reply “OK”. This test sends no health data. If you separately confirm a summary, the provider receives your API key, model, glucose statistics for the last day, reference limits and available activity counts and carbohydrate totals. The request excludes individual readings, note text and records imported from health stores. The provider can see your network address and may link a request to your account. Check its retention and training terms before sending. You can cancel, disable cloud AI, remove the key and revoke it with your provider. Ask that provider to remove copies it holds. Removing a key does not erase past insights. Mobile devices can retain the key in secure storage across launches.
+
+Other network connections
+
+On Android, optional update checks contact GitHub. Downloads use GitHub and its delivery services. You can disable automatic checks in Settings. Opening a support link connects to GitHub. These services receive standard network information, such as your IP address. The app does not send them readings as part of these requests.
+
+Retention and removal
+
+Local data has no automatic expiry. Disconnecting a sensor can keep its history. Delete individual entries in Log. To remove all local data, go to Settings → Privacy & data → Delete local data. This includes saved sensor history, log entries, experiments, AI summaries, stored API keys and settings. Deletion is permanent. The app does not send an unpair command.
+
+Android closes the app and resets its permissions. On iPhone, iPad and Mac, quit the app completely and reopen it to finish deletion. Offloading an app can keep its data. Remove exported files, backups and copies on other devices or services separately. Revoke permissions in system settings and revoke provider keys with the provider.
+
+Questions or requests
+
+Contact the maintainers via https://github.com/shroominic/OpenGlucose/issues for general questions. The issue tracker is public. Do not post readings, files, identifiers, secrets or other private details. For a security or privacy vulnerability, use https://github.com/shroominic/OpenGlucose/security/advisories/new.

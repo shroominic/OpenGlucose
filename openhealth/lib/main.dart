@@ -26,6 +26,7 @@ import 'package:openglucose/src/health_state_store_factory.dart';
 import 'package:openglucose/src/integrations_settings_pane.dart';
 import 'package:openglucose/src/ios_export_share.dart';
 import 'package:openglucose/src/journal/journal_controller.dart';
+import 'package:openglucose/src/local_erase.dart';
 import 'package:openglucose/src/macos_preview_notice.dart';
 import 'package:openglucose/src/fasting/fasting_controller.dart';
 import 'package:openglucose/src/fasting/fasting_view.dart';
@@ -91,6 +92,18 @@ Future<OpenGlucoseStartup> _bootstrap(ValueChanged<Locale> onLocale) async {
     if (await privacyStorage.invokeMethod<bool>('prepareStartup') != true) {
       throw StateError('Protected storage is unavailable.');
     }
+  }
+  try {
+    if (await finishPendingLocalErase() &&
+        defaultTargetPlatform == TargetPlatform.iOS) {
+      // The iOS monitor waits until no erase intent remains on disk.
+      const storage = MethodChannel('com.openglucose.app/privacy_storage');
+      if (await storage.invokeMethod<bool>('prepareStartup') != true) {
+        throw const LocalEraseIncomplete();
+      }
+    }
+  } catch (_) {
+    throw const LocalEraseIncomplete();
   }
   try {
     await clearStaleArchivedSensorShareFiles();
@@ -256,9 +269,13 @@ class StartupSplash extends StatelessWidget {
                           const Icon(Icons.shield_outlined, size: 44),
                           const SizedBox(height: 24),
                           Text(
-                            error is SensorHistoryRecoveryRequired
-                                ? context.l10n.sensorHistoryRecovery
-                                : context.l10n.failedToStart,
+                            switch (error) {
+                              SensorHistoryRecoveryRequired() =>
+                                context.l10n.sensorHistoryRecovery,
+                              LocalEraseIncomplete() =>
+                                context.l10n.eraseIncomplete,
+                              _ => context.l10n.failedToStart,
+                            },
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyLarge,
                           ),
@@ -304,7 +321,10 @@ class _SpinningLogoState extends State<_SpinningLogo>
   Widget build(BuildContext context) {
     return RotationTransition(
       turns: _controller,
-      child: Image.asset('assets/icon/logo.png', width: 140, height: 140),
+      child: const SizedBox.square(
+        dimension: 105,
+        child: FittedBox(child: GlanceMark()),
+      ),
     );
   }
 }
@@ -754,7 +774,8 @@ class _CgmHomePageState extends State<CgmHomePage> with WidgetsBindingObserver {
               preferences: controller.displayPreferences,
               readings: history,
               loadTrendReadings:
-                  snapshot != null && controller.hasArchivedHistory
+                  snapshot != null &&
+                      (controller.hasArchivedHistory || controller.isMockDriver)
                   ? controller.readingsForTrends
                   : null,
               latest: controller.dashboardReading,
@@ -1900,7 +1921,7 @@ class _SettingsOverview extends StatelessWidget {
     final privacy = _SettingsDestination(
       icon: Icons.shield_outlined,
       title: l10n.privacyAndData,
-      builder: (_) => _PrivacyDataPane(),
+      builder: (_) => _PrivacyDataPane(controller: controller),
     );
     final data = GlanceSettingsGroup(
       label: l10n.dataAndIntegrationsSection,
@@ -2475,6 +2496,7 @@ class _SensorExportButton extends StatefulWidget {
 
 class _SensorExportButtonState extends State<_SensorExportButton> {
   ArchivedSensorExportStage? _stage;
+  bool _savingPersonalCsv = false;
   String? _failureCode;
   bool _copied = false;
 
@@ -2518,9 +2540,8 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
     final preview = captureActivities();
     final choice = await _chooseSensorExportFormat(
       context,
-      data: data,
+      data: preview,
       warmupMinutes: widget.warmupMinutes,
-      activityCount: preview.activities.length,
     );
     if (choice == null || _stage != null) return;
     final includeActivities =
@@ -2543,13 +2564,17 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
     }
 
     if (!checkPreview() || !mounted) return;
-    setState(() => _stage = ArchivedSensorExportStage.preparing);
+    final selected = includeActivities ? preview : data;
+    setState(() {
+      _stage = ArchivedSensorExportStage.preparing;
+      _savingPersonalCsv = _containsAppleHealth(selected);
+    });
     String? failure;
     try {
       failure = await _exportSensorData(
         context,
         format: choice.format,
-        data: includeActivities ? preview : data,
+        data: selected,
         checkSession: checkPreview,
         onStageChanged: (stage) {
           if (mounted && stage != _stage) setState(() => _stage = stage);
@@ -2559,6 +2584,7 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
       if (mounted) {
         setState(() {
           _stage = null;
+          _savingPersonalCsv = false;
           _failureCode = failure;
         });
       }
@@ -2613,7 +2639,10 @@ class _SensorExportButtonState extends State<_SensorExportButton> {
     final label = switch (_stage) {
       ArchivedSensorExportStage.preparing ||
       ArchivedSensorExportStage.storing => l10n.archivedSensorExportPreparing,
-      ArchivedSensorExportStage.sharing => l10n.archivedSensorExportSharing,
+      ArchivedSensorExportStage.sharing =>
+        _savingPersonalCsv
+            ? l10n.exportSavingCsv
+            : l10n.archivedSensorExportSharing,
       ArchivedSensorExportStage.cleanup => l10n.archivedSensorExportFinishing,
       null => active ? l10n.exportRawReadings : l10n.exportData,
     };
@@ -2661,12 +2690,16 @@ typedef _SensorExportChoice = ({
   bool includeActivities,
 });
 
+bool _containsAppleHealth(SensorExportSnapshot data) => data.activities.any(
+  (activity) => activity.source == DataSource.appleHealth,
+);
+
 Future<_SensorExportChoice?> _chooseSensorExportFormat(
   BuildContext context, {
   required SensorExportSnapshot data,
   required int warmupMinutes,
-  required int activityCount,
 }) async {
+  final hasAppleHealth = _containsAppleHealth(data);
   final readings = data.readings;
   final hiddenWarmupCount =
       readings.length -
@@ -2792,32 +2825,55 @@ Future<_SensorExportChoice?> _chooseSensorExportFormat(
                   ),
                 ],
               ),
-              if (activityCount > 0)
-                StatefulBuilder(
-                  builder: (context, setState) => CheckboxListTile(
-                    key: const ValueKey('includeCsvActivities'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.exportIncludeActivities),
-                    subtitle: includeActivities
-                        ? Text(l10n.exportActivityDetails, style: secondary)
-                        : null,
-                    value: includeActivities,
-                    onChanged: (value) =>
-                        setState(() => includeActivities = value == true),
-                  ),
-                ),
-              FilledButton.icon(
-                key: ValueKey(
-                  data.isActive
-                      ? 'confirmCurrentSensorExport'
-                      : 'confirmArchivedSensorExport',
-                ),
-                onPressed: () => share(ArchivedSensorExportFormat.csv),
-                icon: const Icon(Icons.ios_share_rounded),
-                label: Text(
-                  l10n.shareFormat('CSV'),
-                  textAlign: TextAlign.center,
-                ),
+              StatefulBuilder(
+                builder: (context, setState) {
+                  final personal = hasAppleHealth && includeActivities;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (data.activities.isNotEmpty)
+                        CheckboxListTile(
+                          key: const ValueKey('includeCsvActivities'),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            hasAppleHealth
+                                ? l10n.exportPersonalActivities
+                                : l10n.exportIncludeActivities,
+                          ),
+                          subtitle: includeActivities
+                              ? Text(
+                                  personal
+                                      ? l10n.exportPersonalCsvDetails
+                                      : l10n.exportActivityDetails,
+                                  style: secondary,
+                                )
+                              : null,
+                          value: includeActivities,
+                          onChanged: (value) =>
+                              setState(() => includeActivities = value == true),
+                        ),
+                      FilledButton.icon(
+                        key: ValueKey(
+                          data.isActive
+                              ? 'confirmCurrentSensorExport'
+                              : 'confirmArchivedSensorExport',
+                        ),
+                        onPressed: () => share(ArchivedSensorExportFormat.csv),
+                        icon: Icon(
+                          personal
+                              ? Icons.folder_outlined
+                              : Icons.ios_share_rounded,
+                        ),
+                        label: Text(
+                          personal
+                              ? l10n.exportSaveCsvToFiles
+                              : l10n.shareFormat('CSV'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 4),
               if (MediaQuery.textScalerOf(dialogContext).scale(14) > 18) ...[
@@ -2871,9 +2927,6 @@ Future<String?> _exportSensorData(
       filename: filename,
       bytes: bytes,
     );
-    final exportFile = preparedFilePath == null
-        ? XFile.fromData(bytes, mimeType: format.mimeType)
-        : XFile(preparedFilePath, mimeType: format.mimeType);
     if (!checkSession() ||
         !context.mounted ||
         ModalRoute.of(context)?.isCurrent != true) {
@@ -2881,6 +2934,21 @@ Future<String?> _exportSensorData(
     }
     stage = ArchivedSensorExportStage.sharing;
     onStageChanged(stage);
+    // Decide from the approved rows, even when the journal and Apple Health
+    // overlap. A missing picker or preparation failure must never open Share.
+    if (_containsAppleHealth(data)) {
+      if (kIsWeb ||
+          defaultTargetPlatform != TargetPlatform.iOS ||
+          format != ArchivedSensorExportFormat.csv ||
+          preparedFilePath == null) {
+        throw StateError('A personal CSV requires the iOS Files picker.');
+      }
+      await const IosExportShare().savePersonalCsv(filePath: preparedFilePath);
+      return null;
+    }
+    final exportFile = preparedFilePath == null
+        ? XFile.fromData(bytes, mimeType: format.mimeType)
+        : XFile(preparedFilePath, mimeType: format.mimeType);
     await share(
       buildArchivedSensorShareParams(
         file: exportFile,
@@ -2921,10 +2989,12 @@ String _archiveReasonLabel(BuildContext context, SensorArchiveReason reason) =>
     };
 
 class _PrivacyDataPane extends StatelessWidget {
-  const _PrivacyDataPane();
+  const _PrivacyDataPane({required this.controller});
+  final CgmAppController controller;
 
   @override
   Widget build(BuildContext context) {
+    final healthExport = HealthExportScope.of(context);
     final isMacosPreview =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
     final storageTitle = isMacosPreview
@@ -2952,7 +3022,113 @@ class _PrivacyDataPane extends StatelessWidget {
           title: Text(context.l10n.noOpenGlucoseCloud),
           subtitle: Text(context.l10n.noOpenGlucoseCloudDescription),
         ),
+        const _PolicyLink(),
+        const _SupportLink(),
+        if (!kIsWeb &&
+            !controller.isMockDriver &&
+            const {
+              TargetPlatform.iOS,
+              TargetPlatform.macOS,
+              TargetPlatform.android,
+            }.contains(defaultTargetPlatform))
+          LocalEraseTile(
+            allowed: () => controller.canEraseLocalData,
+            exportBusy: () => healthExport.busy,
+          ),
       ],
+    );
+  }
+}
+
+class _PolicyLink extends StatelessWidget {
+  const _PolicyLink();
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.policy_outlined),
+    title: Text(context.l10n.privacyPolicy),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () async {
+      final policy = DefaultAssetBundle.of(context).loadString(
+        'assets/privacy-policy.txt',
+      );
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => GlanceSettingsPage(
+            title: context.l10n.privacyPolicy,
+            child: FutureBuilder<String>(
+              future: policy,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const _SupportLink();
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: SelectableText(snapshot.requireData),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _SupportLink extends StatelessWidget {
+  const _SupportLink();
+
+  @override
+  Widget build(BuildContext context) {
+    final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.help_outline),
+      title: Text(context.l10n.contactSupport),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.l10n.supportPrivacyHint),
+          const SelectableText(
+            'https://github.com/shroominic/OpenGlucose/issues',
+          ),
+        ],
+      ),
+      trailing: ios ? const Icon(Icons.open_in_new) : null,
+      onTap: !ios
+          ? null
+          : () async {
+              const channel = MethodChannel('com.openglucose.app/support');
+              try {
+                if (await channel.invokeMethod<bool>('openSupport') == true) {
+                  return;
+                }
+              } on PlatformException {
+                // The address remains selectable if the system blocks the browser.
+              } on MissingPluginException {
+                // Tests and older hosts can still show the address.
+              }
+              if (!context.mounted) return;
+              await showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(context.l10n.contactSupport),
+                  content: const SelectableText(
+                    'https://github.com/shroominic/OpenGlucose/issues',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(
+                        MaterialLocalizations.of(context).closeButtonLabel,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
     );
   }
 }
@@ -2984,6 +3160,9 @@ class _AboutPane extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Text(context.l10n.aboutAppDescription, textAlign: TextAlign.center),
+        const SizedBox(height: 20),
+        const _PolicyLink(),
+        const _SupportLink(),
       ],
     );
   }

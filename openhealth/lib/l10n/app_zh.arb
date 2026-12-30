@@ -1,5 +1,15 @@
 {
   "@@locale": "zh",
+  "eraseLocal": "删除本机数据",
+  "eraseRetention": "数据会一直保留在此设备上，直到你将其删除。",
+  "eraseScope": "永久删除此设备上的所有传感器历史记录、日志条目、AI 摘要、密钥和设置。传感器仍保持配对。健康应用、导出文件、备份和其他设备中的副本会保留。",
+  "eraseAndroid": "Android 将关闭应用并重置其权限。",
+  "eraseApple": "完全退出并重新打开应用时将执行删除。",
+  "eraseConsent": "我知道此操作无法撤销。",
+  "eraseConfirm": "删除所有本机数据",
+  "eraseFailed": "无法开始删除。请先完成传感器转移或健康数据导出，然后重试。",
+  "eraseRestart": "已请求删除。请完全退出 OpenGlucose 并重新打开以完成删除。",
+  "eraseIncomplete": "删除未完成。请解锁此设备并重试。",
   "healthSleepGaps": "间隔",
   "journalDuration": "时长",
   "peakMore": "更多",
@@ -122,6 +132,9 @@
   "glucoseAndDisplay": "葡萄糖与显示",
   "appleHealth": "Apple 健康",
   "privacyAndData": "隐私与数据",
+  "privacyPolicy": "隐私政策",
+  "contactSupport": "联系支持",
+  "supportPrivacyHint": "请在 GitHub 上反馈问题。内容公开，请勿附上健康数据或设备信息。",
   "aboutOpenGlucose": "关于 OpenGlucose",
   "advanced": "高级设置",
   "language": "语言",
@@ -224,7 +237,7 @@
   "storedLocallyBody": "历史记录存储在此设备上。你可以选择是否导出数据，或启用集成和 AI 功能。",
   "openSourceTitle": "开源且可扩展",
   "openSourceBody": "采用 MIT 许可证。你可以查看、扩展并按自己的方式使用。",
-  "wellnessDisclaimer": "OpenGlucose 仅供健康管理与自我探索参考，不是医疗器械，也不能替代医疗建议。",
+  "wellnessDisclaimer": "OpenGlucose 仅供健康管理参考。请通过制造商的应用核实读数，做医疗决定前请咨询医生。切勿将本应用用于用药剂量、治疗或紧急情况。",
   "howItWorksTitle": "工作方式",
   "howItWorksBody": "通过蓝牙连接受支持的传感器。OpenGlucose 会在收到读数时显示。",
   "applySensorTitle": "佩戴传感器",
@@ -314,6 +327,8 @@
   "sensorWarmingUp": "传感器预热中",
   "waitingForSensor": "正在等待传感器",
   "waitingForGlucoseUpdate": "正在等待葡萄糖更新",
+  "unverifiedSensorReading": "无法验证最新读数。将自动重试。",
+  "sensorReportedFault": "传感器报告故障",
   "stale": "数据已过时",
   "glucoseUnavailable": "暂无葡萄糖读数",
   "warmupWaitingUnit": "正在等待首次读数",
@@ -493,6 +508,11 @@
   "exportIncludesArchive": "• 归档原因和会话时间",
   "exportIncludesSession": "• 会话开始时间和最近一次读数的时间",
   "exportIncludeActivities": "在 CSV 中包含活动",
+  "reviewRecentRises": "查看近期血糖上升",
+  "exportPersonalActivities": "在我的 CSV 中包含 Apple 健康和日志中的活动",
+  "exportPersonalCsvDetails": "仅含时间、类型和营养数据。若要在本机保存副本，请在“文件”中选择“我的 iPhone”或“我的 iPad”。",
+  "exportSaveCsvToFiles": "将 CSV 存储到“文件”",
+  "exportSavingCsv": "正在存储 CSV…",
   "exportActivityDetails": "包含日志和健康应用中的时间、类型和营养数据。不含姓名或备注内容。",
   "exportActivitiesChanged": "活动已更改。请重新检查导出内容。",
   "exportExcludesIdentity": "不含传感器或设备 ID",
@@ -877,27 +897,16 @@
   },
   "weeklyRecapDisclaimer": "这些是用于自我探索的健康观察。OpenGlucose 不是医疗器械，本回顾不构成诊断或医疗建议。请向合格的专业人士咨询健康决策。",
   "aiInsights": "AI 洞察",
-  "onDeviceModel": "设备端模型",
-  "onDeviceModelDescription": "已规划 · 使用已下载模型进行私密本地推理",
-  "comingSoon": "即将推出",
-  "onDeviceModelStatus": "设备端模型状态：{status}",
-  "@onDeviceModelStatus": {
-    "placeholders": {
-      "status": {
-        "type": "String"
-      }
-    }
-  },
-  "aiWellnessPrivacyNotice": "仅供健康管理与自我探索参考，不能用于医疗建议、诊断或剂量决策。除非你明确配置，否则 AI 保持关闭。未来的设备端模型会在本机进行推理；下方的高级云端选项仅发送汇总统计数据，绝不发送原始读数或备注文字。",
+  "aiWellnessPrivacyNotice": "云端 AI 默认关闭。连接测试不会发送健康数据。只有确认发送汇总后，才会分享统计数据。仅供健康管理参考。",
   "customCloudProvider": "自定义云端服务",
   "advancedSendsAggregatesOffDevice": "高级 · 将汇总数据发送到设备外",
   "enableCloudAi": "启用云端 AI",
   "cloudAiDisabledByDefault": "默认关闭。需要你自己的 API 密钥。",
-  "apiBaseUrl": "API 基础 URL",
+  "apiBaseUrl": "兼容 OpenAI 的基础地址",
   "aiModel": "模型",
   "authScheme": "认证方式",
   "authSchemeBearer": "Bearer（兼容 OpenAI）",
-  "authSchemeXApiKey": "x-api-key（Anthropic）",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API 密钥（安全存储）",
   "aiSessionKey": "本次会话的 API 密钥",
   "aiSessionKeyHint": "此 Mac 无法将密钥存入钥匙串。每次启动应用时都需重新输入。",
@@ -907,7 +916,7 @@
   "aiSessionAccept": "仅本次使用",
   "aiSessionLocal": "保存服务设置不会发送任何数据。",
   "aiSessionSaved": "服务设置已保存。密钥仅在退出应用前有效。",
-  "aiSessionPrivacy": "云端 AI 为可选功能。只有确认测试后才会发送汇总数据。单条读数和备注内容会留在这台 Mac 上。洞察仅供健康管理参考。",
+  "aiSessionPrivacy": "云端 AI 为可选功能。只有确认发送汇总后，才会分享统计数据。单条读数和备注内容会留在这台 Mac 上。仅供健康管理参考。",
   "aiSendTitle": "发送过去 24 小时的汇总数据？",
   "aiSendDetails": "此服务将收到用于身份验证的 API 密钥、葡萄糖统计数据、事件次数和记录的碳水化合物总量。数据保留遵循该服务的政策。OpenGlucose 会将结果保存在此设备上。",
   "aiSummaryTitle": "24 小时葡萄糖摘要",
@@ -920,7 +929,7 @@
   "aiInvalidProvider": "请输入模型和 HTTPS 地址。地址不能包含凭据、查询参数或片段。密钥只能填在 API 密钥栏中。",
   "aiSaveFailed": "无法保存服务设置，请重试。",
   "aiStorageFailed": "安全存储不可用。请在设备解锁后重试。",
-  "aiMissingCoverage": "测试需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。",
+  "aiMissingCoverage": "生成汇总需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。",
   "aiNeedsKey": "请输入 API 密钥，以在本次会话中启用云端 AI。",
   "apiKeySavedMask": "••••••••（已保存）",
   "pasteApiKey": "粘贴你的密钥",
@@ -928,12 +937,19 @@
   "apiKeyPlainTextHint": "绝不会以明文方式存储。",
   "saveProvider": "保存服务设置",
   "removeKey": "移除密钥",
-  "testWithAggregates": "使用汇总数据测试",
+  "aiGenerateSummary": "生成汇总",
+  "aiTestConnection": "测试连接",
+  "aiTestTitle": "保存服务设置并测试连接？",
+  "aiTestDetails": "服务提供商会收到你的 API 密钥、模型名称和一条要求回复“OK”的请求。不会发送健康数据。",
+  "aiTestAccept": "保存并测试",
+  "aiTesting": "正在测试连接…",
+  "aiTestPassed": "连接已验证。",
+  "aiTestFailed": "无法验证连接。请检查服务设置。",
   "providerSettingsSaved": "已保存服务设置。",
   "apiKeyRemoved": "已移除 API 密钥。",
   "savingProviderSettings": "正在保存服务设置…",
   "enableCloudAiBeforeTesting": "请先启用云端 AI 再测试。",
-  "addApiKeyBeforeTesting": "请先添加 API 密钥再测试。",
+  "addApiKeyBeforeTesting": "请先输入 API 密钥。",
   "generatingAiInsight": "正在生成…",
   "aiDisabledOrNoKey": "AI 已关闭或未设置密钥。",
   "generatedAndSaved": "已生成并保存：“{title}”。",
@@ -948,6 +964,11 @@
   "integrations": "集成",
   "integrationsIntro": "选择要在图表上显示的内容以及要与 Apple 健康共享的数据。",
   "healthChartTitle": "在图表上显示",
+  "healthChartAppleIntro": "从 Apple 健康读取过去 24 小时的数据。展开分组可单独选择各项。",
+  "healthChartAllowAll": "全部允许",
+  "healthChartTurnOffAll": "全部关闭",
+  "healthChartPeriods": "睡眠和体能训练",
+  "healthChartFoodDrinks": "饮食",
   "healthConnect": "健康数据共享",
   "healthConnectSubtitle": "睡眠、饮食、体能训练等",
   "healthConnectIntro": "在图表中显示活动，或将葡萄糖读数分享至健康数据共享。",
@@ -1029,7 +1050,7 @@
   "healthChartReadOnly": "只读。请在 Apple 健康中管理此记录。",
   "healthChartSleepDetail": "间隔不超过 30 分钟的睡眠阶段合并为一次睡眠。间隔时间和标为“卧床”的记录不计入睡眠时长。",
   "healthChartWorkoutDetail": "起止时间相同的训练仅显示一次。其他训练分别显示。",
-  "healthChartPermissions": "关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。",
+  "healthChartPermissions": "勾选项表示你希望在图表中显示的数据。请在“健康”应用中管理读取权限。",
   "chartMissingReading": "此时无读数",
   "appleHealthExportDescription": "开启导出并点按“立即同步”，即可将已确认的传感器葡萄糖读数和时间戳发送到 Apple 健康。显示调整不影响导出值。同步中断后重试可能会产生重复样本。",
   "appleHealthOnlyOnIos": "Apple 健康仅适用于 iOS。",
@@ -1249,11 +1270,6 @@
   "fastingGuess": "根据葡萄糖上升估算",
   "fastingReview": "不是进食？查看这次上升",
   "fastingGap": "部分读数缺失，您之后可能还吃过东西。",
-  "fastingFat": "脂肪燃烧",
-  "fastingFatLow": "低",
-  "fastingFatRising": "上升中",
-  "fastingFatHigher": "较高",
-  "fastingFatNote": "这是禁食这么久后的典型情况。仅按时间估算，并非测量结果。",
   "fastingStarts": "开始时间",
   "fastingPossibleMeal": "可能进食",
   "fastingDetect": "即使低于 {limit}，明显的血糖上升也可能改变预估的禁食时长。轻点“？”确认是否进食。未引起血糖上升的餐食请手动记录。",
@@ -1419,6 +1435,34 @@
   "betaCheckUnavailable": "此设备已无法检查。请重新扫描。",
   "trendsCoverageHint": "满足所有最低要求后即可查看趋势。",
   "trendsCoverageSpan": "首条至末条读数的时间跨度",
+  "trendsGapSummary": "{count} 处读数间隔 ≥ {threshold} · 最长 {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "读数之间有 {count} 处间隔达到或超过 {threshold}，最长间隔为 {longest}。",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "已记录 {current}，最低要求为 {minimum}。",
   "@trendsCoverageValue": {
     "placeholders": {

@@ -103,7 +103,6 @@ internal class LibreNfcChannel(
             })
             main.post {
                 reading = false
-                attempt.tag = null
                 finish(attempt, status)
             }
         }
@@ -115,9 +114,20 @@ internal class LibreNfcChannel(
         main.removeCallbacks(attempt.timeout)
         var status = if (foreground) attempt.probe.stopped() ?: result else LibreNfcStatus.CANCELLED
         attempt.probe.cancel()
-        // close() interrupts blocked transceive. Keep new scans blocked until
-        // the original worker returns. Ignore late callbacks from this owner.
-        attempt.tag?.let { radio -> io.execute { runCatching { radio.close() } } }
+        attempt.tag?.let { radio ->
+            attempt.tag = null
+            // The worker normally closes the radio. Interrupt blocked I/O on
+            // timeout or cancellation and keep new scans blocked until it exits.
+            if (reading) io.execute { runCatching { radio.close() } }
+            // Before leaving reader mode, ask Android to avoid redispatching
+            // this same tag to another app while the phone is still touching it.
+            // A tag already out of range must not prevent reader cleanup.
+            try {
+                attempt.adapter.ignore(radio.tag, TAG_REMOVAL_DEBOUNCE_MS, null, null)
+            } catch (_: RuntimeException) {
+                // Best effort. The radio or NFC service may already be gone.
+            }
+        }
         try {
             attempt.adapter.disableReaderMode(activity)
         } catch (_: RuntimeException) {
@@ -139,5 +149,6 @@ internal class LibreNfcChannel(
 
     private companion object {
         const val TIMEOUT_MS = 20_000L
+        const val TAG_REMOVAL_DEBOUNCE_MS = 500
     }
 }

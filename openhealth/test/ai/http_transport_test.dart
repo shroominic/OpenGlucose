@@ -128,6 +128,32 @@ Future<String> _sendWithClient(
 );
 
 void main() {
+  test(
+    'the 256 character limit applies before trimming assistant text',
+    () async {
+      for (final length in [256, 257]) {
+        final text = '["range","average"]'.padLeft(length);
+        final client = _FakeClient(
+          statusCode: HttpStatus.ok,
+          responseBody: jsonEncode({
+            'choices': [
+              {'text': text},
+            ],
+          }),
+        );
+        final reply = _sendWithClient(
+          client,
+          _config('https://api.example.com'),
+        );
+        if (length == 256) {
+          expect(await reply, text);
+        } else {
+          await expectLater(reply, throwsA(isA<AiGenerationException>()));
+        }
+      }
+    },
+  );
+
   test('a chunked response stops at the decoded byte limit', () async {
     for (final extra in [0, 1]) {
       const completion = '{"choices":[{"text":"ok"}]}';

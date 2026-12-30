@@ -1,12 +1,13 @@
 # Compatibility and deprecation policy
 
 This policy distinguishes the reusable Dart/Flutter package contracts from the
-pre-1.0 OpenGlucose application. A passing build is not proof of compatibility
+OpenGlucose application. A passing build is not proof of compatibility
 with a sensor or operating-system behavior.
 
 ## Supported toolchain and platforms
 
 The baseline development toolchain is Flutter 3.41.6, Dart 3.11.4, and Java 17.
+The 1.0.0 phone build needs Android SDK platform 37 to compile Health Connect.
 Manifests currently declare Dart `^3.11.4` and Flutter `>=3.35.0`; CI validates
 the pinned baseline and should add an explicit compatibility lane before
 claiming support for a wider range.
@@ -31,6 +32,13 @@ release can claim Apple Watch compatibility.
 These are build floors, not promises that every device, OS release, Bluetooth
 stack, background mode, or sensor firmware has been exercised. Web is a demo
 and UI-test surface, not a supported physical-CGM transport.
+
+The next core minor version adds optional `CgmHistorySyncState.retryPending`
+and `CgmHealthSnapshot.liveReadingRejected` flags. Both default to false.
+The app uses them only during a live session. Stored vendor readings with
+no explicit confirmation flag now load as provisional. This keeps them in
+history without treating them as current or confirmed for export to a
+health store. Explicit values and the on-disk format stay unchanged.
 
 The next BLE minor version adds nullable `BleScanResult.connectable` and
 optional `BleLocalConnectionLookup`. Existing adapters can omit both.
@@ -232,6 +240,8 @@ The 19 category switches use `openHealth.appleHealthChart.v1.<kind>` or
 the provider. Missing choices default to off. Earlier releases ignore
 these keys. Records, provider IDs and read positions stay out of app
 storage. The switches are independent of glucose export on both platforms.
+The iPhone group controls and **Allow all** only change these individual
+switches. A new category still defaults to off after an upgrade.
 
 Android glucose export uses a separate Health Connect write permission.
 The new `openHealth.healthConnectExport.enabled` and
@@ -324,6 +334,25 @@ the reading is still visible. Successfully disabling export clears this
 list and retains the position. If cleanup stops after the off switch is
 saved, the app finishes cleanup before saving a new opt-in.
 
+From 1.0.0, both providers also use the same bounded `deferredUs` list for
+missing whole minutes between visible readings as the export position
+advances. Where both sensor minutes are known, they must match the elapsed
+time. Apple Health uses microseconds and Health Connect uses milliseconds.
+Only a confirmed reading at a saved timestamp can fill a gap. The file
+format and opt-out behavior stay unchanged. No migration is necessary.
+An upgrade cannot reconstruct gaps already passed by an older build.
+Earlier builds that support deferred timestamps can retry saved slots but
+cannot remember new gaps.
+
+Starting with 1.0.0, iOS sends the original epoch microseconds and mg/dL
+value to a write-only HealthKit channel. The channel derives an opaque
+`HKMetadataKeySyncIdentifier` from both fields. An identical retry keeps
+the same identifier and `HKMetadataKeySyncVersion` of 1. Distinct values
+at one instant remain distinct samples. The app does not issue updates
+to existing samples. Older writes lack these identifiers and can still
+repeat after a failed progress save or a downgrade. See Apple's
+[HealthKit data synchronization guidance](https://developer.apple.com/videos/play/wwdc2020/10184/).
+
 The app updates `openHealth.healthExport.watermarkMs` after saving the
 precise position and retry list together. The schema-three metadata format
 and sensor histories are unchanged. Version 0.1.7 ignores the separate file
@@ -334,6 +363,16 @@ On return to 0.2.0, the app uses the later of the two positions. Unreadable
 export progress disables export and preserves the file for recovery.
 
 ### Restricted sensor history
+
+In 1.0.0 the active AiDEX selection can hold an optional `faultBoundaryV1`
+record containing a session start in UTC milliseconds and a sensor minute.
+If the start cannot be verified, an explicit null keeps the minimum minute
+in force across restarts until the driver can verify the session and recover.
+Older selections need no migration. A damaged boundary blocks
+recovery. Older readers ignore this field and may drop it on save. Keep
+the selection on a compatible forward build after an interrupted connection.
+An [erase request](architecture/adr/0013-local-erasure.md) also requires a
+compatible forward build until the request completes.
 
 An in-place update from 0.1.7 or 0.1.8 keeps the app identity, restricted directory,
 schema-three keys, selection and session-specific history files. Opening a

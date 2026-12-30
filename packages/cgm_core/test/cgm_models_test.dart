@@ -2,6 +2,22 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('legacy vendor samples cannot gain confirmation by decoding', () {
+    const legacy = {'valueMgdl': 90, 'source': 'vendor'};
+    expect(CgmReading.fromJson(legacy).isDisplayProvisional, isTrue);
+    expect(
+      CgmReading.fromJson({
+        ...legacy,
+        'isDisplayProvisional': false,
+      }).isDisplayProvisional,
+      isFalse,
+    );
+    expect(
+      CgmReading.fromJson({'source': 'broadcast'}).isDisplayProvisional,
+      isFalse,
+    );
+  });
+
   test('mmol conversion uses standard divisor', () {
     expect(GlucoseUnit.mmolL.convertFromMgdl(180), 10);
   });

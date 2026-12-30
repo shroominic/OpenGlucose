@@ -10,6 +10,25 @@ expectations are defined in [docs/compatibility.md](docs/compatibility.md).
 
 ## [Unreleased]
 
+### 1.0.0 preview
+
+- Require a verified sensor clock and current sample after reconnect or a
+  reported fault. Keep earlier readings on the chart while waiting. Hide
+  fasting, activity prompts and the rise inspector during verification.
+- Show sustained rises within the default 70–120 mg/dL reference range.
+  Preserve saved limits, mixed chart cadence, candle ranges and gaps.
+  Add gap summaries to Trends and improve screen-reader controls.
+- Group Apple Health choices, protect the app switcher, offer personal
+  Files exports for Apple Health activities and retry writes consistently.
+- Add confirmed local deletion and separate cloud connection checks from
+  optional summaries. Reject refusals and ambiguous provider results.
+- Improve Android package scanning and NFC handoff. Update the phone's
+  compile SDK, Health Connect, coroutines, Guava and the app's Dart crypto
+  dependency. Keep the minimum OS versions unchanged.
+- Check iOS binary platforms before installation and upload. See the
+  [candidate notes](docs/release-notes/v1.0.0.md) and [pending device
+  checks](docs/runbooks/app-store-review-1.0.0.md#device-evidence-for-build-48).
+
 ## [0.2.2] - Build 41
 
 ### Added

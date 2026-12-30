@@ -49,6 +49,88 @@ Widget _app(
 );
 
 void main() {
+  test('gaps count elapsed half hours between readings, never samples', () {
+    final end = now.toUtc();
+    final start = end.subtract(const Duration(minutes: 30));
+    final last = _reading(end, 110);
+    final mixed = [
+      for (final minute in [16, 1, 6, 0, 21, 26])
+        _reading(start.add(Duration(minutes: minute)), 100),
+      last,
+    ];
+    expect(trendGaps([]), isNull);
+    expect(trendGaps([last]), isNull);
+    expect(trendGaps(mixed), isNull);
+    final first = _reading(start, 100);
+    expect(
+      trendGaps([
+        last,
+        _reading(start.toLocal(), 100),
+        first,
+        _reading(start.subtract(const Duration(minutes: 85)), 100),
+      ]),
+      (count: 2, longest: const Duration(minutes: 85)),
+    );
+    expect(
+      trendGaps([
+        last,
+        _reading(start.add(const Duration(microseconds: 1)), 100),
+      ]),
+      isNull,
+    );
+  });
+
+  testWidgets('gap count and spoken duration follow the selected window', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app([
+        _reading(now.subtract(const Duration(days: 2)), 100),
+        _reading(now.subtract(const Duration(minutes: 96)), 110),
+        _reading(now.subtract(const Duration(minutes: 95)), 100),
+        _reading(
+          now.subtract(const Duration(minutes: 50)),
+          105,
+        ).copyWith(isDisplayProvisional: true),
+        _reading(now.add(const Duration(hours: 1)), 95),
+        _reading(now, 115),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 gaps ≥ 30m · longest 46h 24m'), findsOneWidget);
+    await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    const caption = '1 gap ≥ 30m · longest 1h 35m';
+    expect(find.text(caption), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        '1 gap of at least 30 minutes between readings. Longest gap 1 hour 35 minutes.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+    expect(find.text(caption), findsOneWidget);
+  });
+
+  testWidgets('gap summary wraps at 200% text size in every language', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 540));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final locale in AppLocalizations.supportedLocales) {
+      await tester.pumpWidget(_app(_history(), locale: locale, textScale: 2));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(locale);
+      final minutes = l10n.timeframeMinutesShort(30);
+      final caption = find.text(l10n.trendsGapSummary(671, minutes, minutes));
+      await tester.ensureVisible(caption);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('trendDailyProfile')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test(
     'deduplicates timestamps and calibrates copies of eligible readings only',
     () {
@@ -188,6 +270,29 @@ void main() {
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
     expect(find.text(l10n.trendsDailyCandlesDescription), findsOneWidget);
+  });
+
+  testWidgets('a lone median dot keeps its spread without filling gaps', (
+    tester,
+  ) async {
+    final readings = _history().where((reading) {
+      final at = reading.recordedAt!;
+      return at.minute != 30 || (at.hour != 4 && at.hour != 5);
+    }).toList();
+    await tester.pumpWidget(
+      _app(
+        readings,
+        preferences: const DisplayPreferences(chartStyle: ChartStyle.dots),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final plot = find.byKey(const ValueKey('trendDailyProfile'));
+    // 05:00 is the only occupied half hour between two missing buckets.
+    // The two continuous runs have paths. The isolated bucket adds both
+    // percentile bands to the single reference rectangle.
+    expect(plot, paintsExactlyCountTimes(#drawCircle, 46));
+    expect(plot, paintsExactlyCountTimes(#drawPath, 4));
+    expect(plot, paintsExactlyCountTimes(#drawRect, 3));
   });
 
   testWidgets('24h candles show spread, flat medians and gaps in Chinese', (

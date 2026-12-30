@@ -187,8 +187,16 @@ void main() {
   ) async {
     _screen(tester, const Size(800, 680));
     await tester.pumpWidget(_app());
-    // At 24 hours the sample's meal and exercise share a marker.
     await tester.tap(find.text('24h'));
+    await tester.pumpAndSettle();
+    // The wide chart fits all three badges without a list. At phone width
+    // the meal and exercise share a marker and need the window list.
+    expect(find.byTooltip('View events in this period'), findsNothing);
+    for (final name in ['Meal', 'Exercise', 'Sleep']) {
+      expect(find.byTooltip(RegExp('^$name ')).hitTestable(), findsOneWidget);
+    }
+    tester.view.physicalSize = const Size(390, 844) * 2;
+    tester.view.display.size = const Size(390, 844) * 2;
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('View events in this period'));
     await tester.pumpAndSettle();
@@ -305,6 +313,58 @@ void main() {
   );
 
   testWidgets(
+    'phone keeps old provisional history visible without a live reading',
+    (tester) async {
+      _screen(tester, const Size(402, 874));
+      final saved = CgmReading(
+        valueMgdl: 103,
+        recordedAt: _now.subtract(const Duration(hours: 30)),
+        source: CgmRecordSource.vendor,
+        sensorMinute: 70,
+        isDisplayProvisional: true,
+      );
+      final session = MockScenarioCatalog(clock: () => _now)
+          .buildSnapshot(MockScenario.activeNormal)
+          .copyWith(
+            history: [saved],
+            latestReading: saved,
+            historySync: CgmHistorySyncState(
+              inProgress: true,
+              lastSyncAt: _now,
+              startIndex: 71,
+              targetIndex: 70,
+            ),
+          );
+      await tester.pumpWidget(
+        _app(
+          home: Scaffold(
+            body: GlanceDashboard(
+              sample: true,
+              clock: _now,
+              snapshot: session,
+              readings: session.history,
+              latest: null,
+              preferences: const DisplayPreferences(),
+            ),
+          ),
+        ),
+      );
+      final chart = tester.widget<CgmDashboardChart>(
+        find.byType(CgmDashboardChart),
+      );
+      expect(chart.initialHours, 0);
+      expect(chart.now, _now);
+      expect(chart.muted, isTrue);
+      expect(find.text('Waiting for glucose update'), findsOneWidget);
+      expect(find.text('Syncing'), findsNothing);
+      expect(find.text('No readings in this period'), findsNothing);
+      expect(find.byKey(const ValueKey('glanceReading')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
     'old chart data during sync shows one progress indicator and remains accessible',
     (tester) async {
       const size = Size(755, 555);
@@ -342,9 +402,19 @@ void main() {
       expect(find.text('12h'), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Syncing'), findsOneWidget);
-      expect(find.text('No readings in this period'), findsOneWidget);
+      final chart = tester.widget<CgmDashboardChart>(
+        find.byType(CgmDashboardChart),
+      );
+      expect(chart.initialHours, 6);
+      expect(chart.now, _now);
+      expect(chart.muted, isTrue);
+      expect(find.text('No readings in this period'), findsNothing);
       expect(find.text('Waiting for glucose update'), findsOneWidget);
       expect(find.byKey(const ValueKey('glanceReading')), findsNothing);
+      // A manual choice takes precedence, including a narrower empty window.
+      await tester.tap(find.text('3h'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('No readings in this period'), findsOneWidget);
       final pending = tester
           .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
           .show();
@@ -356,6 +426,7 @@ void main() {
       await tester.pump();
       await pending;
       await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('No readings in this period'), findsOneWidget);
       await tester.tap(find.text('6h'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('No readings in this period'), findsNothing);

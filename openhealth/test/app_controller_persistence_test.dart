@@ -16,6 +16,8 @@ import 'package:openglucose/src/app_language_controller.dart';
 import 'package:openglucose/src/dashboard_chart.dart';
 import 'package:openglucose/src/demo_driver.dart';
 import 'package:openglucose/src/display_preferences.dart';
+import 'package:openglucose/src/health_chart.dart';
+import 'package:openglucose/src/health_chart_scope.dart';
 import 'package:openglucose/src/health_state_store.dart';
 import 'package:openglucose/src/healthkit_export.dart';
 import 'package:openglucose/src/ios_export_share.dart';
@@ -28,6 +30,110 @@ import 'package:openglucose/src/session_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  for (final verified in [true, false]) {
+    test(
+      'a fault boundary survives restart and clears on recovery (verified start: $verified)',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final store = _ControllableHealthStateStore();
+        const boundaryField = 'faultBoundaryV1';
+        final origin = DateTime.now().toUtc().subtract(
+          const Duration(minutes: 83),
+        );
+        final boundary = jsonEncode({
+          'startUtcMs': verified ? origin.millisecondsSinceEpoch : null,
+          'minute': 83,
+        });
+        const originKey = 'resumeOriginUtcMs';
+        final sensor = _testSensor(
+          metadata: const {boundaryField: 'untrusted', originKey: '123'},
+        );
+        final ready = _testSnapshot(
+          sensor,
+          stage: CgmSyncStage.ready,
+          sessionInfo: CgmSessionInfo(sessionStart: origin),
+        );
+        final fault = ready.copyWith(
+          health: const CgmHealthSnapshot(malfunction: true),
+          metadata: {boundaryField: boundary},
+        );
+        final first = _ControlledSession(ready);
+        final second = _ControlledSession(fault);
+        final driver = _ControlledDriver([
+          first,
+          second,
+          _ControlledSession(ready),
+        ]);
+        addTearDown(driver.close);
+        CgmAppController create() => CgmAppController(
+          preferences: preferences,
+          driver: driver,
+          healthStateStore: store,
+        );
+        final original = create();
+        await original.initialize();
+        await original.connect(sensor);
+        expect(
+          driver.connectedSensors.single.metadata,
+          isNot(contains(boundaryField)),
+        );
+        expect(
+          driver.connectedSensors.single.metadata,
+          isNot(contains(originKey)),
+        );
+        first.emit(fault);
+        await _drainEventQueue();
+        Map<String, dynamic> saved() =>
+            jsonDecode(store.getString('openHealth.lastSensor')!)
+                as Map<String, dynamic>;
+        expect(saved()[boundaryField], boundary);
+        expect(saved()['metadata'], isNot(contains(boundaryField)));
+        expect(saved()['metadata'], isNot(contains(originKey)));
+        original.dispose();
+
+        final restored = create();
+        addTearDown(restored.dispose);
+        await restored.initialize();
+        await restored.connect(sensor);
+        expect(driver.connectedSensors.last.metadata[boundaryField], boundary);
+        expect(
+          driver.connectedSensors.last.metadata[originKey],
+          origin.millisecondsSinceEpoch.toString(),
+        );
+        second.emit(ready);
+        await _drainEventQueue();
+        expect(saved(), isNot(contains(boundaryField)));
+        await restored.connect(sensor);
+        expect(
+          driver.connectedSensors.last.metadata,
+          isNot(contains(boundaryField)),
+        );
+        expect(
+          driver.connectedSensors.last.metadata[originKey],
+          origin.millisecondsSinceEpoch.toString(),
+        );
+      },
+    );
+  }
+
+  test('rejects malformed or extended fault records', () {
+    for (final value in [
+      '{}',
+      'invalid',
+      '{"startUtcMs":1,"minute":-1}',
+      '{"startUtcMs":1,"minute":21601}',
+      '{"startUtcMs":0,"minute":1}',
+      '{"wrong":null,"minute":1}',
+      '{"startUtcMs":null,"minute":-1}',
+      '{"startUtcMs":"null","minute":1}',
+      '{"startUtcMs":1,"minute":1.5}',
+      '{"startUtcMs":1,"minute":1,"other":1}',
+    ]) {
+      expect(validatedFaultBoundary(value), isNull);
+    }
+  });
+
   for (final language in ['en', 'zh']) {
     testWidgets('history recovery is readable and retryable in $language', (
       tester,
@@ -101,6 +207,17 @@ void main() {
         await _drainEventQueue();
         expect(controller.dashboardReading, isNull);
       }
+      session.emit(snapshot([restored, current]));
+      await _drainEventQueue();
+      expect(controller.dashboardReading?.sensorMinute, 101);
+      session.emit(
+        snapshot([restored, current]).copyWith(
+          health: const CgmHealthSnapshot(liveReadingRejected: true),
+        ),
+      );
+      await _drainEventQueue();
+      expect(controller.dashboardReading, isNull);
+      expect(controller.visibleHistory.last.sensorMinute, 101);
       session.emit(snapshot([restored, current]));
       await _drainEventQueue();
       expect(controller.dashboardReading?.sensorMinute, 101);
@@ -925,6 +1042,51 @@ void main() {
     },
   );
 
+  test('foreground live polls pace repeated empty history requests', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sensor = _testSensor();
+    final ready = _testSnapshot(sensor, stage: CgmSyncStage.ready);
+    final session = _ControlledSession(
+      ready.copyWith(
+        historySync: CgmHistorySyncState(lastSyncAt: DateTime.now()),
+      ),
+    );
+    final driver = _ControlledDriver([session]);
+    final controller = CgmAppController(
+      preferences: await SharedPreferences.getInstance(),
+      driver: driver,
+      healthStateStore: _ControllableHealthStateStore(),
+    );
+    await controller.initialize();
+    await controller.connect(sensor);
+    await controller.ensureFreshData();
+    await controller.ensureFreshData(force: true);
+    expect(session.refreshLiveDataCalls, 2);
+    expect(session.syncOffsets, isEmpty);
+    session.emit(
+      ready.copyWith(
+        historySync: const CgmHistorySyncState(retryPending: true),
+      ),
+    );
+    await controller.ensureFreshData(force: true);
+    expect(session.refreshLiveDataCalls, 3);
+    expect(session.syncOffsets, isEmpty);
+    await controller.sync();
+    expect(session.syncOffsets, [null]);
+    session.emit(
+      ready.copyWith(
+        historySync: CgmHistorySyncState(
+          lastSyncAt: DateTime.now().subtract(const Duration(minutes: 2)),
+        ),
+      ),
+    );
+    await controller.ensureFreshData();
+    expect(session.syncOffsets, [null, null]);
+    await _drainEventQueue();
+    controller.dispose();
+    await driver.close();
+  });
+
   test(
     'stale cached history and a fresh reading ahead of history both trigger backfill',
     () async {
@@ -1462,10 +1624,34 @@ void main() {
       WidgetTester tester,
       List<CgmReading> rows, {
       List<HealthEvent> events = const [],
+      bool appleHealth = false,
     }) async {
       SharedPreferences.setMockInitialValues({
         'openHealth.onboarding.completed': true,
+        if (appleHealth) 'openHealth.appleHealthChart.v1.nutrition': true,
       });
+      if (appleHealth) {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        const chart = MethodChannel('openglucose/health_chart');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        final at = meal.timestamp.millisecondsSinceEpoch;
+        messenger.setMockMethodCallHandler(chart, (call) async {
+          expect(call.method, 'read');
+          return [
+            {
+              'kind': 'nutrition',
+              'metric': 'protein',
+              'startMs': at,
+              'endMs': at,
+              'value': 15.0,
+              'food': 'Private food name',
+            },
+          ];
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(chart, null));
+      }
       final prefs = await SharedPreferences.getInstance();
       session = _ControlledSession(
         _testSnapshot(
@@ -1531,7 +1717,7 @@ void main() {
     }
 
     ({Directory temp, List<MethodCall> calls, Completer<String> finish})
-    mockIosShare(WidgetTester tester) {
+    mockIosShare(WidgetTester tester, {Future<void> Function()? beforeWrite}) {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final temp = Directory.systemTemp.createTempSync('og-current-export-');
@@ -1542,6 +1728,7 @@ void main() {
       final calls = <MethodCall>[];
       final finish = Completer<String>();
       messenger.setMockMethodCallHandler(paths, (call) async {
+        if (call.method == 'getTemporaryDirectory') await beforeWrite?.call();
         return call.method == 'getTemporaryDirectory' ? temp.path : null;
       });
       messenger.setMockMethodCallHandler(share, (call) {
@@ -1660,6 +1847,143 @@ void main() {
       await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(share.calls, hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    Future<void> chooseAppleActivities(WidgetTester tester) async {
+      await preview(tester, shortcut);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      expect(find.textContaining('Include Apple Health'), findsOneWidget);
+      expect(find.text('Save CSV to Files'), findsNothing);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('On My iPhone'), findsOneWidget);
+      expect(find.text('Save CSV to Files'), findsOneWidget);
+      expect(find.text('Share CSV'), findsNothing);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Apple Health and Log CSV waits for Files and resets consent', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      await openSettings(
+        tester,
+        [reading(30), reading(32)],
+        events: [meal],
+        appleHealth: true,
+      );
+      await chooseAppleActivities(tester);
+      await tester.tap(confirm);
+      await tester.pump();
+      await waitFor(tester, () => share.calls.isNotEmpty);
+      final call = share.calls.single;
+      expect(call.method, 'savePersonalCsv');
+      final args = call.arguments as Map<Object?, Object?>;
+      expect(args.keys, ['filePath']);
+      final file = File(args['filePath']! as String);
+      final csv = file.readAsStringSync();
+      expect(csv, contains(',meal,apple_health,'));
+      expect(csv, contains(',meal,journal,'));
+      expect(csv, isNot(contains('Private food name')));
+      await tester.pump(const Duration(seconds: 6));
+      expect(find.text('Saving CSV…'), findsOneWidget);
+      expect(file.existsSync(), isTrue);
+      share.finish.complete('dismissed');
+      await waitFor(
+        tester,
+        () => find.text('Export raw readings').evaluate().isNotEmpty,
+      );
+      expect(file.parent.existsSync(), isFalse);
+      await tester.pumpAndSettle();
+      await preview(tester, shortcut);
+      expect(tester.widget<CheckboxListTile>(activities).value, isFalse);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(share.calls, hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    testWidgets('Apple Health withdrawal while preparing cancels the copy', (
+      tester,
+    ) async {
+      final share = mockIosShare(
+        tester,
+        beforeWrite: () => tester
+            .widget<HealthChartScope>(find.byType(HealthChartScope))
+            .notifier!
+            .setEnabled(HealthChartKind.nutrition, enabled: false),
+      );
+      await openSettings(tester, [reading(30), reading(32)], appleHealth: true);
+      await chooseAppleActivities(tester);
+      await tester.tap(confirm);
+      await tester.pump();
+      await waitFor(
+        tester,
+        () => find.text('Export raw readings').evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Activities changed. Review the export again.'),
+        findsOneWidget,
+      );
+      expect(share.calls, isEmpty);
+      expect(share.temp.listSync(), isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    testWidgets('Apple Health picker failure never falls back to Share', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      await openSettings(tester, [reading(30), reading(32)], appleHealth: true);
+      await chooseAppleActivities(tester);
+      await tester.tap(confirm);
+      await tester.pump();
+      await waitFor(tester, () => share.calls.isNotEmpty);
+      share.finish.completeError(
+        PlatformException(code: 'export_share_presentation_refused'),
+      );
+      await waitFor(
+        tester,
+        () => find.text('Export failed.').evaluate().isNotEmpty,
+      );
+      expect(share.calls.single.method, 'savePersonalCsv');
+      expect(share.temp.listSync(), isEmpty);
+      debugDefaultTargetPlatformOverride = null;
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      await session.close();
+    });
+
+    testWidgets('Apple Health rows stay out when CSV consent is unchecked', (
+      tester,
+    ) async {
+      final share = mockIosShare(tester);
+      await openSettings(tester, [reading(30), reading(32)], appleHealth: true);
+      await chooseAppleActivities(tester);
+      await tester.tap(activities);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share CSV'));
+      await tester.pump();
+      await waitFor(tester, () => share.calls.isNotEmpty);
+      final call = share.calls.single;
+      expect(call.method, 'shareFile');
+      final args = call.arguments as Map<Object?, Object?>;
+      final file = File(args['filePath']! as String);
+      expect(file.readAsStringSync(), isNot(contains('activity_type')));
+      share.finish.complete('completed');
+      await waitFor(tester, () => !file.parent.existsSync());
       debugDefaultTargetPlatformOverride = null;
       await tester.pumpWidget(const SizedBox.shrink());
       controller.dispose();
@@ -2976,11 +3300,13 @@ void main() {
       expect(controller.snapshot, isNull);
       expect(store.getString('openHealth.lastSensor'), isNull);
       expect(store.getString(sensor.transferKey), 'sensor-accepted');
+      expect(controller.canEraseLocalData, isFalse);
       controller.dispose();
 
       final restored = makeController();
       await restored.initialize();
       expect(restored.snapshot, isNull);
+      expect(restored.canEraseLocalData, isFalse);
       expect(
         restored.readingsForArchivedSensor(restored.archivedSensors.single),
         hasLength(count),
@@ -3014,6 +3340,7 @@ void main() {
       expect(restored.canAcknowledgeInterruptedSensorTransfer(sensor), isTrue);
       await restored.acknowledgeInterruptedSensorTransfer(sensor);
       expect(store.getString(sensor.transferKey), isNull);
+      expect(restored.canEraseLocalData, isTrue);
       await restored.scan();
       expect(
         restored.scanSelection(restored.sensors.single),
@@ -3777,7 +4104,12 @@ class _DisconnectFailingSession implements CgmSession {
   }
 }
 
-class _ControllableHealthStateStore implements HealthStateStore {
+class _ControllableHealthStateStore
+    implements HealthStateStore, TransferRecoveryIndex {
+  @override
+  bool get hasPendingTransfer =>
+      _values.keys.any((key) => key.startsWith('openHealth.bondTransfer.'));
+
   _ControllableHealthStateStore({
     this.failSetPrefix,
     this.failRemovePrefix,

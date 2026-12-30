@@ -19,6 +19,10 @@ import 'fasting/fasting.dart';
 import 'glance_theme.dart';
 
 class CgmDashboardChart extends StatefulWidget {
+  static const _reviewSize = 44.0;
+  static double _reviewAxisHeight(double tick) =>
+      math.max(_reviewSize, tick + 18);
+
   /// The Now pane can scroll. Reserve room for labels and controls before
   /// sizing the plot, even when the cleanup caption wraps to several lines.
   static double minimumNowHeight(
@@ -30,10 +34,15 @@ class CgmDashboardChart extends StatefulWidget {
     final text = Theme.of(context).textTheme;
     final tick = scaler.scale(text.labelMedium!.fontSize!) * 1.5;
     final period = scaler.scale(text.labelLarge!.fontSize!) * 1.5;
-    final selector = 20 + math.max(44, period + 14);
+    final selector = 6 + math.max(44, period + 14);
     const trace = 92.0;
     const badge = 36.0;
-    final plot = trace + badge + DashboardChartEvents.height + 4 + tick * 1.5;
+    final plot =
+        trace +
+        badge +
+        DashboardChartEvents.height +
+        _reviewAxisHeight(tick) +
+        tick / 2;
     if (!ChartSeries.cleans(preferences)) return plot + selector;
     final caption = TextPainter(
       text: TextSpan(
@@ -58,6 +67,8 @@ class CgmDashboardChart extends StatefulWidget {
     this.onInspectPeaks,
     this.reviewPeaks,
     this.askAbout,
+    this.recentRises = const [],
+    this.onReviewRecent,
     this.fasting,
     this.focusAt,
     this.markerAt,
@@ -89,6 +100,11 @@ class CgmDashboardChart extends StatefulWidget {
 
   /// Peaks without an answer in the log get a question mark.
   final bool Function(ChartPeak peak)? askAbout;
+
+  /// Confirmed, unanswered rises from the last day, in chronological order.
+  /// Now can offer review of those without a visible question mark.
+  final List<ChartPeak> recentRises;
+  final ValueChanged<ChartPeak>? onReviewRecent;
 
   /// Shade the eating windows of an active plan.
   final FastingPlan? fasting;
@@ -219,7 +235,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     };
     if (periods.length < 2) return null;
     Widget framed(Widget child) => Padding(
-      padding: const EdgeInsets.only(top: 14),
+      // The review axis already includes the space above the selector.
+      padding: EdgeInsets.only(top: widget.onReviewRecent == null ? 14 : 0),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: child,
@@ -315,14 +332,16 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       fontWeight: FontWeight.w400,
     );
     final scaler = MediaQuery.textScalerOf(context);
-    final date = DateFormat.MMMd(locale).add_Hm();
+    final date = DateFormat.MMMd(locale);
+    String clock(DateTime at) =>
+        TimeOfDay.fromDateTime(at.toLocal()).format(context);
     String description(ChartSample sample) {
       final timestamp = sample.reading.recordedAt;
       return [
         '${context.localizeDecimal(preferences.formatDisplayValue(sample.value))} ${unit.label}',
         if (sample.reading.isDisplayProvisional) l10n.chartProvisional,
         if (timestamp != null)
-          date.format(timestamp.toLocal())
+          '${date.format(timestamp.toLocal())} ${clock(timestamp)}'
         else
           l10n.chartMinute(sample.reading.sensorMinute!),
       ].join(' · ');
@@ -334,7 +353,11 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final timeLabelHeight = scaler.scale(textStyle.fontSize!) * 1.5;
         final right = math.max(33, scaler.scale(29) + 6);
         final eventHeight = showEvents ? DashboardChartEvents.height : 0.0;
-        final available = size.height - timeLabelHeight - eventHeight - 4;
+        final reviewSlot = widget.onReviewRecent != null;
+        final axisHeight = reviewSlot
+            ? CgmDashboardChart._reviewAxisHeight(timeLabelHeight)
+            : timeLabelHeight + 4;
+        final available = size.height - axisHeight - eventHeight;
         // Both limits remain legible when the event strip and large text
         // have to share a short window. Fit the labels before they overlap.
         final labelHeight = math.min(
@@ -386,6 +409,17 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final endpoint = marks.length == 0
             ? Offset.zero
             : marks.anchor(marks.length - 1);
+        final ringBounds = Size(size.width, plot.bottom);
+        final (tags, labeled) = _peakTags(
+          questions,
+          peaks,
+          description: description,
+          endpoint: endpoint,
+          bounds: ringBounds,
+        );
+        final hidden = widget.recentRises.reversed
+            .where((peak) => !labeled.contains(peak.highest.position))
+            .firstOrNull;
         final anchors = Map.of(questions)
           ..removeWhere(
             (_, p) => (p - endpoint).distance <= chartEndpointHaloRadius + 5,
@@ -505,9 +539,14 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
               anchors.isNotEmpty &&
               (position - marks.anchor(marks.length - 1)).distance >
                   chartEndpointHaloRadius) {
-            var distance = 16.0 * 16;
+            // One hit test for the trace keeps crowded rings unambiguous.
+            // A drag always scrubs, even if it starts inside a tap target.
+            var distance = double.infinity;
             int? hit;
             for (final marker in anchors.entries) {
+              if (!_ringTarget(marker.value, ringBounds).contains(position)) {
+                continue;
+              }
               final d = (marker.value - position).distanceSquared;
               if (d < distance) {
                 hit = marker.key;
@@ -523,7 +562,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
             0.0,
             1.0,
           );
-          final nearest = marks.nearest(fraction);
+          final nearest = marks.nearest(fraction, tap: tap ? position : null);
           if (nearest == null &&
               series.usesClock &&
               widget.onGapSelected != null) {
@@ -550,8 +589,6 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         final previousMark = gap == null ? current - 1 : nextMark - 1;
         final next = nextMark < marks.length ? sample(nextMark) : null;
         final previous = previousMark >= 0 ? sample(previousMark) : null;
-        String clock(DateTime at) =>
-            TimeOfDay.fromDateTime(at.toLocal()).format(context);
         final canMoveLater =
             markerAt != null && markerAt.isBefore(widget.focusAt!);
         final slider = markerAt != null
@@ -665,12 +702,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
                 bounds: size.width,
               ),
             ..._windowLabels(windows, textStyle, labelHeight),
-            ..._peakTags(
-              questions,
-              peaks,
-              endpoint: endpoint,
-              bounds: size.width,
-            ),
+            ...tags,
             if (points.isNotEmpty)
               for (final tick in scale.ticks)
                 Positioned(
@@ -709,9 +741,30 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
             if (series.start != series.end && (points.isNotEmpty || showEvents))
               Positioned(
                 left: 0,
-                width: plot.right + 4,
+                width: reviewSlot
+                    ? math.min(
+                        plot.right + 4,
+                        math.max(0, size.width - CgmDashboardChart._reviewSize),
+                      )
+                    : plot.right + 4,
+                height: reviewSlot ? axisHeight : null,
                 bottom: 0,
-                child: _axis(series, textStyle, plot.width, locale),
+                child: Center(
+                  child: _axis(series, textStyle, plot.width, locale),
+                ),
+              ),
+            if (reviewSlot && hidden != null)
+              Positioned(
+                right: 0,
+                bottom: (axisHeight - CgmDashboardChart._reviewSize) / 2,
+                width: CgmDashboardChart._reviewSize,
+                height: CgmDashboardChart._reviewSize,
+                child: IconButton(
+                  tooltip: l10n.reviewRecentRises,
+                  icon: const Icon(Icons.help_outline_rounded, size: 19),
+                  color: scheme.onSurfaceVariant,
+                  onPressed: () => widget.onReviewRecent!(hidden),
+                ),
               ),
             if (widget.onReadingSelected == null && selectedPoint != null)
               Positioned(
@@ -822,22 +875,39 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     ];
   }
 
+  static const _peakTargetSize = 44.0;
+
+  // Keep the entire action inside the trace, clear of the event strip.
+  Rect _ringTarget(Offset ring, Size bounds) {
+    const inset = _peakTargetSize / 2;
+    return Rect.fromCenter(
+      center: Offset(
+        ring.dx.clamp(inset, math.max(inset, bounds.width - inset)),
+        ring.dy.clamp(inset, math.max(inset, bounds.height - inset)),
+      ),
+      width: _peakTargetSize,
+      height: _peakTargetSize,
+    );
+  }
+
   /// A question mark on each rise that has no answer yet, newest first. A
   /// crowded one keeps only its ring until the user zooms in.
-  List<Widget> _peakTags(
+  (List<Widget>, Set<int>) _peakTags(
     Map<int, Offset> anchors,
     List<ChartPeak> peaks, {
+    required String Function(ChartSample) description,
     required Offset endpoint,
-    required double bounds,
+    required Size bounds,
   }) {
     final ask = widget.askAbout;
-    if (ask == null) return const [];
+    if (ask == null) return (const [], const <int>{});
+    final labeled = <int>{};
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     const radius = 12.0;
-    const target = 44.0;
+    const target = _peakTargetSize;
     const inset = target / 2;
-    final right = math.max(inset, bounds - inset);
+    final right = math.max(inset, bounds.width - inset);
     final candidates = <int, Offset>{};
     final tags = <Widget>[];
     // On a day view multiple questions can cover each other or the trace.
@@ -872,16 +942,16 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
     final featured = (candidates.keys.toList()..sort((a, b) => b.compareTo(a)))
         .take(3)
         .toSet();
-    for (final entry in anchors.entries.toList().reversed) {
+    final placed = <Rect>[];
+    for (final entry in ordered) {
       final peak = peaks[entry.key];
       final ring = entry.value;
-      final value = context.localizeDecimal(
-        widget.preferences.formatDisplayValue(peak.highest.value),
-      );
-      final label = '$value ${widget.preferences.unit.label}';
+      // Two peaks can have the same value, or the same clock time on
+      // different days. Identify each ring even after it has an answer.
+      final label = description(peak.highest);
       // The painted ring handles touch. This adds its accessible action.
       Widget ringOnly(String label) => Positioned.fromRect(
-        rect: Rect.fromCircle(center: ring, radius: 14),
+        rect: _ringTarget(ring, bounds),
         child: Semantics(
           button: true,
           label: label,
@@ -893,21 +963,39 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         tags.add(ringOnly('${context.l10n.peakTitle}, $label'));
         continue;
       }
-      final at = peak.highest.reading.recordedAt!.toLocal();
-      final prompt = context.l10n.peakAsk(
-        '$label · ${TimeOfDay.fromDateTime(at).format(context)}',
-      );
+      final prompt = context.l10n.peakAsk(label);
       if (!featured.contains(entry.key)) {
         tags.add(ringOnly(prompt));
         continue;
       }
-      final center = candidates[entry.key]!;
+      // A taller neighbour can sit under this question. Move only visible
+      // badges, so an answered rise cannot displace a more recent question.
+      var center = candidates[entry.key]!;
+      const clearance = inset + 5; // Ring radius.
+      for (final other in anchors.entries) {
+        if (other.key == entry.key ||
+            (other.value.dx - center.dx).abs() >= clearance) {
+          continue;
+        }
+        center = Offset(
+          center.dx,
+          math.min(center.dy, other.value.dy - clearance),
+        );
+      }
+      final rect = Rect.fromCenter(
+        center: center,
+        width: target,
+        height: target,
+      );
+      if (rect.top < 0 || placed.any(rect.overlaps)) {
+        tags.add(ringOnly(prompt));
+        continue;
+      }
+      placed.add(rect);
+      labeled.add(peak.highest.position);
       tags.add(
-        Positioned(
-          left: center.dx - target / 2,
-          top: center.dy - target / 2,
-          width: target,
-          height: target,
+        Positioned.fromRect(
+          rect: rect,
           child: Semantics(
             button: true,
             label: prompt,
@@ -941,7 +1029,7 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
         ),
       );
     }
-    return tags;
+    return (tags, labeled);
   }
 
   Widget _axis(
@@ -952,8 +1040,8 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
   ) {
     final l10n = context.l10n;
     final multiDay = series.end - series.start > Duration.microsecondsPerDay;
-    final format = multiDay ? DateFormat.MMMd(locale) : DateFormat.Hm(locale);
-    final maxWidth = MediaQuery.textScalerOf(context).scale(multiDay ? 76 : 60);
+    final format = DateFormat.MMMd(locale);
+    final maxWidth = MediaQuery.textScalerOf(context).scale(multiDay ? 76 : 70);
     final count = (width / maxWidth).floor().clamp(2, 4);
     String label(int i) {
       if (i == count - 1 &&
@@ -968,7 +1056,10 @@ class _CgmDashboardChartState extends State<CgmDashboardChart> {
       if (!series.usesClock) {
         return l10n.chartAxisMinute(pos ~/ Duration.microsecondsPerMinute);
       }
-      return format.format(DateTime.fromMicrosecondsSinceEpoch(pos));
+      final at = DateTime.fromMicrosecondsSinceEpoch(pos);
+      return multiDay
+          ? format.format(at)
+          : TimeOfDay.fromDateTime(at).format(context);
     }
 
     return Row(
@@ -1108,9 +1199,7 @@ class _ChartPainter extends CustomPainter {
         : samples[i].trace < low
         ? lowColor
         : scheme.onSurface;
-    bool joined(int i) =>
-        i > 0 &&
-        samples[i].position - samples[i - 1].position <= series.maxStep;
+    final joined = series.connects;
     final paint = Paint()..strokeCap = StrokeCap.round;
     if (style == ChartStyle.line) {
       final path = Path();
@@ -1184,7 +1273,8 @@ class _ChartPainter extends CustomPainter {
       paint
         ..color = muted ? scheme.onSurfaceVariant : scheme.onSurface
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        // Preserve every sample while reducing the weight of dense traces.
+        ..strokeWidth = samples.length > plot.width ? 2.25 : 3
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(path, paint);
       // Clip the same path at the actual threshold crossings. Coloring an
@@ -1284,7 +1374,7 @@ class _ChartPainter extends CustomPainter {
         color: ink,
       );
 
-      if (muted || series.samples[group.first].reading.isDisplayProvisional) {
+      if (muted || marks.isProvisionalCandle(group)) {
         draw(scheme.onSurfaceVariant);
         continue;
       }

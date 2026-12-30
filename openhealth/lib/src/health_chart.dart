@@ -171,10 +171,45 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> setEnabled(HealthChartKind kind, {required bool enabled}) async {
-    if (!_initialized || !readsAllowed) return;
+  Future<void> setEnabled(HealthChartKind kind, {required bool enabled}) =>
+      setSelection({kind}, enabled: enabled);
+
+  /// Share one permission sheet across the requested types. Each preference
+  /// and its revocation still have an independent lifetime.
+  Future<void> setSelection(
+    Set<HealthChartKind> kinds, {
+    required bool enabled,
+  }) async {
+    if (!_initialized || !readsAllowed || kinds.isEmpty) return;
+    if (kinds.length > 1 && source != DataSource.appleHealth) return;
+    if (enabled && (!_active || _categories.values.any((c) => c.changing))) {
+      return;
+    }
+    final selected = kinds.where((kind) {
+      final category = _categories[kind]!;
+      if (enabled) return !category.enabled;
+      return category.enabled ||
+          category.changing ||
+          category.status != HealthChartStatus.off;
+    }).toSet();
+    if (selected.isEmpty) return;
+    // The native sheet gets 90 seconds. Bound a missing channel reply too.
+    final authorization = enabled
+        ? Future.sync(
+            () => _reader.authorize(selected),
+          ).timeout(const Duration(seconds: 95))
+        : null;
+    await Future.wait([
+      for (final kind in selected) _applyChoice(kind, authorization),
+    ]);
+  }
+
+  Future<void> _applyChoice(
+    HealthChartKind kind,
+    Future<bool>? authorization,
+  ) async {
     final category = _categories[kind]!;
-    if (enabled && (!_active || category.enabled || category.changing)) return;
+    final enabled = authorization != null;
     if (!enabled) _abandonAuthorization(category);
     final change = ++category.change;
     category.changing = true;
@@ -192,11 +227,7 @@ class HealthChartController extends ChangeNotifier with WidgetsBindingObserver {
 
     try {
       if (enabled) {
-        // The native sheet gets 90 seconds. Also recover if the channel
-        // never replies. A timed-out Future cannot deliver a late opt-in.
-        final completed = await _reader
-            .authorize(kind)
-            .timeout(const Duration(seconds: 95));
+        final completed = await authorization;
         if (_disposed || category.change != change) return;
         if (!completed || _sample) {
           category.status = !completed && source == DataSource.healthConnect

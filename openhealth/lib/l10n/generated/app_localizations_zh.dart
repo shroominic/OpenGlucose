@@ -9,6 +9,37 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get eraseLocal => '删除本机数据';
+
+  @override
+  String get eraseRetention => '数据会一直保留在此设备上，直到你将其删除。';
+
+  @override
+  String get eraseScope =>
+      '永久删除此设备上的所有传感器历史记录、日志条目、AI 摘要、密钥和设置。传感器仍保持配对。健康应用、导出文件、备份和其他设备中的副本会保留。';
+
+  @override
+  String get eraseAndroid => 'Android 将关闭应用并重置其权限。';
+
+  @override
+  String get eraseApple => '完全退出并重新打开应用时将执行删除。';
+
+  @override
+  String get eraseConsent => '我知道此操作无法撤销。';
+
+  @override
+  String get eraseConfirm => '删除所有本机数据';
+
+  @override
+  String get eraseFailed => '无法开始删除。请先完成传感器转移或健康数据导出，然后重试。';
+
+  @override
+  String get eraseRestart => '已请求删除。请完全退出 OpenGlucose 并重新打开以完成删除。';
+
+  @override
+  String get eraseIncomplete => '删除未完成。请解锁此设备并重试。';
+
+  @override
   String get healthSleepGaps => '间隔';
 
   @override
@@ -324,6 +355,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacyAndData => '隐私与数据';
 
   @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get contactSupport => '联系支持';
+
+  @override
+  String get supportPrivacyHint => '请在 GitHub 上反馈问题。内容公开，请勿附上健康数据或设备信息。';
+
+  @override
   String get aboutOpenGlucose => '关于 OpenGlucose';
 
   @override
@@ -577,7 +617,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wellnessDisclaimer =>
-      'OpenGlucose 仅供健康管理与自我探索参考，不是医疗器械，也不能替代医疗建议。';
+      'OpenGlucose 仅供健康管理参考。请通过制造商的应用核实读数，做医疗决定前请咨询医生。切勿将本应用用于用药剂量、治疗或紧急情况。';
 
   @override
   String get howItWorksTitle => '工作方式';
@@ -731,6 +771,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get waitingForGlucoseUpdate => '正在等待葡萄糖更新';
+
+  @override
+  String get unverifiedSensorReading => '无法验证最新读数。将自动重试。';
+
+  @override
+  String get sensorReportedFault => '传感器报告故障';
 
   @override
   String get stale => '数据已过时';
@@ -1114,6 +1160,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportIncludeActivities => '在 CSV 中包含活动';
+
+  @override
+  String get reviewRecentRises => '查看近期血糖上升';
+
+  @override
+  String get exportPersonalActivities => '在我的 CSV 中包含 Apple 健康和日志中的活动';
+
+  @override
+  String get exportPersonalCsvDetails =>
+      '仅含时间、类型和营养数据。若要在本机保存副本，请在“文件”中选择“我的 iPhone”或“我的 iPad”。';
+
+  @override
+  String get exportSaveCsvToFiles => '将 CSV 存储到“文件”';
+
+  @override
+  String get exportSavingCsv => '正在存储 CSV…';
 
   @override
   String get exportActivityDetails => '包含日志和健康应用中的时间、类型和营养数据。不含姓名或备注内容。';
@@ -1659,22 +1721,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiInsights => 'AI 洞察';
 
   @override
-  String get onDeviceModel => '设备端模型';
-
-  @override
-  String get onDeviceModelDescription => '已规划 · 使用已下载模型进行私密本地推理';
-
-  @override
-  String get comingSoon => '即将推出';
-
-  @override
-  String onDeviceModelStatus(String status) {
-    return '设备端模型状态：$status';
-  }
-
-  @override
   String get aiWellnessPrivacyNotice =>
-      '仅供健康管理与自我探索参考，不能用于医疗建议、诊断或剂量决策。除非你明确配置，否则 AI 保持关闭。未来的设备端模型会在本机进行推理；下方的高级云端选项仅发送汇总统计数据，绝不发送原始读数或备注文字。';
+      '云端 AI 默认关闭。连接测试不会发送健康数据。只有确认发送汇总后，才会分享统计数据。仅供健康管理参考。';
 
   @override
   String get customCloudProvider => '自定义云端服务';
@@ -1689,7 +1737,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudAiDisabledByDefault => '默认关闭。需要你自己的 API 密钥。';
 
   @override
-  String get apiBaseUrl => 'API 基础 URL';
+  String get apiBaseUrl => '兼容 OpenAI 的基础地址';
 
   @override
   String get aiModel => '模型';
@@ -1701,7 +1749,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSchemeBearer => 'Bearer（兼容 OpenAI）';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key（Anthropic）';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'API 密钥（安全存储）';
@@ -1733,7 +1781,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      '云端 AI 为可选功能。只有确认测试后才会发送汇总数据。单条读数和备注内容会留在这台 Mac 上。洞察仅供健康管理参考。';
+      '云端 AI 为可选功能。只有确认发送汇总后，才会分享统计数据。单条读数和备注内容会留在这台 Mac 上。仅供健康管理参考。';
 
   @override
   String get aiSendTitle => '发送过去 24 小时的汇总数据？';
@@ -1775,7 +1823,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiStorageFailed => '安全存储不可用。请在设备解锁后重试。';
 
   @override
-  String get aiMissingCoverage => '测试需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。';
+  String get aiMissingCoverage => '生成汇总需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。';
 
   @override
   String get aiNeedsKey => '请输入 API 密钥，以在本次会话中启用云端 AI。';
@@ -1799,7 +1847,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeKey => '移除密钥';
 
   @override
-  String get testWithAggregates => '使用汇总数据测试';
+  String get aiGenerateSummary => '生成汇总';
+
+  @override
+  String get aiTestConnection => '测试连接';
+
+  @override
+  String get aiTestTitle => '保存服务设置并测试连接？';
+
+  @override
+  String get aiTestDetails => '服务提供商会收到你的 API 密钥、模型名称和一条要求回复“OK”的请求。不会发送健康数据。';
+
+  @override
+  String get aiTestAccept => '保存并测试';
+
+  @override
+  String get aiTesting => '正在测试连接…';
+
+  @override
+  String get aiTestPassed => '连接已验证。';
+
+  @override
+  String get aiTestFailed => '无法验证连接。请检查服务设置。';
 
   @override
   String get providerSettingsSaved => '已保存服务设置。';
@@ -1814,7 +1883,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableCloudAiBeforeTesting => '请先启用云端 AI 再测试。';
 
   @override
-  String get addApiKeyBeforeTesting => '请先添加 API 密钥再测试。';
+  String get addApiKeyBeforeTesting => '请先输入 API 密钥。';
 
   @override
   String get generatingAiInsight => '正在生成…';
@@ -1838,6 +1907,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get healthChartTitle => '在图表上显示';
+
+  @override
+  String get healthChartAppleIntro => '从 Apple 健康读取过去 24 小时的数据。展开分组可单独选择各项。';
+
+  @override
+  String get healthChartAllowAll => '全部允许';
+
+  @override
+  String get healthChartTurnOffAll => '全部关闭';
+
+  @override
+  String get healthChartPeriods => '睡眠和体能训练';
+
+  @override
+  String get healthChartFoodDrinks => '饮食';
 
   @override
   String get healthConnect => '健康数据共享';
@@ -2090,7 +2174,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthChartWorkoutDetail => '起止时间相同的训练仅显示一次。其他训练分别显示。';
 
   @override
-  String get healthChartPermissions => '关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。';
+  String get healthChartPermissions => '勾选项表示你希望在图表中显示的数据。请在“健康”应用中管理读取权限。';
 
   @override
   String get chartMissingReading => '此时无读数';
@@ -2470,21 +2554,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fastingGap => '部分读数缺失，您之后可能还吃过东西。';
 
   @override
-  String get fastingFat => '脂肪燃烧';
-
-  @override
-  String get fastingFatLow => '低';
-
-  @override
-  String get fastingFatRising => '上升中';
-
-  @override
-  String get fastingFatHigher => '较高';
-
-  @override
-  String get fastingFatNote => '这是禁食这么久后的典型情况。仅按时间估算，并非测量结果。';
-
-  @override
   String get fastingStarts => '开始时间';
 
   @override
@@ -2785,6 +2854,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => '首条至末条读数的时间跨度';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    return '$count 处读数间隔 ≥ $threshold · 最长 $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    return '读数之间有 $count 处间隔达到或超过 $threshold，最长间隔为 $longest。';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

@@ -63,6 +63,7 @@ abstract class GlucoseExporter {
 typedef _ExportBatch = ({
   List<CgmReading> pending,
   Set<int> provisionalUs,
+  List<({int us, int? minute})> timeline,
   DateTime? since,
 });
 
@@ -79,9 +80,11 @@ _ExportBatch _prepareExport(
   required DateTime? since,
   Set<int> deferredUs = const {},
   bool healthConnect = false,
+  bool trackGaps = false,
 }) {
   final pending = <CgmReading>[];
   final provisionalUs = <int>{};
+  final timeline = <({int us, int? minute})>[];
   final sinceUs = since == null
       ? null
       : _exportTimeUs(since, healthConnect: healthConnect);
@@ -104,6 +107,11 @@ _ExportBatch _prepareExport(
     };
     if (!sensorGlucose) continue;
     final timeUs = _exportTimeUs(at, healthConnect: healthConnect);
+    // Only open gaps in newly covered time. A visible previous watermark
+    // can anchor the first gap, but older snapshots cannot reopen old writes.
+    if (trackGaps && (sinceUs == null || timeUs >= sinceUs)) {
+      timeline.add((us: timeUs, minute: reading.sensorMinute));
+    }
     final older = sinceUs != null && timeUs <= sinceUs;
     if (older && !deferredUs.contains(timeUs)) continue;
     if (reading.isDisplayProvisional) {
@@ -133,6 +141,7 @@ _ExportBatch _prepareExport(
   return (
     pending: pending,
     provisionalUs: provisionalUs,
+    timeline: timeline,
     since: retrying ? null : since,
   );
 }
@@ -155,6 +164,10 @@ class HealthKitExportService implements GlucoseExporter {
   final Health _health;
   final bool Function() _supportCheck;
   bool _configured;
+
+  // The health plugin handles authorization. The iOS writer also sets
+  // HealthKit sync metadata so a retry after a failed progress save is safe.
+  static const _channel = MethodChannel('openglucose/healthkit_glucose');
 
   static const List<HealthDataType> _types = <HealthDataType>[
     HealthDataType.BLOOD_GLUCOSE,
@@ -217,15 +230,15 @@ class HealthKitExportService implements GlucoseExporter {
         now: DateTime.now(),
         since: since,
       ).pending;
-      if (pending.isEmpty) {
-        return const HealthExportResult(status: HealthExportStatus.noData);
-      }
-
-      final authorized = await requestAuthorization();
-      if (!authorized) {
+      // Only enabling export may open the permission sheet. A revoked
+      // permission matters even when the local cursor is already current.
+      if (!await hasAuthorization()) {
         return const HealthExportResult(
           status: HealthExportStatus.notAuthorized,
         );
+      }
+      if (pending.isEmpty) {
+        return const HealthExportResult(status: HealthExportStatus.noData);
       }
 
       pending.sort(
@@ -246,22 +259,29 @@ class HealthKitExportService implements GlucoseExporter {
         String? failureMessage;
         for (var groupIndex = index; groupIndex < groupEnd; groupIndex += 1) {
           final reading = pending[groupIndex];
-          final recordedAt = reading.recordedAt!.toLocal();
           try {
-            // HealthKit blood glucose is stored in mg/dL; the app's canonical
-            // value is already mg/dL so no conversion is needed here.
-            final ok = await _health.writeHealthData(
-              value: reading.valueMgdl,
-              type: HealthDataType.BLOOD_GLUCOSE,
-              startTime: recordedAt,
-              endTime: recordedAt,
-              unit: HealthDataUnit.MILLIGRAM_PER_DECILITER,
-            );
-            if (!ok) {
+            final ok = await _channel.invokeMethod<bool>('write', {
+              'timeUs': timestamp.microsecondsSinceEpoch,
+              'mgdl': reading.valueMgdl,
+            });
+            if (ok != true) {
               failureMessage = 'HealthKit rejected a glucose sample.';
               break;
             }
             written += 1;
+          } on PlatformException catch (error) {
+            if (error.code == 'denied') {
+              return HealthExportResult(
+                status: written == 0
+                    ? HealthExportStatus.notAuthorized
+                    : HealthExportStatus.partial,
+                permissionRevoked: true,
+                written: written,
+                latestReadingAt: contiguousWatermark,
+              );
+            }
+            failureMessage = 'Apple Health could not save a glucose sample.';
+            break;
           } catch (error) {
             debugPrint('HealthKit export failed (${error.runtimeType}).');
             failureMessage = 'Apple Health could not save a glucose sample.';
@@ -335,8 +355,8 @@ class HealthExportController extends ChangeNotifier {
   String get _lastSyncedKey => '$_prefix.lastSyncedMs';
   String get _watermarkKey => '$_prefix.watermarkMs';
   String get _progressKey => '$_prefix.progress.v1';
-  // More than 22 days at one provisional sample per minute. Keep storage
-  // bounded even when a sensor never confirms its historical readings.
+  // More than 22 days at one missing or provisional sample per minute.
+  // Keep storage bounded even if no historical readings are confirmed.
   static const _maxDeferred = 32768;
 
   final SharedPreferences _preferences;
@@ -365,14 +385,18 @@ class HealthExportController extends ChangeNotifier {
   DateTime? get lastSyncedAt => _lastSyncedAt;
   String? get statusMessage => _statusMessage;
 
-  _ExportBatch _batch(List<CgmReading> readings, DateTime now) =>
-      _prepareExport(
-        readings,
-        now: now,
-        since: _watermark,
-        deferredUs: _enabled ? _deferredUs : const {},
-        healthConnect: usesHealthConnect,
-      );
+  _ExportBatch _batch(
+    List<CgmReading> readings,
+    DateTime now, {
+    bool trackGaps = false,
+  }) => _prepareExport(
+    readings,
+    now: now,
+    since: _watermark,
+    deferredUs: _enabled ? _deferredUs : const {},
+    healthConnect: usesHealthConnect,
+    trackGaps: trackGaps,
+  );
 
   int pendingCount(List<CgmReading> readings) =>
       _batch(readings, DateTime.now()).pending.length;
@@ -476,9 +500,8 @@ class HealthExportController extends ChangeNotifier {
   }
 
   /// Writes new readings and confirmations of deferred timestamps.
-  /// A process interruption after HealthKit
-  /// accepts a sample but before the watermark commits can cause that sample
-  /// to be written again on retry; the UI discloses this at-least-once edge.
+  /// The provider can receive the same sample again if the app stops before
+  /// progress commits. Each native writer supplies a stable retry identity.
   Future<HealthExportResult> syncNow(List<CgmReading> readings) async {
     if (_busy) {
       return const HealthExportResult(status: HealthExportStatus.failed);
@@ -510,7 +533,7 @@ class HealthExportController extends ChangeNotifier {
     notifyListeners();
     try {
       final now = DateTime.now();
-      final batch = _batch(readings, now);
+      final batch = _batch(readings, now, trackGaps: true);
       final result = await _service.export(batch.pending, since: batch.since);
       if ((result.status == HealthExportStatus.ok ||
               result.status == HealthExportStatus.partial) &&
@@ -602,6 +625,7 @@ class HealthExportController extends ChangeNotifier {
           deferred.remove(_exportTimeUs(at, healthConnect: usesHealthConnect));
         }
       }
+      _deferGaps(batch.timeline, cursorUs, deferred);
       final ordered = deferred.toList()..sort();
       if (ordered.length > _maxDeferred) {
         ordered.removeRange(0, ordered.length - _maxDeferred);
@@ -621,6 +645,37 @@ class HealthExportController extends ChangeNotifier {
       now.millisecondsSinceEpoch.toString(),
     );
     _lastSyncedAt = now;
+  }
+
+  // A live sample can arrive before the intervening history page. Remember
+  // only whole-minute slots bounded by visible samples in this sync. Each
+  // retry still requires a real, confirmed reading at the exact timestamp.
+  void _deferGaps(
+    List<({int us, int? minute})> timeline,
+    int cursorUs,
+    Set<int> deferred,
+  ) {
+    const step = Duration.microsecondsPerMinute;
+    var remaining = _maxDeferred;
+    timeline.sort((a, b) => b.us.compareTo(a.us));
+    for (var i = 1; i < timeline.length; i++) {
+      final end = timeline[i - 1];
+      final start = timeline[i];
+      final span = end.us - start.us;
+      if (end.us > cursorUs || span <= step || span % step != 0) continue;
+      // A reset or clock shift is not evidence of an intervening sample.
+      if (start.minute != null &&
+          end.minute != null &&
+          end.minute! - start.minute! != span ~/ step) {
+        continue;
+      }
+      for (var us = end.us - step; us > start.us; us -= step) {
+        // Bound expansion even for corrupt dates. The caller keeps the
+        // newest slots across all batches so a full list can still roll.
+        if (remaining-- == 0) return;
+        deferred.add(us);
+      }
+    }
   }
 
   Future<void> _commitProgress(DateTime cursor, List<int> deferred) async {

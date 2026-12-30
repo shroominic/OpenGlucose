@@ -25,6 +25,16 @@ CgmHistorySyncState? activeDashboardSync(
       hasDashboardFault(session)) {
     return null;
   }
+  final sync = session.historySync;
+  // Keep the waiting state stable during background range checks after
+  // the initial transfer. Show progress again for an actual backfill.
+  if (session.stage == CgmSyncStage.ready &&
+      sync.lastSyncAt != null &&
+      (sync.startIndex == null ||
+          sync.targetIndex == null ||
+          sync.startIndex! > sync.targetIndex!)) {
+    return null;
+  }
   final lifecycle = computeSensorLifecycle(session, now: now);
   return lifecycle.isExpired || lifecycle.isWarmingUp
       ? null
@@ -72,12 +82,13 @@ class GlanceReadout extends StatelessWidget {
       if (session.stage != CgmSyncStage.ready && !awaitingReading) {
         return stageLabelForSnapshot(session, language: context.appLanguage);
       }
+      if (session.health.malfunction) return l.sensorReportedFault;
       if (hasDashboardFault(session)) return l.glucoseUnavailable;
     }
     final candidate = latest ?? previous;
     if (candidate == null) {
       if (!awaitingReading) return l.glucoseUnavailable;
-      return readings.any(isConfirmedGlucose)
+      return readings.isNotEmpty || session?.history.isNotEmpty == true
           ? l.waitingForGlucoseUpdate
           : l.waitingForFirstReading;
     }
@@ -148,9 +159,11 @@ class GlanceReadout extends StatelessWidget {
       previous: previous,
     );
     if (awaitingReading && unavailable != null) {
+      final rejected = session!.health.liveReadingRejected;
       return _ReadingStatus(
         sync: sync,
-        message: unavailable,
+        connected: rejected,
+        message: rejected ? l.unverifiedSensorReading : unavailable,
         lastReading:
             previous != null && previous.recordedAt?.isAfter(now) == false
             ? l.latestReadingAt(_time(context, previous))
@@ -363,11 +376,13 @@ class GlanceReadout extends StatelessWidget {
 class _ReadingStatus extends StatelessWidget {
   const _ReadingStatus({
     required this.sync,
+    required this.connected,
     required this.message,
     required this.lastReading,
   });
 
   final CgmHistorySyncState? sync;
+  final bool connected;
   final String message;
   final String? lastReading;
 
@@ -377,45 +392,58 @@ class _ReadingStatus extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final detailStyle = theme.textTheme.bodyMedium?.copyWith(color: muted);
     final progress = sync;
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (progress == null)
-            Icon(Icons.schedule_rounded, color: muted, size: 32)
-          else
-            SizedBox.square(
-              dimension: 32,
-              child: CircularProgressIndicator(
-                strokeWidth: 3,
-                strokeCap: StrokeCap.round,
-                backgroundColor: theme.colorScheme.outlineVariant,
-                // Stored rows can include restored history. Avoid a full
-                // ring while the sensor still reports an active request.
-                value: switch (historySyncPercent(progress)) {
-                  final int percent when percent > 0 && percent < 100 =>
-                    percent / 100,
-                  _ => null,
-                },
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (progress == null)
+          Icon(Icons.schedule_rounded, color: muted, size: 32)
+        else
+          SizedBox.square(
+            dimension: 32,
+            child: CircularProgressIndicator(
+              semanticsLabel: context.l10n.diagnosticHistory,
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
+              backgroundColor: theme.colorScheme.outlineVariant,
+              // Stored rows can include restored history. Avoid a full
+              // ring while the sensor still reports an active request.
+              value: switch (historySyncPercent(progress)) {
+                final int percent when percent > 0 && percent < 100 =>
+                  percent / 100,
+                _ => null,
+              },
             ),
-          const SizedBox(height: 14),
-          Text(
-            progress == null ? message : context.l10n.glanceSyncing,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
           ),
-          if (progress != null) ...[
-            const SizedBox(height: 4),
-            Text(message, textAlign: TextAlign.center, style: detailStyle),
-          ],
-          if (lastReading case final time?) ...[
-            const SizedBox(height: 4),
-            Text(time, textAlign: TextAlign.center, style: detailStyle),
-          ],
+        const SizedBox(height: 14),
+        // Announce a status change once. Progress and history timestamps
+        // stay available on demand without repeating every backfilled page.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                connected
+                    ? context.l10n.stageConnected
+                    : progress == null
+                    ? message
+                    : context.l10n.glanceSyncing,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge,
+              ),
+              if (progress != null || connected) ...[
+                const SizedBox(height: 4),
+                Text(message, textAlign: TextAlign.center, style: detailStyle),
+              ],
+            ],
+          ),
+        ),
+        if (lastReading case final time?) ...[
+          const SizedBox(height: 4),
+          Text(time, textAlign: TextAlign.center, style: detailStyle),
         ],
-      ),
+      ],
     );
   }
 }

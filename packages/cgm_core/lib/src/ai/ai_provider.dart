@@ -16,7 +16,7 @@ library;
 
 /// A single message in a chat-style exchange with an LLM.
 ///
-/// Mirrors the OpenAI/Anthropic-compatible chat schema (`role` + `content`).
+/// Mirrors the OpenAI-compatible chat schema (`role` + `content`).
 class AiMessage {
   const AiMessage({required this.role, required this.content});
 
@@ -91,7 +91,7 @@ class AiProviderConfig {
     this.authScheme = AiAuthScheme.bearer,
   });
 
-  /// Base URL of an OpenAI/Anthropic-compatible chat endpoint, e.g.
+  /// Base URL of an OpenAI-compatible chat endpoint, e.g.
   /// `https://api.openai.com/v1`. The provider appends `/chat/completions`.
   final String baseUrl;
 
@@ -112,7 +112,7 @@ enum AiAuthScheme {
   /// `Authorization: Bearer <key>` (OpenAI-compatible).
   bearer,
 
-  /// `x-api-key: <key>` (Anthropic-compatible).
+  /// `x-api-key: <key>` for a compatible gateway. The payload stays the same.
   xApiKey,
 }
 
