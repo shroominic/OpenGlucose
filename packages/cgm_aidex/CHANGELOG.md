@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Require a verified, nonregressing status counter to adjust the session
+  clock. Apply malfunction reports at warmup completion and keep delayed
+  samples historical until the new link confirms its current minute.
+
 - Check supported CGM malfunction reports independently of vendor quality
   flags. Wait for a confirmed reading after a fault clears. Apply live
   validation to diagnostic replies and retry inconclusive auto-update

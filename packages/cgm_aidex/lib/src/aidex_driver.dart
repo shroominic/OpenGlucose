@@ -353,8 +353,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   DateTime? _autoUpdateRetryAt;
   int _autoUpdateRetriesLeft = 2;
   bool _autoUpdateSetupClosed = false;
-  // A rejected minute orders replies but cannot advance the sensor clock.
-  int? _rejectedLiveMinute;
+  // A new link must confirm a reading at or after its verified baseline.
+  // Later faults or rejected replies can raise this floor without moving
+  // the session clock. Older readings are still useful for history.
+  int? _minimumLiveMinute;
   DateTime? _lastHistorySyncWithoutProgress;
   bool _liveCatchUpQueued = false;
   bool _disconnecting = false;
@@ -659,13 +661,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _throwIfDisconnectingDuringSetup();
       _setSetupPhase(AidexSetupPhase.baseline);
       _emitLog(CgmLogLevel.debug, 'Refreshing baseline');
-      await _refreshBaseline();
+      final status = await _refreshBaseline();
       _setSetupPhase(AidexSetupPhase.activation);
       final sessionStart = parseSessionStart(
         bytesFromHex(_rawHex[AidexUuids.sessionStart] ?? ''),
-      );
-      final status = parseCgmStatus(
-        bytesFromHex(_rawHex[AidexUuids.status] ?? ''),
       );
       final explicitActivationAllowed =
           sensor.metadata[cgmAllowSessionActivationMetadataKey] == 'true';
@@ -1115,7 +1114,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   Future<void> _refreshInternal() async {
-    await _refreshBaseline();
+    if (await _refreshBaseline() == null) return;
     await _refreshDiagnosticsInternal();
   }
 
@@ -1216,7 +1215,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           _snapshot.stage != CgmSyncStage.ready) {
         return;
       }
-      final health = _checkedSensorHealth(bytes, _snapshot.health);
+      final health = _checkedSensorHealth(
+        _verifiedStatus(bytes),
+        _snapshot.health,
+      );
       if (!identical(health, _snapshot.health)) {
         _setSnapshot(_snapshot.copyWith(health: health));
       }
@@ -1235,28 +1237,39 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     return minute >= 0 && (lifetime == null || minute <= lifetime);
   }
 
-  CgmHealthSnapshot _checkedSensorHealth(
-    List<int> bytes,
-    CgmHealthSnapshot health,
-  ) {
-    if (!_supportsMalfunctionStatus || bytes.length != 7) return health;
+  AidexCgmStatus? _verifiedStatus(List<int> bytes) {
+    if (bytes.length != 7) return null;
     final status = parseCgmStatus(bytes);
-    if (status == null || !status.crcValid || status.sessionStopped) {
-      return health;
-    }
+    if (status == null || !status.crcValid) return null;
+    // A stopped status governs activation or retirement only. It cannot
+    // supply a clock, even if its counter happens to be in range.
+    if (status.sessionStopped) return status;
     final minute = status.timeOffsetMinutes;
     if (!_validLiveMinute(minute) ||
         minute < (_lastFaultStatusMinute ?? 0) ||
         minute < (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
+      return null;
+    }
+    return status;
+  }
+
+  CgmHealthSnapshot _checkedSensorHealth(
+    AidexCgmStatus? status,
+    CgmHealthSnapshot health,
+  ) {
+    if (!_supportsMalfunctionStatus ||
+        status == null ||
+        status.sessionStopped) {
       return health;
     }
+    final minute = status.timeOffsetMinutes;
     _lastFaultStatusMinute = minute;
     // Bluetooth GATT Specification Supplement 3.43.4.1, status bit 3.
     final fault = (status.sessionFlags & 0x08) != 0;
     if (!fault && !health.malfunction) return health;
     // A clear status is not a sample. Keep pre-fault readings historical
     // until the sensor also confirms a reading at or after recovery.
-    _rejectedLiveMinute = math.max(_rejectedLiveMinute ?? 0, minute);
+    _minimumLiveMinute = math.max(_minimumLiveMinute ?? 0, minute);
     if (fault == health.malfunction && health.liveReadingRejected) {
       return health;
     }
@@ -1295,8 +1308,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       // Keep the last verified clock and value until a usable sample arrives.
       if (liveMinute != null &&
           liveMinute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0) &&
-          liveMinute > (_rejectedLiveMinute ?? -1)) {
-        _rejectedLiveMinute = liveMinute;
+          liveMinute >= (_minimumLiveMinute ?? 0)) {
+        _minimumLiveMinute = liveMinute;
         if (!_snapshot.health.liveReadingRejected) {
           _setSnapshot(
             _snapshot.copyWith(
@@ -1460,18 +1473,19 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _extendHistoryCoverage(minute);
     }
     final history = _sortedHistory(_historyByMinute);
-    final rejected = _rejectedLiveMinute;
-    if (rejected != null &&
-        minute >= rejected &&
+    final minimum = _minimumLiveMinute;
+    if (minimum != null &&
+        _isLiveSample(resolved) &&
+        minute >= minimum &&
         minute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
-      _rejectedLiveMinute = null;
+      _minimumLiveMinute = null;
     }
     _setSnapshot(
       _snapshot.copyWith(
         latestReading: history.last,
         history: history,
         health: _snapshot.health.copyWith(
-          liveReadingRejected: _rejectedLiveMinute != null,
+          liveReadingRejected: _minimumLiveMinute != null,
         ),
         historySync: _snapshot.historySync.copyWith(
           storedCount: history.length,
@@ -1728,7 +1742,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _emitLog(CgmLogLevel.info, 'Vendor session key established');
   }
 
-  Future<void> _refreshBaseline() async {
+  Future<AidexCgmStatus?> _refreshBaseline() async {
     // A refresh on an established link is not a second setup. Changing
     // stage here used to leave the dashboard stuck in syncing indefinitely.
     if (_snapshot.stage != CgmSyncStage.ready) {
@@ -1746,9 +1760,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final serial = _snapshot.sessionInfo.serial;
     final firmware = _snapshot.sessionInfo.firmware;
     final feature = await _read(_characteristic(AidexUuids.feature));
-    // CGM Feature bit 6 advertises sensor malfunction detection.
-    _supportsMalfunctionStatus =
-        feature.length >= 4 && (feature.first & 0x40) != 0;
     final statusBytes = await _read(_characteristic(AidexUuids.status));
     final sessionStartBytes = await _read(
       _characteristic(AidexUuids.sessionStart),
@@ -1756,6 +1767,17 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final sessionRunTime = await _read(
       _characteristic(AidexUuids.sessionRunTime),
     );
+
+    final parsedStatus = _verifiedStatus(statusBytes);
+    if (parsedStatus == null) {
+      // Preserve an established clock, including its original timestamps.
+      // On a new link no trustworthy activation or time decision is possible.
+      if (_snapshot.stage == CgmSyncStage.ready) return null;
+      throw StateError('Cannot verify the sensor status.');
+    }
+    // CGM Feature bit 6 advertises sensor malfunction detection.
+    _supportsMalfunctionStatus =
+        feature.length >= 4 && (feature.first & 0x40) != 0;
 
     _rawHex[AidexUuids.manufacturerName] = hexOf(utf8.encode(manufacturer));
     _rawHex[AidexUuids.modelNumber] = hexOf(utf8.encode(model));
@@ -1766,15 +1788,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _rawHex[AidexUuids.sessionStart] = hexOf(sessionStartBytes);
     _rawHex[AidexUuids.sessionRunTime] = hexOf(sessionRunTime);
 
-    final decodedStatus = parseCgmStatus(statusBytes);
-    // A reserved counter cannot establish a live session clock. Preserve
-    // the existing stopped/activation handling for terminal status reports.
-    final parsedStatus =
-        decodedStatus != null &&
-            (decodedStatus.sessionStopped ||
-                _validLiveMinute(decodedStatus.timeOffsetMinutes))
-        ? decodedStatus
-        : null;
+    final minute = parsedStatus.sessionStopped
+        ? null
+        : parsedStatus.timeOffsetMinutes;
+    final previous = _snapshot.sessionInfo.elapsedMinutes;
     final parsedSessionStart = parseSessionStart(sessionStartBytes);
     // Brand-new AiDEX sensors expose an all-zero session start together with
     // the stopped bit until the explicit Start Session exchange completes.
@@ -1782,14 +1799,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     // publishing a terminal snapshot during this narrow initialization phase;
     // the controller would otherwise correctly archive it before activation.
     final activationRequired =
-        parsedStatus?.sessionStopped == true &&
+        parsedStatus.sessionStopped &&
         parsedSessionStart != null &&
         parsedSessionStart.isAllZero;
     final activationPending =
         activationRequired &&
         sensor.metadata[cgmAllowSessionActivationMetadataKey] == 'true';
     final stoppedExistingSession =
-        parsedStatus?.sessionStopped == true &&
+        parsedStatus.sessionStopped &&
         parsedSessionStart != null &&
         !parsedSessionStart.isAllZero;
     final sessionStopped = stoppedExistingSession;
@@ -1800,28 +1817,40 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       firmware: firmware,
       sessionStart: _snapshot.sessionInfo.sessionStart,
       sessionStartPayloadHex: hexOf(sessionStartBytes),
-      elapsedMinutes: parsedStatus?.timeOffsetMinutes,
+      elapsedMinutes: minute,
       sessionStopped: sessionStopped,
     );
-    final health = _snapshot.health.copyWith(
-      warningFlagsHex: parsedStatus == null
-          ? _snapshot.health.warningFlagsHex
-          : '0x${parsedStatus.warningFlags.toRadixString(16).padLeft(2, '0')}',
+    var health = _snapshot.health.copyWith(
+      warningFlagsHex:
+          '0x${parsedStatus.warningFlags.toRadixString(16).padLeft(2, '0')}',
       statusText: activationPending
           ? 'Awaiting activation'
           : activationRequired
           ? 'Activation required'
           : sessionStopped
           ? 'Session stopped'
-          : parsedStatus?.sessionStopped == true
+          : parsedStatus.sessionStopped
           ? 'Session state unavailable'
           : 'Session active',
       expired: sessionStopped,
     );
+    if (minute != null && _snapshot.stage != CgmSyncStage.ready) {
+      // A previous session's fault boundary is not persisted. A fresh
+      // baseline prevents a delayed pre-fault packet becoming current after
+      // reconnect. A timely notification can also arrive during setup.
+      final latest = _snapshot.latestReading;
+      final receivedHere =
+          _isLiveSample(latest) &&
+          !_restoredMinutes.contains(latest?.sensorMinute);
+      if (!receivedHere || (latest?.sensorMinute ?? -1) < minute) {
+        _minimumLiveMinute = math.max(_minimumLiveMinute ?? 0, minute);
+        if (receivedHere) health = health.copyWith(liveReadingRejected: true);
+      }
+    }
     _setSnapshot(
       _snapshot.copyWith(
         sessionInfo: sessionInfo,
-        health: _checkedSensorHealth(statusBytes, health),
+        health: _checkedSensorHealth(parsedStatus, health),
         metadata: <String, String>{
           ..._snapshot.metadata,
           'featureHex': hexOf(feature),
@@ -1829,11 +1858,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         },
       ),
     );
-    final gattStart = parsedSessionStart?.absoluteStart;
-    if (gattStart != null) {
-      _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
+    // Repeated status packets must not make old readings fresh again.
+    if (minute != null &&
+        (previous == null ||
+            minute > previous ||
+            _snapshot.sessionInfo.sessionStart == null)) {
+      final gattStart = parsedSessionStart?.absoluteStart;
+      if (gattStart != null) {
+        _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
+      }
+      _reconcileSessionStartToElapsedClock(minute);
     }
-    _reconcileSessionStartToElapsedClock(parsedStatus?.timeOffsetMinutes);
+    return parsedStatus;
   }
 
   bool get _needsAutoUpdateRecheck =>
@@ -1841,7 +1877,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       !_snapshot.health.malfunction &&
       !_snapshot.sessionInfo.sessionStopped &&
       _warmupRemaining == null &&
-      (!_isLiveSample(_snapshot.latestReading) ||
+      (_snapshot.health.liveReadingRejected ||
+          !_isLiveSample(_snapshot.latestReading) ||
           _liveDataIsStale() ||
           _restoredMinutes.contains(_snapshot.latestReading?.sensorMinute));
 
@@ -3227,18 +3264,24 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) return;
     try {
       final bytes = await _read(_characteristic(AidexUuids.status));
-      final status = parseCgmStatus(bytes);
+      final status = _verifiedStatus(bytes);
       if (!_linkIsActive ||
           !identical(_connection, connection) ||
           _snapshot.stage != CgmSyncStage.ready ||
-          _warmupRemaining == null ||
           status == null ||
-          !status.crcValid ||
-          !_validLiveMinute(status.timeOffsetMinutes) ||
           status.sessionStopped) {
         return;
       }
-      _advanceElapsed(status.timeOffsetMinutes);
+      // Publish the status and counter together. The first post-warmup
+      // poll must already see any malfunction reported by the sensor.
+      _setSnapshot(
+        _snapshot.copyWith(
+          sessionInfo: _snapshot.sessionInfo.copyWith(
+            elapsedMinutes: status.timeOffsetMinutes,
+          ),
+          health: _checkedSensorHealth(status, _snapshot.health),
+        ),
+      );
     } catch (error) {
       if (!_linkIsActive) rethrow;
       _emitLog(
