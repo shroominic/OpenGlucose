@@ -55,7 +55,7 @@ code_assets 1.2.1  |  runtime graph  |  https://pub.dev/api/archives/code_assets
 collection 1.19.1  |  runtime graph  |  https://pub.dev/api/archives/collection-1.19.1.tar.gz
 convert 3.1.2  |  runtime graph  |  https://pub.dev/api/archives/convert-3.1.2.tar.gz
 cross_file 0.3.5+4  |  runtime graph  |  https://pub.dev/api/archives/cross_file-0.3.5+4.tar.gz
-crypto 3.0.7  |  runtime graph  |  https://pub.dev/api/archives/crypto-3.0.7.tar.gz
+crypto 3.0.8  |  runtime graph  |  https://pub.dev/api/archives/crypto-3.0.8.tar.gz
 dbus 0.7.12  |  runtime graph  |  https://pub.dev/api/archives/dbus-0.7.12.tar.gz
 device_info_plus 12.4.0  |  runtime graph  |  https://pub.dev/api/archives/device_info_plus-12.4.0.tar.gz
 device_info_plus_platform_interface 7.0.3  |  runtime graph  |  https://pub.dev/api/archives/device_info_plus_platform_interface-7.0.3.tar.gz

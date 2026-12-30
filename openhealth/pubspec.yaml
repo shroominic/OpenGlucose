@@ -9,7 +9,7 @@ environment:
 
 dependencies:
   archive: ^4.5.2
-  crypto: ^3.0.7
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
   flutter_localizations:
