@@ -56,27 +56,57 @@ class SensorQrDecoderTest {
         }
     }
 
-    @Test fun cornerMatrixConflictingWithQrRejectsCameraAndPhoto() {
+    @Test fun checksConflictingLabelsAcrossFrameSizesAndPositions() {
         val writer = MultiFormatWriter()
-        for (top in listOf(24, 360)) for (left in listOf(24, 360)) {
-            val image = ByteArray(512 * 512) { 0xff.toByte() }
-            fun draw(format: BarcodeFormat, text: String, x: Int, y: Int) {
-                val code = writer.encode(text, format, 128, 128)
+        data class Scene(val width: Int, val height: Int, val left: Int, val top: Int, val size: Int)
+        val scenes = listOf(
+            Scene(1024, 1024, 24, 24, 128),
+            Scene(1920, 1080, 1617, 715, 96),
+            Scene(768, 1536, 251, 103, 160),
+            Scene(2048, 2048, 1301, 881, 80),
+        ) + listOf(24, 360).flatMap { top ->
+            listOf(24, 360).map { left -> Scene(512, 512, left, top, 128) }
+        }
+        for ((width, height, left, top, size) in scenes) {
+            val image = ByteArray(width * height) { 0xff.toByte() }
+            fun draw(format: BarcodeFormat, text: String, x: Int, y: Int, side: Int) {
+                val code = writer.encode(text, format, side, side)
                 for (row in 0 until code.height) for (column in 0 until code.width) {
-                    if (code[column, row]) image[(y + row) * 512 + x + column] = 0
+                    if (code[column, row]) image[(y + row) * width + x + column] = 0
                 }
             }
-            fun camera() = SensorQrDecoder.decode(ByteBuffer.wrap(image), 512, 512, 512)
-            fun photo() = SensorQrDecoder.decodePhoto(512, 512) { y, row ->
-                for (x in row.indices) row[x] = if (image[y * 512 + x].toInt() == 0) 0xff000000.toInt() else -1
+            fun camera() = SensorQrDecoder.decode(ByteBuffer.wrap(image), width, height, width)
+            fun photo() = SensorQrDecoder.decodePhoto(width, height) { y, row ->
+                for (x in row.indices) row[x] = if (image[y * width + x].toInt() == 0) 0xff000000.toInt() else -1
             }
-            draw(BarcodeFormat.QR_CODE, "OTHER", 192, 192)
-            assertEquals("OTHER", camera())
-            assertEquals("OTHER", photo())
-            draw(BarcodeFormat.DATA_MATRIX, "SAMPLE", left, top)
-            assertNull(camera())
-            assertNull(photo())
+            val scene = "${width}x$height at ($left,$top)"
+            draw(BarcodeFormat.QR_CODE, "OTHER", width / 2 - 64, height / 2 - 64, 128)
+            assertEquals(scene, "OTHER", camera())
+            assertEquals(scene, "OTHER", photo())
+            draw(BarcodeFormat.DATA_MATRIX, "SAMPLE", left, top, size)
+            assertNull(scene, camera())
+            assertNull(scene, photo())
+            image.fill(0xff.toByte())
+            draw(BarcodeFormat.DATA_MATRIX, "SAMPLE", left, top, size)
+            assertEquals(scene, "SAMPLE", camera())
+            assertEquals(scene, "SAMPLE", photo())
         }
+    }
+
+    @Test fun rejectsPartialResultWhenRegionBudgetRunsOut() {
+        val image = ByteArray(512 * 512) { 0xff.toByte() }
+        val code = MultiFormatWriter().encode("SAMPLE", BarcodeFormat.QR_CODE, 128, 128)
+        for (y in 0 until code.height) for (x in 0 until code.width) {
+            if (code[x, y]) image[(y + 192) * 512 + x + 192] = 0
+        }
+        fun decode() = SensorQrDecoder.decode(ByteBuffer.wrap(image), 512, 512, 512)
+        assertEquals("SAMPLE", decode())
+        for (top in listOf(8, 64, 400, 456)) for (left in 8..456 step 56) {
+            for (row in top until top + 24) {
+                image.fill(0, row * 512 + left, row * 512 + left + 24)
+            }
+        }
+        assertNull(decode())
     }
 
     @Test fun offCenterMatrixCannotBeSilentlyIgnoredNextToAnotherCode() {
