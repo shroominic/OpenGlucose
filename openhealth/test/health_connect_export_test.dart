@@ -88,6 +88,24 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  test('a missing minute uses Health Connect millisecond precision', () async {
+    final initial = controller();
+    await initial.setEnabled(enabled: true);
+    final middle = _reading(62);
+    final late = middle.copyWith(
+      recordedAt: middle.recordedAt!.add(const Duration(microseconds: 900)),
+    );
+    expect((await initial.syncNow([_reading(61), _reading(63)])).written, 2);
+    final full = [_reading(61), middle, late, _reading(63)];
+    expect(controller().pendingCount(full), 1);
+    expect((await controller().syncNow(full)).written, 1);
+    expect(writes().last.arguments, {
+      'samples': [_sample(middle)],
+    });
+    expect(controller().pendingCount(full), 0);
+    expect(writes(), hasLength(2));
+  });
+
   test('only enabling export can prompt, and only Sync now writes', () async {
     await prefs.setBool('openHealth.healthExport.enabled', true);
     await prefs.setBool('openHealth.healthConnectChart.v1.sleep', true);

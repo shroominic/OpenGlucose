@@ -164,7 +164,7 @@ abstract interface class HealthChartReader {
   DataSource get source;
 
   /// On iOS this only indicates that the permission sheet completed.
-  Future<bool> authorize(HealthChartKind kind);
+  Future<bool> authorize(Set<HealthChartKind> kinds);
   Future<bool> openSettings();
   Future<void> cancel(HealthChartKind kind);
 
@@ -209,10 +209,14 @@ class NativeHealthChartReader implements HealthChartReader {
   }
 
   @override
-  Future<bool> authorize(HealthChartKind kind) async {
-    if (!isSupported) return false;
+  Future<bool> authorize(Set<HealthChartKind> kinds) async {
+    if (!isSupported || kinds.isEmpty) return false;
+    if (kinds.length > 1 && source != DataSource.appleHealth) return false;
     return await _channel.invokeMethod<bool>('authorize', {
-          'kind': kind.name,
+          if (kinds.length == 1)
+            'kind': kinds.single.name
+          else
+            'kinds': [for (final kind in kinds) kind.name],
         }) ??
         false;
   }

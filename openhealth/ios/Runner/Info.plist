@@ -33,7 +33,7 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>OpenGlucose uses Bluetooth to connect directly to nearby glucose sensors.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>OpenGlucose reads only the categories you select for your glucose chart. You can show sleep, workouts and activity, mindfulness, nutrition and food names, water, caffeine, heart and breathing measurements, blood oxygen, weight and body fat.</string>
+	<string>OpenGlucose reads only the categories you select for your glucose chart and estimates. These can include sleep, workouts, activity, mindfulness, nutrition and food names, water, caffeine, heart and breathing measurements, blood oxygen, weight and body fat. You can choose to save a personal CSV with activities in Files.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>OpenGlucose saves sensor readings to Apple Health only when you turn on glucose export.</string>
 	<key>NSSupportsLiveActivities</key>

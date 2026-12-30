@@ -8,6 +8,7 @@ import UIKit
   private var appleHealthChartChannel: AppleHealthChartChannel?
   private var experimentReminderChannel: ExperimentReminderChannel?
   private var sensorQRChannel: SensorQRChannel?
+  private var supportChannel: FlutterMethodChannel?
   private let protectedData = ProtectedDataGate()
   private var backgroundMonitorStarted = false
 
@@ -69,5 +70,17 @@ import UIKit
     appleHealthChartChannel = AppleHealthChartChannel(messenger: messenger)
     experimentReminderChannel = ExperimentReminderChannel(messenger: messenger)
     sensorQRChannel = SensorQRChannel(messenger: messenger)
+    supportChannel = FlutterMethodChannel(
+      name: "com.openglucose.app/support",
+      binaryMessenger: messenger
+    )
+    supportChannel?.setMethodCallHandler { call, result in
+      guard call.method == "openSupport",
+            let url = URL(string: "https://github.com/shroominic/OpenGlucose/issues") else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+    }
   }
 }

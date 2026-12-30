@@ -69,19 +69,38 @@ void main() {
     'permission requests do not include write access or other types',
     () async {
       response = true;
-      expect(await reader.authorize(HealthChartKind.workout), isTrue);
+      expect(await reader.authorize({HealthChartKind.workout}), isTrue);
       expect(calls.single.method, 'authorize');
       expect(calls.single.arguments, {'kind': 'workout'});
       response = null;
-      expect(await reader.authorize(HealthChartKind.sleep), isFalse);
+      expect(await reader.authorize({HealthChartKind.sleep}), isFalse);
       expect(calls.last.arguments, {'kind': 'sleep'});
     },
   );
 
+  test('iOS sends one request with only the selected chart types', () async {
+    response = true;
+    const kinds = {
+      HealthChartKind.nutrition,
+      HealthChartKind.water,
+      HealthChartKind.caffeine,
+    };
+    expect(await reader.authorize(kinds), isTrue);
+    expect(calls.single.method, 'authorize');
+    expect(calls.single.arguments, {
+      'kinds': ['nutrition', 'water', 'caffeine'],
+    });
+    calls.clear();
+    expect(await reader.authorize({}), isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(await reader.authorize(kinds), isFalse);
+    expect(calls, isEmpty);
+  });
+
   test('unsupported platforms never invoke the channel', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(reader.isSupported, isFalse);
-    expect(await reader.authorize(HealthChartKind.sleep), isFalse);
+    expect(await reader.authorize({HealthChartKind.sleep}), isFalse);
     expect(await reader.openSettings(), isFalse);
     await expectLater(read(), throwsA(isA<PlatformException>()));
     expect(calls, isEmpty);
@@ -103,7 +122,7 @@ void main() {
     response = null;
     expect(await reader.openSettings(), isFalse);
     response = false;
-    expect(await reader.authorize(HealthChartKind.steps), isFalse);
+    expect(await reader.authorize({HealthChartKind.steps}), isFalse);
     expect(calls.last.arguments, {'kind': 'steps'});
     response = PlatformException(code: 'denied');
     await expectLater(

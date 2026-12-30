@@ -5,9 +5,48 @@ import ImageIO
 import CoreImage
 import Vision
 import UserNotifications
+import UIKit
 import XCTest
 
 final class RunnerTests: XCTestCase {
+  @MainActor
+  func testAppSnapshotCoverIsOpaqueReusableAndRemovable() throws {
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+    let content = UIView(frame: window.bounds)
+    window.addSubview(content)
+    let cover = AppSnapshotCover()
+    cover.show(in: window)
+    let shield = try XCTUnwrap(window.subviews.last)
+    XCTAssertFalse(shield === content)
+    XCTAssertEqual(shield.frame, window.bounds)
+    XCTAssertTrue(shield.isOpaque)
+    XCTAssertEqual(shield.backgroundColor, .systemBackground)
+    XCTAssertTrue(shield.accessibilityElementsHidden)
+    cover.show(in: window)
+    XCTAssertTrue(window.subviews.last === shield)
+    cover.hide()
+    XCTAssertNil(shield.superview)
+    XCTAssertTrue(window.subviews.last === content)
+  }
+
+  func testAppPrivacyManifestIncludesRequiredReasons() throws {
+    let host = Bundle(for: AppDelegate.self)
+    let url = try XCTUnwrap(host.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+    let plist = try PropertyListSerialization.propertyList(
+      from: Data(contentsOf: url), format: nil
+    )
+    let manifest = try XCTUnwrap(plist as? [String: Any])
+    XCTAssertEqual(manifest["NSPrivacyTracking"] as? Bool, false)
+    let apis = try XCTUnwrap(manifest["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+    for (category, reason) in [("UserDefaults", "CA92.1"), ("FileTimestamp", "C617.1")] {
+      let api = apis.first {
+        $0["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategory" + category
+      }
+      let reasons = try XCTUnwrap(api?["NSPrivacyAccessedAPITypeReasons"] as? [String])
+      XCTAssertTrue(reasons.contains(reason))
+    }
+  }
+
   private var directoryURL: URL!
   private var defaults: UserDefaults!
   private var defaultsSuite: String!
@@ -843,7 +882,7 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
     )
   }
 
-  func testExportShareAcceptsProductionCachePayload() throws {
+  private func preparedCsv() throws -> URL {
     let cachesDirectory = try XCTUnwrap(
       FileManager.default.urls(
         for: .cachesDirectory,
@@ -858,10 +897,129 @@ final class ExportSharePresentationPolicyTests: XCTestCase {
       at: exportDirectory,
       withIntermediateDirectories: true
     )
-    defer { try? FileManager.default.removeItem(at: exportDirectory) }
+    addTeardownBlock { try? FileManager.default.removeItem(at: exportDirectory) }
 
     let exportFile = exportDirectory.appendingPathComponent("export.csv")
     try Data("test export".utf8).write(to: exportFile)
+    return exportFile
+  }
+
+  func testPersonalCsvRequiresOnePreparedCsvOnly() throws {
+    let csv = try preparedCsv()
+    let wrongType = csv.appendingPathExtension("txt")
+    try Data("test export".utf8).write(to: wrongType)
+    let outside = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString).appendingPathExtension("csv")
+    try Data("test export".utf8).write(to: outside)
+    defer { try? FileManager.default.removeItem(at: outside) }
+
+    for arguments in [
+      ["filePath": csv.path, "subject": "Unexpected share request"],
+      ["filePath": csv.path, "destination": outside.path],
+      ["filePath": wrongType.path],
+      ["filePath": outside.path],
+      ["filePath": ""],
+    ] {
+      XCTAssertThrowsError(try ExportShareChannel.personalCsvPicker(arguments: arguments))
+    }
+  }
+
+  func testPersonalCsvWaitsForCopyAndReturnsNoDestination() throws {
+    let csv = try preparedCsv()
+    let picker = try ExportShareChannel.personalCsvPicker(arguments: ["filePath": csv.path])
+    let session = ExportSharePresentationSession(transitionTimeout: 0)
+    var results: [Any?] = []
+    try session.present(
+      picker,
+      from: UIViewController(),
+      result: { results.append($0) },
+      performPresentation: { _, controller, complete in
+        XCTAssertTrue(controller === picker)
+        XCTAssertTrue(picker.delegate === session)
+        complete(true)
+        return true
+      }
+    )
+    let transitioned = expectation(description: "presentation timeout elapsed")
+    DispatchQueue.main.async { transitioned.fulfill() }
+    wait(for: [transitioned], timeout: 1)
+    session.applicationDidEnterBackground()
+    XCTAssertTrue(session.isBusy)
+    XCTAssertTrue(results.isEmpty)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: csv.path))
+    XCTAssertThrowsError(
+      try session.present(
+        activityController(),
+        from: UIViewController(),
+        result: { _ in XCTFail("Unexpected share result") },
+        performPresentation: { _, _, _ in
+          XCTFail("Unexpected share sheet")
+          return false
+        }
+
+      )
+    ) { error in
+      XCTAssertEqual((error as? ExportShareError)?.flutterError.code, "export_share_state_busy")
+    }
+
+    session.documentPicker(picker, didPickDocumentsAt: [URL(fileURLWithPath: "/copy.csv")])
+    session.documentPickerWasCancelled(picker)
+    XCTAssertEqual(results.count, 1)
+    XCTAssertEqual(results.first as? String, "completed")
+    XCTAssertNil(picker.delegate)
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testPersonalCsvCancellationLateCallbacksAndInvalidCopy() throws {
+    let csv = try preparedCsv()
+    let session = ExportSharePresentationSession()
+    var results: [Any?] = []
+    func openPicker() throws -> UIDocumentPickerViewController {
+      let picker = try ExportShareChannel.personalCsvPicker(arguments: ["filePath": csv.path])
+      try session.present(
+        picker,
+        from: UIViewController(),
+        result: { results.append($0) },
+        performPresentation: { _, _, complete in
+          complete(true)
+          return true
+        }
+      )
+      return picker
+    }
+    let first = try openPicker()
+    session.documentPickerWasCancelled(first)
+    XCTAssertEqual(results.first as? String, "dismissed")
+    XCTAssertFalse(session.isBusy)
+    let second = try openPicker()
+    session.documentPicker(first, didPickDocumentsAt: [csv])
+    session.documentPickerWasCancelled(first)
+    XCTAssertTrue(session.isBusy)
+    XCTAssertEqual(results.count, 1)
+    session.documentPicker(second, didPickDocumentsAt: [])
+    XCTAssertEqual(results.count, 2)
+    XCTAssertEqual((results.last as? FlutterError)?.code, "export_share_activity_failed")
+    XCTAssertFalse(session.isBusy)
+  }
+
+  func testPersonalCsvPresentationRefusalAllowsRetry() throws {
+    let csv = try preparedCsv()
+    let picker = try ExportShareChannel.personalCsvPicker(arguments: ["filePath": csv.path])
+    let session = ExportSharePresentationSession()
+    var results: [Any?] = []
+    try session.present(
+      picker,
+      from: UIViewController(),
+      result: { results.append($0) },
+      performPresentation: ExportShareChannel.presentActivity
+    )
+    XCTAssertNil(picker.delegate)
+    XCTAssertEqual((results.first as? FlutterError)?.code, "export_share_presentation_refused")
+    XCTAssertNoThrow(try session.prepareForNewRequest())
+  }
+
+  func testExportShareAcceptsProductionCachePayload() throws {
+    let exportFile = try preparedCsv()
 
     XCTAssertEqual(
       try ExportShareChannel.validatedExportFile(exportFile.path),
@@ -1348,8 +1506,88 @@ final class LiveActivityLockScreenRedactionTests: XCTestCase {
   }
 }
 
+/// Synthetic requests only. No HealthKit permission or device data is needed.
+final class AppleHealthGlucoseWriterTests: XCTestCase {
+  private let micros: Int64 = 1_700_000_000_000_007
+
+  func testRetryIdentityPreservesDistinctTimesAndValues() throws {
+    func sample(_ time: Int64, _ value: Double) throws -> HKQuantitySample {
+      let fields: [String: Any] = ["timeUs": time, "mgdl": value]
+      return try XCTUnwrap(AppleHealthGlucoseWriter.sample(from: fields))
+    }
+    func identifier(_ sample: HKQuantitySample) throws -> String {
+      try XCTUnwrap(sample.metadata?[HKMetadataKeySyncIdentifier] as? String)
+    }
+    let original = try sample(micros, 106.5)
+    let retry = try sample(micros, 106.5)
+    let firstID = try identifier(original)
+    // A future change to this encoding would replay interrupted exports.
+    XCTAssertEqual(firstID, "LXkKR/62JE3ZfxPwFgBd2TEDd5fulLTnGwZeCzfdKlg=")
+    XCTAssertEqual(firstID, try identifier(retry))
+    XCTAssertNotEqual(firstID, try identifier(sample(micros + 1, 106.5)))
+    XCTAssertNotEqual(firstID, try identifier(sample(micros, 107)))
+    for item in [original, retry] {
+      XCTAssertEqual(item.quantityType.identifier, HKQuantityTypeIdentifier.bloodGlucose.rawValue)
+      XCTAssertEqual(item.quantity.doubleValue(for: HKUnit(from: "mg/dL")), 106.5)
+      XCTAssertEqual(item.startDate, item.endDate)
+      XCTAssertEqual(item.startDate.timeIntervalSince1970, Double(micros) / 1_000_000, accuracy: 0.0000005)
+      XCTAssertEqual(item.metadata?[HKMetadataKeySyncVersion] as? Int, 1)
+      XCTAssertEqual(item.metadata?[HKMetadataKeyWasUserEntered] as? Bool, false)
+    }
+  }
+
+  func testOnlyAnEligibleInstantAndOriginalValueAreAccepted() {
+    let now = Date(timeIntervalSince1970: 1_700_000_001)
+    let badRequests: [[String: Any]] = [
+      ["timeUs": true, "mgdl": 106.5],
+      ["timeUs": Double(micros), "mgdl": 106.5],
+      ["timeUs": -1, "mgdl": 106.5],
+      ["timeUs": micros + 1_000_000, "mgdl": 106.5],
+      ["timeUs": micros, "mgdl": true],
+      ["timeUs": micros, "mgdl": Double.nan],
+      ["timeUs": micros, "mgdl": Double.infinity],
+      ["timeUs": micros, "mgdl": 0.0],
+      ["timeUs": micros, "mgdl": 106.5, "extra": "unexpected"],
+    ]
+    for request in badRequests {
+      XCTAssertNil(AppleHealthGlucoseWriter.sample(from: request, now: now))
+    }
+  }
+
+  func testOnlyHealthKitAuthorizationFailuresDisableTheOptIn() {
+    let code = HKError.Code.errorAuthorizationDenied.rawValue
+    XCTAssertTrue(AppleHealthGlucoseWriter.permissionDenied(NSError(domain: HKErrorDomain, code: code)))
+    XCTAssertFalse(AppleHealthGlucoseWriter.permissionDenied(NSError(domain: "test", code: code)))
+    let locked = NSError(domain: HKErrorDomain, code: HKError.Code.errorDatabaseInaccessible.rawValue)
+    XCTAssertFalse(AppleHealthGlucoseWriter.permissionDenied(locked))
+  }
+}
+
 /// All samples are synthetic and in memory. No health store is opened.
 final class AppleHealthChartTests: XCTestCase {
+  func testChartConsentResolvesOnlyRequestedReadTypes() throws {
+    let types = AppleHealthChartChannel.authorizationTypes
+    let workout = HKObjectType.workoutType()
+    XCTAssertEqual(types(["kind": "workout"]), Set<HKObjectType>([workout]))
+    let selected = try XCTUnwrap(types(["kinds": ["nutrition", "workout"]]))
+    XCTAssertEqual(selected.count, 7)
+    XCTAssertTrue(selected.contains(workout))
+    for type in try XCTUnwrap(AppleHealthChartQuery.Kind.nutrition.sampleTypes) {
+      XCTAssertTrue(selected.contains(type))
+    }
+    let names = AppleHealthChartQuery.Kind.allCases.map { $0.rawValue }
+    let all = try XCTUnwrap(types(["kinds": names]))
+    XCTAssertEqual(all.count, 24)
+    let glucose = try XCTUnwrap(HKObjectType.quantityType(forIdentifier: .bloodGlucose))
+    XCTAssertFalse(all.contains(glucose))
+    XCTAssertNil(types(["kinds": [String]()]))
+    XCTAssertNil(types(["kinds": ["sleep", "glucose"]]))
+    XCTAssertNil(types(["kinds": ["sleep", "sleep"]]))
+    XCTAssertNil(types(["kinds": ["sleep", 1] as [Any]]))
+    XCTAssertNil(types(["kinds": ["sleep"], "kind": "workout"] as [String: Any]))
+    XCTAssertNil(types(["kinds": ["sleep"], "write": ["glucose"]]))
+  }
+
   private let now = Date(timeIntervalSince1970: 1_700_000_000)
   private let nowMs: Int64 = 1_700_000_000_000
 

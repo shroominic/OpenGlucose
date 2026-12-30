@@ -39,6 +39,7 @@ class _Reader implements HealthChartReader {
   }
 
   final requests = <HealthChartKind>[];
+  final scopes = <Set<HealthChartKind>>[];
   final cancelled = <HealthChartKind>[];
   @override
   Future<void> cancel(HealthChartKind kind) async => cancelled.add(kind);
@@ -51,8 +52,9 @@ class _Reader implements HealthChartReader {
   Completer<bool>? requesting;
 
   @override
-  Future<bool> authorize(HealthChartKind kind) async {
-    requests.add(kind);
+  Future<bool> authorize(Set<HealthChartKind> kinds) async {
+    scopes.add(kinds);
+    requests.addAll(kinds);
     return requesting?.future ?? Future.value(true);
   }
 
@@ -377,6 +379,89 @@ void main() {
         expect(chart.events, isEmpty);
         expect(chart.status(_sleep), HealthChartStatus.failed);
       }
+    },
+  );
+
+  test('a group shares a sheet and respects individual withdrawals', () async {
+    final chart = create();
+    addTearDown(chart.dispose);
+    final response = reader.requesting = Completer<bool>();
+    const group = {_sleep, _workout};
+    final pending = chart.setSelection(group, enabled: true);
+    expect(chart.status(_sleep), HealthChartStatus.authorizing);
+    expect(chart.status(_workout), HealthChartStatus.authorizing);
+    await chart.setSelection(group, enabled: true);
+    expect(reader.scopes.single, group);
+    expect(reader.reads, isEmpty);
+    await chart.setEnabled(_sleep, enabled: false);
+    response.complete(true);
+    await pending;
+    expect(reader.reads, [_workout]);
+    expect(preferences.getBool(_workoutKey), isTrue);
+    expect(preferences.getBool(_sleepKey), isFalse);
+    expect(chart.busy, isFalse);
+    await chart.setSelection(group, enabled: true);
+    expect(reader.scopes.last, {_sleep});
+    expect(reader.reads, [_workout, _sleep]);
+    await chart.setSelection(group, enabled: false);
+    expect(reader.scopes, hasLength(2));
+    expect(preferences.getBool(_workoutKey), isFalse);
+    expect(preferences.getBool(_sleepKey), isFalse);
+  });
+
+  test('an incomplete allow-all request preserves existing choices', () async {
+    final chart = create();
+    addTearDown(chart.dispose);
+    await chart.setEnabled(_sleep, enabled: true);
+    final all = HealthChartKind.values.toSet();
+    reader.requesting = Completer<bool>()..complete(false);
+    await chart.setSelection(all, enabled: true);
+    expect(reader.scopes, [
+      {_sleep},
+      all.difference({_sleep}),
+    ]);
+    expect(reader.reads, [_sleep]);
+    expect(preferences.getKeys(), {_sleepKey});
+    expect(chart.enabled(_sleep), isTrue);
+    expect(chart.status(_sleep), HealthChartStatus.empty);
+    expect(chart.status(_workout), HealthChartStatus.failed);
+    final next = reader.requesting = Completer<bool>();
+    final pending = chart.setSelection(all, enabled: true);
+    chart.setSampleMode(sample: true);
+    chart.setSampleMode(sample: false);
+    // Join the automatic foreground refresh of the previous selection.
+    final resumed = chart.refresh();
+    next.complete(true);
+    await pending;
+    await resumed;
+    expect(preferences.getKeys(), {_sleepKey});
+    expect(reader.reads, [_sleep, _sleep]);
+    expect(reader.scopes, hasLength(3));
+    expect(chart.busy, isFalse);
+  });
+
+  test(
+    'allow all only stores per-type choices, with no prompt on startup',
+    () async {
+      final chart = create();
+      addTearDown(chart.dispose);
+      final all = HealthChartKind.values.toSet();
+      await chart.setSelection(all, enabled: true);
+      expect(reader.scopes.single, all);
+      expect(reader.reads, unorderedEquals(all));
+      expect(preferences.getKeys(), {
+        for (final kind in all) 'openHealth.appleHealthChart.v1.${kind.name}',
+      });
+      reader.reads.clear();
+      final restored = create();
+      addTearDown(restored.dispose);
+      await restored.refresh();
+      expect(reader.scopes, hasLength(1));
+      expect(reader.reads, unorderedEquals(all));
+      await restored.setSelection(all, enabled: false);
+      expect(restored.events, isEmpty);
+      expect(all.any(restored.enabled), isFalse);
+      expect(reader.scopes, hasLength(1));
     },
   );
 

@@ -111,19 +111,20 @@ struct ExportShareWindowCandidate {
   let isHidden: Bool
 }
 
-/// Owns one in-flight activity controller and always resolves its Flutter
-/// result before accepting another request.
+/// Owns one share sheet or Files picker and resolves its Flutter result
+/// before accepting another request. Flutter then cleans up the source file.
 final class ExportSharePresentationSession:
   NSObject,
-  UIAdaptivePresentationControllerDelegate
+  UIAdaptivePresentationControllerDelegate,
+  UIDocumentPickerDelegate
 {
   typealias PerformPresentation = (
     UIViewController,
-    UIActivityViewController,
+    UIViewController,
     @escaping (Bool) -> Void
   ) -> Bool
 
-  private var pendingActivity: UIActivityViewController?
+  private var pendingController: UIViewController?
   private var pendingResult: FlutterResult?
   private var presentationIsVisible = false
   private var backgroundObserver: NSObjectProtocol?
@@ -149,11 +150,11 @@ final class ExportSharePresentationSession:
 
   var isBusy: Bool {
     dispatchPrecondition(condition: .onQueue(.main))
-    return pendingActivity != nil || pendingResult != nil
+    return pendingController != nil || pendingResult != nil
   }
 
   func present(
-    _ activity: UIActivityViewController,
+    _ controller: UIViewController,
     from presenter: UIViewController,
     result: @escaping FlutterResult,
     performPresentation: PerformPresentation
@@ -161,33 +162,25 @@ final class ExportSharePresentationSession:
     dispatchPrecondition(condition: .onQueue(.main))
     try prepareForNewRequest()
 
-    pendingActivity = activity
+    if let picker = controller as? UIDocumentPickerViewController {
+      picker.delegate = self
+    } else if let activity = controller as? UIActivityViewController {
+      observeCompletion(of: activity)
+    } else {
+      throw ExportShareError.invalidArguments
+    }
+    pendingController = controller
     pendingResult = result
     presentationIsVisible = false
-    activity.presentationController?.delegate = self
-    activity.completionWithItemsHandler = {
-      [weak self, weak activity] _, completed, _, error in
-      DispatchQueue.main.async {
-        guard let self, let activity, self.pendingActivity === activity else {
-          return
-        }
-        if error != nil {
-          self.finish(
-            error: ExportShareError.activityFailed.flutterError
-          )
-        } else {
-          self.finish(value: completed ? "completed" : "dismissed")
-        }
-      }
-    }
+    controller.presentationController?.delegate = self
 
-    let accepted = performPresentation(presenter, activity) {
-      [weak self, weak activity] isVisible in
+    let accepted = performPresentation(presenter, controller) {
+      [weak self, weak controller] isVisible in
       guard let self else {
         return
       }
       let complete = {
-        self.presentationDidComplete(activity, isVisible: isVisible)
+        self.presentationDidComplete(controller, isVisible: isVisible)
       }
       if Thread.isMainThread {
         complete()
@@ -195,7 +188,7 @@ final class ExportSharePresentationSession:
         DispatchQueue.main.async(execute: complete)
       }
     }
-    guard pendingActivity === activity else {
+    guard pendingController === controller else {
       return
     }
     guard accepted else {
@@ -204,15 +197,50 @@ final class ExportSharePresentationSession:
     }
     // If UIKit loses the transition callback, Flutter's export guard cannot
     // submit a second request. Bound only the transition, never the time a
-    // person spends in a visible share sheet or external activity.
+    // person spends in a visible share sheet, Files picker or external activity.
     DispatchQueue.main.asyncAfter(deadline: .now() + transitionTimeout) {
-      [weak self, weak activity] in
+      [weak self, weak controller] in
       guard
-        let self, let activity, self.pendingActivity === activity,
+        let self, let controller, self.pendingController === controller,
         !self.presentationIsVisible
       else { return }
-      self.presentationDidComplete(activity, isVisible: activity.viewIfLoaded?.window != nil)
+      self.presentationDidComplete(controller, isVisible: controller.viewIfLoaded?.window != nil)
     }
+  }
+
+  private func observeCompletion(of activity: UIActivityViewController) {
+    activity.completionWithItemsHandler = {
+      [weak self, weak activity] _, completed, _, error in
+      DispatchQueue.main.async {
+        guard let self, let activity, self.pendingController === activity else {
+          return
+        }
+        if error != nil {
+          self.finish(error: ExportShareError.activityFailed.flutterError)
+        } else {
+          self.finish(value: completed ? "completed" : "dismissed")
+        }
+      }
+    }
+  }
+
+  func documentPicker(
+    _ controller: UIDocumentPickerViewController,
+    didPickDocumentsAt urls: [URL]
+  ) {
+    guard pendingController === controller else { return }
+    // UIKit has finished copying the single file. Do not open, retain or
+    // return the user's chosen destination.
+    guard urls.count == 1 else {
+      finish(error: ExportShareError.activityFailed.flutterError)
+      return
+    }
+    finish(value: "completed")
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    guard pendingController === controller else { return }
+    finish(value: "dismissed")
   }
 
   func prepareForNewRequest() throws {
@@ -228,25 +256,25 @@ final class ExportSharePresentationSession:
     dispatchPrecondition(condition: .onQueue(.main))
     guard
       !presentationIsVisible,
-      let activity = pendingActivity,
-      activity.viewIfLoaded?.window == nil
+      let controller = pendingController,
+      controller.viewIfLoaded?.window == nil
     else {
       return
     }
-    activity.dismiss(animated: false)
+    controller.dismiss(animated: false)
     finish(error: ExportShareError.presentationInterrupted.flutterError)
   }
 
   private func presentationDidComplete(
-    _ activity: UIActivityViewController?,
+    _ controller: UIViewController?,
     isVisible: Bool
   ) {
     dispatchPrecondition(condition: .onQueue(.main))
-    guard let activity, pendingActivity === activity else {
+    guard let controller, pendingController === controller else {
       return
     }
     guard isVisible else {
-      activity.dismiss(animated: false)
+      controller.dismiss(animated: false)
       finish(error: ExportShareError.presentationRefused.flutterError)
       return
     }
@@ -257,7 +285,7 @@ final class ExportSharePresentationSession:
     _ presentationController: UIPresentationController
   ) {
     guard
-      pendingActivity?.presentationController === presentationController
+      pendingController?.presentationController === presentationController
     else {
       return
     }
@@ -267,8 +295,9 @@ final class ExportSharePresentationSession:
   private func finish(value: String? = nil, error: FlutterError? = nil) {
     dispatchPrecondition(condition: .onQueue(.main))
     let result = pendingResult
-    pendingActivity?.completionWithItemsHandler = nil
-    pendingActivity = nil
+    (pendingController as? UIActivityViewController)?.completionWithItemsHandler = nil
+    (pendingController as? UIDocumentPickerViewController)?.delegate = nil
+    pendingController = nil
     pendingResult = nil
     presentationIsVisible = false
     if let error {
@@ -279,7 +308,7 @@ final class ExportSharePresentationSession:
   }
 }
 
-/// Owns the iOS activity-sheet path for restricted local exports.
+/// Owns the iOS activity sheet and the separate Files-only export path.
 ///
 /// `share_plus` currently configures `popoverPresentationController` on
 /// iPhone as well as iPad. On iOS 26 this can strand the activity controller
@@ -313,7 +342,7 @@ final class ExportShareChannel: NSObject {
     _ call: FlutterMethodCall,
     result: @escaping FlutterResult
   ) {
-    guard call.method == "shareFile" else {
+    guard call.method == "shareFile" || call.method == "savePersonalCsv" else {
       result(FlutterMethodNotImplemented)
       return
     }
@@ -321,6 +350,19 @@ final class ExportShareChannel: NSObject {
     do {
       try presentationSession.prepareForNewRequest()
       let arguments = try Self.arguments(call.arguments)
+      if call.method == "savePersonalCsv" {
+        let picker = try Self.personalCsvPicker(arguments: arguments)
+        guard let presenter = Self.currentActivePresenter() else {
+          throw ExportShareError.unavailablePresenter
+        }
+        try presentationSession.present(
+          picker,
+          from: presenter,
+          result: result,
+          performPresentation: Self.presentActivity
+        )
+        return
+      }
       let fileURL = try Self.validatedExportFile(arguments["filePath"])
       guard let presenter = Self.currentActivePresenter() else {
         throw ExportShareError.unavailablePresenter
@@ -352,9 +394,24 @@ final class ExportShareChannel: NSObject {
     }
   }
 
+  static func personalCsvPicker(
+    arguments: [String: Any]
+  ) throws -> UIDocumentPickerViewController {
+    guard arguments.count == 1 else {
+      throw ExportShareError.invalidArguments
+    }
+    let fileURL = try validatedExportFile(arguments["filePath"])
+    guard fileURL.pathExtension.lowercased() == "csv" else {
+      throw ExportShareError.invalidFile
+    }
+    // Files asks the user to select a destination. There is no default
+    // write, no share activity and no fallback to another export path.
+    return UIDocumentPickerViewController(forExporting: [fileURL], asCopy: true)
+  }
+
   static func presentActivity(
     presenter: UIViewController,
-    activity: UIActivityViewController,
+    activity: UIViewController,
     completion: @escaping (Bool) -> Void
   ) -> Bool {
     guard
@@ -366,7 +423,7 @@ final class ExportShareChannel: NSObject {
     }
     // On iOS 26 UIKit can defer attaching a file share sheet until after
     // present returns. Its completion signals presentation only. The
-    // activity result still owns the file until the user finishes sharing.
+    // activity or picker delegate still owns the file until the user finishes.
     presenter.present(activity, animated: true) {
       completion(true)
     }
