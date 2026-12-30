@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Distinguish rejected live samples from a disconnection, keep a ready
+  session ready during refresh, and verify auto-update after enabling it.
+
+- Check for live readings before downloading history and between long
+  requests. Keep the missing minute for a later retry when the sensor
+  returns an empty or unrelated page.
+
 - Support explicit sensor-side unpairing on opted-in transports without
   local bond controls. Recheck the authenticated peer, matching live serial,
   procedure and cleanup mode before a single write with response. Require a

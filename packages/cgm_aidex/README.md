@@ -51,6 +51,26 @@ unclassified status text, device names, or identifiers.
 Protocol-specific parsing helpers are public only when exported from
 `lib/cgm_aidex.dart`; other `lib/src/` details may change.
 
+### Live readings and history
+
+After warmup, the driver requests a live broadcast before the first history
+range. It checks for another broadcast at minute intervals between history
+commands, including retries. The commands share one queue. A slow command
+can delay a poll until that command finishes.
+
+If a page does not cover the requested minute, the driver keeps the partial
+history and retries from that minute after a minute. A page with sample
+slots but no usable readings still covers those slots. Neither case supplies
+a confirmed live value. A successful history check alone does not establish
+that the sensor is sending current readings.
+
+If a complete live response fails the decoder's quality or value checks,
+the app keeps the link, reports that the sample could not be verified and
+continues polling. The response cannot advance the session clock. An
+accepted current sample clears the flag. Unknown auto-update status does
+not authorize a write. After enabling a known disabled setting, the
+driver reads it back before reporting success.
+
 ### Unpairing
 
 Use `CgmBondTransferSession.inspectBondTransfer()` on a ready, authenticated

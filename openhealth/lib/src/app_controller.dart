@@ -578,6 +578,12 @@ class CgmAppController extends ChangeNotifier {
         computeWarmupStatus(current)?.phase == WarmupPhase.warming;
     final readings = [
       if (!warming) ...visibleHistory,
+      // Only the sample driver encodes a previous session as negative
+      // minutes. Keep those points out of the current sensor's Now chart.
+      if (isMockDriver && current != null)
+        for (final reading in current.history)
+          if ((reading.sensorMinute ?? 0) < 0 && reading.recordedAt != null)
+            reading,
       for (final session in _archivedSensors)
         if (session.lastReadingAt?.isBefore(cutoff) != true)
           ...displayReadingsForArchivedSensor(session),
@@ -1456,9 +1462,7 @@ class CgmAppController extends ChangeNotifier {
     }
 
     final needsLiveRefresh = force || _needsLiveRefresh(currentSnapshot);
-    final needsHistoryCatchUp =
-        currentSnapshot.capabilities.supportsHistory &&
-        (force || _needsHistoryCatchUp(currentSnapshot));
+    final needsHistoryCatchUp = _shouldRefreshHistory(currentSnapshot, force);
     if (!needsLiveRefresh && !needsHistoryCatchUp) {
       return;
     }
@@ -1474,9 +1478,8 @@ class CgmAppController extends ChangeNotifier {
           identical(session, _session) &&
           refreshedSnapshot != null &&
           refreshedSnapshot.stage == CgmSyncStage.ready &&
-          refreshedSnapshot.capabilities.supportsHistory &&
           !refreshedSnapshot.historySync.inProgress &&
-          (force || _needsHistoryCatchUp(refreshedSnapshot))) {
+          _shouldRefreshHistory(refreshedSnapshot, force)) {
         await session.syncHistory(
           requestedStartOffset: _resumeHistoryStartOffset(refreshedSnapshot),
         );
@@ -1760,7 +1763,8 @@ class CgmAppController extends ChangeNotifier {
           refreshedSnapshot.stage != CgmSyncStage.ready ||
           !refreshedSnapshot.capabilities.supportsHistory ||
           refreshedSnapshot.historySync.inProgress ||
-          (_isCurrentEnough(refreshedSnapshot) &&
+          (!refreshedSnapshot.historySync.retryPending &&
+              _isCurrentEnough(refreshedSnapshot) &&
               !_needsHistoryCatchUp(refreshedSnapshot))) {
         return;
       }
@@ -2880,6 +2884,21 @@ class CgmAppController extends ChangeNotifier {
       return true;
     }
     return recordedAt == null && latestMinute == null;
+  }
+
+  bool _shouldRefreshHistory(CgmSessionSnapshot snapshot, bool force) {
+    if (!snapshot.capabilities.supportsHistory ||
+        snapshot.historySync.retryPending) {
+      return false;
+    }
+    // A foreground check can force a live poll, but should not immediately
+    // repeat an empty or stale history pass. Keep explicit sync independent.
+    final last = snapshot.historySync.lastSyncAt;
+    if (last != null && _usesMinuteCursor(snapshot.sensor)) {
+      final elapsed = DateTime.now().difference(last);
+      if (!elapsed.isNegative && elapsed < _cadence(snapshot)) return false;
+    }
+    return force || _needsHistoryCatchUp(snapshot);
   }
 
   bool _needsHistoryCatchUp(CgmSessionSnapshot snapshot) {

@@ -318,6 +318,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   final StreamController<List<int>> _measurementNotifications =
       StreamController<List<int>>.broadcast();
   final Map<int, CgmReading> _historyByMinute = <int, CgmReading>{};
+  // A shorter range may invalidate restored data, never a reading received
+  // on this connection. Track the origin separately from the sample type.
+  final Set<int> _restoredMinutes = {};
   // Last index covered by a vendor page or a consecutive live reading after it.
   // An isolated live sample can be displayed before earlier history arrives.
   int? _historyCoverageOffset;
@@ -343,6 +346,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<void>? _initializationFuture;
   Timer? _liveRefreshTimer;
   Timer? _historyResumeTimer;
+  DateTime? _lastLivePollAt;
+  // A rejected minute orders replies but cannot advance the sensor clock.
+  int? _rejectedLiveMinute;
   DateTime? _lastHistorySyncWithoutProgress;
   bool _liveCatchUpQueued = false;
   bool _disconnecting = false;
@@ -731,7 +737,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
       _emitLog(CgmLogLevel.info, 'Aidex session connected');
       unawaited(_runInitialBackgroundSync());
-      _scheduleLiveRefresh(const Duration(seconds: 1));
+      if (_warmupRemaining != null) {
+        _scheduleLiveRefresh(const Duration(seconds: 1));
+      }
     } catch (error, stackTrace) {
       if (!_disconnecting) {
         await _teardownFailedSetupLink();
@@ -1132,11 +1140,32 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     });
   }
 
+  // History owns the command queue until every page has arrived. Poll on that
+  // same queue before the range request and between pages / retries, so live
+  // data never waits for a multi-day download. Never overlap BLE requests.
+  Future<void> _pollLiveDuringHistory() async {
+    final last = _lastLivePollAt;
+    if (last != null) {
+      final elapsed = _clock().difference(last);
+      if (!elapsed.isNegative && elapsed < _liveRefreshInterval) return;
+    }
+    try {
+      await _refreshLiveDataInternal();
+    } catch (error) {
+      if (!_linkIsActive) rethrow;
+      _emitLog(
+        CgmLogLevel.warning,
+        'Live refresh failed during history (${error.runtimeType})',
+      );
+    }
+  }
+
   Future<void> _refreshLiveDataInternal() async {
     if (!_linkIsActive || _sessionKey == null || _sessionIv == null) {
       return;
     }
 
+    _lastLivePollAt = _clock();
     final response = await _sendVendorCommand(
       AidexVendorOpcode.getBroadcastData,
     );
@@ -1147,18 +1176,23 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final liveMinute = broadcast.timeOffsetMinutes;
     final latestStoredOffset = _latestStoredOffset();
-    if (liveMinute != null) {
-      _setSnapshot(
-        _snapshot.copyWith(
-          sessionInfo: _snapshot.sessionInfo.copyWith(
-            elapsedMinutes: liveMinute,
-          ),
-        ),
-      );
-    }
     if (!broadcast.isUsableGlucose ||
         liveMinute == null ||
         broadcast.currentGlucoseMgdl == null) {
+      // A complete response proves contact, not a valid measurement.
+      // Keep the last verified clock and value until a usable sample arrives.
+      if (liveMinute != null &&
+          liveMinute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0) &&
+          liveMinute > (_rejectedLiveMinute ?? -1)) {
+        _rejectedLiveMinute = liveMinute;
+        if (!_snapshot.health.liveReadingRejected) {
+          _setSnapshot(
+            _snapshot.copyWith(
+              health: _snapshot.health.copyWith(liveReadingRejected: true),
+            ),
+          );
+        }
+      }
       if (liveMinute != null &&
           latestStoredOffset != null &&
           liveMinute > latestStoredOffset + 1) {
@@ -1171,6 +1205,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return;
     }
 
+    _advanceElapsed(liveMinute);
     _applyLiveReading(
       CgmReading(
         valueMgdl: broadcast.currentGlucoseMgdl!,
@@ -1179,7 +1214,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         rawValue: broadcast.currentGlucoseRawByte,
         qualifier: broadcast.currentQualifier,
       ),
-      scheduleCatchUp: true,
     );
     _queueCatchUpSyncIfStale(
       reason: 'Latest reading is stale after live refresh',
@@ -1263,71 +1297,64 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           }
           return latest;
         });
-    if (liveMinute != null) {
-      _setSnapshot(
-        _snapshot.copyWith(
-          sessionInfo: _snapshot.sessionInfo.copyWith(
-            elapsedMinutes: liveMinute,
-          ),
-        ),
-      );
-    }
+    _advanceElapsed(liveMinute);
     for (final record in records) {
-      _applyLiveReading(record, scheduleCatchUp: true);
+      _applyLiveReading(record);
     }
     _queueCatchUpSyncIfStale(
       reason: 'Latest reading is stale after measurement update',
     );
   }
 
-  void _applyLiveReading(CgmReading reading, {required bool scheduleCatchUp}) {
-    final resolved = _applyAbsoluteRecordedAt(reading);
-    final minute = resolved.sensorMinute;
-    final latestStoredOffset = _latestStoredOffset();
-    final canMergeIntoHistory =
-        minute != null &&
-        (latestStoredOffset == null || minute <= latestStoredOffset + 1);
-
-    if (canMergeIntoHistory) {
-      _historyByMinute[minute] = resolved;
-      final coverage = _historyCoverageOffset;
-      if (coverage != null && minute == coverage + 1) {
-        _extendHistoryCoverage(minute);
-      }
-      final history = _sortedHistory(_historyByMinute);
-      _setSnapshot(
-        _snapshot.copyWith(
-          latestReading: _latestIncludingLive(history.last),
-          history: history,
-          historySync: _snapshot.historySync.copyWith(
-            storedCount: _historyByMinute.length,
-            latestStoredOffset: _latestStoredOffset(),
-          ),
-          metadata: <String, String>{
-            ..._snapshot.metadata,
-            'historyCount': _historyByMinute.length.toString(),
-          },
-        ),
-      );
-      _reconcileSessionStartToElapsedClock(source: 'live');
+  void _advanceElapsed(int? minute) {
+    // Samples can arrive late. Never roll back the sensor's status counter.
+    if (minute == null ||
+        minute <= (_snapshot.sessionInfo.elapsedMinutes ?? -1)) {
       return;
     }
-
     _setSnapshot(
-      _snapshot.copyWith(latestReading: _latestIncludingLive(resolved)),
+      _snapshot.copyWith(
+        sessionInfo: _snapshot.sessionInfo.copyWith(elapsedMinutes: minute),
+      ),
     );
-    _reconcileSessionStartToElapsedClock(source: 'live');
+  }
 
-    if (scheduleCatchUp &&
-        minute != null &&
-        latestStoredOffset != null &&
-        minute > latestStoredOffset + 1 &&
-        !_snapshot.historySync.inProgress) {
-      _queueCatchUpSync(
-        requestedStartOffset: latestStoredOffset + 1,
-        reason: 'Live reading jumped ahead',
-      );
+  void _applyLiveReading(CgmReading reading) {
+    final resolved = _applyAbsoluteRecordedAt(reading);
+    final minute = resolved.sensorMinute;
+    if (minute == null) return;
+    // Keep every confirmed sample even if the backfill takes several polls.
+    // Only the contiguous coverage cursor can advance the next page request.
+    _historyByMinute[minute] = resolved;
+    _restoredMinutes.remove(minute);
+    final coverage = _historyCoverageOffset;
+    if (coverage != null && minute == coverage + 1) {
+      _extendHistoryCoverage(minute);
     }
+    final history = _sortedHistory(_historyByMinute);
+    final rejected = _rejectedLiveMinute;
+    if (rejected != null &&
+        minute >= rejected &&
+        minute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
+      _rejectedLiveMinute = null;
+    }
+    _setSnapshot(
+      _snapshot.copyWith(
+        latestReading: history.last,
+        history: history,
+        health: _snapshot.health.copyWith(
+          liveReadingRejected: _rejectedLiveMinute != null,
+        ),
+        historySync: _snapshot.historySync.copyWith(
+          storedCount: history.length,
+          latestStoredOffset: history.last.sensorMinute,
+        ),
+        metadata: <String, String>{
+          ..._snapshot.metadata,
+          'historyCount': history.length.toString(),
+        },
+      ),
+    );
   }
 
   Future<void> _discoverServices() async {
@@ -1574,12 +1601,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   Future<void> _refreshBaseline() async {
-    _setSnapshot(
-      _snapshot.copyWith(
-        stage: CgmSyncStage.syncing,
-        statusText: 'Reading baseline characteristics',
-      ),
-    );
+    // A refresh on an established link is not a second setup. Changing
+    // stage here used to leave the dashboard stuck in syncing indefinitely.
+    if (_snapshot.stage != CgmSyncStage.ready) {
+      _setSnapshot(
+        _snapshot.copyWith(
+          stage: CgmSyncStage.syncing,
+          statusText: 'Reading baseline characteristics',
+        ),
+      );
+    }
     // The current GATT link has already supplied its identity. Pin the same
     // decoder for notifications, refreshes and all pages of history.
     final manufacturer = _snapshot.sessionInfo.manufacturer;
@@ -1663,7 +1694,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (gattStart != null) {
       _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
     }
-    _reconcileSessionStartToElapsedClock(source: 'status');
+    _reconcileSessionStartToElapsedClock(parsedStatus?.timeOffsetMinutes);
   }
 
   Future<void> _ensureLiveUpdateConfiguration() async {
@@ -1672,11 +1703,19 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     try {
       final enabled = await _getAutoUpdateStatusInternal();
-      if (enabled == true) {
+      if (enabled == null) {
+        _emitLog(CgmLogLevel.warning, 'Vendor auto-update status unavailable');
+        return;
+      }
+      if (enabled) {
         _emitLog(CgmLogLevel.debug, 'Vendor auto-update already enabled');
         return;
       }
       await _setAutoUpdateStatusInternal(true);
+      if (await _getAutoUpdateStatusInternal() != true) {
+        _emitLog(CgmLogLevel.warning, 'Could not verify vendor auto-update');
+        return;
+      }
       _emitLog(CgmLogLevel.info, 'Enabled vendor auto-update');
     } catch (error) {
       _emitLog(
@@ -2183,11 +2222,11 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (!_linkIsActive) {
       throw _linkLostFailure;
     }
-    _historyResumeTimer?.cancel();
-    _historyResumeTimer = null;
     final warmupRemaining = _warmupRemaining;
     if (warmupRemaining != null) {
       _liveCatchUpQueued = false;
+      // Foreground refreshes must not keep postponing the status check.
+      if (_historyResumeTimer != null) return;
       _emitLog(
         CgmLogLevel.debug,
         'Deferring Aidex history sync during sensor warmup',
@@ -2199,6 +2238,39 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       );
       return;
     }
+    _historyResumeTimer?.cancel();
+    _historyResumeTimer = null;
+    // A caller may be resuming from the highest saved minute. That minute
+    // can be ahead of a gap and change again before a range retry completes.
+    final saved = _latestStoredOffset();
+    final resume = saved != null && requestedStartOffset == saved + 1
+        ? null
+        : requestedStartOffset;
+    try {
+      await _downloadHistory(
+        requestedStartOffset: resume,
+        includeRawHistory: includeRawHistory,
+        rawStartOffset: requestedStartOffset,
+      );
+    } catch (_) {
+      _liveCatchUpQueued = false;
+      if (_snapshot.historySync.inProgress) {
+        _setSnapshot(
+          _snapshot.copyWith(
+            historySync: _snapshot.historySync.copyWith(inProgress: false),
+          ),
+        );
+      }
+      if (_linkIsActive) _scheduleLiveRefresh();
+      rethrow;
+    }
+  }
+
+  Future<void> _downloadHistory({
+    required int? requestedStartOffset,
+    required bool includeRawHistory,
+    required int? rawStartOffset,
+  }) async {
     final shouldPreserveReadyStage = _snapshot.stage == CgmSyncStage.ready;
     _lastHistorySyncWithoutProgress = null;
     _setSnapshot(
@@ -2207,7 +2279,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             ? CgmSyncStage.ready
             : CgmSyncStage.syncing,
         statusText: 'Syncing Aidex history',
-        historySync: _snapshot.historySync.copyWith(inProgress: true),
+        // The previous page bounds do not describe this range check.
+        historySync: CgmHistorySyncState(
+          inProgress: true,
+          storedCount: _historyByMinute.length,
+          latestStoredOffset: _latestStoredOffset(),
+          totalAvailable: _snapshot.historySync.totalAvailable,
+          lastSyncAt: _snapshot.historySync.lastSyncAt,
+        ),
       ),
     );
     AidexVendorResponse rangeResponse;
@@ -2223,13 +2302,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         resumeFromOffset: resumeFrom,
       );
       _scheduleHistoryResume(
-        startOffset: resumeFrom,
+        startOffset: requestedStartOffset,
         reason: 'Aidex history range timed out',
       );
       _emitLog(
         CgmLogLevel.warning,
         'Aidex history range timed out (${error.runtimeType})',
       );
+      if (includeRawHistory) rethrow;
       return;
     }
     final range = parseVendorRangePayload(rangeResponse.payload);
@@ -2245,32 +2325,28 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final previousOffset = _latestStoredOffset();
     final previousCoverage = _historyCoverageOffset;
-    final hasUncoveredLive =
-        previousOffset != null &&
-        (previousCoverage == null || previousOffset > previousCoverage);
     // A stored minute can be ahead of an unread gap or behind a page of
     // unusable samples. Resume routine requests from actual covered history.
-    final useCoveredOffset =
-        previousOffset != previousCoverage &&
-        (requestedStartOffset == null ||
-            (previousOffset != null &&
-                requestedStartOffset == previousOffset + 1));
+    final restoredCount = _restoredMinutes
+        .where((minute) => minute <= (previousCoverage ?? -1))
+        .length;
     final plan = planVendorHistorySync(
       range: range,
-      storedCount: hasUncoveredLive
-          ? _historyByMinute.keys
-                .where((minute) => minute <= (previousCoverage ?? -1))
-                .length
-          : _historyByMinute.length,
+      storedCount: restoredCount,
       latestStoredOffset: previousCoverage,
-      requestedStartOffset: useCoveredOffset
-          ? (previousCoverage == null ? range.lowIndex : previousCoverage + 1)
-          : requestedStartOffset,
+      requestedStartOffset:
+          requestedStartOffset ??
+          (restoredCount == 0 && previousCoverage != null
+              ? previousCoverage + 1
+              : null),
     );
     if (plan.shouldResetCache) {
-      _historyByMinute.clear();
+      _historyByMinute.removeWhere(
+        (minute, _) => _restoredMinutes.contains(minute),
+      );
       _historyCoverageOffset = null;
     }
+    if (range.count > 0) _restoredMinutes.clear();
     _setSnapshot(
       _snapshot.copyWith(
         historySync: _snapshot.historySync.copyWith(
@@ -2306,6 +2382,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             'Aidex history page timed out after retries '
             '(${error.runtimeType})',
           );
+          if (includeRawHistory) rethrow;
           return;
         }
         final page = _activeDecoder.history(
@@ -2317,14 +2394,34 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             'Could not parse Aidex history page at index $nextIndex.',
           );
         }
+        final afterPage = page.indexEcho + page.rawPairs.length;
+        if (page.indexEcho > nextIndex || afterPage <= nextIndex) {
+          // A successful but empty or replayed page is not coverage. Keep
+          // the cursor at the missing minute and let live polling continue.
+          _pauseHistorySync(
+            totalAvailable: plan.totalAvailable,
+            resumeFromOffset: nextIndex,
+          );
+          _scheduleHistoryResume(
+            startOffset: nextIndex,
+            reason: 'Aidex history page did not cover the requested minute',
+            delay: _liveRefreshInterval,
+          );
+          if (includeRawHistory) {
+            await _fetchRawHistoryInternal(
+              requestedStartOffset: rawStartOffset,
+            );
+          }
+          return;
+        }
         _mergeHistory(_historyByMinute, page.records);
         final partialHistory = _sortedHistory(_historyByMinute);
-        nextIndex = _nextHistoryPageIndex(page, fallbackIndex: nextIndex);
+        nextIndex = afterPage;
         final firstUncovered = math.max(
           range.lowIndex,
           (_historyCoverageOffset ?? -1) + 1,
         );
-        final lastReturned = page.indexEcho + page.rawPairs.length - 1;
+        final lastReturned = afterPage - 1;
         if (page.indexEcho <= firstUncovered &&
             lastReturned >= firstUncovered) {
           _extendHistoryCoverage(math.min(lastReturned, plan.targetIndex));
@@ -2332,9 +2429,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         final partialLatest = partialHistory.lastOrNull;
         _setSnapshot(
           _snapshot.copyWith(
-            latestReading: plan.shouldResetCache
-                ? partialLatest
-                : _latestIncludingLive(partialLatest),
+            latestReading: partialLatest,
+            clearLatestReading: partialLatest == null,
             history: partialHistory,
             historySync: _snapshot.historySync.copyWith(
               inProgress: true,
@@ -2350,14 +2446,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       }
     }
     if (includeRawHistory) {
-      await _fetchRawHistoryInternal(
-        requestedStartOffset: requestedStartOffset,
-      );
+      await _fetchRawHistoryInternal(requestedStartOffset: rawStartOffset);
     }
     final latestOffset = _latestStoredOffset();
-    final latest = plan.shouldResetCache
-        ? _historyByMinute[latestOffset]
-        : _latestIncludingLive(_historyByMinute[latestOffset]);
+    final latest = _historyByMinute[latestOffset];
     final completedAt = _clock();
     if (latestOffset == previousOffset &&
         _historyCoverageOffset == previousCoverage) {
@@ -2370,6 +2462,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
             ? 'History synced'
             : 'Latest ${latest.valueMgdl.toStringAsFixed(0)} mg/dL',
         latestReading: latest,
+        clearLatestReading: latest == null,
         history: _sortedHistory(_historyByMinute),
         historySync: _snapshot.historySync.copyWith(
           inProgress: false,
@@ -2384,7 +2477,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         },
       ),
     );
-    _reconcileSessionStartToElapsedClock(source: 'history');
     if (_liveDataIsStale()) {
       await _refreshVendorStartTimeInternal();
     }
@@ -2401,6 +2493,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     Object? lastError;
     StackTrace? lastStackTrace;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      await _pollLiveDuringHistory();
       try {
         return await _sendVendorCommand(opcode, payload: payload);
       } on TimeoutException catch (error, stackTrace) {
@@ -2428,6 +2521,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   Future<List<CgmReading>> _fetchRawHistoryInternal({
     int? requestedStartOffset,
   }) async {
+    await _pollLiveDuringHistory();
     final rangeResponse = await _sendVendorCommand(
       AidexVendorOpcode.getHistoryRange,
     );
@@ -2442,6 +2536,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final targetIndex = range.lowIndex + range.count - 1;
     var nextIndex = startIndex;
     while (nextIndex <= targetIndex) {
+      await _pollLiveDuringHistory();
       final pageResponse = await _sendVendorCommand(
         AidexVendorOpcode.getRawHistories,
         payload: littleEndian16(nextIndex),
@@ -2455,8 +2550,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
           'Could not parse Aidex raw history page at index $nextIndex.',
         );
       }
+      final afterPage = page.indexEcho + page.rawPairs.length;
+      if (page.indexEcho > nextIndex || afterPage <= nextIndex) {
+        throw StateError('Incomplete Aidex raw history page.');
+      }
       _mergeHistory(_rawHistoryByMinute, page.records);
-      nextIndex = _nextHistoryPageIndex(page, fallbackIndex: nextIndex);
+      nextIndex = afterPage;
     }
     final rawHistory = _sortedHistory(_rawHistoryByMinute);
     _setSnapshot(_snapshot.copyWith(rawHistory: rawHistory));
@@ -2550,9 +2649,15 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (response.payload.first != 0x01) {
         return null;
       }
-      return response.payload[1] == 0x01;
     }
-    return response.payload.first == 0x01;
+    final flag = response.payload.length >= 2
+        ? response.payload[1]
+        : response.payload.first;
+    return switch (flag) {
+      0 => false,
+      1 => true,
+      _ => null,
+    };
   }
 
   Future<void> _setAutoUpdateStatusInternal(bool enabled) async {
@@ -2864,17 +2969,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       if (minute == null) {
         continue;
       }
-      if (record.isDisplayProvisional) {
-        // A live sample ahead of a gap is held outside the map until its
-        // history page arrives. Prefer it over the provisional copy.
-        final live = _snapshot.latestReading;
-        if (live != null &&
-            live.sensorMinute == minute &&
-            _isLiveSample(live)) {
-          target[minute] = _applyAbsoluteRecordedAt(live);
-          continue;
-        }
-        if (_isLiveSample(target[minute])) continue;
+      if (record.isDisplayProvisional && _isLiveSample(target[minute])) {
+        continue;
       }
       target[minute] = _applyAbsoluteRecordedAt(record);
     }
@@ -2903,16 +2999,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       !reading.isDisplayProvisional &&
       (reading.source == CgmRecordSource.standard ||
           reading.source == CgmRecordSource.broadcast);
-
-  CgmReading? _latestIncludingLive(CgmReading? stored) {
-    final current = _snapshot.latestReading;
-    if (current != null &&
-        _isLiveSample(current) &&
-        (current.sensorMinute ?? -1) > (stored?.sensorMinute ?? -1)) {
-      return current;
-    }
-    return stored;
-  }
 
   DateTime? _latestRecordedAt() {
     return _snapshot.latestReading?.recordedAt;
@@ -2947,6 +3033,34 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return remaining;
     }
     return pollInterval;
+  }
+
+  // A silent measurement channel and unusable broadcasts can leave the
+  // setup counter frozen. Read only status on the existing command queue.
+  // Never replay activation or reanchor timestamps on a warmup retry.
+  Future<void> _refreshWarmupCounter() async {
+    final connection = _connection;
+    if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) return;
+    try {
+      final bytes = await _read(_characteristic(AidexUuids.status));
+      final status = parseCgmStatus(bytes);
+      if (!_linkIsActive ||
+          !identical(_connection, connection) ||
+          _snapshot.stage != CgmSyncStage.ready ||
+          _warmupRemaining == null ||
+          status == null ||
+          !status.crcValid ||
+          status.sessionStopped) {
+        return;
+      }
+      _advanceElapsed(status.timeOffsetMinutes);
+    } catch (error) {
+      if (!_linkIsActive) rethrow;
+      _emitLog(
+        CgmLogLevel.warning,
+        'Warmup status unavailable (${error.runtimeType})',
+      );
+    }
   }
 
   int? _latestKnownMinute() {
@@ -2998,15 +3112,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         _liveCatchUpQueued) {
       return;
     }
-    final warmupRemaining = _warmupRemaining;
-    if (warmupRemaining != null) {
-      _scheduleHistoryResume(
-        startOffset: _normalizeResumeOffset(requestedStartOffset),
-        reason: reason,
-        delay: _warmupResumeDelay(warmupRemaining),
-      );
-      return;
-    }
+    // Live polls must not replace a warmup check or a stalled page retry.
+    if (_historyResumeTimer != null) return;
     // An empty or unchanged history pass immediately polls the broadcast.
     // If that also has no new data, wait for the regular live refresh before
     // requesting history again. Explicit sync and live notifications still work.
@@ -3017,19 +3124,22 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         return;
       }
     }
-    final latestStoredOffset = _latestStoredOffset();
-    final effectiveStartOffset =
-        requestedStartOffset ??
-        (latestStoredOffset == null ? null : latestStoredOffset + 1);
     _liveCatchUpQueued = true;
     _emitLog(CgmLogLevel.info, '$reason; queuing catch-up history sync');
     unawaited(
-      _runQueued<void>(
-        () => _syncHistoryInternal(
+      _runQueued<void>(() async {
+        if (_warmupRemaining != null) {
+          await _refreshWarmupCounter();
+          if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) {
+            _liveCatchUpQueued = false;
+            return;
+          }
+        }
+        await _syncHistoryInternal(
           includeRawHistory: false,
-          requestedStartOffset: effectiveStartOffset,
-        ),
-      ).catchError(_handleHistoryError),
+          requestedStartOffset: requestedStartOffset,
+        );
+      }).catchError(_handleHistoryError),
     );
   }
 
@@ -3038,16 +3148,18 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required int resumeFromOffset,
   }) {
     final partialHistory = _sortedHistory(_historyByMinute);
-    final latest = _latestIncludingLive(partialHistory.lastOrNull);
+    final latest = partialHistory.lastOrNull;
     _liveCatchUpQueued = false;
     _setSnapshot(
       _snapshot.copyWith(
         stage: CgmSyncStage.ready,
         statusText: 'Connected',
         latestReading: latest,
+        clearLatestReading: latest == null,
         history: partialHistory,
         historySync: _snapshot.historySync.copyWith(
           inProgress: false,
+          retryPending: true,
           storedCount: _historyByMinute.length,
           totalAvailable: totalAvailable,
           latestStoredOffset: _latestStoredOffset(),
@@ -3063,7 +3175,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   void _scheduleHistoryResume({
-    required int startOffset,
+    required int? startOffset,
     required String reason,
     Duration delay = _historyResumeDelay,
   }) {
@@ -3085,7 +3197,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   }
 
   int _normalizeResumeOffset(int? requestedStartOffset) {
-    final storedOffset = _latestStoredOffset();
+    final storedOffset = _historyCoverageOffset;
     if (requestedStartOffset != null && requestedStartOffset > 0) {
       return requestedStartOffset;
     }
@@ -3105,7 +3217,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     if (startTime != null) {
       _adoptSessionStartIfPlausible(startTime, source: 'vendor');
     }
-    _reconcileSessionStartToElapsedClock(source: 'vendor');
   }
 
   DateTime? _sessionStartCandidateLatestDate(DateTime absoluteStart) {
@@ -3174,15 +3285,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     return _sortedHistory(target);
   }
 
-  void _reconcileSessionStartToElapsedClock({required String source}) {
-    final latestMinute = _latestKnownMinute();
+  // Only a freshly read status counter can anchor the session to now.
+  // Polls and historical packets may contain older or repeated minutes.
+  void _reconcileSessionStartToElapsedClock(int? latestMinute) {
     if (latestMinute == null) {
       return;
     }
     final inferredStart = _clock().subtract(Duration(minutes: latestMinute));
     final existing = _snapshot.sessionInfo.sessionStart;
     if (existing == null) {
-      _applySessionStart(inferredStart, source: '$source-clock');
+      _applySessionStart(inferredStart, source: 'status-clock');
       return;
     }
     final drift = _sessionStartCandidateLatestDrift(existing);
@@ -3191,7 +3303,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         drift > _sessionStartDriftCorrectionLimit) {
       return;
     }
-    _applySessionStart(inferredStart, source: '$source-clock');
+    _applySessionStart(inferredStart, source: 'status-clock');
   }
 
   void _applySessionStart(DateTime absoluteStart, {required String source}) {
@@ -3227,6 +3339,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     );
     if (restoredHistory.isNotEmpty) {
       _mergeHistory(_historyByMinute, restoredHistory);
+      _restoredMinutes.addAll(_historyByMinute.keys);
     }
     final restoredOffset = int.tryParse(sensor.metadata['resumeOffset'] ?? '');
     final restoredCount =
@@ -3271,18 +3384,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     return reading.copyWith(
       recordedAt: sessionStart.add(Duration(minutes: minute)),
     );
-  }
-
-  int _nextHistoryPageIndex(
-    AidexVendorHistoryPage page, {
-    required int fallbackIndex,
-  }) {
-    final nextIndex =
-        page.indexEcho + math.max(1, page.rawPairs.length).toInt();
-    if (nextIndex <= fallbackIndex) {
-      return fallbackIndex + 1;
-    }
-    return nextIndex;
   }
 
   List<CgmReading> _sortedHistory(Map<int, CgmReading> values) {
