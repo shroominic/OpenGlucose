@@ -6,13 +6,13 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.datamatrix.DataMatrixReader
 import com.google.zxing.multi.GenericMultipleBarcodeReader
+import com.google.zxing.multi.MultipleBarcodeReader
 import com.google.zxing.multi.qrcode.QRCodeMultiReader
 import java.nio.ByteBuffer
 
 /** The reader consumes only luminance. No image or payload is retained between frames. */
 internal object SensorQrDecoder {
     const val MAX_PIXELS = 4_194_304
-    private val readers = listOf(QRCodeMultiReader(), GenericMultipleBarcodeReader(DataMatrixReader()))
 
     fun decode(y: ByteBuffer, width: Int, height: Int, stride: Int): String? {
         if (width <= 0 || height <= 0 || stride < width ||
@@ -49,14 +49,32 @@ internal object SensorQrDecoder {
     private fun decodeLuminance(bytes: ByteArray, width: Int, height: Int): String? {
         val source = PlanarYUVLuminanceSource(bytes, width, height, 0, 0, width, height, false)
         val bitmap = BinaryBitmap(HybridBinarizer(source))
-        val codes = readers.flatMap { reader ->
+        val codes = mutableSetOf<String>()
+        fun collect(reader: MultipleBarcodeReader, region: BinaryBitmap) {
             try {
-                reader.decodeMultiple(bitmap).asList()
+                for (code in reader.decodeMultiple(region)) codes.add(code.text)
             } catch (_: NotFoundException) {
-                emptyList()
+                // Another region or format may still contain a label.
+            }
+        }
+        collect(QRCodeMultiReader(), bitmap)
+        val matrix = GenericMultipleBarcodeReader(DataMatrixReader())
+        // ZXing starts a Data Matrix search at the center. Shift that point
+        // toward each edge and corner. Always check for a second, conflicting
+        // code, even when the full frame already yielded a QR or Data Matrix.
+        fun windows(size: Int): List<Pair<Int, Int>> {
+            val span = size * 3 / 5
+            return if (span < 24) listOf(0 to size)
+                else listOf(0 to size, 0 to span, size - span to span)
+        }
+        val columns = windows(width)
+        for ((y, h) in windows(height)) {
+            for ((x, w) in columns) {
+                if (codes.size > 1) return null
+                collect(matrix, if (w == width && h == height) bitmap else bitmap.crop(x, y, w, h))
             }
         }
         // The same code printed twice is not ambiguous. Different codes are.
-        return codes.map { it.text }.distinct().singleOrNull()?.takeIf { it.isNotBlank() && it.length <= 4096 }
+        return codes.singleOrNull()?.takeIf { it.isNotBlank() && it.length <= 4096 }
     }
 }

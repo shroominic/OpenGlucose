@@ -13,7 +13,6 @@ class SensorQrDecoderTest {
     private fun frame(vararg formats: BarcodeFormat, same: Boolean = false): ByteBuffer {
         val stride = 528
         val bytes = ByteArray(stride * 256 + 1) { 0xff.toByte() }
-        // A Data Matrix is found only from the image center, so center one code.
         val left = if (formats.size == 1) 160 else 32
         formats.forEachIndexed { index, type ->
             val code = MultiFormatWriter().encode("SAMPLE${if (same) 0 else index}", type, 192, 192)
@@ -36,8 +35,31 @@ class SensorQrDecoderTest {
     }
 
     @Test fun acceptsOneCodePrintedTwice() {
-        val pair = frame(BarcodeFormat.QR_CODE, BarcodeFormat.QR_CODE, same = true)
-        assertEquals("SAMPLE0", SensorQrDecoder.decode(pair, 512, 256, 528))
+        for (type in listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX)) {
+            val pair = frame(type, type, same = true)
+            assertEquals("SAMPLE0", SensorQrDecoder.decode(pair, 512, 256, 528))
+        }
+    }
+
+    @Test fun findsDataMatrixAwayFromCenterInCameraAndPhoto() {
+        val code = MultiFormatWriter().encode("SAMPLE", BarcodeFormat.DATA_MATRIX, 128, 128)
+        for (top in listOf(48, 192, 336)) for (left in listOf(48, 192, 336)) {
+            val image = ByteArray(512 * 512) { 0xff.toByte() }
+            for (y in 0 until code.height) for (x in 0 until code.width) {
+                if (code[x, y]) image[(top + y) * 512 + left + x] = 0
+            }
+            assertEquals("SAMPLE", SensorQrDecoder.decode(ByteBuffer.wrap(image), 512, 512, 512))
+            assertEquals("SAMPLE", SensorQrDecoder.decodePhoto(512, 512) { y, row ->
+                for (x in row.indices) row[x] = if (image[y * 512 + x].toInt() == 0) 0xff000000.toInt() else -1
+            })
+        }
+    }
+
+    @Test fun offCenterMatrixCannotBeSilentlyIgnoredNextToAnotherCode() {
+        for (type in listOf(BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX)) {
+            val pair = frame(type, BarcodeFormat.DATA_MATRIX)
+            assertNull(SensorQrDecoder.decode(pair, 512, 256, 528))
+        }
     }
 
     @Test fun rejectsMultipleCodesAndBlankOrTruncatedFrames() {
