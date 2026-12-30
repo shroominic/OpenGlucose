@@ -190,6 +190,29 @@ void main() {
     expect(find.text(l10n.trendsDailyCandlesDescription), findsOneWidget);
   });
 
+  testWidgets('a lone median dot keeps its spread without filling gaps', (
+    tester,
+  ) async {
+    final readings = _history().where((reading) {
+      final at = reading.recordedAt!;
+      return at.minute != 30 || (at.hour != 4 && at.hour != 5);
+    }).toList();
+    await tester.pumpWidget(
+      _app(
+        readings,
+        preferences: const DisplayPreferences(chartStyle: ChartStyle.dots),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final plot = find.byKey(const ValueKey('trendDailyProfile'));
+    // 05:00 is the only occupied half hour between two missing buckets.
+    // The two continuous runs have paths. The isolated bucket adds both
+    // percentile bands to the single reference rectangle.
+    expect(plot, paintsExactlyCountTimes(#drawCircle, 46));
+    expect(plot, paintsExactlyCountTimes(#drawPath, 4));
+    expect(plot, paintsExactlyCountTimes(#drawRect, 3));
+  });
+
   testWidgets('24h candles show spread, flat medians and gaps in Chinese', (
     tester,
   ) async {

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 
 import 'dashboard_chart_scale.dart';
@@ -58,6 +59,12 @@ class ChartMarks {
 
   int sampleFor(int mark) => candles?[mark].last ?? dots?[mark] ?? mark;
 
+  /// The wick or body can include provisional observations even when the
+  /// close is confirmed. Only the close's own status applies to its readout.
+  bool isProvisionalCandle(ChartInterval group) => series.samples
+      .getRange(group.first, group.last + 1)
+      .any((sample) => sample.reading.isDisplayProvisional);
+
   int _lowerBound(bool Function(int sample) matches) {
     var left = 0;
     var right = length;
@@ -104,11 +111,29 @@ class ChartMarks {
 
   /// Test the original observations before snapping. Thin dots must not
   /// create artificial gaps, and no style may fill an actual outage.
-  int? nearest(double fraction) {
+  int? nearest(double fraction, {Offset? tap}) {
     final sample = series.nearest(fraction);
     if (sample == null) return null;
     final mark = markFor(sample, target: series.positionAt(fraction));
-    return mark == null ? null : sampleFor(mark);
+    if (mark == null) return null;
+    if (tap == null || style == ChartStyle.line) return sampleFor(mark);
+    // On dense plots two visible dots can be almost vertically aligned.
+    // A direct tap picks the closest painted mark. Drags remain time-based.
+    var best = mark;
+    var distance = chartEndpointHaloRadius * chartEndpointHaloRadius;
+    for (var i = 0; i < length; i++) {
+      final d = (tap - anchor(i)).distanceSquared;
+      if (d > distance) continue;
+      final other = sampleFor(i);
+      // A distinct value at the same time can have different quality.
+      if (series.samples[other].position != series.samples[sample].position &&
+          !_connected(math.min(sample, other), math.max(sample, other))) {
+        continue;
+      }
+      distance = d;
+      best = i;
+    }
+    return sampleFor(best);
   }
 
   /// The pin sits on the wick at the closing value. Keep the close's actual
@@ -124,9 +149,48 @@ class ChartMarks {
 bool _sameRun(ChartSeries series, int index) {
   final previous = series.samples[index - 1];
   final current = series.samples[index];
-  return current.position - previous.position <= series.maxStep &&
-      current.reading.isDisplayProvisional ==
-          previous.reading.isDisplayProvisional;
+  if (!series.connects(index)) return false;
+  if (current.reading.isDisplayProvisional ==
+      previous.reading.isDisplayProvisional) {
+    return true;
+  }
+  // Some sensors alternate a confirmed broadcast and a provisional history
+  // row every minute. Keep this continuous sequence together, but split at
+  // an ordinary quality transition, a missing minute or conflicting copies.
+  if (!_feedEdge(series, index)) return false;
+  // Look for the return to the other feed within one minimum candle.
+  for (final direction in const [-1, 1]) {
+    for (var offset = 1; offset <= _minCandleSamples; offset++) {
+      final edge = index + direction * offset;
+      if (!_feedEdge(series, edge)) break;
+      if (series.samples[edge].reading.source !=
+          series.samples[edge - 1].reading.source) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+const _minCandleSamples = 3;
+
+bool _feedEdge(ChartSeries series, int index) {
+  if (index <= 0 || index >= series.samples.length || !series.connects(index)) {
+    return false;
+  }
+  bool eligible(CgmReading reading) =>
+      reading.recordedAt != null &&
+      reading.source ==
+          (reading.isDisplayProvisional
+              ? CgmRecordSource.vendor
+              : CgmRecordSource.broadcast);
+  final a = series.samples[index - 1];
+  final b = series.samples[index];
+  return eligible(a.reading) &&
+      eligible(b.reading) &&
+      a.reading.sensorMinute != null &&
+      b.reading.sensorMinute == a.reading.sensorMinute! + 1 &&
+      b.position > a.position;
 }
 
 /// Anchor buckets to clock time (or sensor minute zero for untimed archives).
@@ -205,8 +269,12 @@ Iterable<int> chartDots(
 
     if (samples[group.low].trace < low && add(group.low)) yield group.low;
     if (samples[group.high].trace > high && add(group.high)) yield group.high;
-    for (var i = first; i <= group.last; i++) {
-      if (add(i)) yield i;
+    for (final provisional in const [false, true]) {
+      for (var i = first; i <= group.last; i++) {
+        if (samples[i].reading.isDisplayProvisional == provisional && add(i)) {
+          yield i;
+        }
+      }
     }
   }
 }
@@ -216,7 +284,7 @@ Iterable<int> chartDots(
 int candleInterval(ChartSeries series, double width) {
   final cadence = series.cadence;
   final fit = ((series.end - series.start) * 11 / (width * cadence)).ceil();
-  return math.max(3, fit) * cadence;
+  return math.max(_minCandleSamples, fit) * cadence;
 }
 
 /// The wick ends are the observed high and low. A rising body is hollow.

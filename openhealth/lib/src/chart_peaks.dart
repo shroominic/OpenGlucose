@@ -72,7 +72,6 @@ enum _End { complete, broken, open }
   }
 
   final high = preferences.unit.convertFromMgdl(preferences.targetHighMgdl);
-  final maxStep = math.min(series.maxStep, 15 * Duration.microsecondsPerMinute);
   final runs = <int, (ChartPeak, _End)>{};
   final local = _LocalRise(preferences);
   ChartSample? before;
@@ -139,6 +138,10 @@ enum _End { complete, broken, open }
   for (var i = 0; i < evidence.length; i++) {
     final sample = evidence[i];
     final previous = i == 0 ? null : evidence[i - 1];
+    final maxStep = math.min(
+      series.maxStepAt(i, observations: evidence),
+      15 * Duration.microsecondsPerMinute,
+    );
     // Look ahead as well as back. The first copy of a repeated instant
     // must not close a run before we discover that the instant is ambiguous.
     final skip =
@@ -151,8 +154,7 @@ enum _End { complete, broken, open }
         (previous != null &&
             (_clockReset(previous, sample) ||
                 (sample.position - previous.position > maxStep &&
-                    !_nearbyBroadcasts(previous, sample, backfill) &&
-                    !_fiveMinuteHistory(evidence, i))))) {
+                    !_nearbyBroadcasts(previous, sample, backfill))))) {
       if (previous != null) finish(previous, _End.broken);
       local.reset();
       before = null;
@@ -249,17 +251,6 @@ bool _nearbyBroadcasts(ChartSample a, ChartSample b, Map<int, int> backfill) {
     if (at == null || at <= a.position || at >= b.position) return false;
   }
   return true;
-}
-
-/// Minute-by-minute live data and five-minute backfill can share a chart.
-/// Require a repeated five-minute cadence, never bridge an isolated gap.
-bool _fiveMinuteHistory(List<ChartSample> samples, int i) {
-  bool step(int n) =>
-      n > 0 &&
-      n < samples.length &&
-      samples[n].position - samples[n - 1].position ==
-          5 * Duration.microsecondsPerMinute;
-  return step(i) && (step(i - 1) || step(i + 1));
 }
 
 /// Product heuristics for a review prompt, not a meal classification.

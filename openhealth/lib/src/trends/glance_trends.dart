@@ -560,6 +560,8 @@ class _ProfilePainter extends CustomPainter {
 
     // Paint each contiguous run separately. Empty buckets remain gaps.
     final ink = Paint()..color = lineColor;
+    final outerBand = Paint()..color = lineColor.withValues(alpha: .065);
+    final innerBand = Paint()..color = lineColor.withValues(alpha: .11);
     final radius = style == ChartStyle.dots ? math.min(2.6, step * .32) : 2.0;
     for (var start = 0; start < points.length; start++) {
       if (points[start] == null) continue;
@@ -568,11 +570,22 @@ class _ProfilePainter extends CustomPainter {
         last++;
       }
       if (start == last) {
-        canvas.drawCircle(
-          Offset(x(start), y(points[start]!.median)),
-          radius,
-          ink,
-        );
+        // A lone occupied bucket has no adjacent point for the band path.
+        // Keep its spread inside that half hour and both gaps empty.
+        final p = points[start]!;
+        final mid = x(start);
+        final half = step * .4;
+        void band(double lo, double hi, Paint paint) {
+          if (lo == hi) return;
+          canvas.drawRect(
+            Rect.fromLTRB(mid - half, y(hi), mid + half, y(lo)),
+            paint,
+          );
+        }
+
+        band(p.p05, p.p95, outerBand);
+        band(p.p25, p.p75, innerBand);
+        canvas.drawCircle(Offset(mid, y(p.median)), radius, ink);
       } else {
         final median = style == ChartStyle.line ? Path() : null;
         final center = Path();
@@ -594,14 +607,8 @@ class _ProfilePainter extends CustomPainter {
           center.lineTo(x(i), y(p.p75));
           outer.lineTo(x(i), y(p.p95));
         }
-        canvas.drawPath(
-          outer..close(),
-          Paint()..color = lineColor.withValues(alpha: .065),
-        );
-        canvas.drawPath(
-          center..close(),
-          Paint()..color = lineColor.withValues(alpha: .11),
-        );
+        canvas.drawPath(outer..close(), outerBand);
+        canvas.drawPath(center..close(), innerBand);
         if (median == null) {
           for (var i = start; i <= last; i++) {
             canvas.drawCircle(Offset(x(i), y(points[i]!.median)), radius, ink);
