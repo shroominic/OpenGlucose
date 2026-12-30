@@ -2,7 +2,10 @@
 
 - Hold measurements that race a status read. Reject inconclusive results.
   Carry a pending malfunction boundary across reconnects for the same
-  wear session. Accept an optional `faultBoundaryV1` resume hint.
+  wear session, including an unknown start after a bad CRC. Accept optional
+  `faultBoundaryV1` and `resumeOriginUtcMs` hints. Keep delayed readings
+  historical across reconnects. Check status before accepting samples at
+  the end of warmup.
 
 - Require a verified, nonregressing status counter to adjust the session
   clock. Apply malfunction reports at warmup completion and keep delayed

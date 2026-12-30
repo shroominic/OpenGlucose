@@ -104,6 +104,7 @@ class CgmAppController extends ChangeNotifier {
   static const _resumeCountMetadataKey = 'resumeCount';
   static const _resumeHistoryMetadataKey = 'resumeHistory';
   static const _faultBoundaryKey = 'faultBoundaryV1';
+  static const _resumeOriginKey = 'resumeOriginUtcMs';
 
   final SharedPreferences _preferences;
   final HealthStateStore _healthStateStore;
@@ -3111,6 +3112,7 @@ class CgmAppController extends ChangeNotifier {
       Map.of(sensor.metadata)
         ..remove(cgmAllowSessionActivationMetadataKey)
         ..remove(_faultBoundaryKey)
+        ..remove(_resumeOriginKey)
         ..remove(_resumeOffsetMetadataKey)
         ..remove(_resumeCountMetadataKey)
         ..remove(_resumeHistoryMetadataKey);
@@ -3150,6 +3152,10 @@ class CgmAppController extends ChangeNotifier {
         ..._discoveryMetadata(sensor),
         cgmAllowSessionActivationMetadataKey: allowSessionActivation.toString(),
         _faultBoundaryKey: ?_faultBoundary,
+        if (sensor.driverId == 'aidex' &&
+            sensor.sameStoredSensor(_selectedSensor))
+          _resumeOriginKey: ?_verifiedInfo?.sessionStart?.millisecondsSinceEpoch
+              .toString(),
         if (hasFullEnoughPrefix) ...<String, String>{
           _resumeOffsetMetadataKey: latestOffset.toString(),
           _resumeCountMetadataKey: resumableHistory.length.toString(),

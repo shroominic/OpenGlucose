@@ -30,52 +30,86 @@ import 'package:openglucose/src/session_presentation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  test(
-    'a verified fault boundary survives restart and clears on recovery',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final preferences = await SharedPreferences.getInstance();
-      final store = _ControllableHealthStateStore();
-      const key = 'faultBoundaryV1';
-      const boundary = '{"startUtcMs":1700000000000,"minute":83}';
-      final sensor = _testSensor(metadata: const {key: 'untrusted'});
-      final ready = _testSnapshot(sensor, stage: CgmSyncStage.ready);
-      final fault = ready.copyWith(
-        health: const CgmHealthSnapshot(malfunction: true),
-        metadata: const {key: boundary},
-      );
-      final first = _ControlledSession(ready);
-      final second = _ControlledSession(fault);
-      final driver = _ControlledDriver([first, second]);
-      addTearDown(driver.close);
-      CgmAppController create() => CgmAppController(
-        preferences: preferences,
-        driver: driver,
-        healthStateStore: store,
-      );
-      final original = create();
-      await original.initialize();
-      await original.connect(sensor);
-      expect(driver.connectedSensors.single.metadata, isNot(contains(key)));
-      first.emit(fault);
-      await _drainEventQueue();
-      Map<String, dynamic> saved() =>
-          jsonDecode(store.getString('openHealth.lastSensor')!)
-              as Map<String, dynamic>;
-      expect(saved()[key], boundary);
-      expect(saved()['metadata'], isNot(contains(key)));
-      original.dispose();
+  for (final verified in [true, false]) {
+    test(
+      'a fault boundary survives restart and clears on recovery (verified start: $verified)',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final store = _ControllableHealthStateStore();
+        const key = 'faultBoundaryV1';
+        final origin = DateTime.now().toUtc().subtract(
+          const Duration(minutes: 83),
+        );
+        final boundary = jsonEncode({
+          'startUtcMs': verified ? origin.millisecondsSinceEpoch : null,
+          'minute': 83,
+        });
+        const originKey = 'resumeOriginUtcMs';
+        final sensor = _testSensor(
+          metadata: const {key: 'untrusted', originKey: '123'},
+        );
+        final ready = _testSnapshot(
+          sensor,
+          stage: CgmSyncStage.ready,
+          sessionInfo: CgmSessionInfo(sessionStart: origin),
+        );
+        final fault = ready.copyWith(
+          health: const CgmHealthSnapshot(malfunction: true),
+          metadata: {key: boundary},
+        );
+        final first = _ControlledSession(ready);
+        final second = _ControlledSession(fault);
+        final driver = _ControlledDriver([
+          first,
+          second,
+          _ControlledSession(ready),
+        ]);
+        addTearDown(driver.close);
+        CgmAppController create() => CgmAppController(
+          preferences: preferences,
+          driver: driver,
+          healthStateStore: store,
+        );
+        final original = create();
+        await original.initialize();
+        await original.connect(sensor);
+        expect(driver.connectedSensors.single.metadata, isNot(contains(key)));
+        expect(
+          driver.connectedSensors.single.metadata,
+          isNot(contains(originKey)),
+        );
+        first.emit(fault);
+        await _drainEventQueue();
+        Map<String, dynamic> saved() =>
+            jsonDecode(store.getString('openHealth.lastSensor')!)
+                as Map<String, dynamic>;
+        expect(saved()[key], boundary);
+        expect(saved()['metadata'], isNot(contains(key)));
+        expect(saved()['metadata'], isNot(contains(originKey)));
+        original.dispose();
 
-      final restored = create();
-      addTearDown(restored.dispose);
-      await restored.initialize();
-      await restored.connect(sensor);
-      expect(driver.connectedSensors.last.metadata[key], boundary);
-      second.emit(ready);
-      await _drainEventQueue();
-      expect(saved(), isNot(contains(key)));
-    },
-  );
+        final restored = create();
+        addTearDown(restored.dispose);
+        await restored.initialize();
+        await restored.connect(sensor);
+        expect(driver.connectedSensors.last.metadata[key], boundary);
+        expect(
+          driver.connectedSensors.last.metadata[originKey],
+          origin.millisecondsSinceEpoch.toString(),
+        );
+        second.emit(ready);
+        await _drainEventQueue();
+        expect(saved(), isNot(contains(key)));
+        await restored.connect(sensor);
+        expect(driver.connectedSensors.last.metadata, isNot(contains(key)));
+        expect(
+          driver.connectedSensors.last.metadata[originKey],
+          origin.millisecondsSinceEpoch.toString(),
+        );
+      },
+    );
+  }
 
   test('rejects malformed or extended fault records', () {
     for (final value in [
@@ -84,6 +118,9 @@ void main() {
       '{"startUtcMs":1,"minute":-1}',
       '{"startUtcMs":1,"minute":21601}',
       '{"startUtcMs":0,"minute":1}',
+      '{"wrong":null,"minute":1}',
+      '{"startUtcMs":null,"minute":-1}',
+      '{"startUtcMs":"null","minute":1}',
       '{"startUtcMs":1,"minute":1.5}',
       '{"startUtcMs":1,"minute":1,"other":1}',
     ]) {

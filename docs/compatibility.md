@@ -366,8 +366,9 @@ export progress disables export and preserves the file for recovery.
 
 In 1.0.0 the active AiDEX selection can hold an optional `faultBoundaryV1`
 record containing a session start in UTC milliseconds and a sensor minute.
-It can only prevent older readings from appearing current on the same wear
-session. Older selections need no migration. A damaged boundary blocks
+If the start cannot be verified, an explicit null keeps the minimum minute
+in force across restarts until the driver can verify the session and recover.
+Older selections need no migration. A damaged boundary blocks
 recovery. Older readers ignore this field and may drop it on save. Keep
 the selection on a compatible forward build after an interrupted connection.
 An [erase request](architecture/adr/0013-local-erasure.md) also requires a

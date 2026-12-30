@@ -183,6 +183,7 @@ class AidexSensorDriver implements CgmDriver {
   // Driver-local only. The application separately persists an allowlisted
   // boundary for its selected sensor, without the identity used as a map key.
   final _faults = <String, _FaultBoundary>{};
+  final _wearClocks = <String, ({int startUtcMs, DateTime origin})>{};
 
   /// Configure a closed table when a device family needs revision-specific
   /// decoding. Without a table, retain the existing shared AiDEX/LinX codec.
@@ -241,6 +242,7 @@ class AidexSensorDriver implements CgmDriver {
       timingProfile: _timingProfile,
       firmwareRouter: firmwareRouter,
       faults: _faults,
+      wearClocks: _wearClocks,
     );
     unawaited(session.initialize());
     return session;
@@ -272,8 +274,10 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required AidexTimingProfile timingProfile,
     required CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
     required Map<String, _FaultBoundary> faults,
+    required Map<String, ({int startUtcMs, DateTime origin})> wearClocks,
   }) : _transport = transport,
        _faults = faults,
+       _wearClocks = wearClocks,
        _firmwareRouter = firmwareRouter,
        _clock = clock,
        _timings = timingProfile,
@@ -359,6 +363,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   DateTime? _lastFaultCheck;
   int? _lastFaultStatusMinute;
   final Map<String, _FaultBoundary> _faults;
+  final Map<String, ({int startUtcMs, DateTime origin})> _wearClocks;
+  bool _sameSavedWear = false;
+  DateTime? _resumedOrigin;
   String? _faultIdentity;
   int? _wearStartUtcMs;
   int? _faultMinute;
@@ -746,6 +753,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _setSetupPhase(AidexSetupPhase.finalization);
       await _refreshVendorStartTimeInternal();
       await _ensureLiveUpdateConfiguration();
+      final identity = _faultIdentity;
+      final wear = _wearStartUtcMs;
+      final origin = _snapshot.sessionInfo.sessionStart;
+      if (identity != null && wear != null && origin != null) {
+        _wearClocks[identity] = (startUtcMs: wear, origin: origin);
+      }
       final readyMetadata = <String, String>{..._snapshot.metadata}
         ..remove(aidexSetupPhaseMetadataKey)
         ..remove(aidexSubscribeStepMetadataKey)
@@ -1295,8 +1308,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     _wearStartUtcMs = at != null && at > 0 && at <= 253402300799999 ? at : null;
     final cached = _faults[identity];
     final saved = sensor.metadata[_faultBoundaryKey];
-    if (_wearStartUtcMs == null &&
-        (saved != null || cached?.startUtcMs != null)) {
+    if (_wearStartUtcMs == null && (saved != null || cached != null)) {
       // Do not replace the selected sensor's durable boundary with an
       // unverified wear. The next connection can read the identity again.
       throw StateError('Cannot verify the previous sensor session.');
@@ -1304,9 +1316,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     int? floor;
     // Only a different, verified wear start can distinguish a new session.
     if (cached != null &&
-        (cached.startUtcMs == null ||
-            _wearStartUtcMs == null ||
-            cached.startUtcMs == _wearStartUtcMs)) {
+        (cached.startUtcMs == null || cached.startUtcMs == _wearStartUtcMs)) {
       floor = cached.minute;
     }
     if (_wearStartUtcMs != null && saved != null && saved.length <= 128) {
@@ -1314,11 +1324,14 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         final value = jsonDecode(saved);
         if (value is Map<String, dynamic> &&
             value.length == 2 &&
-            value['startUtcMs'] is int &&
-            value['startUtcMs'] == _wearStartUtcMs &&
+            value.containsKey('startUtcMs') &&
+            (value['startUtcMs'] == null ||
+                (value['startUtcMs'] is int &&
+                    value['startUtcMs'] == _wearStartUtcMs)) &&
             value['minute'] is int &&
             _validLiveMinute(value['minute'] as int)) {
           floor = math.max(floor ?? 0, value['minute'] as int);
+          _sameSavedWear = value['startUtcMs'] != null;
         }
       } on FormatException {
         // Untrusted metadata is never evidence of a clear status or a reading.
@@ -1429,16 +1442,16 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       return;
     }
 
-    _advanceElapsed(liveMinute);
-    _applyLiveReading(
-      CgmReading(
-        valueMgdl: broadcast.currentGlucoseMgdl!,
-        source: CgmRecordSource.broadcast,
-        sensorMinute: liveMinute,
-        rawValue: broadcast.currentGlucoseRawByte,
-        qualifier: broadcast.currentQualifier,
-      ),
+    final reading = CgmReading(
+      valueMgdl: broadcast.currentGlucoseMgdl!,
+      source: CgmRecordSource.broadcast,
+      sensorMinute: liveMinute,
+      rawValue: broadcast.currentGlucoseRawByte,
+      qualifier: broadcast.currentQualifier,
     );
+    if (_holdUntilStatus([reading])) return;
+    _advanceElapsed(liveMinute);
+    _applyLiveReading(reading);
     if (scheduleCatchUp) {
       _queueCatchUpSyncIfStale(
         reason: 'Latest reading is stale after live refresh',
@@ -1526,22 +1539,33 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _emitLog(CgmLogLevel.warning, 'Ignored undecodable measurement');
       return;
     }
+    if (!_holdUntilStatus(records)) _acceptMeasurements(records);
+  }
+
+  // A sample at or after the warmup boundary does not certify completion.
+  // Hold it for the scheduled status read. Advancing the counter here would
+  // skip that read and could publish a value before a fault was visible.
+  bool _holdUntilStatus(List<CgmReading> records) {
+    final crossesWarmup =
+        _warmupRemaining != null &&
+        records.any(
+          (r) => r.sensorMinute! >= _snapshot.sessionInfo.warmupMinutes,
+        );
+    if (crossesWarmup) _pendingMeasurements ??= {};
     final pending = _pendingMeasurements;
-    if (pending != null) {
-      for (final record in records) {
-        // Bound the temporary buffer, even on a noisy or stalled link.
-        if (pending.length == 8 && !pending.containsKey(record.sensorMinute)) {
-          pending.remove(pending.keys.first);
-        }
-        pending[record.sensorMinute!] = record;
-        if (_snapshot.stage != CgmSyncStage.ready) {
-          // The baseline may need one re-read if the notification is newer.
-          _advanceElapsed(record.sensorMinute);
-        }
+    if (pending == null) return false;
+    for (final record in records) {
+      // Bound the temporary buffer, even on a noisy or stalled link.
+      if (pending.length == 8 && !pending.containsKey(record.sensorMinute)) {
+        pending.remove(pending.keys.first);
       }
-      return;
+      pending[record.sensorMinute!] = record;
+      if (!crossesWarmup && _snapshot.stage != CgmSyncStage.ready) {
+        // The baseline may need one re-read if the notification is newer.
+        _advanceElapsed(record.sensorMinute);
+      }
     }
-    _acceptMeasurements(records);
+    return true;
   }
 
   void _releaseMeasurements(AidexCgmStatus? status) {
@@ -1610,8 +1634,12 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
     final history = _sortedHistory(_historyByMinute);
     final minimum = _minimumLiveMinute;
+    final at = resolved.recordedAt;
+    final age = at == null ? null : _clock().difference(at);
+    final timely = age != null && !age.isNegative && age <= _liveStaleThreshold;
     if (minimum != null &&
         _isLiveSample(resolved) &&
+        (_faultMinute == null || timely) &&
         minute >= minimum &&
         minute >= (_snapshot.sessionInfo.elapsedMinutes ?? 0)) {
       _minimumLiveMinute = null;
@@ -1958,6 +1986,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _restoreFaultBoundary(
         sessionStartBytes.length == 11 ? parsedSessionStart : null,
       );
+      _resumedOrigin = _previousWearOrigin();
     }
     final beforeFault =
         _awaitingFaultStatus && parsedStatus.timeOffsetMinutes < _faultMinute!;
@@ -2021,11 +2050,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     );
     // Even a verified, increasing counter can lag the wall clock. Once
     // ready, keep the link's time origin fixed for every existing sample.
-    if (beforeFault && _wearStartUtcMs != null) {
-      _applySessionStart(
-        DateTime.fromMillisecondsSinceEpoch(_wearStartUtcMs!, isUtc: true),
-        source: 'gatt',
-      );
+    if (_resumedOrigin != null && _snapshot.stage != CgmSyncStage.ready) {
+      _applySessionStart(_resumedOrigin!, source: 'previous wear clock');
     } else if (minute != null && _snapshot.stage != CgmSyncStage.ready) {
       final gattStart = parsedSessionStart?.absoluteStart;
       if (gattStart != null) {
@@ -3427,7 +3453,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final connection = _connection;
     if (!_linkIsActive || _snapshot.stage != CgmSyncStage.ready) return;
     AidexCgmStatus? status;
-    _pendingMeasurements = {};
+    _pendingMeasurements ??= {};
     try {
       final bytes = await _read(_characteristic(AidexUuids.status));
       status = _verifiedStatus(bytes);
@@ -3615,6 +3641,41 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     }
   }
 
+  // The sensor can return both a clear status and a sample from a minute
+  // just after a fault, long after that minute actually passed. Preserve
+  // this wear's established clock instead of aligning that minute to now.
+  DateTime? _previousWearOrigin() {
+    final wear = _wearStartUtcMs;
+    if (wear == null) return null;
+    final cached = _wearClocks[_faultIdentity];
+    if (cached != null && cached.startUtcMs == wear) return cached.origin;
+
+    final gatt = DateTime.fromMillisecondsSinceEpoch(wear, isUtc: true);
+    final prior = _snapshot.latestReading;
+    final minute = prior?.sensorMinute;
+    final restored = minute == null || !_restoredMinutes.contains(minute)
+        ? null
+        : prior?.recordedAt?.subtract(Duration(minutes: minute));
+    if (restored != null && restored.isAtSameMomentAs(gatt)) return gatt;
+    final raw = sensor.metadata['resumeOriginUtcMs'];
+    final ms = raw != null && raw.length <= 15 ? int.tryParse(raw) : null;
+    if (ms == wear) return gatt;
+    if (!_awaitingFaultStatus) return null;
+
+    // A prior clock may have corrected an offset in the raw GATT date.
+    // Require an exact wear match. An uncorroborated hint may only move
+    // a sample earlier, never forward in time.
+    if (_sameSavedWear && ms != null && ms > 0 && ms <= 253402300799999) {
+      final origin = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+      if (restored?.isAtSameMomentAs(origin) == true ||
+          (origin.isBefore(gatt) &&
+              gatt.difference(origin) <= const Duration(days: 1))) {
+        return origin;
+      }
+    }
+    return gatt;
+  }
+
   DateTime? _sessionStartCandidateLatestDate(DateTime absoluteStart) {
     final latestMinute = _latestKnownMinute();
     if (latestMinute == null) {
@@ -3645,7 +3706,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required String source,
   }) {
     // A diagnostic or history retry cannot re-date a stale sample either.
-    if (_snapshot.stage == CgmSyncStage.ready) return;
+    if (_resumedOrigin != null || _snapshot.stage == CgmSyncStage.ready) return;
     if (!_shouldAcceptSessionStartCandidate(absoluteStart)) {
       _emitLog(
         CgmLogLevel.warning,
@@ -3815,7 +3876,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   void _setSnapshot(CgmSessionSnapshot snapshot) {
     final faultMinute = _faultMinute;
     final start = _wearStartUtcMs;
-    final encoded = faultMinute == null || start == null
+    // A bad start CRC must not make the next process forget the fault.
+    // An explicit null keeps the floor without claiming a wear identity.
+    final encoded = faultMinute == null
         ? null
         : jsonEncode({'startUtcMs': start, 'minute': faultMinute});
     if (snapshot.metadata[_faultBoundaryKey] != encoded) {

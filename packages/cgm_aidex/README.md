@@ -92,13 +92,25 @@ fault boundary in memory across reconnects to the same sensor and wear.
 For restart recovery, the host can retain the ready snapshot's optional
 `faultBoundaryV1` metadata value for the selected sensor only. Return it
 unchanged in that sensor's connection metadata. This restricted JSON object
-has exactly two integers, `startUtcMs` for the CRC-verified GATT session
-start and `minute` for the minimum recovery counter. It can only restrict
-acceptance. It does not authorize a reading. A different verified wear
-ignores the hint. If the wear cannot be verified while a hint exists, setup
+has two fields, `startUtcMs` for the CRC-verified GATT session start and
+`minute` for the minimum recovery counter. Both are integers except that
+an explicit null start keeps the minimum when the first start check fails.
+A subsequent verified start adopts that minimum. A different verified wear
+can only discard a hint with a known start. A hint never authorizes a reading.
+If the wear cannot be verified while a hint exists, setup
 stops before replacing the saved selection. Remove the hint when a ready
 snapshot omits it after verified recovery or a different wear. Keep this
 value out of discovery, logs, diagnostics and exports.
+
+For the same selected sensor, the host may also pass its previously stored
+session start as decimal UTC milliseconds in `resumeOriginUtcMs` during
+connection only. Without a known wear boundary this must match the verified
+GATT start exactly. With a matching boundary, the driver can retain a prior
+clock correction. A later origin needs corroboration from restored history.
+If only the boundary is available, the verified GATT start supplies the
+origin. Delayed status and vendor replies cannot move an established origin
+forward. A stale reading cannot clear a pending malfunction boundary.
+New sessions still use the usual clock and time zone checks.
 
 ### Unpairing
 

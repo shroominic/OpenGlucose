@@ -507,7 +507,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(transport.lastConnection.requestedHistoryRangeCount, 0);
 
-      transport.lastConnection.emitMeasurementMinute(60);
+      final link = transport.lastConnection;
+      link.onStatusRead = () => link._statusPayload(60);
+      link.emitMeasurementMinute(60);
       final synced = await syncedSnapshot.timeout(const Duration(seconds: 1));
 
       expect(transport.lastConnection.requestedHistoryRangeCount, 1);
@@ -516,6 +518,77 @@ void main() {
       await session.disconnect();
     },
   );
+
+  for (final source in [CgmRecordSource.standard, CgmRecordSource.broadcast]) {
+    for (final outcome in ['healthy', 'fault', 'bad CRC', 'older']) {
+      test(
+        'warmup gates early ${source.name} until the next status ($outcome)',
+        () async {
+          final now = DateTime.utc(2026, 4, 2, 6);
+          final transport = _FakeBleTransport(
+            initialSessionStart: now.subtract(const Duration(minutes: 59)),
+            initialElapsedMinutes: 59,
+          );
+          final driver = AidexSensorDriver(
+            transport,
+            clock: () => now,
+            timingProfile: const AidexTimingProfile(
+              gattGap: Duration.zero,
+              warmupResumePollInterval: Duration(milliseconds: 60),
+            ),
+          );
+          final session =
+              await driver.connect(_activationTestSensor()) as AidexSession;
+          addTearDown(session.disconnect);
+          await session.initialize();
+          final link = transport.lastConnection;
+          final emitted = <CgmSessionSnapshot>[];
+          final subscription = session.snapshots.listen(emitted.add);
+          addTearDown(subscription.cancel);
+          final synced = session.snapshots.firstWhere(
+            (s) => s.historySync.lastSyncAt != null,
+          );
+          var reads = 0;
+          link.onStatusRead = () {
+            if (++reads == 1) {
+              if (outcome == 'bad CRC') {
+                return link._statusPayload(60)..[5] ^= 1;
+              }
+              if (outcome == 'older') return link._statusPayload(59);
+            }
+            return link._statusPayload(60, malfunction: outcome == 'fault');
+          };
+          // Supply the frame before the status request, not during its read.
+          if (source == CgmRecordSource.standard) {
+            link.emitMeasurementMinute(60);
+            await Future<void>.delayed(Duration.zero);
+          } else {
+            link.broadcastPayload = [1, 60, 0, 0, 0, 0, 110, 0x80, 2, 0, 0];
+            await session.refreshLiveData();
+            link.broadcastPayload = [0x55, 0];
+          }
+          expect(reads, 0);
+          expect(session.currentSnapshot.sessionInfo.elapsedMinutes, 59);
+          expect(session.currentSnapshot.latestReading, isNull);
+          expect(link.requestedHistoryRangeCount, 0);
+          final result = await synced.timeout(const Duration(seconds: 2));
+          expect(reads, greaterThanOrEqualTo(1));
+          expect(result.health.malfunction, outcome == 'fault');
+          if (outcome == 'healthy') {
+            expect(result.latestReading?.sensorMinute, 60);
+            expect(result.latestReading?.source, source);
+          } else {
+            expect(
+              emitted
+                  .expand((s) => s.history)
+                  .every((r) => r.isDisplayProvisional),
+              isTrue,
+            );
+          }
+        },
+      );
+    }
+  }
 
   test(
     'warmup retries read status even when all live readings are rejected',
@@ -1273,12 +1346,140 @@ void main() {
     },
   );
 
-  for (final mode in ['reconnect', 'cold', 'unverified start']) {
+  for (final mode in [
+    'reconnect',
+    'restart',
+    'restart without history',
+    'restart with corrected zone',
+    'restart with wrong origin',
+    'new wear',
+    'healthy restart',
+    'healthy without history',
+  ]) {
+    test('a delayed counter cannot re-date a verified wear ($mode)', () async {
+      // The fake vendor reports 04:28:10, exactly where a delayed status
+      // would shift the origin if either source could re-date this wear.
+      final start = DateTime.utc(2026, 4, 2, 4, 4, 10);
+      final faultAt = start.add(const Duration(minutes: 83));
+      var now = faultAt;
+      final nextWear = mode == 'new wear';
+      final secondStart = nextWear
+          ? start.add(const Duration(days: 16))
+          : start;
+      final corrected = mode == 'restart with corrected zone';
+      final gatt = corrected ? start.add(const Duration(hours: 1)) : start;
+      final transport = _FakeBleTransport(
+        initialSessionStart: gatt,
+        historyRangePayload: const [1, 80, 0, 80, 0, 1, 0],
+        configureLink: (link, attempt) {
+          if (attempt == 1) {
+            link.onStatusRead = () => link._statusPayload(
+              83,
+              malfunction: !mode.startsWith('healthy'),
+            );
+          } else {
+            if (nextWear) {
+              link._reads[AidexUuids.sessionStart] =
+                  buildAidexSessionStartPayload(secondStart);
+            }
+            link.onStatusRead = () => link._statusPayload(84);
+            link.broadcastPayload = [1, 84, 0, 0, 0, 0, 109, 0x80, 2, 0, 0];
+          }
+        },
+      );
+      final driver = _activationTestDriver(transport, clock: () => now);
+      Future<AidexSession> connect(
+        AidexSensorDriver driver,
+        Map<String, String> metadata,
+      ) async {
+        final session =
+            await driver.connect(_activationTestSensor(metadata: metadata))
+                as AidexSession;
+        final synced = session.snapshots.firstWhere(
+          (s) => s.historySync.lastSyncAt != null,
+        );
+        await session.initialize();
+        await synced.timeout(const Duration(seconds: 1));
+        return session;
+      }
+
+      final first = await connect(driver, {});
+      final saved = first.currentSnapshot;
+      expect(saved.sessionInfo.sessionStart, start);
+      expect(saved.history.single.sensorMinute, 80);
+      final boundary = saved.metadata['faultBoundaryV1'];
+      expect(boundary != null, !mode.startsWith('healthy'));
+      await first.disconnect();
+
+      now = nextWear
+          ? secondStart.add(const Duration(minutes: 84))
+          : faultAt.add(const Duration(minutes: 25));
+      final originHint = mode == 'restart with wrong origin'
+          ? now.subtract(const Duration(minutes: 84))
+          : saved.sessionInfo.sessionStart!;
+      final second = await connect(
+        mode == 'reconnect'
+            ? driver
+            : _activationTestDriver(transport, clock: () => now),
+        {
+          if (!nextWear && !mode.endsWith('without history') && !corrected)
+            'resumeHistory': jsonEncode(saved.history),
+          if (mode == 'healthy without history')
+            'resumeOriginUtcMs': originHint.millisecondsSinceEpoch.toString(),
+          if (mode != 'reconnect' && boundary != null) ...{
+            'faultBoundaryV1': boundary,
+            if (mode != 'restart without history')
+              'resumeOriginUtcMs': originHint.millisecondsSinceEpoch.toString(),
+          },
+        },
+      );
+      addTearDown(second.disconnect);
+      final resumed = second.currentSnapshot;
+      expect(resumed.sessionInfo.sessionStart, secondStart);
+      expect(resumed.sessionInfo.elapsedMinutes, 84);
+      expect(resumed.latestReading?.sensorMinute, 84);
+      expect(
+        resumed.latestReading?.recordedAt,
+        secondStart.add(const Duration(minutes: 84)),
+      );
+      if (nextWear) {
+        expect(resumed.health.liveReadingRejected, isFalse);
+        expect(resumed.metadata, isNot(contains('faultBoundaryV1')));
+        return;
+      }
+      expect(resumed.history.first.recordedAt, saved.history.first.recordedAt);
+      expect(
+        now.difference(resumed.latestReading!.recordedAt!),
+        const Duration(minutes: 24),
+      );
+      if (boundary != null) {
+        expect(resumed.health.liveReadingRejected, isTrue);
+        expect(resumed.metadata, contains('faultBoundaryV1'));
+      }
+      transport.lastConnection.broadcastPayload[1] = 108;
+      await second.refreshLiveData();
+      expect(second.currentSnapshot.latestReading?.recordedAt, now);
+      expect(second.currentSnapshot.health.liveReadingRejected, isFalse);
+      expect(
+        second.currentSnapshot.metadata,
+        isNot(contains('faultBoundaryV1')),
+      );
+    });
+  }
+
+  for (final mode in [
+    'reconnect',
+    'cold',
+    'unverified start',
+    'cold with unverified start',
+  ]) {
     test(
       'a delayed status and sample cannot clear a saved fault ($mode)',
       () async {
         var now = DateTime.utc(2026, 4, 2, 6);
         final start = now.subtract(const Duration(minutes: 83));
+        final cold = mode.startsWith('cold');
+        final unverified = mode.endsWith('unverified start');
         final transport = _FakeBleTransport(
           initialSessionStart: start,
           historyRangePayload: const [1, 80, 0, 80, 0, 1, 0],
@@ -1287,7 +1488,7 @@ void main() {
                 ? link._statusPayload(83, malfunction: true)
                 : link._statusPayload(82);
             link.broadcastPayload = [1, 82, 0, 0, 0, 0, 109, 0x80, 2, 0, 0];
-            if (mode == 'unverified start') {
+            if (unverified && attempt == 1) {
               link._reads[AidexUuids.sessionStart]![9] ^= 1;
             }
           },
@@ -1312,29 +1513,26 @@ void main() {
         final status = first.currentSnapshot;
         expect(status.health.malfunction, isTrue);
         expect(status.history.single.sensorMinute, 80);
-        final saved = status.metadata['faultBoundaryV1'];
-        if (mode == 'unverified start') {
-          expect(saved, isNull);
-        } else {
-          expect(jsonDecode(saved!), {
-            'startUtcMs': start.millisecondsSinceEpoch,
-            'minute': 83,
-          });
-        }
+        final saved = status.metadata['faultBoundaryV1']!;
+        expect(jsonDecode(saved), {
+          'startUtcMs': unverified ? null : start.millisecondsSinceEpoch,
+          'minute': 83,
+        });
         await first.disconnect();
         final second = await connect(
-          mode == 'cold'
-              ? _activationTestDriver(transport, clock: () => now)
-              : driver,
+          cold ? _activationTestDriver(transport, clock: () => now) : driver,
           {
             'resumeHistory': jsonEncode(status.history),
-            if (mode == 'cold') 'faultBoundaryV1': saved!,
+            if (cold) 'faultBoundaryV1': saved,
           },
         );
         addTearDown(second.disconnect);
         final link = transport.lastConnection;
         expect(second.currentSnapshot.health.liveReadingRejected, isTrue);
-        expect(second.currentSnapshot.metadata['faultBoundaryV1'], saved);
+        expect(
+          jsonDecode(second.currentSnapshot.metadata['faultBoundaryV1']!),
+          {'startUtcMs': start.millisecondsSinceEpoch, 'minute': 83},
+        );
         link.emitMeasurementMinute(82);
         await second.refreshLiveData();
         expect(second.currentSnapshot.history.single.sensorMinute, 80);
@@ -1346,14 +1544,12 @@ void main() {
         link.onStatusRead = () => link._statusPayload(84);
         await second.refreshLiveData();
         expect(second.currentSnapshot.health.liveReadingRejected, isTrue);
-        if (mode != 'unverified start') {
-          expect(
-            jsonDecode(
-              second.currentSnapshot.metadata['faultBoundaryV1']!,
-            )['minute'],
-            84,
-          );
-        }
+        expect(
+          jsonDecode(
+            second.currentSnapshot.metadata['faultBoundaryV1']!,
+          )['minute'],
+          84,
+        );
         link.broadcastPayload[1] = 84;
         await second.refreshLiveData();
         expect(second.currentSnapshot.latestReading?.sensorMinute, 84);
@@ -1370,6 +1566,7 @@ void main() {
   for (final mode in [
     'new wear',
     'invalid start',
+    'still unverified',
     'invalid floor',
     'extra fields',
   ]) {
@@ -1379,9 +1576,10 @@ void main() {
       final sensor = _activationTestSensor(
         metadata: {
           'faultBoundaryV1': jsonEncode({
-            'startUtcMs':
-                start.millisecondsSinceEpoch -
-                (mode == 'new wear' ? 86400000 : 0),
+            'startUtcMs': mode == 'still unverified'
+                ? null
+                : start.millisecondsSinceEpoch -
+                      (mode == 'new wear' ? 86400000 : 0),
             'minute': mode == 'invalid floor' ? 21601 : 83,
             if (mode == 'extra fields') 'other': 1,
           }),
@@ -1391,7 +1589,7 @@ void main() {
         initialSessionStart: start,
         initialElapsedMinutes: 82,
         configureLink: (link, _) {
-          if (mode == 'invalid start') {
+          if (mode == 'invalid start' || mode == 'still unverified') {
             link._reads[AidexUuids.sessionStart]![9] ^= 1;
           }
           link.broadcastPayload = [1, 82, 0, 0, 0, 0, 109, 0x80, 2, 0, 0];
@@ -1405,7 +1603,7 @@ void main() {
               as AidexSession;
       addTearDown(session.disconnect);
       await session.initialize();
-      if (mode == 'invalid start') {
+      if (mode == 'invalid start' || mode == 'still unverified') {
         expect(session.currentSnapshot.stage, CgmSyncStage.error);
         expect(session.currentSnapshot.latestReading, isNull);
         return;
@@ -2064,7 +2262,9 @@ void main() {
       expect(transport.lastConnection.requestedHistoryRangeCount, 0);
 
       Timer(const Duration(milliseconds: 50), () {
-        transport.lastConnection.emitMeasurementMinute(60);
+        final link = transport.lastConnection;
+        link.onStatusRead = () => link._statusPayload(60);
+        link.emitMeasurementMinute(60);
       });
       final failed = await errorSnapshot.timeout(const Duration(seconds: 1));
 

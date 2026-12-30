@@ -26,9 +26,10 @@ String? validatedFaultBoundary(Object? encoded) {
     if (value is! Map<String, Object?> || value.length != 2) return null;
     final start = value['startUtcMs'];
     final minute = value['minute'];
-    if (start is! int ||
-        start <= 0 ||
-        start > 253402300799999 ||
+    // A null start preserves the fault until the driver can verify the wear.
+    if (!value.containsKey('startUtcMs') ||
+        (start != null &&
+            (start is! int || start <= 0 || start > 253402300799999)) ||
         minute is! int ||
         minute < 0 ||
         minute > 21600) {
