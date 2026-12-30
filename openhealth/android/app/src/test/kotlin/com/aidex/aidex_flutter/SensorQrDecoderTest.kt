@@ -43,7 +43,8 @@ class SensorQrDecoderTest {
 
     @Test fun findsDataMatrixAwayFromCenterInCameraAndPhoto() {
         val code = MultiFormatWriter().encode("SAMPLE", BarcodeFormat.DATA_MATRIX, 128, 128)
-        for (top in listOf(48, 192, 336)) for (left in listOf(48, 192, 336)) {
+        val offsets = listOf(24, 48, 192, 336, 360)
+        for (top in offsets) for (left in offsets) {
             val image = ByteArray(512 * 512) { 0xff.toByte() }
             for (y in 0 until code.height) for (x in 0 until code.width) {
                 if (code[x, y]) image[(top + y) * 512 + left + x] = 0
@@ -52,6 +53,29 @@ class SensorQrDecoderTest {
             assertEquals("SAMPLE", SensorQrDecoder.decodePhoto(512, 512) { y, row ->
                 for (x in row.indices) row[x] = if (image[y * 512 + x].toInt() == 0) 0xff000000.toInt() else -1
             })
+        }
+    }
+
+    @Test fun cornerMatrixConflictingWithQrRejectsCameraAndPhoto() {
+        val writer = MultiFormatWriter()
+        for (top in listOf(24, 360)) for (left in listOf(24, 360)) {
+            val image = ByteArray(512 * 512) { 0xff.toByte() }
+            fun draw(format: BarcodeFormat, text: String, x: Int, y: Int) {
+                val code = writer.encode(text, format, 128, 128)
+                for (row in 0 until code.height) for (column in 0 until code.width) {
+                    if (code[column, row]) image[(y + row) * 512 + x + column] = 0
+                }
+            }
+            fun camera() = SensorQrDecoder.decode(ByteBuffer.wrap(image), 512, 512, 512)
+            fun photo() = SensorQrDecoder.decodePhoto(512, 512) { y, row ->
+                for (x in row.indices) row[x] = if (image[y * 512 + x].toInt() == 0) 0xff000000.toInt() else -1
+            }
+            draw(BarcodeFormat.QR_CODE, "OTHER", 192, 192)
+            assertEquals("OTHER", camera())
+            assertEquals("OTHER", photo())
+            draw(BarcodeFormat.DATA_MATRIX, "SAMPLE", left, top)
+            assertNull(camera())
+            assertNull(photo())
         }
     }
 

@@ -62,10 +62,16 @@ internal object SensorQrDecoder {
         // ZXing starts a Data Matrix search at the center. Shift that point
         // toward each edge and corner. Always check for a second, conflicting
         // code, even when the full frame already yielded a QR or Data Matrix.
-        fun windows(size: Int): List<Pair<Int, Int>> {
-            val span = size * 3 / 5
-            return if (span < 24) listOf(0 to size)
-                else listOf(0 to size, 0 to span, size - span to span)
+        // A small corner label can end before the 30% search point.
+        // Probe the outer thirds too, including along just one axis.
+        // At most 25 top-level crops, with a combined area below 8.3 frames.
+        fun windows(size: Int) = buildList {
+            add(0 to size)
+            for (span in intArrayOf(size * 3 / 5, size / 3)) {
+                if (span < 24) break
+                add(0 to span)
+                add(size - span to span)
+            }
         }
         val columns = windows(width)
         for ((y, h) in windows(height)) {
