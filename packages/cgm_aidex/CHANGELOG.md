@@ -3,6 +3,8 @@
 - Require a verified, nonregressing status counter to adjust the session
   clock. Apply malfunction reports at warmup completion and keep delayed
   samples historical until the new link confirms its current minute.
+  Retry one status read if a measurement overtakes setup and keep the
+  time origin fixed once the link is ready.
 
 - Check supported CGM malfunction reports independently of vendor quality
   flags. Wait for a confirmed reading after a fault clears. Apply live

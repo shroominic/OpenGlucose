@@ -1760,7 +1760,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final serial = _snapshot.sessionInfo.serial;
     final firmware = _snapshot.sessionInfo.firmware;
     final feature = await _read(_characteristic(AidexUuids.feature));
-    final statusBytes = await _read(_characteristic(AidexUuids.status));
+    var statusBytes = await _read(_characteristic(AidexUuids.status));
     final sessionStartBytes = await _read(
       _characteristic(AidexUuids.sessionStart),
     );
@@ -1768,7 +1768,21 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       _characteristic(AidexUuids.sessionRunTime),
     );
 
-    final parsedStatus = _verifiedStatus(statusBytes);
+    var parsedStatus = _verifiedStatus(statusBytes);
+    if (parsedStatus == null &&
+        _snapshot.stage == CgmSyncStage.syncing &&
+        _snapshot.sessionInfo.elapsedMinutes != null &&
+        _linkIsActive) {
+      // Notifications are already enabled. A sample can overtake the
+      // baseline during the other GATT reads. Retry only status once on
+      // this link, without restarting setup or accepting a lower counter.
+      statusBytes = await _read(_characteristic(AidexUuids.status));
+      if (!_linkIsActive) throw _linkLostFailure;
+      parsedStatus = _verifiedStatus(statusBytes);
+      // An active measurement followed by a stopped report cannot authorize
+      // a new session using the previously read start characteristic.
+      if (parsedStatus?.sessionStopped == true) parsedStatus = null;
+    }
     if (parsedStatus == null) {
       // Preserve an established clock, including its original timestamps.
       // On a new link no trustworthy activation or time decision is possible.
@@ -1791,7 +1805,6 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final minute = parsedStatus.sessionStopped
         ? null
         : parsedStatus.timeOffsetMinutes;
-    final previous = _snapshot.sessionInfo.elapsedMinutes;
     final parsedSessionStart = parseSessionStart(sessionStartBytes);
     // Brand-new AiDEX sensors expose an all-zero session start together with
     // the stopped bit until the explicit Start Session exchange completes.
@@ -1858,11 +1871,9 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
         },
       ),
     );
-    // Repeated status packets must not make old readings fresh again.
-    if (minute != null &&
-        (previous == null ||
-            minute > previous ||
-            _snapshot.sessionInfo.sessionStart == null)) {
+    // Even a verified, increasing counter can lag the wall clock. Once
+    // ready, keep the link's time origin fixed for every existing sample.
+    if (minute != null && _snapshot.stage != CgmSyncStage.ready) {
       final gattStart = parsedSessionStart?.absoluteStart;
       if (gattStart != null) {
         _adoptSessionStartIfPlausible(gattStart, source: 'gatt');
@@ -3476,6 +3487,8 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     DateTime absoluteStart, {
     required String source,
   }) {
+    // A diagnostic or history retry cannot re-date a stale sample either.
+    if (_snapshot.stage == CgmSyncStage.ready) return;
     if (!_shouldAcceptSessionStartCandidate(absoluteStart)) {
       _emitLog(
         CgmLogLevel.warning,
