@@ -164,6 +164,7 @@ final class AidexDiscovery {
 }
 
 typedef _FaultBoundary = ({int? startUtcMs, int minute});
+typedef _WearClock = ({int? startUtcMs, DateTime origin});
 const _faultBoundaryKey = 'faultBoundaryV1';
 
 class AidexSensorDriver implements CgmDriver {
@@ -183,7 +184,7 @@ class AidexSensorDriver implements CgmDriver {
   // Driver-local only. The application separately persists an allowlisted
   // boundary for its selected sensor, without the identity used as a map key.
   final _faults = <String, _FaultBoundary>{};
-  final _wearClocks = <String, ({int startUtcMs, DateTime origin})>{};
+  final _wearClocks = <String, _WearClock>{};
 
   /// Configure a closed table when a device family needs revision-specific
   /// decoding. Without a table, retain the existing shared AiDEX/LinX codec.
@@ -274,7 +275,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     required AidexTimingProfile timingProfile,
     required CgmFirmwareRouter<AidexReadingDecoder>? firmwareRouter,
     required Map<String, _FaultBoundary> faults,
-    required Map<String, ({int startUtcMs, DateTime origin})> wearClocks,
+    required Map<String, _WearClock> wearClocks,
   }) : _transport = transport,
        _faults = faults,
        _wearClocks = wearClocks,
@@ -363,7 +364,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
   DateTime? _lastFaultCheck;
   int? _lastFaultStatusMinute;
   final Map<String, _FaultBoundary> _faults;
-  final Map<String, ({int startUtcMs, DateTime origin})> _wearClocks;
+  final Map<String, _WearClock> _wearClocks;
   bool _sameSavedWear = false;
   DateTime? _resumedOrigin;
   String? _faultIdentity;
@@ -756,7 +757,7 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
       final identity = _faultIdentity;
       final wear = _wearStartUtcMs;
       final origin = _snapshot.sessionInfo.sessionStart;
-      if (identity != null && wear != null && origin != null) {
+      if (identity != null && origin != null) {
         _wearClocks[identity] = (startUtcMs: wear, origin: origin);
       }
       final readyMetadata = <String, String>{..._snapshot.metadata}
@@ -3656,20 +3657,26 @@ class AidexSession implements CgmSession, CgmBondTransferSession {
     final restored = minute == null || !_restoredMinutes.contains(minute)
         ? null
         : prior?.recordedAt?.subtract(Duration(minutes: minute));
-    if (restored != null && restored.isAtSameMomentAs(gatt)) return gatt;
     final raw = sensor.metadata['resumeOriginUtcMs'];
     final ms = raw != null && raw.length <= 15 ? int.tryParse(raw) : null;
-    if (ms == wear) return gatt;
-    if (!_awaitingFaultStatus) return null;
+    if (!_awaitingFaultStatus) {
+      return ms == wear || restored?.isAtSameMomentAs(gatt) == true
+          ? gatt
+          : null;
+    }
 
-    // A prior clock may have corrected an offset in the raw GATT date.
-    // Require an exact wear match. An uncorroborated hint may only move
-    // a sample earlier, never forward in time.
-    if (_sameSavedWear && ms != null && ms > 0 && ms <= 253402300799999) {
+    // A failed first start CRC leaves the wear unknown, but the clock
+    // inferred from its status still limits how recent a sample can be.
+    // Only a known wear and corroborating history can move it later.
+    bool earlier(DateTime at) =>
+        at.isBefore(gatt) && gatt.difference(at) <= const Duration(days: 1);
+    if (cached != null && cached.startUtcMs == null && earlier(cached.origin)) {
+      return cached.origin;
+    }
+    if (ms != null && ms > 0 && ms <= 253402300799999) {
       final origin = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
-      if (restored?.isAtSameMomentAs(origin) == true ||
-          (origin.isBefore(gatt) &&
-              gatt.difference(origin) <= const Duration(days: 1))) {
+      if (earlier(origin) ||
+          (_sameSavedWear && restored?.isAtSameMomentAs(origin) == true)) {
         return origin;
       }
     }

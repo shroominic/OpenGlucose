@@ -1351,6 +1351,9 @@ void main() {
     'restart',
     'restart without history',
     'restart with corrected zone',
+    'restart with bad CRC and 24 minute offset',
+    'restart with bad CRC and 60 minute offset',
+    'reconnect with bad CRC and 24 minute offset',
     'restart with wrong origin',
     'new wear',
     'healthy restart',
@@ -1366,13 +1369,19 @@ void main() {
       final secondStart = nextWear
           ? start.add(const Duration(days: 16))
           : start;
-      final corrected = mode == 'restart with corrected zone';
-      final gatt = corrected ? start.add(const Duration(hours: 1)) : start;
+      final badStart = mode.contains('bad CRC');
+      final corrected = mode == 'restart with corrected zone' || badStart;
+      final offset = mode.contains('24 minute') ? 24 : 60;
+      final delay = badStart ? offset : 24;
+      final gatt = corrected ? start.add(Duration(minutes: offset)) : start;
       final transport = _FakeBleTransport(
         initialSessionStart: gatt,
         historyRangePayload: const [1, 80, 0, 80, 0, 1, 0],
         configureLink: (link, attempt) {
           if (attempt == 1) {
+            if (badStart) {
+              link._reads[AidexUuids.sessionStart]![10] ^= 1;
+            }
             link.onStatusRead = () => link._statusPayload(
               83,
               malfunction: !mode.startsWith('healthy'),
@@ -1413,12 +1422,12 @@ void main() {
 
       now = nextWear
           ? secondStart.add(const Duration(minutes: 84))
-          : faultAt.add(const Duration(minutes: 25));
+          : faultAt.add(Duration(minutes: delay + 1));
       final originHint = mode == 'restart with wrong origin'
           ? now.subtract(const Duration(minutes: 84))
           : saved.sessionInfo.sessionStart!;
       final second = await connect(
-        mode == 'reconnect'
+        mode.startsWith('reconnect')
             ? driver
             : _activationTestDriver(transport, clock: () => now),
         {
@@ -1426,7 +1435,7 @@ void main() {
             'resumeHistory': jsonEncode(saved.history),
           if (mode == 'healthy without history')
             'resumeOriginUtcMs': originHint.millisecondsSinceEpoch.toString(),
-          if (mode != 'reconnect' && boundary != null) ...{
+          if (!mode.startsWith('reconnect') && boundary != null) ...{
             'faultBoundaryV1': boundary,
             if (mode != 'restart without history')
               'resumeOriginUtcMs': originHint.millisecondsSinceEpoch.toString(),
@@ -1450,13 +1459,13 @@ void main() {
       expect(resumed.history.first.recordedAt, saved.history.first.recordedAt);
       expect(
         now.difference(resumed.latestReading!.recordedAt!),
-        const Duration(minutes: 24),
+        Duration(minutes: delay),
       );
       if (boundary != null) {
         expect(resumed.health.liveReadingRejected, isTrue);
         expect(resumed.metadata, contains('faultBoundaryV1'));
       }
-      transport.lastConnection.broadcastPayload[1] = 108;
+      transport.lastConnection.broadcastPayload[1] = 84 + delay;
       await second.refreshLiveData();
       expect(second.currentSnapshot.latestReading?.recordedAt, now);
       expect(second.currentSnapshot.health.liveReadingRejected, isFalse);

@@ -104,9 +104,10 @@ value out of discovery, logs, diagnostics and exports.
 
 For the same selected sensor, the host may also pass its previously stored
 session start as decimal UTC milliseconds in `resumeOriginUtcMs` during
-connection only. Without a known wear boundary this must match the verified
-GATT start exactly. With a matching boundary, the driver can retain a prior
-clock correction. A later origin needs corroboration from restored history.
+connection only. Without a pending fault this must match the verified GATT
+start exactly. While a fault is pending, an earlier origin within one day
+limits the apparent freshness of a sample even if the first start CRC failed.
+A later origin requires both a matching wear and corroborating history.
 If only the boundary is available, the verified GATT start supplies the
 origin. Delayed status and vendor replies cannot move an established origin
 forward. A stale reading cannot clear a pending malfunction boundary.
