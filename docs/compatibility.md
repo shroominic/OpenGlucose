@@ -7,6 +7,7 @@ with a sensor or operating-system behavior.
 ## Supported toolchain and platforms
 
 The baseline development toolchain is Flutter 3.41.6, Dart 3.11.4, and Java 17.
+The 1.0.0 phone build needs Android SDK platform 37 to compile Health Connect.
 Manifests currently declare Dart `^3.11.4` and Flutter `>=3.35.0`; CI validates
 the pinned baseline and should add an explicit compatibility lane before
 claiming support for a wider range.

@@ -30,6 +30,10 @@ or a license to vendor branding or proprietary materials.
 
 ## Android and Wear OS companion
 
+The Android phone build includes the AndroidX Health Connect client, Kotlin
+coroutines and Guava. Preserve their Apache 2.0 licenses and notices with
+the [resolved runtime inventory](docs/dependencies.md#android-chart-access).
+
 The phone and watch use Google Play services for Wearables 20.0.1 and the
 Play services Base, Basement and Tasks libraries. Google publishes these
 components under the [Android Software Development Kit License](https://developer.android.com/studio/terms.html).

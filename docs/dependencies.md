@@ -100,7 +100,7 @@ rule. The app adds no location collection, background location permission
 or new runtime request. Reverting that declaration restores the
 `CoarseFineLocation` lint error.
 
-## Android chart access in 0.2.0
+## Android chart access
 
 The Android adapter uses the existing Health Connect client directly to
 limit reads to the selected data, compute hourly values on the device and
@@ -112,20 +112,38 @@ results. The settings and provider installation links require a user action.
 
 | Artifact | Version | Use | License |
 | --- | --- | --- | --- |
-| AndroidX Health Connect client | 1.2.0-alpha02 | Provider requests and aggregation | Apache 2.0 |
+| AndroidX Health Connect client | 1.2.0-alpha06 | Provider requests and aggregation | Apache 2.0 |
 | AndroidX Fragment | 1.8.9 | Permission activity | Apache 2.0 |
-| Kotlin coroutines for Android | 1.9.0 | Foreground cancellation | Apache 2.0 |
+| Kotlin coroutines for Android | 1.11.0 | Foreground cancellation | Apache 2.0 |
+| Guava Android | 33.7.2-android | Transitive runtime constraint | Apache 2.0 |
 | JUnit | 4.13.2 | Local JVM tests only | EPL 1.0 |
 
-The three runtime pins already resolve through the locked Flutter graph,
-including the pre-existing Health Connect prerelease selected by
-`health` 13.3.1. The before and after Gradle debug runtime reports resolve
-the same 103 external module and version pairs. AndroidX publishes to
-Google Maven. JetBrains and JUnit publish to Maven Central. Recheck pins,
+For 1.0.0 install Android SDK platform 37 for the phone build. The
+[Health Connect client](https://developer.android.com/jetpack/androidx/releases/health-connect)
+and its two protocol modules now use alpha06 in place of the existing
+alpha02 prerelease. Review the prerelease choice with the owner before
+distribution. The compile SDK change leaves target and minimum unchanged.
+The [coroutines update](https://github.com/Kotlin/kotlinx.coroutines/releases/tag/1.11.0)
+also updates the BOM, core, JVM and Guava adapters. The resolved Guava
+version otherwise remains affected by [GHSA-xxph-c9ww-hj94](https://github.com/advisories/GHSA-xxph-c9ww-hj94).
+Use a minimum patched Android version even when reverting the other updates.
+These changes introduce no app permissions, endpoints or storage migrations.
+To revert, restore alpha02, coroutines 1.9.0 and the Flutter compile SDK
+together and retest access, denial, cancellation and unavailable providers.
+AndroidX publishes to Google Maven. JetBrains and JUnit publish to Maven Central. Recheck pins,
 licenses, provider availability and permission behavior with each plugin
 upgrade. Remove the adapter, read permissions, rationale activity and direct
 pins together to revert the Android integration. No Health Connect records
 need migration.
+
+## Dart hashing dependency in 1.0.0
+
+The app uses the [Dart project crypto package](https://pub.dev/packages/crypto/changelog)
+3.0.8 (BSD-3-Clause) for local digests. The patch updates the existing
+runtime dependency and fixes chunked input handling. Flutter 3.41.6 resolved
+only this package change. The Mac inventory follows the app lockfile.
+No new platform access or data flows are required. Revert the manifest,
+lock and Mac notice together to 3.0.7, then verify existing history lookup.
 
 ## Signal processing
 
