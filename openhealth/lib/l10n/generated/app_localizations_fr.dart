@@ -9,6 +9,43 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get eraseLocal => 'Supprimer les données locales';
+
+  @override
+  String get eraseRetention =>
+      'Les données restent sur cet appareil jusqu’à leur suppression.';
+
+  @override
+  String get eraseScope =>
+      'Supprime définitivement tout l’historique des capteurs, les entrées du journal, les résumés IA, les clés et les réglages de cet appareil. Le capteur reste jumelé. Les apps de santé, exports, sauvegardes et autres appareils gardent leurs copies.';
+
+  @override
+  String get eraseAndroid =>
+      'Android fermera l’app et réinitialisera ses autorisations.';
+
+  @override
+  String get eraseApple =>
+      'La suppression aura lieu lorsque vous quitterez puis rouvrirez l’app.';
+
+  @override
+  String get eraseConsent => 'Je comprends que cette action est définitive.';
+
+  @override
+  String get eraseConfirm => 'Tout supprimer sur cet appareil';
+
+  @override
+  String get eraseFailed =>
+      'Impossible de lancer la suppression. Terminez le transfert du capteur ou l’export des données de santé et réessayez.';
+
+  @override
+  String get eraseRestart =>
+      'Suppression demandée. Quittez complètement OpenGlucose puis rouvrez l’app pour terminer.';
+
+  @override
+  String get eraseIncomplete =>
+      'Suppression incomplète. Déverrouillez l’appareil et réessayez.';
+
+  @override
   String get healthSleepGaps => 'Pauses';
 
   @override
@@ -1963,7 +2000,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiWellnessPrivacyNotice =>
-      'L’IA en ligne est désactivée par défaut. Si vous acceptez un test, votre fournisseur reçoit des statistiques et votre clé API. Les mesures individuelles et les notes sont exclues. Pour le bien-être uniquement.';
+      'L’IA en ligne est désactivée par défaut. Le test de connexion n’envoie aucune donnée de santé. Les statistiques ne sont transmises que si vous confirmez l’envoi du résumé. Pour le bien-être uniquement.';
 
   @override
   String get customCloudProvider => 'Fournisseur d’IA en ligne personnalisé';
@@ -1980,7 +2017,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Désactivée par défaut. Nécessite votre propre clé API.';
 
   @override
-  String get apiBaseUrl => 'URL de base de l’API';
+  String get apiBaseUrl => 'URL de base compatible avec OpenAI';
 
   @override
   String get aiModel => 'Modèle';
@@ -1992,7 +2029,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authSchemeBearer => 'Bearer (compatible OpenAI)';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key (Anthropic)';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'Clé API (stockage sécurisé)';
@@ -2028,7 +2065,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      'L’IA en ligne est facultative. Un résumé est envoyé uniquement si vous confirmez un test. Les mesures individuelles et le texte des notes restent sur ce Mac. Utilisez les analyses à des fins de bien-être uniquement.';
+      'L’IA en ligne est facultative. Les statistiques ne sont transmises que si vous confirmez l’envoi du résumé. Les mesures individuelles et les notes restent sur ce Mac. Pour le bien-être uniquement.';
 
   @override
   String get aiSendTitle => 'Envoyer un résumé des dernières 24 heures ?';
@@ -2074,7 +2111,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiMissingCoverage =>
-      'Le test nécessite au moins 24 mesures couvrant 12 heures au cours des dernières 24 heures. Aucune donnée n’a été envoyée.';
+      'Le résumé nécessite au moins 24 mesures couvrant 12 heures au cours des dernières 24 heures. Aucune donnée n’a été envoyée.';
 
   @override
   String get aiNeedsKey =>
@@ -2100,7 +2137,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get removeKey => 'Supprimer la clé';
 
   @override
-  String get testWithAggregates => 'Tester avec les données agrégées';
+  String get aiGenerateSummary => 'Générer un résumé';
+
+  @override
+  String get aiTestConnection => 'Tester la connexion';
+
+  @override
+  String get aiTestTitle =>
+      'Enregistrer le fournisseur et tester la connexion ?';
+
+  @override
+  String get aiTestDetails =>
+      'Le fournisseur reçoit votre clé API, le nom du modèle et une demande de répondre « OK ». Aucune donnée de santé n’est envoyée.';
+
+  @override
+  String get aiTestAccept => 'Enregistrer et tester';
+
+  @override
+  String get aiTesting => 'Test en cours…';
+
+  @override
+  String get aiTestPassed => 'Connexion vérifiée.';
+
+  @override
+  String get aiTestFailed =>
+      'Impossible de vérifier la connexion. Vérifiez les réglages du fournisseur.';
 
   @override
   String get providerSettingsSaved => 'Enregistré.';
@@ -2117,7 +2178,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Activez l’IA en ligne avant le test.';
 
   @override
-  String get addApiKeyBeforeTesting => 'Ajoutez une clé API avant le test.';
+  String get addApiKeyBeforeTesting => 'Saisissez d’abord une clé API.';
 
   @override
   String get generatingAiInsight => 'Génération en cours…';
@@ -3176,6 +3237,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => 'De la première à la dernière mesure';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'intervalles',
+      one: 'intervalle',
+    );
+    return '$count $_temp0 ≥ $threshold · maximum $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'intervalles',
+      one: 'intervalle',
+    );
+    return '$count $_temp0 d’au moins $threshold entre les mesures. Le plus long a duré $longest.';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

@@ -9,7 +9,7 @@ import 'package:cgm_core/cgm_core.dart';
 /// [HttpClient] so the app needs no extra HTTP dependency.
 ///
 /// This is the single place in the app that makes the outbound, user-opted-in
-/// BYO-key request. It POSTs an OpenAI/Anthropic-compatible chat-completions
+/// BYO-key request. It POSTs an OpenAI-compatible chat-completions
 /// body and returns the parsed assistant text. All failures surface as
 /// [AiGenerationException] so callers never crash.
 class HttpAiTransport {
@@ -73,7 +73,10 @@ class HttpAiTransport {
       } on AiGenerationException {
         throw const AiGenerationException('Invalid provider response.');
       }
-      if (config.apiKey.isNotEmpty && completion.contains(config.apiKey)) {
+      // Bound the untrimmed assistant text. The generic provider trims
+      // whitespace before the summary selector sees it.
+      if (completion.length > 256 ||
+          (config.apiKey.isNotEmpty && completion.contains(config.apiKey))) {
         throw const AiGenerationException('Invalid provider response.');
       }
       return completion;

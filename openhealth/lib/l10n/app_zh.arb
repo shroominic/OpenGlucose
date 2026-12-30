@@ -1,5 +1,15 @@
 {
   "@@locale": "zh",
+  "eraseLocal": "删除本机数据",
+  "eraseRetention": "数据会一直保留在此设备上，直到你将其删除。",
+  "eraseScope": "永久删除此设备上的所有传感器历史记录、日志条目、AI 摘要、密钥和设置。传感器仍保持配对。健康应用、导出文件、备份和其他设备中的副本会保留。",
+  "eraseAndroid": "Android 将关闭应用并重置其权限。",
+  "eraseApple": "完全退出并重新打开应用时将执行删除。",
+  "eraseConsent": "我知道此操作无法撤销。",
+  "eraseConfirm": "删除所有本机数据",
+  "eraseFailed": "无法开始删除。请先完成传感器转移或健康数据导出，然后重试。",
+  "eraseRestart": "已请求删除。请完全退出 OpenGlucose 并重新打开以完成删除。",
+  "eraseIncomplete": "删除未完成。请解锁此设备并重试。",
   "healthSleepGaps": "间隔",
   "journalDuration": "时长",
   "peakMore": "更多",
@@ -887,16 +897,16 @@
   },
   "weeklyRecapDisclaimer": "这些是用于自我探索的健康观察。OpenGlucose 不是医疗器械，本回顾不构成诊断或医疗建议。请向合格的专业人士咨询健康决策。",
   "aiInsights": "AI 洞察",
-  "aiWellnessPrivacyNotice": "云端 AI 默认关闭。确认测试后，服务提供商会收到汇总统计数据和你的 API 密钥，不含单条读数或笔记内容。仅供健康管理参考。",
+  "aiWellnessPrivacyNotice": "云端 AI 默认关闭。连接测试不会发送健康数据。只有确认发送汇总后，才会分享统计数据。仅供健康管理参考。",
   "customCloudProvider": "自定义云端服务",
   "advancedSendsAggregatesOffDevice": "高级 · 将汇总数据发送到设备外",
   "enableCloudAi": "启用云端 AI",
   "cloudAiDisabledByDefault": "默认关闭。需要你自己的 API 密钥。",
-  "apiBaseUrl": "API 基础 URL",
+  "apiBaseUrl": "兼容 OpenAI 的基础地址",
   "aiModel": "模型",
   "authScheme": "认证方式",
   "authSchemeBearer": "Bearer（兼容 OpenAI）",
-  "authSchemeXApiKey": "x-api-key（Anthropic）",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API 密钥（安全存储）",
   "aiSessionKey": "本次会话的 API 密钥",
   "aiSessionKeyHint": "此 Mac 无法将密钥存入钥匙串。每次启动应用时都需重新输入。",
@@ -906,7 +916,7 @@
   "aiSessionAccept": "仅本次使用",
   "aiSessionLocal": "保存服务设置不会发送任何数据。",
   "aiSessionSaved": "服务设置已保存。密钥仅在退出应用前有效。",
-  "aiSessionPrivacy": "云端 AI 为可选功能。只有确认测试后才会发送汇总数据。单条读数和备注内容会留在这台 Mac 上。洞察仅供健康管理参考。",
+  "aiSessionPrivacy": "云端 AI 为可选功能。只有确认发送汇总后，才会分享统计数据。单条读数和备注内容会留在这台 Mac 上。仅供健康管理参考。",
   "aiSendTitle": "发送过去 24 小时的汇总数据？",
   "aiSendDetails": "此服务将收到用于身份验证的 API 密钥、葡萄糖统计数据、事件次数和记录的碳水化合物总量。数据保留遵循该服务的政策。OpenGlucose 会将结果保存在此设备上。",
   "aiSummaryTitle": "24 小时葡萄糖摘要",
@@ -919,7 +929,7 @@
   "aiInvalidProvider": "请输入模型和 HTTPS 地址。地址不能包含凭据、查询参数或片段。密钥只能填在 API 密钥栏中。",
   "aiSaveFailed": "无法保存服务设置，请重试。",
   "aiStorageFailed": "安全存储不可用。请在设备解锁后重试。",
-  "aiMissingCoverage": "测试需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。",
+  "aiMissingCoverage": "生成汇总需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。",
   "aiNeedsKey": "请输入 API 密钥，以在本次会话中启用云端 AI。",
   "apiKeySavedMask": "••••••••（已保存）",
   "pasteApiKey": "粘贴你的密钥",
@@ -927,12 +937,19 @@
   "apiKeyPlainTextHint": "绝不会以明文方式存储。",
   "saveProvider": "保存服务设置",
   "removeKey": "移除密钥",
-  "testWithAggregates": "使用汇总数据测试",
+  "aiGenerateSummary": "生成汇总",
+  "aiTestConnection": "测试连接",
+  "aiTestTitle": "保存服务设置并测试连接？",
+  "aiTestDetails": "服务提供商会收到你的 API 密钥、模型名称和一条要求回复“OK”的请求。不会发送健康数据。",
+  "aiTestAccept": "保存并测试",
+  "aiTesting": "正在测试连接…",
+  "aiTestPassed": "连接已验证。",
+  "aiTestFailed": "无法验证连接。请检查服务设置。",
   "providerSettingsSaved": "已保存服务设置。",
   "apiKeyRemoved": "已移除 API 密钥。",
   "savingProviderSettings": "正在保存服务设置…",
   "enableCloudAiBeforeTesting": "请先启用云端 AI 再测试。",
-  "addApiKeyBeforeTesting": "请先添加 API 密钥再测试。",
+  "addApiKeyBeforeTesting": "请先输入 API 密钥。",
   "generatingAiInsight": "正在生成…",
   "aiDisabledOrNoKey": "AI 已关闭或未设置密钥。",
   "generatedAndSaved": "已生成并保存：“{title}”。",
@@ -1418,6 +1435,34 @@
   "betaCheckUnavailable": "此设备已无法检查。请重新扫描。",
   "trendsCoverageHint": "满足所有最低要求后即可查看趋势。",
   "trendsCoverageSpan": "首条至末条读数的时间跨度",
+  "trendsGapSummary": "{count} 处读数间隔 ≥ {threshold} · 最长 {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "读数之间有 {count} 处间隔达到或超过 {threshold}，最长间隔为 {longest}。",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "已记录 {current}，最低要求为 {minimum}。",
   "@trendsCoverageValue": {
     "placeholders": {

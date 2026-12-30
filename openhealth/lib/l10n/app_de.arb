@@ -1,5 +1,15 @@
 {
   "@@locale": "de",
+  "eraseLocal": "Lokale Daten löschen",
+  "eraseRetention": "Daten bleiben auf diesem Gerät, bis du sie löschst.",
+  "eraseScope": "Alle Sensorverläufe, Protokolleinträge, KI-Zusammenfassungen, Schlüssel und Einstellungen auf diesem Gerät dauerhaft löschen. Der Sensor bleibt gekoppelt. Kopien in Gesundheits-Apps, Exporten, Backups und auf anderen Geräten bleiben erhalten.",
+  "eraseAndroid": "Android schließt die App und setzt die Berechtigungen zurück.",
+  "eraseApple": "Das Löschen erfolgt, wenn du die App beendest und erneut öffnest.",
+  "eraseConsent": "Ich weiß, dass dies endgültig ist.",
+  "eraseConfirm": "Alle lokalen Daten löschen",
+  "eraseFailed": "Löschen nicht gestartet. Schließe die Sensorübertragung oder den Gesundheitsdatenexport ab und versuche es erneut.",
+  "eraseRestart": "Löschen angefordert. Beende OpenGlucose vollständig und öffne die App erneut, um den Vorgang abzuschließen.",
+  "eraseIncomplete": "Löschen unvollständig. Entsperre das Gerät und versuche es erneut.",
   "healthSleepGaps": "Pausen",
   "journalDuration": "Dauer",
   "peakMore": "Mehr",
@@ -887,16 +897,16 @@
   },
   "weeklyRecapDisclaimer": "Diese Beobachtungen dienen dem Wohlbefinden und der Selbstbeobachtung. OpenGlucose ist kein Medizinprodukt. Dieser Rückblick ist weder eine Diagnose noch eine medizinische Beratung. Wende dich bei gesundheitlichen Entscheidungen an medizinisches Fachpersonal.",
   "aiInsights": "KI-Auswertungen",
-  "aiWellnessPrivacyNotice": "Cloud-KI ist standardmäßig aus. Wenn du einen Test bestätigst, erhält dein Anbieter Statistiken und deinen API-Schlüssel. Einzelwerte und Notiztexte bleiben ausgeschlossen. Nur für das Wohlbefinden.",
+  "aiWellnessPrivacyNotice": "Cloud-KI ist standardmäßig aus. Der Verbindungstest sendet keine Gesundheitsdaten. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Nur für das Wohlbefinden.",
   "customCloudProvider": "Eigener Cloud-Anbieter",
   "advancedSendsAggregatesOffDevice": "Erweitert · sendet zusammengefasste Daten an einen externen Anbieter",
   "enableCloudAi": "Cloud-KI aktivieren",
   "cloudAiDisabledByDefault": "Standardmäßig deaktiviert. Du brauchst einen eigenen API-Schlüssel.",
-  "apiBaseUrl": "API-Basis-URL",
+  "apiBaseUrl": "OpenAI-kompatible Basis-URL",
   "aiModel": "Modell",
   "authScheme": "Authentifizierung",
   "authSchemeBearer": "Bearer (OpenAI-kompatibel)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API-Schlüssel (sicher gespeichert)",
   "aiSessionKey": "API-Schlüssel für diese Sitzung",
   "aiSessionKeyHint": "Diese Version kann keine Schlüssel im Schlüsselbund speichern. Gib bei jedem App-Start einen Schlüssel ein.",
@@ -906,7 +916,7 @@
   "aiSessionAccept": "Für diese Sitzung verwenden",
   "aiSessionLocal": "Beim Speichern des Anbieters werden keine Daten gesendet.",
   "aiSessionSaved": "Anbieter gespeichert. Der Schlüssel ist verfügbar, bis du die App beendest.",
-  "aiSessionPrivacy": "Die Cloud-KI ist optional. Nur ein bestätigter Test sendet eine Zusammenfassung. Einzelne Messwerte und Notiztexte bleiben auf diesem Mac. Nutze die Auswertungen nur für dein Wohlbefinden.",
+  "aiSessionPrivacy": "Die Cloud-KI ist optional. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Einzelwerte und Notizen bleiben auf diesem Mac. Nur für das Wohlbefinden.",
   "aiSendTitle": "24-Stunden-Zusammenfassung senden?",
   "aiSendDetails": "Dieser Anbieter erhält deinen API-Schlüssel zur Authentifizierung, Glukosestatistiken, die Anzahl der Ereignisse und die Gesamtmenge der erfassten Kohlenhydrate. Es gelten seine Aufbewahrungsrichtlinien. OpenGlucose speichert das Ergebnis auf diesem Gerät.",
   "aiSummaryTitle": "Glukoseübersicht für 24 Stunden",
@@ -919,7 +929,7 @@
   "aiInvalidProvider": "Gib ein Modell und eine HTTPS-URL ohne Anmeldedaten, Abfrageparameter oder Fragment ein. Trage deinen Schlüssel nur im Feld für den API-Schlüssel ein.",
   "aiSaveFailed": "Die Anbietereinstellungen konnten nicht gespeichert werden. Versuche es erneut.",
   "aiStorageFailed": "Der sichere Speicher ist nicht verfügbar. Entsperre dein Gerät und versuche es erneut.",
-  "aiMissingCoverage": "Ein Test erfordert mindestens 24 Messwerte aus den letzten 24 Stunden, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.",
+  "aiMissingCoverage": "Eine Zusammenfassung erfordert mindestens 24 Messwerte aus dem letzten Tag, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.",
   "aiNeedsKey": "Gib einen API-Schlüssel ein, um die Cloud-KI für diese Sitzung zu aktivieren.",
   "apiKeySavedMask": "•••••••• (gespeichert)",
   "pasteApiKey": "Schlüssel einfügen",
@@ -927,12 +937,19 @@
   "apiKeyPlainTextHint": "Wird nie im Klartext gespeichert.",
   "saveProvider": "Anbieter speichern",
   "removeKey": "Schlüssel entfernen",
-  "testWithAggregates": "Mit zusammengefassten Daten testen",
+  "aiGenerateSummary": "Zusammenfassung erstellen",
+  "aiTestConnection": "Verbindung testen",
+  "aiTestTitle": "Anbieter speichern und Verbindung testen?",
+  "aiTestDetails": "Der Anbieter erhält deinen API-Schlüssel, den Modellnamen und eine Anfrage mit der Bitte, „OK“ zu antworten. Es werden keine Gesundheitsdaten gesendet.",
+  "aiTestAccept": "Speichern und testen",
+  "aiTesting": "Verbindung wird getestet…",
+  "aiTestPassed": "Verbindung bestätigt.",
+  "aiTestFailed": "Verbindung konnte nicht bestätigt werden. Prüfe die Anbietereinstellungen.",
   "providerSettingsSaved": "Gespeichert.",
   "apiKeyRemoved": "API-Schlüssel entfernt.",
   "savingProviderSettings": "Anbietereinstellungen werden gespeichert…",
   "enableCloudAiBeforeTesting": "Aktiviere vor dem Test die Cloud-KI.",
-  "addApiKeyBeforeTesting": "Füge vor dem Test einen API-Schlüssel hinzu.",
+  "addApiKeyBeforeTesting": "Gib zuerst einen API-Schlüssel ein.",
   "generatingAiInsight": "Wird erstellt…",
   "aiDisabledOrNoKey": "Die KI ist deaktiviert oder es ist kein Schlüssel hinterlegt.",
   "generatedAndSaved": "Erstellt und gespeichert: „{title}“.",
@@ -1418,6 +1435,34 @@
   "betaCheckUnavailable": "Dieses Gerät kann nicht mehr geprüft werden. Suche erneut.",
   "trendsCoverageHint": "Trends erscheinen, sobald alle Mindestwerte erreicht sind.",
   "trendsCoverageSpan": "Erster bis letzter Messwert",
+  "trendsGapSummary": "{count} {count, plural, one{Lücke} other{Lücken}} ≥ {threshold} · längste {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{Lücke} other{Lücken}} von mindestens {threshold} zwischen Messwerten. Längste Lücke {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Erfasst: {current}. Mindestens erforderlich: {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {

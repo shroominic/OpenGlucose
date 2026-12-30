@@ -9,6 +9,43 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get eraseLocal => 'Lokale Daten löschen';
+
+  @override
+  String get eraseRetention =>
+      'Daten bleiben auf diesem Gerät, bis du sie löschst.';
+
+  @override
+  String get eraseScope =>
+      'Alle Sensorverläufe, Protokolleinträge, KI-Zusammenfassungen, Schlüssel und Einstellungen auf diesem Gerät dauerhaft löschen. Der Sensor bleibt gekoppelt. Kopien in Gesundheits-Apps, Exporten, Backups und auf anderen Geräten bleiben erhalten.';
+
+  @override
+  String get eraseAndroid =>
+      'Android schließt die App und setzt die Berechtigungen zurück.';
+
+  @override
+  String get eraseApple =>
+      'Das Löschen erfolgt, wenn du die App beendest und erneut öffnest.';
+
+  @override
+  String get eraseConsent => 'Ich weiß, dass dies endgültig ist.';
+
+  @override
+  String get eraseConfirm => 'Alle lokalen Daten löschen';
+
+  @override
+  String get eraseFailed =>
+      'Löschen nicht gestartet. Schließe die Sensorübertragung oder den Gesundheitsdatenexport ab und versuche es erneut.';
+
+  @override
+  String get eraseRestart =>
+      'Löschen angefordert. Beende OpenGlucose vollständig und öffne die App erneut, um den Vorgang abzuschließen.';
+
+  @override
+  String get eraseIncomplete =>
+      'Löschen unvollständig. Entsperre das Gerät und versuche es erneut.';
+
+  @override
   String get healthSleepGaps => 'Pausen';
 
   @override
@@ -1955,7 +1992,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiWellnessPrivacyNotice =>
-      'Cloud-KI ist standardmäßig aus. Wenn du einen Test bestätigst, erhält dein Anbieter Statistiken und deinen API-Schlüssel. Einzelwerte und Notiztexte bleiben ausgeschlossen. Nur für das Wohlbefinden.';
+      'Cloud-KI ist standardmäßig aus. Der Verbindungstest sendet keine Gesundheitsdaten. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Nur für das Wohlbefinden.';
 
   @override
   String get customCloudProvider => 'Eigener Cloud-Anbieter';
@@ -1972,7 +2009,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Standardmäßig deaktiviert. Du brauchst einen eigenen API-Schlüssel.';
 
   @override
-  String get apiBaseUrl => 'API-Basis-URL';
+  String get apiBaseUrl => 'OpenAI-kompatible Basis-URL';
 
   @override
   String get aiModel => 'Modell';
@@ -1984,7 +2021,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authSchemeBearer => 'Bearer (OpenAI-kompatibel)';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key (Anthropic)';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'API-Schlüssel (sicher gespeichert)';
@@ -2021,7 +2058,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      'Die Cloud-KI ist optional. Nur ein bestätigter Test sendet eine Zusammenfassung. Einzelne Messwerte und Notiztexte bleiben auf diesem Mac. Nutze die Auswertungen nur für dein Wohlbefinden.';
+      'Die Cloud-KI ist optional. Statistiken werden nur für bestätigte Zusammenfassungen gesendet. Einzelwerte und Notizen bleiben auf diesem Mac. Nur für das Wohlbefinden.';
 
   @override
   String get aiSendTitle => '24-Stunden-Zusammenfassung senden?';
@@ -2067,7 +2104,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiMissingCoverage =>
-      'Ein Test erfordert mindestens 24 Messwerte aus den letzten 24 Stunden, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.';
+      'Eine Zusammenfassung erfordert mindestens 24 Messwerte aus dem letzten Tag, die mindestens 12 Stunden abdecken. Es wurde nichts gesendet.';
 
   @override
   String get aiNeedsKey =>
@@ -2093,7 +2130,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get removeKey => 'Schlüssel entfernen';
 
   @override
-  String get testWithAggregates => 'Mit zusammengefassten Daten testen';
+  String get aiGenerateSummary => 'Zusammenfassung erstellen';
+
+  @override
+  String get aiTestConnection => 'Verbindung testen';
+
+  @override
+  String get aiTestTitle => 'Anbieter speichern und Verbindung testen?';
+
+  @override
+  String get aiTestDetails =>
+      'Der Anbieter erhält deinen API-Schlüssel, den Modellnamen und eine Anfrage mit der Bitte, „OK“ zu antworten. Es werden keine Gesundheitsdaten gesendet.';
+
+  @override
+  String get aiTestAccept => 'Speichern und testen';
+
+  @override
+  String get aiTesting => 'Verbindung wird getestet…';
+
+  @override
+  String get aiTestPassed => 'Verbindung bestätigt.';
+
+  @override
+  String get aiTestFailed =>
+      'Verbindung konnte nicht bestätigt werden. Prüfe die Anbietereinstellungen.';
 
   @override
   String get providerSettingsSaved => 'Gespeichert.';
@@ -2110,8 +2170,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Aktiviere vor dem Test die Cloud-KI.';
 
   @override
-  String get addApiKeyBeforeTesting =>
-      'Füge vor dem Test einen API-Schlüssel hinzu.';
+  String get addApiKeyBeforeTesting => 'Gib zuerst einen API-Schlüssel ein.';
 
   @override
   String get generatingAiInsight => 'Wird erstellt…';
@@ -3171,6 +3230,28 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => 'Erster bis letzter Messwert';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lücken',
+      one: 'Lücke',
+    );
+    return '$count $_temp0 ≥ $threshold · längste $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Lücken',
+      one: 'Lücke',
+    );
+    return '$count $_temp0 von mindestens $threshold zwischen Messwerten. Längste Lücke $longest.';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

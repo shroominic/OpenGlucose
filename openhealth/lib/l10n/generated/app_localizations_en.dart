@@ -9,6 +9,41 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get eraseLocal => 'Delete local data';
+
+  @override
+  String get eraseRetention => 'Data stays on this device until you remove it.';
+
+  @override
+  String get eraseScope =>
+      'Permanently delete all sensor history, Log entries, AI summaries, keys and settings on this device. The sensor stays paired. Copies in health apps, exports, backups and other devices remain.';
+
+  @override
+  String get eraseAndroid =>
+      'Android will close the app and reset its permissions.';
+
+  @override
+  String get eraseApple => 'Deletion runs when you quit and reopen the app.';
+
+  @override
+  String get eraseConsent => 'I understand this cannot be undone.';
+
+  @override
+  String get eraseConfirm => 'Delete all local data';
+
+  @override
+  String get eraseFailed =>
+      'Couldn’t start deletion. Finish any sensor transfer or health export and try again.';
+
+  @override
+  String get eraseRestart =>
+      'Deletion requested. Fully quit OpenGlucose and reopen it to finish.';
+
+  @override
+  String get eraseIncomplete =>
+      'Deletion is incomplete. Unlock this device and try again.';
+
+  @override
   String get healthSleepGaps => 'Gaps';
 
   @override
@@ -1933,7 +1968,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiWellnessPrivacyNotice =>
-      'Cloud AI is off by default. If you approve a test, your provider receives summary statistics and your API key. The request excludes individual readings and note text. For wellness only.';
+      'Cloud AI is off by default. A connection test sends no health data. Only an approved summary shares statistics. For wellness only.';
 
   @override
   String get customCloudProvider => 'Custom cloud provider';
@@ -1950,7 +1985,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Off by default. Requires your own API key.';
 
   @override
-  String get apiBaseUrl => 'API base URL';
+  String get apiBaseUrl => 'OpenAI-compatible base URL';
 
   @override
   String get aiModel => 'Model';
@@ -1962,7 +1997,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authSchemeBearer => 'Bearer (OpenAI-compatible)';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key (Anthropic)';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'API key (stored securely)';
@@ -1997,7 +2032,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      'Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.';
+      'Cloud AI is optional. Only an approved summary shares statistics. Individual readings and note text stay on this Mac. For wellness only.';
 
   @override
   String get aiSendTitle => 'Send a 24-hour summary?';
@@ -2042,7 +2077,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiMissingCoverage =>
-      'A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.';
+      'A summary needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.';
 
   @override
   String get aiNeedsKey =>
@@ -2067,7 +2102,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get removeKey => 'Remove key';
 
   @override
-  String get testWithAggregates => 'Test with aggregates';
+  String get aiGenerateSummary => 'Generate summary';
+
+  @override
+  String get aiTestConnection => 'Test connection';
+
+  @override
+  String get aiTestTitle => 'Save provider and test connection?';
+
+  @override
+  String get aiTestDetails =>
+      'The provider receives your API key, model name and a request to reply “OK”. No health data is sent.';
+
+  @override
+  String get aiTestAccept => 'Save and test';
+
+  @override
+  String get aiTesting => 'Testing connection…';
+
+  @override
+  String get aiTestPassed => 'Connection verified.';
+
+  @override
+  String get aiTestFailed =>
+      'Couldn’t verify the connection. Check the provider settings.';
 
   @override
   String get providerSettingsSaved => 'Saved.';
@@ -2082,7 +2140,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enableCloudAiBeforeTesting => 'Enable cloud AI before testing.';
 
   @override
-  String get addApiKeyBeforeTesting => 'Add an API key before testing.';
+  String get addApiKeyBeforeTesting => 'Enter an API key first.';
 
   @override
   String get generatingAiInsight => 'Generating…';
@@ -3131,6 +3189,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => 'First to last reading';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'gaps',
+      one: 'gap',
+    );
+    return '$count $_temp0 ≥ $threshold · longest $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'gaps',
+      one: 'gap',
+    );
+    return '$count $_temp0 of at least $threshold between readings. Longest gap $longest.';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

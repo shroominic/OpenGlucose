@@ -9,6 +9,37 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get eraseLocal => '删除本机数据';
+
+  @override
+  String get eraseRetention => '数据会一直保留在此设备上，直到你将其删除。';
+
+  @override
+  String get eraseScope =>
+      '永久删除此设备上的所有传感器历史记录、日志条目、AI 摘要、密钥和设置。传感器仍保持配对。健康应用、导出文件、备份和其他设备中的副本会保留。';
+
+  @override
+  String get eraseAndroid => 'Android 将关闭应用并重置其权限。';
+
+  @override
+  String get eraseApple => '完全退出并重新打开应用时将执行删除。';
+
+  @override
+  String get eraseConsent => '我知道此操作无法撤销。';
+
+  @override
+  String get eraseConfirm => '删除所有本机数据';
+
+  @override
+  String get eraseFailed => '无法开始删除。请先完成传感器转移或健康数据导出，然后重试。';
+
+  @override
+  String get eraseRestart => '已请求删除。请完全退出 OpenGlucose 并重新打开以完成删除。';
+
+  @override
+  String get eraseIncomplete => '删除未完成。请解锁此设备并重试。';
+
+  @override
   String get healthSleepGaps => '间隔';
 
   @override
@@ -1691,7 +1722,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiWellnessPrivacyNotice =>
-      '云端 AI 默认关闭。确认测试后，服务提供商会收到汇总统计数据和你的 API 密钥，不含单条读数或笔记内容。仅供健康管理参考。';
+      '云端 AI 默认关闭。连接测试不会发送健康数据。只有确认发送汇总后，才会分享统计数据。仅供健康管理参考。';
 
   @override
   String get customCloudProvider => '自定义云端服务';
@@ -1706,7 +1737,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudAiDisabledByDefault => '默认关闭。需要你自己的 API 密钥。';
 
   @override
-  String get apiBaseUrl => 'API 基础 URL';
+  String get apiBaseUrl => '兼容 OpenAI 的基础地址';
 
   @override
   String get aiModel => '模型';
@@ -1718,7 +1749,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSchemeBearer => 'Bearer（兼容 OpenAI）';
 
   @override
-  String get authSchemeXApiKey => 'x-api-key（Anthropic）';
+  String get authSchemeXApiKey => 'x-api-key';
 
   @override
   String get apiKeyStoredSecurely => 'API 密钥（安全存储）';
@@ -1750,7 +1781,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiSessionPrivacy =>
-      '云端 AI 为可选功能。只有确认测试后才会发送汇总数据。单条读数和备注内容会留在这台 Mac 上。洞察仅供健康管理参考。';
+      '云端 AI 为可选功能。只有确认发送汇总后，才会分享统计数据。单条读数和备注内容会留在这台 Mac 上。仅供健康管理参考。';
 
   @override
   String get aiSendTitle => '发送过去 24 小时的汇总数据？';
@@ -1792,7 +1823,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiStorageFailed => '安全存储不可用。请在设备解锁后重试。';
 
   @override
-  String get aiMissingCoverage => '测试需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。';
+  String get aiMissingCoverage => '生成汇总需要过去一天内至少 24 条读数，且跨度至少为 12 小时。未发送任何数据。';
 
   @override
   String get aiNeedsKey => '请输入 API 密钥，以在本次会话中启用云端 AI。';
@@ -1816,7 +1847,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get removeKey => '移除密钥';
 
   @override
-  String get testWithAggregates => '使用汇总数据测试';
+  String get aiGenerateSummary => '生成汇总';
+
+  @override
+  String get aiTestConnection => '测试连接';
+
+  @override
+  String get aiTestTitle => '保存服务设置并测试连接？';
+
+  @override
+  String get aiTestDetails => '服务提供商会收到你的 API 密钥、模型名称和一条要求回复“OK”的请求。不会发送健康数据。';
+
+  @override
+  String get aiTestAccept => '保存并测试';
+
+  @override
+  String get aiTesting => '正在测试连接…';
+
+  @override
+  String get aiTestPassed => '连接已验证。';
+
+  @override
+  String get aiTestFailed => '无法验证连接。请检查服务设置。';
 
   @override
   String get providerSettingsSaved => '已保存服务设置。';
@@ -1831,7 +1883,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enableCloudAiBeforeTesting => '请先启用云端 AI 再测试。';
 
   @override
-  String get addApiKeyBeforeTesting => '请先添加 API 密钥再测试。';
+  String get addApiKeyBeforeTesting => '请先输入 API 密钥。';
 
   @override
   String get generatingAiInsight => '正在生成…';
@@ -2802,6 +2854,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get trendsCoverageSpan => '首条至末条读数的时间跨度';
+
+  @override
+  String trendsGapSummary(int count, String threshold, String longest) {
+    return '$count 处读数间隔 ≥ $threshold · 最长 $longest';
+  }
+
+  @override
+  String trendsGapDescription(int count, String threshold, String longest) {
+    return '读数之间有 $count 处间隔达到或超过 $threshold，最长间隔为 $longest。';
+  }
 
   @override
   String trendsCoverageValue(String current, String minimum) {

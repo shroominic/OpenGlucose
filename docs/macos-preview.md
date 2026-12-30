@@ -87,8 +87,10 @@ URL of a provider you trust, the model and your API key. Keep credentials
 out of the URL and model fields. The app can remember those settings.
 
 Review the warning before accepting the key. OpenGlucose keeps the key in
-memory for this session only. Saving the provider sends nothing. To make
-a request, choose **Test with aggregates** and check the provider address
+memory for this session only. **Save provider** sends nothing.
+**Test connection** asks before sending your key, model and a fixed
+prompt with no health data to an OpenAI-compatible service.
+To share statistics, choose **Generate summary** and check the provider address
 before you confirm. The provider receives your key for authentication and
 a 24-hour glucose summary. Individual readings and note text stay on the
 Mac. The provider's retention policy applies to the information it receives.

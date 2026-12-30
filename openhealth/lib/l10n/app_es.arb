@@ -1,5 +1,15 @@
 {
   "@@locale": "es",
+  "eraseLocal": "Eliminar datos locales",
+  "eraseRetention": "Los datos permanecen en este dispositivo hasta que los elimines.",
+  "eraseScope": "Elimina todo el historial de sensores, las entradas del registro, los resúmenes de IA, las claves y los ajustes de este dispositivo. El sensor seguirá vinculado. Se conservan las copias en apps de salud, exportaciones, copias de seguridad y otros dispositivos.",
+  "eraseAndroid": "Android cerrará la app y restablecerá sus permisos.",
+  "eraseApple": "Los datos se eliminarán cuando cierres la app y vuelvas a abrirla.",
+  "eraseConsent": "Entiendo que no se puede deshacer.",
+  "eraseConfirm": "Eliminar todos los datos locales",
+  "eraseFailed": "No se pudo iniciar la eliminación. Termina la transferencia del sensor o la exportación de datos de salud e inténtalo de nuevo.",
+  "eraseRestart": "Eliminación solicitada. Cierra OpenGlucose por completo y vuelve a abrir la app para terminar.",
+  "eraseIncomplete": "Eliminación incompleta. Desbloquea el dispositivo e inténtalo de nuevo.",
   "healthSleepGaps": "Pausas",
   "journalDuration": "Duración",
   "peakMore": "Más",
@@ -887,16 +897,16 @@
   },
   "weeklyRecapDisclaimer": "Estas observaciones de bienestar sirven para la experimentación personal. OpenGlucose no es un dispositivo médico y este resumen no constituye un diagnóstico ni asesoramiento médico. Consulta a un profesional cualificado para tomar decisiones sobre tu salud.",
   "aiInsights": "Análisis con IA",
-  "aiWellnessPrivacyNotice": "La IA en la nube está desactivada por defecto. Si autorizas una prueba, tu proveedor recibe estadísticas y tu clave de API. Se excluyen lecturas individuales y notas. Solo para bienestar.",
+  "aiWellnessPrivacyNotice": "La IA en la nube está desactivada por defecto. La prueba de conexión no envía datos de salud. Solo se comparten estadísticas cuando confirmas el envío de un resumen. Solo para bienestar.",
   "customCloudProvider": "Proveedor de nube personalizado",
   "advancedSendsAggregatesOffDevice": "Avanzado · envía datos agregados fuera del dispositivo",
   "enableCloudAi": "Activar la IA en la nube",
   "cloudAiDisabledByDefault": "Desactivada por defecto. Requiere tu propia clave de API.",
-  "apiBaseUrl": "URL base de la API",
+  "apiBaseUrl": "URL base compatible con OpenAI",
   "aiModel": "Modelo",
   "authScheme": "Método de autenticación",
   "authSchemeBearer": "Bearer (compatible con OpenAI)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "Clave de API (guardada de forma segura)",
   "aiSessionKey": "Clave de API para esta sesión",
   "aiSessionKeyHint": "Esta versión no puede guardar claves en el llavero. Introduce una clave cada vez que inicies la aplicación.",
@@ -906,7 +916,7 @@
   "aiSessionAccept": "Usar en esta sesión",
   "aiSessionLocal": "No se envían datos al guardar el proveedor.",
   "aiSessionSaved": "Proveedor guardado. La clave estará disponible hasta que salgas de la aplicación.",
-  "aiSessionPrivacy": "La IA en la nube es opcional. Solo se envía un resumen si confirmas una prueba. Las lecturas individuales y el texto de las notas se quedan en este Mac. Usa el análisis solo con fines de bienestar.",
+  "aiSessionPrivacy": "La IA en la nube es opcional. Las estadísticas solo se comparten al confirmar el envío de un resumen. Las lecturas individuales y las notas se quedan en este Mac. Solo para bienestar.",
   "aiSendTitle": "¿Enviar un resumen de 24 horas?",
   "aiSendDetails": "Este proveedor recibirá tu clave de API para autenticarte, estadísticas de glucosa, recuentos de eventos y el total de carbohidratos registrados. Se aplica su política de conservación de datos. OpenGlucose guarda el resultado en este dispositivo.",
   "aiSummaryTitle": "Resumen de glucosa de 24 horas",
@@ -919,7 +929,7 @@
   "aiInvalidProvider": "Introduce un modelo y una URL HTTPS sin credenciales, parámetros de consulta ni fragmentos. Escribe la clave únicamente en el campo de clave de API.",
   "aiSaveFailed": "No se pudieron guardar los ajustes del proveedor. Vuelve a intentarlo.",
   "aiStorageFailed": "El almacenamiento seguro no está disponible. Desbloquea el dispositivo y vuelve a intentarlo.",
-  "aiMissingCoverage": "Para la prueba se necesitan al menos 24 lecturas que abarquen 12 horas del último día. No se envió nada.",
+  "aiMissingCoverage": "El resumen necesita al menos 24 lecturas que abarquen 12 horas del último día. No se envió nada.",
   "aiNeedsKey": "Introduce una clave de API para activar la IA en la nube durante esta sesión.",
   "apiKeySavedMask": "•••••••• (guardada)",
   "pasteApiKey": "Pega tu clave",
@@ -927,12 +937,19 @@
   "apiKeyPlainTextHint": "Nunca se guarda como texto sin cifrar.",
   "saveProvider": "Guardar proveedor",
   "removeKey": "Eliminar clave",
-  "testWithAggregates": "Probar con datos agregados",
+  "aiGenerateSummary": "Generar resumen",
+  "aiTestConnection": "Probar conexión",
+  "aiTestTitle": "¿Guardar el proveedor y probar la conexión?",
+  "aiTestDetails": "El proveedor recibe tu clave de API, el nombre del modelo y una solicitud de responder «OK». No se envían datos de salud.",
+  "aiTestAccept": "Guardar y probar",
+  "aiTesting": "Probando conexión…",
+  "aiTestPassed": "Conexión verificada.",
+  "aiTestFailed": "No se pudo verificar la conexión. Revisa los ajustes del proveedor.",
   "providerSettingsSaved": "Guardado.",
   "apiKeyRemoved": "Clave de API eliminada.",
   "savingProviderSettings": "Guardando los ajustes del proveedor…",
   "enableCloudAiBeforeTesting": "Activa la IA en la nube antes de hacer la prueba.",
-  "addApiKeyBeforeTesting": "Añade una clave de API antes de hacer la prueba.",
+  "addApiKeyBeforeTesting": "Primero introduce una clave de API.",
   "generatingAiInsight": "Generando…",
   "aiDisabledOrNoKey": "La IA está desactivada o no se ha configurado una clave.",
   "generatedAndSaved": "Se generó y guardó «{title}».",
@@ -1418,6 +1435,34 @@
   "betaCheckUnavailable": "Ya no se puede comprobar este dispositivo. Vuelve a buscar.",
   "trendsCoverageHint": "Las tendencias se muestran al alcanzar todos los mínimos.",
   "trendsCoverageSpan": "De la primera a la última lectura",
+  "trendsGapSummary": "{count} {count, plural, one{intervalo} other{intervalos}} ≥ {threshold} · máximo {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{intervalo} other{intervalos}} de al menos {threshold} entre lecturas. El más largo fue de {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Valor actual: {current}. Mínimo: {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {

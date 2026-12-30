@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Reject ambiguous, incomplete or refused cloud responses before accepting a
+  summary selection. Keep single chat completions and gateway text blocks.
+  The request format remains OpenAI-compatible chat completions.
+
 - Add `CgmHealthSnapshot.liveReadingRejected` for a live sample that
   failed validation on a connected session. The default is false.
 

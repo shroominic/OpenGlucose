@@ -11,7 +11,9 @@ import 'ai_settings.dart';
 import 'ai_settings_store.dart';
 import 'http_transport.dart';
 
-/// Provider setup is local. Only a user-initiated test can send a summary.
+enum _AiAction { save, testConnection, generate }
+
+/// Only explicit summary generation can send health data.
 class AiSettingsPane extends StatefulWidget {
   const AiSettingsPane({
     super.key,
@@ -94,7 +96,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
   Future<bool> _confirmProvider(
     Uri endpoint,
     AiSettings draft, {
-    required bool send,
+    required _AiAction action,
     required String referenceRange,
   }) async {
     final accepted = await showDialog<bool>(
@@ -105,7 +107,11 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         return AlertDialog(
           scrollable: true,
           constraints: const BoxConstraints(maxWidth: 540),
-          title: Text(send ? l10n.aiSendTitle : l10n.aiSessionConfirm),
+          title: Text(switch (action) {
+            _AiAction.save => l10n.aiSessionConfirm,
+            _AiAction.testConnection => l10n.aiTestTitle,
+            _AiAction.generate => l10n.aiSendTitle,
+          }),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -117,8 +123,12 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
                 Text(l10n.aiSessionWarning),
               ],
               const SizedBox(height: 12),
-              Text(send ? l10n.aiSendDetails : l10n.aiSessionLocal),
-              if (send) ...[
+              Text(switch (action) {
+                _AiAction.save => l10n.aiSessionLocal,
+                _AiAction.testConnection => l10n.aiTestDetails,
+                _AiAction.generate => l10n.aiSendDetails,
+              }),
+              if (action == _AiAction.generate) ...[
                 const SizedBox(height: 8),
                 Text(
                   '${l10n.referenceRange} · ${context.localizeDecimal(referenceRange)}',
@@ -133,7 +143,11 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(send ? l10n.aiSendAction : l10n.aiSessionAccept),
+              child: Text(switch (action) {
+                _AiAction.save => l10n.aiSessionAccept,
+                _AiAction.testConnection => l10n.aiTestAccept,
+                _AiAction.generate => l10n.aiSendAction,
+              }),
             ),
           ],
         );
@@ -144,6 +158,10 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
 
   void _showStatus(_AiStatusKind kind) {
     if (mounted) setState(() => _status = _AiStatus(kind));
+  }
+
+  void _providerEdited(String _) {
+    if (_status != null) setState(() => _status = null);
   }
 
   void _discardKeyDraft() {
@@ -172,8 +190,10 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
     }
   }
 
-  Future<void> _submit({required bool send}) async {
+  Future<void> _submit(_AiAction action) async {
     if (_busy) return;
+    final remote = action != _AiAction.save;
+    if (remote && !_settings.enabled) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
@@ -212,7 +232,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       if (draft.enabled &&
           key.isEmpty &&
           !_hasKey &&
-          (_store.sessionOnly || send)) {
+          (_store.sessionOnly || remote)) {
         _showStatus(
           _store.sessionOnly
               ? _AiStatusKind.needsKey
@@ -223,14 +243,14 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       final end = DateTime.now();
       final unit = widget.unit;
       final bounds = widget.bounds;
-      final readings = send
+      final readings = action == _AiAction.generate
           ? GlucoseSummary.eligibleReadings(
               widget.recentReadings,
               windowStart: end.subtract(const Duration(hours: 24)),
               windowEnd: end,
             )
           : const <CgmReading>[];
-      if (send &&
+      if (action == _AiAction.generate &&
           !GlucoseAnalytics.assessCoverage(
             readings,
             AnalyticsTimeframe.last24h,
@@ -239,12 +259,12 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         _showStatus(_AiStatusKind.missingCoverage);
         return;
       }
-      if (send || (_store.sessionOnly && draft.enabled && key.isNotEmpty)) {
+      if (remote || (_store.sessionOnly && draft.enabled && key.isNotEmpty)) {
         final beforeConfirmation = _store.revision;
         final accepted = await _confirmProvider(
           endpoint,
           draft,
-          send: send,
+          action: action,
           referenceRange: _referenceRange(bounds, unit),
         );
         if (!mounted) return;
@@ -258,7 +278,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       final revision = await _store.saveSettings(draft, apiKey: key);
       if (!mounted || revision != _store.revision) return;
       // Also discard undo history when a blank draft reuses an existing key.
-      if (!send && (!_store.sessionOnly || key.isEmpty)) _discardKeyDraft();
+      if (!remote && (!_store.sessionOnly || key.isEmpty)) _discardKeyDraft();
       final hasKey = await _store.hasApiKey();
       if (!mounted || revision != _store.revision) return;
       setState(() {
@@ -266,7 +286,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         _hasKey = hasKey;
         _needsReentry = false;
       });
-      if (!send) {
+      if (!remote) {
         _showStatus(
           _store.sessionOnly && hasKey
               ? _AiStatusKind.sessionSaved
@@ -274,6 +294,8 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         );
       } else if (!_settings.enabled || !hasKey) {
         _showStatus(_AiStatusKind.addApiKeyBeforeTesting);
+      } else if (action == _AiAction.testConnection) {
+        await _testConnection(revision);
       } else {
         await _generateNow(revision, readings, unit, bounds, end);
       }
@@ -281,6 +303,24 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
       _showStatus(_AiStatusKind.saveFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _testConnection(int revision) async {
+    bool active() => mounted && revision == _store.revision;
+    _showStatus(_AiStatusKind.testing);
+    try {
+      final connected = await AiController.testConnection(
+        store: _store,
+        transport: widget.transport,
+        isActive: active,
+      );
+      if (!active()) return;
+      _showStatus(
+        connected ? _AiStatusKind.connected : _AiStatusKind.testFailed,
+      );
+    } catch (_) {
+      if (active()) _showStatus(_AiStatusKind.testFailed);
     }
   }
 
@@ -300,6 +340,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
           store: _store,
           repository: repo,
           transport: widget.transport,
+          isActive: () => mounted && revision == _store.revision,
         );
         final service = await controller.buildInsightService();
         if (!mounted || revision != _store.revision) return;
@@ -364,6 +405,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         const SizedBox(height: 12),
         TextField(
           controller: _baseUrlController,
+          onChanged: _providerEdited,
           enabled: !_busy,
           decoration: InputDecoration(
             labelText: l10n.apiBaseUrl,
@@ -373,6 +415,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
         const SizedBox(height: 12),
         TextField(
           controller: _modelController,
+          onChanged: _providerEdited,
           enabled: !_busy,
           decoration: InputDecoration(
             labelText: l10n.aiModel,
@@ -396,14 +439,16 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
           ],
           onChanged: _busy
               ? null
-              : (value) => setState(
-                  () => _settings = _settings.copyWith(authScheme: value),
-                ),
+              : (value) => setState(() {
+                  _settings = _settings.copyWith(authScheme: value);
+                  _status = null;
+                }),
         ),
         const SizedBox(height: 12),
         TextField(
           key: ValueKey(_keyFieldRevision),
           controller: _apiKeyController,
+          onChanged: _providerEdited,
           enabled: !_busy,
           obscureText: true,
           enableIMEPersonalizedLearning: false,
@@ -437,7 +482,7 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
             runSpacing: 10,
             children: [
               FilledButton(
-                onPressed: _busy ? null : () => _submit(send: false),
+                onPressed: _busy ? null : () => _submit(_AiAction.save),
                 child: Text(l10n.saveProvider),
               ),
               OutlinedButton.icon(
@@ -446,9 +491,15 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
                 ),
                 onPressed: (_busy || !_settings.enabled)
                     ? null
-                    : () => _submit(send: true),
+                    : () => _submit(_AiAction.testConnection),
                 icon: const Icon(Icons.science_outlined),
-                label: Text(l10n.testWithAggregates),
+                label: Text(l10n.aiTestConnection),
+              ),
+              OutlinedButton(
+                onPressed: (_busy || !_settings.enabled)
+                    ? null
+                    : () => _submit(_AiAction.generate),
+                child: Text(l10n.aiGenerateSummary),
               ),
               if (_hasKey || _needsReentry)
                 TextButton(
@@ -595,6 +646,9 @@ enum _AiStatusKind {
   missingCoverage,
   apiKeyRemoved,
   addApiKeyBeforeTesting,
+  testing,
+  connected,
+  testFailed,
   generating,
   aiDisabledOrNoKey,
   generatedAndSaved,
@@ -620,6 +674,9 @@ class _AiStatus {
       _AiStatusKind.missingCoverage => l10n.aiMissingCoverage,
       _AiStatusKind.apiKeyRemoved => l10n.apiKeyRemoved,
       _AiStatusKind.addApiKeyBeforeTesting => l10n.addApiKeyBeforeTesting,
+      _AiStatusKind.testing => l10n.aiTesting,
+      _AiStatusKind.connected => l10n.aiTestPassed,
+      _AiStatusKind.testFailed => l10n.aiTestFailed,
       _AiStatusKind.generating => l10n.generatingAiInsight,
       _AiStatusKind.aiDisabledOrNoKey => l10n.aiDisabledOrNoKey,
       _AiStatusKind.generatedAndSaved => l10n.generatedAndSaved(

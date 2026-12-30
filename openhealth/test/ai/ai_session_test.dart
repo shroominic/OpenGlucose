@@ -20,6 +20,7 @@ const _provider = AiSettings(
 
 class _OfflineTransport implements HttpAiTransport {
   final calls = <({AiRequest request, AiProviderConfig config})>[];
+  String reply = '["average","range"]';
 
   @override
   Future<String> call(
@@ -28,7 +29,7 @@ class _OfflineTransport implements HttpAiTransport {
     bool Function()? isAuthorized,
   }) async {
     calls.add((request: request, config: config));
-    return '["average","range"]';
+    return reply;
   }
 }
 
@@ -334,12 +335,64 @@ void main() {
     });
   }
 
+  testWidgets('testing a connection needs consent and sends no health data', (
+    tester,
+  ) async {
+    transport.reply = 'OK';
+    await showPane(tester, readings: const []);
+    await tap(tester, 'Test connection');
+    expect(find.textContaining('No health data is sent.'), findsOneWidget);
+    expect(find.text('https://provider.example:8443'), findsOneWidget);
+    expect(find.textContaining('Reference range'), findsNothing);
+    await tap(tester, 'Cancel');
+    expect(transport.calls, isEmpty);
+    expect(await store.hasApiKey(), isFalse);
+    await tester.enterText(keyField, _key);
+    await tap(tester, 'Test connection');
+    await tap(tester, 'Save and test');
+    final call = transport.calls.single;
+    expect(call.config.baseUrl, _provider.baseUrl);
+    expect(call.request.model, _provider.model);
+    expect(call.request.messages.single.toJson(), {
+      'role': 'user',
+      'content': 'Reply with exactly OK.',
+    });
+    expect(find.text('Connection verified.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), 'another-model');
+    await tester.pumpAndSettle();
+    expect(find.text('Connection verified.'), findsNothing);
+    transport.reply = 'OK. Untrusted provider text';
+    await tap(tester, 'Test connection');
+    expect(transport.calls, hasLength(1));
+    await tap(tester, 'Save and test');
+    expect(transport.calls, hasLength(2));
+    expect(
+      find.textContaining('Couldn’t verify the connection'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Untrusted provider text'), findsNothing);
+    expect(opens, 0);
+    expect(await repo.queryInsights(), isEmpty);
+  });
+
+  test('a disabled or dismissed connection check cannot dispatch', () async {
+    Future<bool> check({required bool active}) => AiController.testConnection(
+      store: store,
+      isActive: () => active,
+      transport: transport,
+    );
+    expect(await check(active: true), isFalse);
+    await store.saveSettings(_provider, apiKey: _key);
+    expect(await check(active: false), isFalse);
+    expect(transport.calls, isEmpty);
+  });
+
   testWidgets('insufficient history never saves, opens a repository or sends', (
     tester,
   ) async {
     final sparse = _readings()..removeRange(1, 5);
     await showPane(tester, readings: [...sparse, ...sparse]);
-    await tap(tester, 'Test with aggregates');
+    await tap(tester, 'Generate summary');
     expect(find.textContaining('Nothing was sent.'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
     expect(await store.hasApiKey(), isFalse);
@@ -351,7 +404,7 @@ void main() {
     tester,
   ) async {
     await showPane(tester);
-    await tap(tester, 'Test with aggregates');
+    await tap(tester, 'Generate summary');
     expect(find.text('https://provider.example:8443'), findsOneWidget);
     expect(find.textContaining('Keychain is unavailable.'), findsOneWidget);
     expect(find.textContaining('glucose statistics'), findsOneWidget);
@@ -361,7 +414,7 @@ void main() {
     expect(opens, 0);
     expect(await store.hasApiKey(), isFalse);
     await tester.enterText(keyField, _key);
-    await tap(tester, 'Test with aggregates');
+    await tap(tester, 'Generate summary');
     await tap(tester, 'Send summary');
     expect(opens, 1);
     final call = transport.calls.single;
@@ -382,7 +435,7 @@ void main() {
     expect(find.text('25 readings'), findsOneWidget);
     expect(find.text('Reference range · 70–120 mg/dL'), findsOneWidget);
     expect(find.textContaining('The provider selected'), findsOneWidget);
-    await tap(tester, 'Test with aggregates');
+    await tap(tester, 'Generate summary');
     expect(find.text('Send summary'), findsOneWidget);
     await tap(tester, 'Cancel');
     expect(await store.hasApiKey(), isTrue);
@@ -391,7 +444,7 @@ void main() {
       find.byType(TextField).first,
       'https://other.example',
     );
-    await tap(tester, 'Test with aggregates');
+    await tap(tester, 'Generate summary');
     expect(find.textContaining('Enter a new key'), findsOneWidget);
     expect(transport.calls, hasLength(1));
   });
@@ -402,7 +455,7 @@ void main() {
       await showPane(tester);
       await tap(tester, 'Save provider');
       await tap(tester, 'Use for this session');
-      await tap(tester, 'Test with aggregates');
+      await tap(tester, 'Generate summary');
       await store.saveSettings(_provider, apiKey: 'replacement-key');
       await tap(tester, 'Send summary');
       expect(find.textContaining('Enter a new key'), findsOneWidget);
@@ -416,7 +469,7 @@ void main() {
     (tester) async {
       final pending = Completer<HealthRepository>();
       await showPane(tester, openRepository: () => pending.future);
-      await tap(tester, 'Test with aggregates');
+      await tap(tester, 'Generate summary');
       await tap(tester, 'Send summary');
       await store.saveSettings(
         _provider.copyWith(baseUrl: 'https://other.example'),

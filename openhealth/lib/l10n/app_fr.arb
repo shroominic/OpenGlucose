@@ -1,5 +1,15 @@
 {
   "@@locale": "fr",
+  "eraseLocal": "Supprimer les données locales",
+  "eraseRetention": "Les données restent sur cet appareil jusqu’à leur suppression.",
+  "eraseScope": "Supprime définitivement tout l’historique des capteurs, les entrées du journal, les résumés IA, les clés et les réglages de cet appareil. Le capteur reste jumelé. Les apps de santé, exports, sauvegardes et autres appareils gardent leurs copies.",
+  "eraseAndroid": "Android fermera l’app et réinitialisera ses autorisations.",
+  "eraseApple": "La suppression aura lieu lorsque vous quitterez puis rouvrirez l’app.",
+  "eraseConsent": "Je comprends que cette action est définitive.",
+  "eraseConfirm": "Tout supprimer sur cet appareil",
+  "eraseFailed": "Impossible de lancer la suppression. Terminez le transfert du capteur ou l’export des données de santé et réessayez.",
+  "eraseRestart": "Suppression demandée. Quittez complètement OpenGlucose puis rouvrez l’app pour terminer.",
+  "eraseIncomplete": "Suppression incomplète. Déverrouillez l’appareil et réessayez.",
   "healthSleepGaps": "Pauses",
   "journalDuration": "Durée",
   "peakMore": "Plus",
@@ -887,16 +897,16 @@
   },
   "weeklyRecapDisclaimer": "Ces observations concernent le bien-être et l’expérimentation personnelle. OpenGlucose n’est pas un dispositif médical. Ce bilan ne constitue ni un diagnostic ni un avis médical. Consultez un professionnel qualifié pour toute décision concernant votre santé.",
   "aiInsights": "Analyses par IA",
-  "aiWellnessPrivacyNotice": "L’IA en ligne est désactivée par défaut. Si vous acceptez un test, votre fournisseur reçoit des statistiques et votre clé API. Les mesures individuelles et les notes sont exclues. Pour le bien-être uniquement.",
+  "aiWellnessPrivacyNotice": "L’IA en ligne est désactivée par défaut. Le test de connexion n’envoie aucune donnée de santé. Les statistiques ne sont transmises que si vous confirmez l’envoi du résumé. Pour le bien-être uniquement.",
   "customCloudProvider": "Fournisseur d’IA en ligne personnalisé",
   "advancedSendsAggregatesOffDevice": "Option avancée · envoi de données agrégées hors de l’appareil",
   "enableCloudAi": "Activer l’IA en ligne",
   "cloudAiDisabledByDefault": "Désactivée par défaut. Nécessite votre propre clé API.",
-  "apiBaseUrl": "URL de base de l’API",
+  "apiBaseUrl": "URL de base compatible avec OpenAI",
   "aiModel": "Modèle",
   "authScheme": "Méthode d’authentification",
   "authSchemeBearer": "Bearer (compatible OpenAI)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "Clé API (stockage sécurisé)",
   "aiSessionKey": "Clé API pour cette session",
   "aiSessionKeyHint": "Cette version ne peut pas enregistrer les clés dans le trousseau. Saisissez une clé à chaque lancement de l’app.",
@@ -906,7 +916,7 @@
   "aiSessionAccept": "Utiliser pour cette session",
   "aiSessionLocal": "L’enregistrement du fournisseur n’envoie aucune donnée.",
   "aiSessionSaved": "Fournisseur enregistré. La clé reste disponible jusqu’à ce que vous quittiez l’app.",
-  "aiSessionPrivacy": "L’IA en ligne est facultative. Un résumé est envoyé uniquement si vous confirmez un test. Les mesures individuelles et le texte des notes restent sur ce Mac. Utilisez les analyses à des fins de bien-être uniquement.",
+  "aiSessionPrivacy": "L’IA en ligne est facultative. Les statistiques ne sont transmises que si vous confirmez l’envoi du résumé. Les mesures individuelles et les notes restent sur ce Mac. Pour le bien-être uniquement.",
   "aiSendTitle": "Envoyer un résumé des dernières 24 heures ?",
   "aiSendDetails": "Ce fournisseur reçoit votre clé API pour l’authentification, des statistiques sur votre glucose, le nombre d’événements et la quantité totale de glucides enregistrée. Sa politique de conservation des données s’applique. OpenGlucose enregistre le résultat sur cet appareil.",
   "aiSummaryTitle": "Bilan du glucose sur 24 heures",
@@ -919,7 +929,7 @@
   "aiInvalidProvider": "Saisissez un modèle et une URL HTTPS sans identifiants, paramètres de requête ni fragment. Saisissez votre clé uniquement dans le champ Clé API.",
   "aiSaveFailed": "Impossible d’enregistrer les réglages du fournisseur. Réessayez.",
   "aiStorageFailed": "Stockage sécurisé indisponible. Déverrouillez votre appareil, puis réessayez.",
-  "aiMissingCoverage": "Le test nécessite au moins 24 mesures couvrant 12 heures au cours des dernières 24 heures. Aucune donnée n’a été envoyée.",
+  "aiMissingCoverage": "Le résumé nécessite au moins 24 mesures couvrant 12 heures au cours des dernières 24 heures. Aucune donnée n’a été envoyée.",
   "aiNeedsKey": "Saisissez une clé API pour activer l’IA en ligne pour cette session.",
   "apiKeySavedMask": "•••••••• (enregistrée)",
   "pasteApiKey": "Collez votre clé",
@@ -927,12 +937,19 @@
   "apiKeyPlainTextHint": "Jamais enregistrée en clair.",
   "saveProvider": "Enregistrer le fournisseur",
   "removeKey": "Supprimer la clé",
-  "testWithAggregates": "Tester avec les données agrégées",
+  "aiGenerateSummary": "Générer un résumé",
+  "aiTestConnection": "Tester la connexion",
+  "aiTestTitle": "Enregistrer le fournisseur et tester la connexion ?",
+  "aiTestDetails": "Le fournisseur reçoit votre clé API, le nom du modèle et une demande de répondre « OK ». Aucune donnée de santé n’est envoyée.",
+  "aiTestAccept": "Enregistrer et tester",
+  "aiTesting": "Test en cours…",
+  "aiTestPassed": "Connexion vérifiée.",
+  "aiTestFailed": "Impossible de vérifier la connexion. Vérifiez les réglages du fournisseur.",
   "providerSettingsSaved": "Enregistré.",
   "apiKeyRemoved": "Clé API supprimée.",
   "savingProviderSettings": "Enregistrement des réglages du fournisseur…",
   "enableCloudAiBeforeTesting": "Activez l’IA en ligne avant le test.",
-  "addApiKeyBeforeTesting": "Ajoutez une clé API avant le test.",
+  "addApiKeyBeforeTesting": "Saisissez d’abord une clé API.",
   "generatingAiInsight": "Génération en cours…",
   "aiDisabledOrNoKey": "L’IA est désactivée ou aucune clé n’est définie.",
   "generatedAndSaved": "Analyse générée et enregistrée : « {title} ».",
@@ -1418,6 +1435,34 @@
   "betaCheckUnavailable": "Cet appareil ne peut plus être vérifié. Relancez la recherche.",
   "trendsCoverageHint": "Les tendances s’affichent dès que tous les seuils sont atteints.",
   "trendsCoverageSpan": "De la première à la dernière mesure",
+  "trendsGapSummary": "{count} {count, plural, one{intervalle} other{intervalles}} ≥ {threshold} · maximum {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{intervalle} other{intervalles}} d’au moins {threshold} entre les mesures. Le plus long a duré {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Valeur actuelle : {current}. Minimum : {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {

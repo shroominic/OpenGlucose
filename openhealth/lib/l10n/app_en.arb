@@ -1,5 +1,15 @@
 {
   "@@locale": "en",
+  "eraseLocal": "Delete local data",
+  "eraseRetention": "Data stays on this device until you remove it.",
+  "eraseScope": "Permanently delete all sensor history, Log entries, AI summaries, keys and settings on this device. The sensor stays paired. Copies in health apps, exports, backups and other devices remain.",
+  "eraseAndroid": "Android will close the app and reset its permissions.",
+  "eraseApple": "Deletion runs when you quit and reopen the app.",
+  "eraseConsent": "I understand this cannot be undone.",
+  "eraseConfirm": "Delete all local data",
+  "eraseFailed": "Couldn’t start deletion. Finish any sensor transfer or health export and try again.",
+  "eraseRestart": "Deletion requested. Fully quit OpenGlucose and reopen it to finish.",
+  "eraseIncomplete": "Deletion is incomplete. Unlock this device and try again.",
   "healthSleepGaps": "Gaps",
   "journalDuration": "Duration",
   "peakMore": "More",
@@ -887,16 +897,16 @@
   },
   "weeklyRecapDisclaimer": "These are wellness observations for self-experimentation. OpenGlucose is not a medical device, and this recap is not a diagnosis or medical advice. Consult a qualified professional for health decisions.",
   "aiInsights": "AI insights",
-  "aiWellnessPrivacyNotice": "Cloud AI is off by default. If you approve a test, your provider receives summary statistics and your API key. The request excludes individual readings and note text. For wellness only.",
+  "aiWellnessPrivacyNotice": "Cloud AI is off by default. A connection test sends no health data. Only an approved summary shares statistics. For wellness only.",
   "customCloudProvider": "Custom cloud provider",
   "advancedSendsAggregatesOffDevice": "Advanced · sends aggregates off-device",
   "enableCloudAi": "Enable cloud AI",
   "cloudAiDisabledByDefault": "Off by default. Requires your own API key.",
-  "apiBaseUrl": "API base URL",
+  "apiBaseUrl": "OpenAI-compatible base URL",
   "aiModel": "Model",
   "authScheme": "Auth scheme",
   "authSchemeBearer": "Bearer (OpenAI-compatible)",
-  "authSchemeXApiKey": "x-api-key (Anthropic)",
+  "authSchemeXApiKey": "x-api-key",
   "apiKeyStoredSecurely": "API key (stored securely)",
   "aiSessionKey": "API key for this session",
   "aiSessionKeyHint": "This build can’t save keys in Keychain. Enter a key each time you launch the app.",
@@ -906,7 +916,7 @@
   "aiSessionAccept": "Use for this session",
   "aiSessionLocal": "Saving the provider sends nothing.",
   "aiSessionSaved": "Provider saved. The key is available until you quit.",
-  "aiSessionPrivacy": "Cloud AI is optional. Only a confirmed test sends a summary. Individual readings and note text stay on this Mac. Use insights for wellness only.",
+  "aiSessionPrivacy": "Cloud AI is optional. Only an approved summary shares statistics. Individual readings and note text stay on this Mac. For wellness only.",
   "aiSendTitle": "Send a 24-hour summary?",
   "aiSendDetails": "This provider receives your API key for authentication, glucose statistics, event counts and total logged carbohydrates. Its retention policy applies. OpenGlucose saves the result on this device.",
   "aiSummaryTitle": "24-hour glucose summary",
@@ -919,7 +929,7 @@
   "aiInvalidProvider": "Enter a model and an HTTPS URL without credentials, a query or a fragment. Keep your key in the API key field only.",
   "aiSaveFailed": "Couldn’t save the provider settings. Try again.",
   "aiStorageFailed": "Secure storage is unavailable. Try again after unlocking your device.",
-  "aiMissingCoverage": "A test needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.",
+  "aiMissingCoverage": "A summary needs at least 24 readings spanning 12 hours in the past day. Nothing was sent.",
   "aiNeedsKey": "Enter an API key to enable cloud AI for this session.",
   "apiKeySavedMask": "•••••••• (saved)",
   "pasteApiKey": "Paste your key",
@@ -927,12 +937,19 @@
   "apiKeyPlainTextHint": "Never stored in plain text.",
   "saveProvider": "Save provider",
   "removeKey": "Remove key",
-  "testWithAggregates": "Test with aggregates",
+  "aiGenerateSummary": "Generate summary",
+  "aiTestConnection": "Test connection",
+  "aiTestTitle": "Save provider and test connection?",
+  "aiTestDetails": "The provider receives your API key, model name and a request to reply “OK”. No health data is sent.",
+  "aiTestAccept": "Save and test",
+  "aiTesting": "Testing connection…",
+  "aiTestPassed": "Connection verified.",
+  "aiTestFailed": "Couldn’t verify the connection. Check the provider settings.",
   "providerSettingsSaved": "Saved.",
   "apiKeyRemoved": "API key removed.",
   "savingProviderSettings": "Saving provider settings…",
   "enableCloudAiBeforeTesting": "Enable cloud AI before testing.",
-  "addApiKeyBeforeTesting": "Add an API key before testing.",
+  "addApiKeyBeforeTesting": "Enter an API key first.",
   "generatingAiInsight": "Generating…",
   "aiDisabledOrNoKey": "AI is disabled or no key set.",
   "generatedAndSaved": "Generated & saved: \"{title}\".",
@@ -1418,6 +1435,34 @@
   "betaCheckUnavailable": "This device is no longer available for a check. Scan again.",
   "trendsCoverageHint": "Trends appear when all requirements are met.",
   "trendsCoverageSpan": "First to last reading",
+  "trendsGapSummary": "{count} {count, plural, one{gap} other{gaps}} ≥ {threshold} · longest {longest}",
+  "@trendsGapSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsGapDescription": "{count} {count, plural, one{gap} other{gaps}} of at least {threshold} between readings. Longest gap {longest}.",
+  "@trendsGapDescription": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "threshold": {
+        "type": "String"
+      },
+      "longest": {
+        "type": "String"
+      }
+    }
+  },
   "trendsCoverageValue": "Recorded {current}. Minimum {minimum}.",
   "@trendsCoverageValue": {
     "placeholders": {
