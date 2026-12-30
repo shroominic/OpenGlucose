@@ -83,6 +83,11 @@ end
 
 metadata_index = script.index('fastlane ios verify_external_review_metadata')
 clean_build_index = script.index('assert_clean_source "release build"')
+unpack_index = script.index('unzip -qq "$ipa"')
+device_index = script.index('ruby "$REPOSITORY_ROOT/scripts/verify-ios-device.rb" "$app"')
+unless unpack_index && device_index && unpack_index < device_index && device_index < claim_index
+  raise "TestFlight signing contract failed: verify extracted device binaries before claiming an upload"
+end
 profile_index = script.rindex("verify_distribution_profile \\\n", claim_index)
 preupload_audience_index = script.rindex(
   'fastlane ios verify_external_group',

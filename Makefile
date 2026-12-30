@@ -5,7 +5,7 @@ SHELL := /bin/sh
 .PHONY: help bootstrap tooling-bootstrap tooling-check hooks format \
 	format-check lint typecheck test-unit test-integration test-e2e test \
 	build build-android build-web build-ios build-macos test-ios-native \
-	run-macos package-macos test-macos-native \
+	run-macos package-macos test-macos-native verify-ios-device \
 	verify-android-release-signing check
 
 platform_checks :=
@@ -60,8 +60,11 @@ build-android: ## Build the Android debug APK and run its unit tests.
 build-web: ## Build the web demo.
 	@./scripts/flutter-workspace.sh build-web
 
-build-ios: ## Build unsigned iOS and verify the native lockfile is unchanged.
+build-ios: ## Build unsigned iOS and verify device binaries and the native lockfile.
 	@./scripts/flutter-workspace.sh build-ios
+
+verify-ios-device: ## Verify the existing iPhone app before install (optional IOS_APP path).
+	@ruby scripts/verify-ios-device.rb "$${IOS_APP:-openhealth/build/ios/iphoneos/Runner.app}"
 
 build-macos: ## Build the ad-hoc-signed, non-notarized macOS app.
 	@./scripts/flutter-workspace.sh build-macos

@@ -379,9 +379,11 @@ case "$command_name" in
   build-ios)
     verify_runtime
     require_tool git
+    require_tool ruby
     "$native_tooling_verifier" ios
     cd "$repo_root/openhealth"
     flutter build ios --no-codesign --no-pub
+    ruby "$repo_root/scripts/verify-ios-device.rb" build/ios/iphoneos/Runner.app
     if [ -n "$(git status --porcelain -- ios/Podfile.lock)" ]; then
       git diff -- ios/Podfile.lock >&2
       die 'the iOS build changed ios/Podfile.lock; update and review the lockfile explicitly'
