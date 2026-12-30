@@ -346,6 +346,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privacyAndData => 'Privacy & data';
 
   @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get contactSupport => 'Contact support';
+
+  @override
+  String get supportPrivacyHint =>
+      'Report problems on GitHub. Issues are public. Leave out health data and device details.';
+
+  @override
   String get aboutOpenGlucose => 'About OpenGlucose';
 
   @override
@@ -617,7 +627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get wellnessDisclaimer =>
-      'OpenGlucose is for wellness and self-experimentation. It is not a medical device and not a substitute for medical advice.';
+      'OpenGlucose is for wellness only. Check readings with the manufacturer’s app and consult a doctor before making medical decisions. Never use this app for dosing, treatment or emergencies.';
 
   @override
   String get howItWorksTitle => 'How it works';
@@ -803,6 +813,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get waitingForGlucoseUpdate => 'Waiting for glucose update';
+
+  @override
+  String get unverifiedSensorReading =>
+      'Can’t verify the latest reading. Retrying automatically.';
 
   @override
   String get stale => 'Stale';
@@ -1242,6 +1256,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportIncludeActivities => 'Include activities in CSV';
+
+  @override
+  String get reviewRecentRises => 'Review recent rises';
+
+  @override
+  String get exportPersonalActivities =>
+      'Include Apple Health and Log activities in my CSV';
+
+  @override
+  String get exportPersonalCsvDetails =>
+      'Times, types and nutrition only. For a local copy, choose “On My iPhone” or “On My iPad” in Files.';
+
+  @override
+  String get exportSaveCsvToFiles => 'Save CSV to Files';
+
+  @override
+  String get exportSavingCsv => 'Saving CSV…';
 
   @override
   String get exportActivityDetails =>
@@ -1898,23 +1929,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiInsights => 'AI insights';
 
   @override
-  String get onDeviceModel => 'On-device model';
-
-  @override
-  String get onDeviceModelDescription =>
-      'Planned · private local inference with a downloaded model';
-
-  @override
-  String get comingSoon => 'Coming soon';
-
-  @override
-  String onDeviceModelStatus(String status) {
-    return 'On-device model status: $status';
-  }
-
-  @override
   String get aiWellnessPrivacyNotice =>
-      'Wellness and self-experimentation only—not medical advice, diagnosis, or dosing. AI remains off unless you explicitly configure it. A future on-device model will keep inference local; the advanced cloud option below sends only aggregate statistics, never raw readings or note text.';
+      'Cloud AI is off by default. If you approve a test, your provider receives summary statistics and your API key. The request excludes individual readings and note text. For wellness only.';
 
   @override
   String get customCloudProvider => 'Custom cloud provider';
@@ -2088,6 +2104,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthChartTitle => 'Show on chart';
+
+  @override
+  String get healthChartAppleIntro =>
+      'Read the last 24 hours from Apple Health. Expand a group to choose individual items.';
+
+  @override
+  String get healthChartAllowAll => 'Allow all';
+
+  @override
+  String get healthChartTurnOffAll => 'Turn off all';
+
+  @override
+  String get healthChartPeriods => 'Sleep & workouts';
+
+  @override
+  String get healthChartFoodDrinks => 'Food & drinks';
 
   @override
   String get healthConnect => 'Health Connect';
@@ -2362,7 +2394,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get healthChartPermissions =>
-      'Turning a category off removes it from the chart. Manage read access in the Health app.';
+      'Checkmarks show your chart choices. Manage read access in the Health app.';
 
   @override
   String get chartMissingReading => 'No reading at this time';
@@ -2781,22 +2813,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fastingGap =>
       'Some readings are missing, so you may have eaten more recently.';
-
-  @override
-  String get fastingFat => 'Fat burning';
-
-  @override
-  String get fastingFatLow => 'Low';
-
-  @override
-  String get fastingFatRising => 'Rising';
-
-  @override
-  String get fastingFatHigher => 'Higher';
-
-  @override
-  String get fastingFatNote =>
-      'Typical for this long without food. An estimate from time, not a measurement.';
 
   @override
   String get fastingStarts => 'Opens at';

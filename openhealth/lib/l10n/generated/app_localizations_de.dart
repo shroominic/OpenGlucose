@@ -348,6 +348,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get privacyAndData => 'Datenschutz & Daten';
 
   @override
+  String get privacyPolicy => 'Datenschutzerklärung';
+
+  @override
+  String get contactSupport => 'Support kontaktieren';
+
+  @override
+  String get supportPrivacyHint =>
+      'Melde Probleme auf GitHub. Beiträge sind öffentlich. Lass Gesundheitsdaten und Gerätedetails weg.';
+
+  @override
   String get aboutOpenGlucose => 'Über OpenGlucose';
 
   @override
@@ -621,7 +631,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get wellnessDisclaimer =>
-      'OpenGlucose dient dem Wohlbefinden und der Selbstbeobachtung. Die App ist kein Medizinprodukt und ersetzt keine ärztliche Beratung.';
+      'OpenGlucose dient nur dem Wohlbefinden. Prüfe Werte in der Hersteller-App und hol vor medizinischen Entscheidungen ärztlichen Rat ein. Nutze die App nie für Dosierungen, Behandlungen oder Notfälle.';
 
   @override
   String get howItWorksTitle => 'So funktioniert’s';
@@ -809,6 +819,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get waitingForGlucoseUpdate => 'Warten auf neuen Glukosewert';
+
+  @override
+  String get unverifiedSensorReading =>
+      'Letzter Messwert nicht bestätigt. Neuer Versuch läuft automatisch.';
 
   @override
   String get stale => 'Veraltet';
@@ -1254,6 +1268,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exportIncludeActivities => 'Aktivitäten in CSV aufnehmen';
+
+  @override
+  String get reviewRecentRises => 'Letzte Anstiege ansehen';
+
+  @override
+  String get exportPersonalActivities =>
+      'Aktivitäten aus Apple Health und dem Tagebuch in meine CSV aufnehmen';
+
+  @override
+  String get exportPersonalCsvDetails =>
+      'Nur Zeiten, Arten und Nährwerte. Wähle in „Dateien“ für eine lokale Kopie „Auf meinem iPhone“ oder „Auf meinem iPad“.';
+
+  @override
+  String get exportSaveCsvToFiles => 'CSV in „Dateien“ sichern';
+
+  @override
+  String get exportSavingCsv => 'CSV wird gesichert…';
 
   @override
   String get exportActivityDetails =>
@@ -1920,23 +1951,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get aiInsights => 'KI-Auswertungen';
 
   @override
-  String get onDeviceModel => 'Modell auf dem Gerät';
-
-  @override
-  String get onDeviceModelDescription =>
-      'Geplant · private Auswertung auf dem Gerät mit einem heruntergeladenen Modell';
-
-  @override
-  String get comingSoon => 'Demnächst';
-
-  @override
-  String onDeviceModelStatus(String status) {
-    return 'Status des lokalen Modells: $status';
-  }
-
-  @override
   String get aiWellnessPrivacyNotice =>
-      'Nur für Wohlbefinden und Selbstversuche. Keine medizinische Beratung, Diagnosen oder Dosierungsempfehlungen. Die KI bleibt deaktiviert, bis du sie ausdrücklich einrichtest. Ein künftiges Modell wird die Daten lokal auswerten. Die erweiterte Cloud-Option unten sendet nur zusammengefasste Statistiken, niemals einzelne Messwerte oder Notiztexte.';
+      'Cloud-KI ist standardmäßig aus. Wenn du einen Test bestätigst, erhält dein Anbieter Statistiken und deinen API-Schlüssel. Einzelwerte und Notiztexte bleiben ausgeschlossen. Nur für das Wohlbefinden.';
 
   @override
   String get customCloudProvider => 'Eigener Cloud-Anbieter';
@@ -2119,6 +2135,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthChartTitle => 'Im Diagramm anzeigen';
+
+  @override
+  String get healthChartAppleIntro =>
+      'Lies die letzten 24 Stunden aus Apple Health. Öffne eine Gruppe, um einzelne Daten auszuwählen.';
+
+  @override
+  String get healthChartAllowAll => 'Alle erlauben';
+
+  @override
+  String get healthChartTurnOffAll => 'Alle ausschalten';
+
+  @override
+  String get healthChartPeriods => 'Schlaf & Training';
+
+  @override
+  String get healthChartFoodDrinks => 'Essen & Trinken';
 
   @override
   String get healthConnect => 'Health Connect';
@@ -2394,7 +2426,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get healthChartPermissions =>
-      'Wenn du eine Kategorie deaktivierst, wird sie aus dem Diagramm entfernt. Verwalte den Lesezugriff in der Health-App.';
+      'Häkchen zeigen deine Auswahl für das Diagramm. Verwalte den Lesezugriff in der Health-App.';
 
   @override
   String get chartMissingReading => 'Kein Messwert zu diesem Zeitpunkt';
@@ -2815,22 +2847,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get fastingGap =>
       'Einige Messwerte fehlen. Vielleicht hast du später noch gegessen.';
-
-  @override
-  String get fastingFat => 'Fettverbrennung';
-
-  @override
-  String get fastingFatLow => 'Niedrig';
-
-  @override
-  String get fastingFatRising => 'Steigend';
-
-  @override
-  String get fastingFatHigher => 'Erhöht';
-
-  @override
-  String get fastingFatNote =>
-      'Typisch nach so langer Zeit ohne Essen. Nur nach der Zeit geschätzt, nicht gemessen.';
 
   @override
   String get fastingStarts => 'Beginnt um';

@@ -235,12 +235,15 @@ reads from Health Connect. These optional records appear on **Now** and in
 periods from the same in-memory records. On Android, Samsung Health can
 contribute records through Health Connect alongside other authorized apps.
 All [19 chart categories](../../openhealth/README.md#show-health-records-on-the-chart)
-start off. Each has a separate switch. The app requests access when you
-enable a category. Refreshing never opens a permission prompt.
+start off. Each has a separate switch. On iPhone you can also select a
+group or tap **Allow all**. One read-only request covers only the newly
+selected categories. Expand a group to change individual choices.
+Glucose export has a separate permission. Refreshing never opens a
+permission prompt.
 
 If the system does not answer a permission request within 90 seconds,
-the app leaves that category off. A late reply cannot enable it. Check
-system permissions and retry the switch. Opening the sample dashboard
+the app leaves the requested categories off. A late reply cannot enable
+them. Check system permissions and retry. Opening the sample dashboard
 also cancels a pending opt-in.
 
 ### What the phone permits
@@ -291,7 +294,7 @@ the source appear on the next successful refresh.
 
 Only the switch choices persist in app preferences. The chart does not
 write these records to the journal, Trends, AI requests, notifications or
-Live Activities. Sharing a CSV with activities is optional. OpenGlucose makes no network requests
+Live Activities. Including activities in a CSV is optional. OpenGlucose makes no network requests
 to read or display them. On Android, **Open Health Connect** may open the
 provider's Play Store listing for installation or an update. The link
 contains no health records. Each provider manages its own storage and
@@ -310,12 +313,19 @@ access before reopening OpenGlucose.
 ### Glucose export
 
 Apple Health and Health Connect each have a separate opt-in and write
-permission for glucose. The
-app checks write access again after the permission sheet closes. Only
+permission for glucose. The app checks write access again after the
+permission sheet closes and on each manual sync, even if no samples are
+pending. A sync cannot request new permission. Only
 **Sync now** sends eligible glucose values and timestamps. The app uses the
 original sensor values in mg/dL and skips simulated, provisional, raw,
 calibration, invalid and future-dated readings. Apple Health's privacy,
 retention, backup and deletion behavior applies to iPhone exports.
+
+On iPhone, each new HealthKit sample carries a sync version and an opaque
+identifier derived from its timestamp and original value. These fields
+let HealthKit recognize an identical retry if the app closes before it
+can save progress. Treat the identifier as sensitive. It contains no
+sensor identity, and the writer requests no glucose read access.
 
 Android requests only glucose **write** access for this action. It sends
 up to 500 readings per batch, with time, local offset, original mg/dL and
@@ -327,22 +337,23 @@ write confirms delivery to Health Connect only. Revoke access and manage
 prior copies in Health Connect and each receiving app.
 
 On each phone the backup-excluded restricted store holds the last-sync time and
-the latest timestamp for which all eligible samples were written. If the app
-skips provisional readings and exports newer ones, it also remembers up to
-32,768 of the most recent skipped timestamps. Export progress contains no
-glucose values or sensor identifiers. On a later **Sync now**, a confirmed
-reading still visible in history at a saved time can be exported. Completed
-timestamps leave the retry list. Unseen older readings, dropped timestamps
-and corrections to samples already exported can be missed.
+the latest timestamp for which all eligible samples were written. It remembers
+up to 32,768 of the newest unresolved timestamps. These include provisional
+readings and missing minutes between visible readings when newer readings
+are exported.
+Export progress contains no glucose values or sensor identifiers.
+On a later **Sync now**, only an actual confirmed reading visible at a saved
+time can be exported. Completed timestamps leave the retry list. Older gaps
+outside the observed interval, timestamps dropped at the limit and corrections
+to samples already exported can be missed.
 
 Turning off export or receiving a write denial clears the retry list after a
 successful save. The app keeps the last-sync time and export position to
 limit duplicate writes. If saving the off switch succeeds but cleanup is
 interrupted, the app must remove the old retry list before it can save a
-new opt-in. Manage system access and previously exported samples in Health. An
-interrupted sync can still write duplicates on retry because the HealthKit
-write and the local progress update are separate operations. The UI
-discloses this risk.
+new opt-in. Manage system access and previously exported samples in Health.
+An interrupted write from an older iPhone version can still repeat because
+those samples have no sync identifier. The app cannot match or change them.
 
 ### Wear OS display
 
@@ -370,7 +381,8 @@ For an earlier session, use **Sensor archive → Export data**. The preview
 shows the dates, how many readings the file contains, how many come from
 warmup (if any) and which identifiers are excluded. Expand **File details**
 to review the fields. Tap **Share CSV**, **Share TXT** (tab-delimited) or
-**Share Excel** (XLSX) to open the platform share sheet.
+**Share Excel** (XLSX) to open the platform share sheet. A CSV with Apple
+Health activities opens Files instead.
 
 Every format contains glucose values/times, units, record source,
 sensor-relative minute, available raw values and qualifiers, provisional
@@ -393,6 +405,15 @@ started earlier. This action does not read more data from the provider. The app
 checks the approved selection again before sharing. A changed selection
 requires a new preview. Excel and TXT always omit activities.
 
+If matching Apple Health records are available, the option reads **Include
+Apple Health and Log activities in my CSV**. Select it and tap **Save CSV
+to Files** to save a personal copy. Choose **On My iPhone** or **On My iPad**
+for local storage. Files can also show iCloud Drive and other providers.
+If you choose one, that provider can store and sync your copy. OpenGlucose
+does not select a destination, upload the file or keep the destination path.
+It never sends a CSV with Apple Health rows to the general share sheet,
+even if Files is unavailable. Leave the option off to share readings alone.
+
 The file includes the activity type, source, UTC times and available meal
 calories, carbohydrate, protein and fat amounts. Activity types can include
 meals, exercise, sleep, coffee, mood, notes, walking, squats, mindfulness,
@@ -406,9 +427,9 @@ appear twice with different sources. See the [CSV fields](../compatibility.md#op
 Stable session IDs, storage keys, serials, device IDs, display names, model,
 firmware, and driver IDs are omitted. The filename is neutral. On Android
 each share receives a new random filename suffix. Native exports
-use one scoped temporary directory, delete their source file after the share
-sheet completes, and remove stale OpenGlucose/share-plugin cache copies at the
-next launch. The app-owned iOS activity-sheet bridge accepts only readable
+use one scoped temporary directory, delete their source file when the share
+sheet or Files picker finishes, and remove stale OpenGlucose/share-plugin cache
+copies at the next launch. The app-owned iOS export bridge accepts only readable
 regular files in immediate `openglucose-export-*` children of the app cache;
 resolved paths cannot escape that scope. It configures popover presentation
 only on iPad; iPhone uses the standard activity-sheet presentation. Startup

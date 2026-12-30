@@ -710,6 +710,24 @@ abstract class AppLocalizations {
   /// **'Privacy & data'**
   String get privacyAndData;
 
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @contactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact support'**
+  String get contactSupport;
+
+  /// No description provided for @supportPrivacyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Report problems on GitHub. Issues are public. Leave out health data and device details.'**
+  String get supportPrivacyHint;
+
   /// No description provided for @aboutOpenGlucose.
   ///
   /// In en, this message translates to:
@@ -1199,7 +1217,7 @@ abstract class AppLocalizations {
   /// No description provided for @wellnessDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'OpenGlucose is for wellness and self-experimentation. It is not a medical device and not a substitute for medical advice.'**
+  /// **'OpenGlucose is for wellness only. Check readings with the manufacturer’s app and consult a doctor before making medical decisions. Never use this app for dosing, treatment or emergencies.'**
   String get wellnessDisclaimer;
 
   /// No description provided for @howItWorksTitle.
@@ -1483,6 +1501,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting for glucose update'**
   String get waitingForGlucoseUpdate;
+
+  /// No description provided for @unverifiedSensorReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t verify the latest reading. Retrying automatically.'**
+  String get unverifiedSensorReading;
 
   /// No description provided for @stale.
   ///
@@ -2185,6 +2209,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Include activities in CSV'**
   String get exportIncludeActivities;
+
+  /// No description provided for @reviewRecentRises.
+  ///
+  /// In en, this message translates to:
+  /// **'Review recent rises'**
+  String get reviewRecentRises;
+
+  /// No description provided for @exportPersonalActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Apple Health and Log activities in my CSV'**
+  String get exportPersonalActivities;
+
+  /// No description provided for @exportPersonalCsvDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Times, types and nutrition only. For a local copy, choose “On My iPhone” or “On My iPad” in Files.'**
+  String get exportPersonalCsvDetails;
+
+  /// No description provided for @exportSaveCsvToFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Save CSV to Files'**
+  String get exportSaveCsvToFiles;
+
+  /// No description provided for @exportSavingCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving CSV…'**
+  String get exportSavingCsv;
 
   /// No description provided for @exportActivityDetails.
   ///
@@ -3133,34 +3187,10 @@ abstract class AppLocalizations {
   /// **'AI insights'**
   String get aiInsights;
 
-  /// No description provided for @onDeviceModel.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device model'**
-  String get onDeviceModel;
-
-  /// No description provided for @onDeviceModelDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Planned · private local inference with a downloaded model'**
-  String get onDeviceModelDescription;
-
-  /// No description provided for @comingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get comingSoon;
-
-  /// No description provided for @onDeviceModelStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device model status: {status}'**
-  String onDeviceModelStatus(String status);
-
   /// No description provided for @aiWellnessPrivacyNotice.
   ///
   /// In en, this message translates to:
-  /// **'Wellness and self-experimentation only—not medical advice, diagnosis, or dosing. AI remains off unless you explicitly configure it. A future on-device model will keep inference local; the advanced cloud option below sends only aggregate statistics, never raw readings or note text.'**
+  /// **'Cloud AI is off by default. If you approve a test, your provider receives summary statistics and your API key. The request excludes individual readings and note text. For wellness only.'**
   String get aiWellnessPrivacyNotice;
 
   /// No description provided for @customCloudProvider.
@@ -3474,6 +3504,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show on chart'**
   String get healthChartTitle;
+
+  /// No description provided for @healthChartAppleIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the last 24 hours from Apple Health. Expand a group to choose individual items.'**
+  String get healthChartAppleIntro;
+
+  /// No description provided for @healthChartAllowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow all'**
+  String get healthChartAllowAll;
+
+  /// No description provided for @healthChartTurnOffAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off all'**
+  String get healthChartTurnOffAll;
+
+  /// No description provided for @healthChartPeriods.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep & workouts'**
+  String get healthChartPeriods;
+
+  /// No description provided for @healthChartFoodDrinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Food & drinks'**
+  String get healthChartFoodDrinks;
 
   /// No description provided for @healthConnect.
   ///
@@ -3964,7 +4024,7 @@ abstract class AppLocalizations {
   /// No description provided for @healthChartPermissions.
   ///
   /// In en, this message translates to:
-  /// **'Turning a category off removes it from the chart. Manage read access in the Health app.'**
+  /// **'Checkmarks show your chart choices. Manage read access in the Health app.'**
   String get healthChartPermissions;
 
   /// No description provided for @chartMissingReading.
@@ -4656,36 +4716,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some readings are missing, so you may have eaten more recently.'**
   String get fastingGap;
-
-  /// No description provided for @fastingFat.
-  ///
-  /// In en, this message translates to:
-  /// **'Fat burning'**
-  String get fastingFat;
-
-  /// No description provided for @fastingFatLow.
-  ///
-  /// In en, this message translates to:
-  /// **'Low'**
-  String get fastingFatLow;
-
-  /// No description provided for @fastingFatRising.
-  ///
-  /// In en, this message translates to:
-  /// **'Rising'**
-  String get fastingFatRising;
-
-  /// No description provided for @fastingFatHigher.
-  ///
-  /// In en, this message translates to:
-  /// **'Higher'**
-  String get fastingFatHigher;
-
-  /// No description provided for @fastingFatNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Typical for this long without food. An estimate from time, not a measurement.'**
-  String get fastingFatNote;
 
   /// No description provided for @fastingStarts.
   ///

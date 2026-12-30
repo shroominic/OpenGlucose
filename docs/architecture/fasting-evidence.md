@@ -31,6 +31,10 @@ optional chart cleanup.
   invalidate a confirmed reading. Conflicting confirmed times or sensor
   minutes interrupt the scan. For live broadcasts at most five minutes
   apart, a numbered backfill can establish continuity between them.
+- A change in sampling rate uses local intervals on the chart and in the
+  detector. A five-minute step needs a matching neighbor in a faster
+  stream. Up to 15 seconds of clock drift is allowed only when the
+  sensor's own minute numbers also confirm the five-minute step.
 
 These thresholds are product choices. A rise can have another cause.
 Meals can also produce no detected rise. A change in average glucose over
@@ -41,7 +45,10 @@ The chart looks back 48 hours before clipping to the visible time range.
 It selects up to three recent groups of rises within 24 hours, newest first,
 before checking answers. Answering one does not reveal
 another prompt. Other rings remain available. The user can ignore all
-questions. There are no reminders to label rises.
+questions. **Review recent rises** opens other unanswered rises from
+the last 24 hours, including those outside the current window. It is
+available when the dashboard has a verified live reading and no active
+transfer. There are no reminders to label rises.
 
 Recorded food in the two hours before a peak can
 answer it. For a slow rise the window can extend to one hour before
@@ -82,32 +89,20 @@ detection thresholds.
 | --- | --- |
 | Log not loaded | Hides timer and questions |
 | No food found | Asks for the last meal, shows no duration |
-| More than one hour without a confirmed reading since the last food | Shows “up to”, no reached goal, no fat-burning level |
-| Newest reading below the lower reference limit, even after the connection drops | Hides timer, goal and level |
+| More than one hour without a confirmed reading since the last food | Shows “up to” and withholds the goal indicator |
+| Confirmed reading below the lower reference limit, even with a newer provisional point | Hides timer and goal |
+| No current confirmed reading or an active history download | Hides timer, activity overlays, eating window and questions. An open fasting sheet pauses the estimate. |
 
 ## When the timer appears
 
-**Now** shows the timer during a fast, in the last hour of the eating window,
-and when an active schedule has no known last food. A possible meal stays
-visible for review even inside the eating window. A reading below the lower
-reference limit always hides the timer. The settings and
-the shaded window on the chart remain available.
+With current data, **Now** shows the timer during a fast, in the last hour
+of the eating window, and when an active schedule has no known last food.
+A possible meal stays visible for review even inside the eating window.
+The details show elapsed time, the user's chosen goal and the basis for
+the estimate. The app makes no inference about metabolism from elapsed time.
+The user can still edit the plan in Settings and record meals in Log.
 
-## Fat-burning level
-
-The level depends only on the time since food: low below 4 hours, rising from
-4 to 12 hours, higher from 12 hours. The app does not show the low level. Glucose readings do not measure it. The
-app shows no rate, percentage, ketone value or autophagy claim, and states
-that the level is an estimate from time.
-
-The boundaries are a product simplification. A review describes the switch
-from glucose to fatty acids and ketones as typically beyond 12 hours after
-food stops, depending on liver glycogen and exercise
-([Anton et al., 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5783752)).
-After an overnight fast, the respiratory quotient differed between
-participants in [a study of 192 adults](https://pmc.ncbi.nlm.nih.gov/articles/PMC8371005).
-One person can therefore be far from the typical level. The 4-hour boundary
-has no direct source here and needs review by the health owner before release.
+## Safety
 
 Fasting can lower glucose in people who use insulin or sulfonylureas
 ([NIDDK](https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/fasting-safely-with-diabetes)).
@@ -116,6 +111,6 @@ The settings show a safety note, and the longest choice is 18 hours.
 ## Storage and recovery
 
 `openHealth.fasting.v1` in platform preferences stores whether the feature is
-on, the opening time and the window length. Invalid data turns it off. Fasts,
-estimates and levels are recalculated in memory and never stored or sent.
+on, the opening time and the window length. Invalid data turns it off. The
+app recalculates estimates in memory and never stores or sends them.
 Older builds ignore the preference. Removing the feature needs no migration.

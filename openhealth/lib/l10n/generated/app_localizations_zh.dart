@@ -324,6 +324,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privacyAndData => '隐私与数据';
 
   @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get contactSupport => '联系支持';
+
+  @override
+  String get supportPrivacyHint => '请在 GitHub 上反馈问题。内容公开，请勿附上健康数据或设备信息。';
+
+  @override
   String get aboutOpenGlucose => '关于 OpenGlucose';
 
   @override
@@ -577,7 +586,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wellnessDisclaimer =>
-      'OpenGlucose 仅供健康管理与自我探索参考，不是医疗器械，也不能替代医疗建议。';
+      'OpenGlucose 仅供健康管理参考。请通过制造商的应用核实读数，做医疗决定前请咨询医生。切勿将本应用用于用药剂量、治疗或紧急情况。';
 
   @override
   String get howItWorksTitle => '工作方式';
@@ -731,6 +740,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get waitingForGlucoseUpdate => '正在等待葡萄糖更新';
+
+  @override
+  String get unverifiedSensorReading => '无法验证最新读数。将自动重试。';
 
   @override
   String get stale => '数据已过时';
@@ -1114,6 +1126,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportIncludeActivities => '在 CSV 中包含活动';
+
+  @override
+  String get reviewRecentRises => '查看近期血糖上升';
+
+  @override
+  String get exportPersonalActivities => '在我的 CSV 中包含 Apple 健康和日志中的活动';
+
+  @override
+  String get exportPersonalCsvDetails =>
+      '仅含时间、类型和营养数据。若要在本机保存副本，请在“文件”中选择“我的 iPhone”或“我的 iPad”。';
+
+  @override
+  String get exportSaveCsvToFiles => '将 CSV 存储到“文件”';
+
+  @override
+  String get exportSavingCsv => '正在存储 CSV…';
 
   @override
   String get exportActivityDetails => '包含日志和健康应用中的时间、类型和营养数据。不含姓名或备注内容。';
@@ -1659,22 +1687,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiInsights => 'AI 洞察';
 
   @override
-  String get onDeviceModel => '设备端模型';
-
-  @override
-  String get onDeviceModelDescription => '已规划 · 使用已下载模型进行私密本地推理';
-
-  @override
-  String get comingSoon => '即将推出';
-
-  @override
-  String onDeviceModelStatus(String status) {
-    return '设备端模型状态：$status';
-  }
-
-  @override
   String get aiWellnessPrivacyNotice =>
-      '仅供健康管理与自我探索参考，不能用于医疗建议、诊断或剂量决策。除非你明确配置，否则 AI 保持关闭。未来的设备端模型会在本机进行推理；下方的高级云端选项仅发送汇总统计数据，绝不发送原始读数或备注文字。';
+      '云端 AI 默认关闭。确认测试后，服务提供商会收到汇总统计数据和你的 API 密钥，不含单条读数或笔记内容。仅供健康管理参考。';
 
   @override
   String get customCloudProvider => '自定义云端服务';
@@ -1838,6 +1852,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get healthChartTitle => '在图表上显示';
+
+  @override
+  String get healthChartAppleIntro => '从 Apple 健康读取过去 24 小时的数据。展开分组可单独选择各项。';
+
+  @override
+  String get healthChartAllowAll => '全部允许';
+
+  @override
+  String get healthChartTurnOffAll => '全部关闭';
+
+  @override
+  String get healthChartPeriods => '睡眠和体能训练';
+
+  @override
+  String get healthChartFoodDrinks => '饮食';
 
   @override
   String get healthConnect => '健康数据共享';
@@ -2090,7 +2119,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get healthChartWorkoutDetail => '起止时间相同的训练仅显示一次。其他训练分别显示。';
 
   @override
-  String get healthChartPermissions => '关闭某个类别会从图表中移除其数据。请在“健康”应用中管理读取权限。';
+  String get healthChartPermissions => '勾选项表示你希望在图表中显示的数据。请在“健康”应用中管理读取权限。';
 
   @override
   String get chartMissingReading => '此时无读数';
@@ -2468,21 +2497,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fastingGap => '部分读数缺失，您之后可能还吃过东西。';
-
-  @override
-  String get fastingFat => '脂肪燃烧';
-
-  @override
-  String get fastingFatLow => '低';
-
-  @override
-  String get fastingFatRising => '上升中';
-
-  @override
-  String get fastingFatHigher => '较高';
-
-  @override
-  String get fastingFatNote => '这是禁食这么久后的典型情况。仅按时间估算，并非测量结果。';
 
   @override
   String get fastingStarts => '开始时间';

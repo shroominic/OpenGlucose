@@ -25,6 +25,16 @@ CgmHistorySyncState? activeDashboardSync(
       hasDashboardFault(session)) {
     return null;
   }
+  final sync = session.historySync;
+  // Keep the waiting state stable during background range checks after
+  // the initial transfer. Show progress again for an actual backfill.
+  if (session.stage == CgmSyncStage.ready &&
+      sync.lastSyncAt != null &&
+      (sync.startIndex == null ||
+          sync.targetIndex == null ||
+          sync.startIndex! > sync.targetIndex!)) {
+    return null;
+  }
   final lifecycle = computeSensorLifecycle(session, now: now);
   return lifecycle.isExpired || lifecycle.isWarmingUp
       ? null
@@ -77,7 +87,7 @@ class GlanceReadout extends StatelessWidget {
     final candidate = latest ?? previous;
     if (candidate == null) {
       if (!awaitingReading) return l.glucoseUnavailable;
-      return readings.any(isConfirmedGlucose)
+      return readings.isNotEmpty || session?.history.isNotEmpty == true
           ? l.waitingForGlucoseUpdate
           : l.waitingForFirstReading;
     }
@@ -148,9 +158,11 @@ class GlanceReadout extends StatelessWidget {
       previous: previous,
     );
     if (awaitingReading && unavailable != null) {
+      final rejected = session!.health.liveReadingRejected;
       return _ReadingStatus(
         sync: sync,
-        message: unavailable,
+        connected: rejected,
+        message: rejected ? l.unverifiedSensorReading : unavailable,
         lastReading:
             previous != null && previous.recordedAt?.isAfter(now) == false
             ? l.latestReadingAt(_time(context, previous))
@@ -363,11 +375,13 @@ class GlanceReadout extends StatelessWidget {
 class _ReadingStatus extends StatelessWidget {
   const _ReadingStatus({
     required this.sync,
+    required this.connected,
     required this.message,
     required this.lastReading,
   });
 
   final CgmHistorySyncState? sync;
+  final bool connected;
   final String message;
   final String? lastReading;
 
@@ -402,11 +416,15 @@ class _ReadingStatus extends StatelessWidget {
             ),
           const SizedBox(height: 14),
           Text(
-            progress == null ? message : context.l10n.glanceSyncing,
+            connected
+                ? context.l10n.stageConnected
+                : progress == null
+                ? message
+                : context.l10n.glanceSyncing,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge,
           ),
-          if (progress != null) ...[
+          if (progress != null || connected) ...[
             const SizedBox(height: 4),
             Text(message, textAlign: TextAlign.center, style: detailStyle),
           ],

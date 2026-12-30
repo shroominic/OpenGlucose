@@ -30,6 +30,7 @@ Widget _app({
   bool eventColors = true,
   bool showRangeColors = true,
   bool muted = false,
+  bool alwaysUse24HourFormat = false,
   ChartStyle style = ChartStyle.line,
   int initialHours = 3,
   double width = 320,
@@ -43,7 +44,10 @@ Widget _app({
   home: Scaffold(
     body: Center(
       child: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+        data: MediaQueryData(
+          textScaler: TextScaler.linear(scale),
+          alwaysUse24HourFormat: alwaysUse24HourFormat,
+        ),
         child: SizedBox(
           width: width,
           height: 300,
@@ -88,6 +92,68 @@ PaintPatternPredicate _ring(double x, {double? y, double radius = 6}) =>
     };
 
 void main() {
+  testWidgets('Now stays tappable when the event list is absent', (
+    tester,
+  ) async {
+    final recent = JournalKind.coffee.create(start: _now);
+    final earlier = JournalKind.meal.create(
+      start: _now.subtract(const Duration(minutes: 90)),
+    );
+    final simultaneous = JournalKind.meal.create(start: _now);
+    for (final group in [false, true]) {
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(
+          width: 340,
+          events: [if (group) simultaneous else earlier, recent],
+          onEventTap: (items) => opened = items,
+        ),
+      );
+      expect(find.byKey(const ValueKey('chart-window-events')), findsNothing);
+      final strip = find.byType(DashboardChartEvents);
+      final plot = tester.widget<DashboardChartEvents>(strip).plot;
+      final nowX = tester.getTopLeft(strip).dx + plot.right;
+      final badge = find.byIcon(
+        group ? Icons.layers_outlined : Icons.coffee_outlined,
+      );
+      expect(tester.getCenter(badge).dx, closeTo(nowX, .01));
+      await tester.tapAt(Offset(nowX, tester.getCenter(badge).dy));
+      expect(opened, unorderedEquals([if (group) simultaneous, recent]));
+    }
+  });
+
+  testWidgets('reserving the list cannot force badges into a group', (
+    tester,
+  ) async {
+    final earlier = _now.subtract(const Duration(minutes: 30));
+    final recent = JournalKind.coffee.create(start: _now);
+    final meal = JournalKind.meal.create(start: earlier);
+    // These are 50 px apart. Reserving 44 px for a list would merge them.
+    for (final together in [false, true]) {
+      final note = JournalKind.note.create(
+        start: together ? earlier : _now.subtract(const Duration(minutes: 90)),
+        text: 'x',
+      );
+      List<HealthEvent>? opened;
+      await tester.pumpWidget(
+        _app(
+          width: 340,
+          events: [meal, recent, note],
+          onEventTap: (items) => opened = items,
+        ),
+      );
+      expect(find.byKey(const ValueKey('chart-window-events')), findsNothing);
+      await tester.tap(find.byIcon(Icons.coffee_outlined));
+      expect(opened, [recent]);
+      await tester.tap(
+        find.byIcon(
+          together ? Icons.layers_outlined : Icons.restaurant_rounded,
+        ),
+      );
+      expect(opened, unorderedEquals([meal, if (together) note]));
+    }
+  });
+
   testWidgets(
     'window list includes overlapping intervals and ignores hidden events',
     (tester) async {
@@ -165,6 +231,43 @@ void main() {
       );
     },
   );
+
+  testWidgets('time axis follows the same clock as the peak inspector', (
+    tester,
+  ) async {
+    for (final use24Hours in [false, true]) {
+      await tester.pumpWidget(_app(alwaysUse24HourFormat: use24Hours));
+      final context = tester.element(find.byType(CgmDashboardChart));
+      final start = _now.subtract(const Duration(hours: 3)).toLocal();
+      final label = TimeOfDay.fromDateTime(start).format(context);
+      expect(find.text(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('dense mixed history uses a finer trace with one real gap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        readings: [
+          for (var i = 1440; i >= 0; i--)
+            if ((i <= 550 || i % 5 == 0) && (i >= 206 || i <= 200)) _sample(i),
+        ],
+        initialHours: 24,
+      ),
+    );
+    expect(
+      _trace,
+      paints..something((method, args) {
+        if (method != #drawPath) return false;
+        final runs = (args.first as Path).computeMetrics().toList();
+        return (args.last as Paint).strokeWidth == 2.25 &&
+            runs.length == 2 &&
+            runs.first.getTangentForOffset(runs.first.length)!.position.dx <
+                runs.last.getTangentForOffset(0)!.position.dx;
+      }),
+    );
+  });
 
   test('dense history keeps exact peaks, calibration and unit conversion', () {
     final series = ChartSeries(

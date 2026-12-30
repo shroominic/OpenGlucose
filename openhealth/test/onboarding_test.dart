@@ -161,6 +161,47 @@ void main() {
       },
     );
 
+    testWidgets('editing one thumb preserves a custom off-grid limit', (
+      tester,
+    ) async {
+      final store = await _store({
+        'openHealth.displayPreferences':
+            '{"targetLowMgdl":72.5,"targetHighMgdl":156.5}',
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: OnboardingFlow(store: store, onFinished: () {}),
+        ),
+      );
+      final next = find.byKey(const ValueKey('onboardingPrimaryButton'));
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.byType(RangeSlider));
+      await tester.pumpAndSettle();
+      final thumbs = find.semantics.byPredicate(
+        (node) => node.flagsCollection.isSlider,
+      );
+      expect(find.text('72.5'), findsOneWidget);
+      expect(find.text('156.5'), findsOneWidget);
+      expect(thumbs.evaluate().map((node) => node.value), [
+        '72.5 mg/dL',
+        '156.5 mg/dL',
+      ]);
+      tester.semantics.increase(thumbs.first);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      await tester.tap(next);
+      await tester.pump();
+      expect(store.isCompleted, isTrue);
+      expect(store.targetLowMgdl, greaterThan(72.5));
+      expect(store.targetHighMgdl, 156.5);
+    });
+
     testWidgets('Skip persists completion without forcing the range', (
       tester,
     ) async {

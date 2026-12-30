@@ -5,6 +5,7 @@ import 'package:cgm_core/cgm_core.dart';
 import 'package:flutter/material.dart';
 import 'package:openglucose/src/app_localizations_extension.dart';
 
+import '../display_preferences.dart';
 import '../experiments/experiment_preferences.dart';
 import 'onboarding_store.dart';
 
@@ -481,9 +482,13 @@ class _TargetRangeStep extends StatelessWidget {
   static const double _stepMgdl = 5;
 
   String _format(BuildContext context, double mgdl) {
-    final value = unit.convertFromMgdl(mgdl);
+    final display = DisplayPreferences(
+      unit: unit,
+      targetLowMgdl: rangeMgdl.start,
+      targetHighMgdl: rangeMgdl.end,
+    );
     return context.localizeDecimal(
-      value.toStringAsFixed(unit == GlucoseUnit.mgdl ? 0 : 1),
+      display.formatReferenceValue(unit.convertFromMgdl(mgdl)),
     );
   }
 
@@ -494,7 +499,14 @@ class _TargetRangeStep extends StatelessWidget {
     // Settings accepts saved ranges beyond the first-run slider's bounds.
     final min = math.min(_minMgdl, initialRange.start);
     final max = math.max(_maxMgdl, initialRange.end);
-    final divisions = min == _minMgdl && max == _maxMgdl
+    // A discrete slider rounds both handles, even when the user only
+    // moves one. Preserve values entered with finer precision in Settings.
+    final onGrid =
+        min == _minMgdl &&
+        max == _maxMgdl &&
+        initialRange.start % _stepMgdl == 0 &&
+        initialRange.end % _stepMgdl == 0;
+    final divisions = onGrid
         ? ((_maxMgdl - _minMgdl) / _stepMgdl).round()
         : null;
     return SingleChildScrollView(
@@ -592,6 +604,8 @@ class _TargetRangeStep extends StatelessWidget {
                 const SizedBox(height: 8),
                 RangeSlider(
                   key: const ValueKey<String>('onboardingRangeSlider'),
+                  semanticFormatterCallback: (value) =>
+                      '${_format(context, value)} ${unit.label}',
                   values: rangeMgdl,
                   min: min,
                   max: max,

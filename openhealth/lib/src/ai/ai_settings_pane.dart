@@ -494,20 +494,6 @@ class _AiSettingsPaneState extends State<AiSettingsPane> {
             ),
           ),
           const SizedBox(height: 8),
-          Card(
-            margin: EdgeInsets.zero,
-            child: ListTile(
-              minTileHeight: 76,
-              leading: const Icon(Icons.phone_iphone_rounded),
-              title: Text(
-                l10n.onDeviceModel,
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(l10n.onDeviceModelDescription),
-              trailing: const _ComingSoonBadge(),
-            ),
-          ),
-          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -592,30 +578,6 @@ class _SummaryEvidence extends StatelessWidget {
             const SizedBox(height: 12),
             Text(l10n.aiSummaryDisclaimer, style: theme.textTheme.bodySmall),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ComingSoonBadge extends StatelessWidget {
-  const _ComingSoonBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      key: const ValueKey<String>('comingSoonStatus'),
-      label: context.l10n.onDeviceModelStatus(context.l10n.comingSoon),
-      child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(context.l10n.comingSoon),
-          ),
         ),
       ),
     );

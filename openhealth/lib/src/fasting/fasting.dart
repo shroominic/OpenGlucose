@@ -85,21 +85,6 @@ class FastingPlan {
   int get hashCode => Object.hash(enabled, opens, hours);
 }
 
-/// How much of the body's energy typically comes from fat after this long
-/// without food. Time decides the level. Glucose cannot measure it.
-enum FatBurning {
-  low,
-  rising,
-  higher
-  ;
-
-  static FatBurning after(Duration elapsed) => elapsed.inHours < 4
-      ? low
-      : elapsed.inHours < 12
-      ? rising
-      : higher;
-}
-
 /// What the journal and the current sensor say about the last food.
 @immutable
 class FastingStatus {
@@ -222,13 +207,6 @@ class FastingStatus {
   }
 
   bool get reachedGoal => progress >= 1 && !missingReadings;
-
-  FatBurning? get fatBurning {
-    final time = elapsed;
-    return time == null || missingReadings || belowRange
-        ? null
-        : FatBurning.after(time);
-  }
 
   static bool isFood(HealthEvent event) => event is HealthChartEvent
       ? event.kind == HealthChartKind.nutrition

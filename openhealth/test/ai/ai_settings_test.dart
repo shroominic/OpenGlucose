@@ -402,17 +402,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Custom cloud provider'), findsOneWidget);
-      expect(find.byType(Chip), findsNothing);
-      final semantics = tester.ensureSemantics();
-      expect(
-        tester
-            .getSemantics(
-              find.byKey(const ValueKey<String>('comingSoonStatus')),
-            )
-            .label,
-        contains('On-device model status: Coming soon'),
+      expect(find.textContaining('Cloud AI is off by default'), findsOneWidget);
+      final placeholder = RegExp(
+        'On-device model|Coming soon',
+        caseSensitive: false,
       );
-      semantics.dispose();
+      expect(find.textContaining(placeholder), findsNothing);
+      expect(find.bySemanticsLabel(placeholder), findsNothing);
+      expect(
+        find.text('Advanced · sends aggregates off-device'),
+        findsOneWidget,
+      );
       expect(find.text('API base URL'), findsNothing);
       expect(find.text('Auth scheme'), findsNothing);
       expect(find.text('API key (stored securely)'), findsNothing);
@@ -669,7 +669,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('AI 洞察'), findsOneWidget);
-      expect(find.text('设备端模型'), findsOneWidget);
+      expect(find.textContaining('云端 AI 默认关闭'), findsOneWidget);
+      expect(find.textContaining('设备端模型'), findsNothing);
+      expect(find.text('高级 · 将汇总数据发送到设备外'), findsOneWidget);
       expect(find.text('自定义云端服务'), findsOneWidget);
 
       await tester.tap(find.text('自定义云端服务'));

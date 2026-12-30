@@ -41,7 +41,11 @@ void main() {
         find.textContaining('depends on the Mac and sensor firmware'),
         findsOneWidget,
       );
-      expect(find.textContaining('not a medical device'), findsOneWidget);
+      expect(find.textContaining('consult a doctor'), findsOneWidget);
+      expect(
+        find.textContaining('dosing, treatment or emergencies'),
+        findsOneWidget,
+      );
       expect(find.text('Find my sensor'), findsNothing);
 
       await tester.tap(find.text('Explore sample data'));
@@ -64,6 +68,8 @@ void main() {
       expect(find.text('OpenGlucose for Mac'), findsOneWidget);
       expect(preferences.getBool(completedKey), isNull);
 
+      await tester.ensureVisible(find.text('Continue to OpenGlucose'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue to OpenGlucose'));
       await tester.pumpAndSettle();
       expect(find.byType(CgmHomePage), findsOneWidget);
