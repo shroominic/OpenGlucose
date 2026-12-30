@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Hold measurements that race a status read. Reject inconclusive results.
+  Carry a pending malfunction boundary across reconnects for the same
+  wear session. Accept an optional `faultBoundaryV1` resume hint.
+
 - Require a verified, nonregressing status counter to adjust the session
   clock. Apply malfunction reports at warmup completion and keep delayed
   samples historical until the new link confirms its current minute.
